@@ -69,7 +69,7 @@ public class PreferencesHelper {
     public static final int THEME_DARK = androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES; // 2
 
     // Default API URL from user configuration
-    public static final String DEFAULT_API_URL = "https://zez-chat-backend.onrender.com";
+    public static final String DEFAULT_API_URL = "https://zez-backend.sayanbasani1.workers.dev";
     public static final String EMULATOR_API_URL = "http://10.0.2.2:3000";
 
     private static SharedPreferences getPrefs(Context context) {
@@ -116,45 +116,44 @@ public class PreferencesHelper {
     }
 
     public static String getApiUrl(Context context) {
-        String saved = getPrefs(context).getString(KEY_API_URL, null);
-        if (saved != null && !saved.trim().isEmpty()) {
-            String trimmed = saved.trim();
-            // Automatically clean up old inactive legacy Render URL, or localhost/emulator IP on a physical device
-            if ("https://zez-backend.onrender.com".equalsIgnoreCase(trimmed)
-                    || ((trimmed.contains("10.0.2.2") || trimmed.contains("localhost")) && !isEmulator())) {
-                setApiUrl(context, DEFAULT_API_URL);
-                return DEFAULT_API_URL;
-            }
-            return trimmed;
-        }
         if (isEmulator()) {
             return EMULATOR_API_URL;
         }
-        return DEFAULT_API_URL;
+        return BackendFailoverManager.getActiveBackendUrl(context);
     }
 
-    private static String getAssetConfigUrl(Context context) {
-        try (java.io.InputStream is = context.getAssets().open("backend_config.properties")) {
-            java.util.Properties props = new java.util.Properties();
-            props.load(is);
-            return props.getProperty("BACKEND_URL");
-        } catch (Exception ignored) {
-            return null;
+    public static String getSavedCustomApiUrl(Context context) {
+        String saved = getPrefs(context).getString(KEY_API_URL, null);
+        if (saved != null && !saved.trim().isEmpty()) {
+            String trimmed = saved.trim();
+            if ("https://zez-backend.onrender.com".equalsIgnoreCase(trimmed)
+                    || ((trimmed.contains("10.0.2.2") || trimmed.contains("localhost")) && !isEmulator())) {
+                setSavedCustomApiUrl(context, null);
+                return null;
+            }
+            return trimmed;
+        }
+        return null;
+    }
+
+    public static void setSavedCustomApiUrl(Context context, String url) {
+        if (url != null) {
+            url = url.trim();
+            while (url.endsWith("/")) {
+                url = url.substring(0, url.length() - 1);
+            }
+            getPrefs(context).edit().putString(KEY_API_URL, url).apply();
+        } else {
+            getPrefs(context).edit().remove(KEY_API_URL).apply();
         }
     }
 
     public static void setApiUrl(Context context, String url) {
-        if (url != null) {
-            url = url.trim();
-            if (url.endsWith("/")) {
-                url = url.substring(0, url.length() - 1);
-            }
-        }
-        getPrefs(context).edit().putString(KEY_API_URL, url).apply();
+        BackendFailoverManager.setActiveBackendUrl(context, url);
     }
 
     public static void resetApiUrl(Context context) {
-        setApiUrl(context, DEFAULT_API_URL);
+        BackendFailoverManager.setActiveBackendUrl(context, null);
     }
 
     public static long getLastSyncTime(Context context) {

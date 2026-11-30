@@ -279,6 +279,11 @@ public class CallMediaEngine {
             public void onFailure(@NonNull WebSocket ws, @NonNull Throwable t, @Nullable Response response) {
                 wsConnected.set(false);
                 updateQualityTier(TIER_LOW, 600);
+                if (wsReconnectAttempts.get() >= 2) {
+                    try {
+                        BackendFailoverManager.switchToNextBackend(appContext, baseUrl);
+                    } catch (Exception ignored) {}
+                }
                 scheduleReconnect();
             }
 

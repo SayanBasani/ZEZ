@@ -73,6 +73,16 @@ public class ChatNotificationManager {
         isRunning = true;
         ChatNotificationHelper.createNotificationChannel(appContext);
         ChatNotificationHelper.createCallNotificationChannel(appContext);
+        BackendFailoverManager.addListener(newUrl -> {
+            Log.i(TAG, "Backend changed to " + newUrl + ", reconnecting notification websocket...");
+            scheduler.execute(() -> {
+                if (notifyWebSocket != null) {
+                    try { notifyWebSocket.close(1000, "failover"); } catch (Exception ignored) {}
+                    notifyWebSocket = null;
+                }
+                connectNotifyWebSocket();
+            });
+        });
         connectNotifyWebSocket();
         startRealtimeListener();
 
@@ -162,8 +172,12 @@ public class ChatNotificationManager {
                 if (notifyWebSocket == webSocket) {
                     notifyWebSocket = null;
                 }
+                // If notification websocket failed to connect, switch to next available backend
+                try {
+                    BackendFailoverManager.switchToNextBackend(appContext, baseUrl);
+                } catch (Exception ignored) {}
                 if (isRunning) {
-                    scheduler.schedule(ChatNotificationManager.this::connectNotifyWebSocket, 4, TimeUnit.SECONDS);
+                    scheduler.schedule(ChatNotificationManager.this::connectNotifyWebSocket, 3, TimeUnit.SECONDS);
                 }
             }
         });

@@ -61,6 +61,7 @@ public class ApiClient {
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)
+            .addInterceptor(BackendFailoverManager.createFailoverInterceptor(null))
             .build();
 
     public interface ApiCallback {

@@ -33,7 +33,7 @@ public class PreferencesHelper {
     private static final String KEY_LAST_BACKUP_TS = "last_local_backup_ts";
     private static final String KEY_LAST_RESTORE_TS = "last_restore_ts";
 
-    public static final String DEFAULT_API_URL = "https://zez-chat-backend.onrender.com";
+    public static final String DEFAULT_API_URL = "https://zez-backend.sayanbasani1.workers.dev";
     public static final String EMULATOR_API_URL = "http://10.0.2.2:3000";
 
     // 8 Theme Palettes
@@ -105,14 +105,21 @@ public class PreferencesHelper {
     }
 
     public static String getApiUrl(Context context) {
+        if (isEmulator()) {
+            return EMULATOR_API_URL;
+        }
+        return BackendFailoverManager.getActiveBackendUrl(context);
+    }
+
+    public static String getSavedCustomApiUrl(Context context) {
         String saved = getPrefs(context).getString(KEY_API_URL, "");
         if (saved != null && !saved.trim().isEmpty()) {
             return saved.trim();
         }
-        return isEmulator() ? EMULATOR_API_URL : DEFAULT_API_URL;
+        return null;
     }
 
-    public static void setApiUrl(Context context, String url) {
+    public static void setSavedCustomApiUrl(Context context, String url) {
         if (url == null || url.trim().isEmpty()) {
             getPrefs(context).edit().remove(KEY_API_URL).apply();
         } else {
@@ -122,8 +129,12 @@ public class PreferencesHelper {
         }
     }
 
+    public static void setApiUrl(Context context, String url) {
+        BackendFailoverManager.setActiveBackendUrl(context, url);
+    }
+
     public static void resetApiUrl(Context context) {
-        setApiUrl(context, DEFAULT_API_URL);
+        BackendFailoverManager.setActiveBackendUrl(context, null);
     }
 
     public static String getPersistentUuid(Context context) {

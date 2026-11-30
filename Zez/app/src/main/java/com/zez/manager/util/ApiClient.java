@@ -68,6 +68,7 @@ public class ApiClient {
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)
+            .addInterceptor(BackendFailoverManager.createFailoverInterceptor(null))
             .build();
 
     public static class SyncResult {
