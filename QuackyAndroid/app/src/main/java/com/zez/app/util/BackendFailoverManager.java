@@ -69,13 +69,8 @@ public class BackendFailoverManager {
         if (initialized) return;
         initialized = true;
 
-        if (isEmulator()) {
-            activeBackendUrl = "http://10.0.2.2:3000";
-            return;
-        }
-
         String saved = getSavedUrl(context);
-        if (saved != null && !saved.trim().isEmpty()) {
+        if (saved != null && !saved.trim().isEmpty() && !saved.contains("10.0.2.2") && !saved.contains("localhost")) {
             activeBackendUrl = cleanUrl(saved);
             for (int i = 0; i < BACKEND_URLS.size(); i++) {
                 if (BACKEND_URLS.get(i).equalsIgnoreCase(activeBackendUrl)) {
@@ -132,10 +127,6 @@ public class BackendFailoverManager {
     }
 
     public static synchronized String switchToNextBackend(Context context, String failedUrl) {
-        if (isEmulator()) {
-            return "http://10.0.2.2:3000";
-        }
-
         // Only switch if the failedUrl matches or active URL is the failed one
         if (failedUrl != null && !cleanUrl(failedUrl).equalsIgnoreCase(cleanUrl(activeBackendUrl))) {
             return activeBackendUrl;
