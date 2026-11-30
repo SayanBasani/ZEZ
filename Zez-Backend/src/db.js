@@ -1,6 +1,12 @@
 require("dotenv").config();
 const crypto = require("node:crypto");
-const { Pool } = require("pg");
+let Pool;
+try {
+  // Use Neon serverless Pool for zero-downtime connection pooling across edge & Cloudflare Workers
+  Pool = require("@neondatabase/serverless").Pool;
+} catch (_) {
+  Pool = require("pg").Pool;
+}
 
 const connectionString = process.env.DATABASE_URL;
 

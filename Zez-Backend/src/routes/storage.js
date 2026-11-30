@@ -160,6 +160,7 @@ router.get("/file/*key", async (req, res) => {
 
     res.writeHead(b2Res.statusCode || 200, headers);
 
+    // If streaming fails or in read-only environments (like Cloudflare Workers), handle fallbacks cleanly
     let writeStream = null;
     let tmpFile = null;
     let completed = false;
@@ -209,6 +210,15 @@ router.get("/file/*key", async (req, res) => {
   } catch (err) {
     console.error("Storage stream error:", err.message);
     if (!res.headersSent) {
+      try {
+        const rawKey = extractObjectKey(req.params);
+        if (rawKey) {
+          const dlInfo = await b2Storage.generateDownloadUrl(rawKey, 3600);
+          if (dlInfo && dlInfo.downloadUrl) {
+            return res.redirect(dlInfo.downloadUrl);
+          }
+        }
+      } catch (_) {}
       res.status(500).json({ error: "Failed to retrieve file from storage." });
     }
   }

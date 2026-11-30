@@ -503,7 +503,7 @@ router.get("/download/:id", async (req, res, next) => {
           if (fileData.contentLength || fileData.body.length) {
             res.setHeader("Content-Length", String(fileData.contentLength || fileData.body.length));
           }
-          // Cache buffer to disk atomically
+          // Cache buffer to disk atomically if possible
           try {
             fs.mkdirSync(path.dirname(cacheDest), { recursive: true });
             fs.writeFileSync(cacheDest, fileData.body);
@@ -513,6 +513,13 @@ router.get("/download/:id", async (req, res, next) => {
       } catch (b2Err) {
         console.warn("[Download] B2 getFile fallback failed:", b2Err.message);
       }
+
+      try {
+        const presigned = await b2Storage.generateDownloadUrl(safeKey, 3600, cleanFileName);
+        if (presigned && presigned.downloadUrl) {
+          return res.redirect(presigned.downloadUrl);
+        }
+      } catch (_) {}
 
       return res.redirect(row.download_url);
     }
