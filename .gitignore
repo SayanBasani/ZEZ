@@ -14,6 +14,8 @@ local.properties
 
 # Node
 node_modules/
+dist/
+**/dist/
 .wrangler/
 **/.wrangler/
 npm-debug.log*
