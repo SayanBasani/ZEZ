@@ -6348,8 +6348,22 @@ versionName "1.0.1"</pre>
             'Authorization': `Bearer ${currentToken}`
           }
         });
+        const contentType = res.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) {
+          if (res.status === 401 || res.status === 403) {
+            handleLogout();
+            throw new Error('Admin session expired. Please log in again.');
+          }
+          throw new Error(`Server returned unexpected response (HTTP ${res.status}). Retrying...`);
+        }
         const data = await res.json();
-        if (!res.ok || !data.success) throw new Error(data.error || 'Failed to load releases');
+        if (!res.ok || !data.success) {
+          if (res.status === 401 || (data.error && data.error.includes('authentication required'))) {
+            handleLogout();
+            throw new Error('Admin session expired. Please log in again.');
+          }
+          throw new Error(data.error || 'Failed to load releases');
+        }
 
         const releases = data.releases || [];
         const active = releases.find(r => r.is_active && (r.release_status || 'published') === 'published');
