@@ -11,7 +11,13 @@ const appReleaseRouter = require("./routes/appRelease");
 const chatRouter = require("./routes/chat");
 const storageRouter = require("./routes/storage");
 const callSignalingRouter = require("./routes/callSignaling");
-const musicRouter = require("./routes/music");
+let musicRouter = null;
+function getMusicRouter() {
+  if (!musicRouter) {
+    musicRouter = require("./routes/music");
+  }
+  return musicRouter;
+}
 const snakesLaddersModule = require("../games/snakes-and-ladders");
 const { attachRealtimeWebSockets } = require("./services/callRelayWs");
 const path = require('path');
@@ -165,7 +171,7 @@ app.use("/api/calls/read", callReadRouter);
 app.use("/api/chat", chatRouter);
 app.use("/api/storage", storageRouter);
 app.use("/api/call", callSignalingRouter);
-app.use("/api/music", musicRouter);
+app.use("/api/music", (req, res, next) => getMusicRouter()(req, res, next));
 app.use("/api/games/snakes-and-ladders", snakesLaddersModule.router);
 
 app.use((error, _req, res, _next) => {
