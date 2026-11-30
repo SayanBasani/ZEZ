@@ -15,12 +15,13 @@ const DEFAULT_PACKAGES = {
   zez: "com.zez.manager",
 };
 
-const downloadsDir = path.join(__dirname, "../public/downloads");
+const baseDir = typeof __dirname !== "undefined" ? __dirname : (process.cwd ? process.cwd() : ".");
+const downloadsDir = path.join(baseDir, "../public/downloads");
 if (!fs.existsSync(downloadsDir)) {
-  fs.mkdirSync(downloadsDir, { recursive: true });
+  try { fs.mkdirSync(downloadsDir, { recursive: true }); } catch (_) {}
 }
 
-const storageCacheDir = path.join(__dirname, "../cache/storage");
+const storageCacheDir = path.join(baseDir, "../cache/storage");
 
 function parseAppId(raw, fallback = null) {
   if (raw === undefined || raw === null || String(raw).trim() === "") {

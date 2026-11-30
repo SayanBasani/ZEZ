@@ -7,9 +7,10 @@ const b2Storage = require("../services/b2StorageService");
 
 const router = express.Router();
 
-const STORAGE_CACHE_DIR = path.join(__dirname, "../cache/storage");
+const storageBaseDir = typeof __dirname !== "undefined" ? __dirname : (process.cwd ? process.cwd() : ".");
+const STORAGE_CACHE_DIR = path.join(storageBaseDir, "../cache/storage");
 if (!fs.existsSync(STORAGE_CACHE_DIR)) {
-  fs.mkdirSync(STORAGE_CACHE_DIR, { recursive: true });
+  try { fs.mkdirSync(STORAGE_CACHE_DIR, { recursive: true }); } catch (_) {}
 }
 
 function saveToStorageCache(objectKey, sourcePathOrBuffer) {

@@ -10,10 +10,11 @@ const chatEventEmitter = require("../services/realtimeEvents");
 const router = express.Router();
 
 // Ensure local upload storage directories exist
-const mediaUploadDir = path.join(__dirname, "../public/uploads/chat_media");
-const avatarUploadDir = path.join(__dirname, "../public/uploads/avatars");
-if (!fs.existsSync(mediaUploadDir)) fs.mkdirSync(mediaUploadDir, { recursive: true });
-if (!fs.existsSync(avatarUploadDir)) fs.mkdirSync(avatarUploadDir, { recursive: true });
+const chatBaseDir = typeof __dirname !== "undefined" ? __dirname : (process.cwd ? process.cwd() : ".");
+const mediaUploadDir = path.join(chatBaseDir, "../public/uploads/chat_media");
+const avatarUploadDir = path.join(chatBaseDir, "../public/uploads/avatars");
+if (!fs.existsSync(mediaUploadDir)) { try { fs.mkdirSync(mediaUploadDir, { recursive: true }); } catch (_) {} }
+if (!fs.existsSync(avatarUploadDir)) { try { fs.mkdirSync(avatarUploadDir, { recursive: true }); } catch (_) {} }
 
 const mediaStorage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, mediaUploadDir),

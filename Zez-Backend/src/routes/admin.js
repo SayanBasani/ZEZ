@@ -11,7 +11,8 @@ const b2Storage = require("../services/b2StorageService");
 
 const router = express.Router();
 
-const PUBLIC_DIR = path.resolve(__dirname, "..", "public");
+const currentDir = typeof __dirname !== "undefined" ? __dirname : (process.cwd ? process.cwd() : ".");
+const PUBLIC_DIR = path.resolve(currentDir, "..", "public");
 const DOWNLOADS_DIR = path.join(PUBLIC_DIR, "downloads");
 const UPLOADS_DIR = path.join(PUBLIC_DIR, "uploads");
 const AVATARS_DIR = path.join(UPLOADS_DIR, "avatars");

@@ -1,6 +1,14 @@
 // Cloudflare Worker Entry Point for Zez Backend
 // Bridges Cloudflare Worker fetch requests to the Express.js application
 
+// Polyfill Node globals in ES module bundle if missing
+if (typeof globalThis.__dirname === 'undefined') {
+  globalThis.__dirname = '/var/task';
+}
+if (typeof globalThis.__filename === 'undefined') {
+  globalThis.__filename = '/var/task/worker.js';
+}
+
 let cachedApp = null;
 let initError = null;
 

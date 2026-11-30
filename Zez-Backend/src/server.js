@@ -109,15 +109,17 @@ app.post('/api/ping', async (req, res) => {
   res.json({ success: true, status: 'acknowledged', serverTime: new Date().toISOString() });
 });
 
+const serverBaseDir = typeof __dirname !== "undefined" ? __dirname : (process.cwd ? process.cwd() : ".");
+
 // Admin Web Portal (Static UI)
-app.use('/admin', express.static(path.join(__dirname, 'public/admin')));
+app.use('/admin', express.static(path.join(serverBaseDir, 'public/admin')));
 
 // Always resolve app-release-latest.apk to the active DB release before static files
 app.get('/downloads/:filename', async (req, res, next) => {
   const reqFile = req.params.filename;
   if (!reqFile.endsWith('.apk')) return next();
 
-  const localRequested = path.join(__dirname, 'public/downloads', reqFile);
+  const localRequested = path.join(serverBaseDir, 'public/downloads', reqFile);
   if (reqFile !== 'app-release-latest.apk' && fs.existsSync(localRequested)) {
     return res.sendFile(localRequested);
   }
@@ -138,7 +140,7 @@ app.get('/downloads/:filename', async (req, res, next) => {
     if (result && result.rows.length > 0) {
       const row = result.rows[0];
       const activeFile = row.file_name;
-      const activePath = path.join(__dirname, 'public/downloads', activeFile);
+      const activePath = path.join(serverBaseDir, 'public/downloads', activeFile);
       if (fs.existsSync(activePath)) {
         return res.sendFile(activePath);
       }
@@ -150,8 +152,8 @@ app.get('/downloads/:filename', async (req, res, next) => {
   next();
 });
 
-app.use('/downloads', express.static(path.join(__dirname, 'public/downloads')));
-app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
+app.use('/downloads', express.static(path.join(serverBaseDir, 'public/downloads')));
+app.use('/uploads', express.static(path.join(serverBaseDir, 'public/uploads')));
 app.get('/', (_req, res) => res.redirect('/admin'));
 
 // API Routes
