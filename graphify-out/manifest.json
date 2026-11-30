@@ -420,9 +420,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/build.gradle": {
-    "mtime": 1796039592.9432502,
-    "seen": 1796043821.6837325,
-    "ast_hash": "799296a8c6512abb3e67dda12db8b2c1",
+    "mtime": 1796063596.5562272,
+    "seen": 1796064644.6819406,
+    "ast_hash": "e3aa7b05a83e361a61e04f7757739421",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/AlarmFiringActivity.java": {
@@ -1032,9 +1032,9 @@
     "semantic_hash": ""
   },
   "Zez/app/build.gradle": {
-    "mtime": 1796039592.944249,
-    "seen": 1796043821.6840951,
-    "ast_hash": "f2f0b457740d36ce04c112c115750671",
+    "mtime": 1796063596.7723403,
+    "seen": 1796064644.682371,
+    "ast_hash": "67140da560b6773c8d7a19a804389123",
     "semantic_hash": ""
   },
   "Zez/build.gradle": {
@@ -1689,6 +1689,12 @@
     "mtime": 1796063175.7325466,
     "seen": 1796063203.4016006,
     "ast_hash": "d86003a69ea96820e30ec41569f13baa",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/scripts/check_releases.js": {
+    "mtime": 1796063575.3659158,
+    "seen": 1796064644.6822684,
+    "ast_hash": "68ab20f9ea332ffd2adc29a1a605127b",
     "semantic_hash": ""
   },
   "Zez-Backend/package-lock.json": {

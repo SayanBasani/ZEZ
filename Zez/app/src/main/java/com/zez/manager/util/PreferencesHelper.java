@@ -105,9 +105,6 @@ public class PreferencesHelper {
     }
 
     public static String getApiUrl(Context context) {
-        if (isEmulator()) {
-            return EMULATOR_API_URL;
-        }
         return BackendFailoverManager.getActiveBackendUrl(context);
     }
 
