@@ -7293,8 +7293,23 @@ versionName "1.0.1"</pre>
       const deviceId = document.getElementById('locDeviceSelect')?.value || 'all';
       const dateVal = dateInput?.value || new Date().toISOString().slice(0, 10);
 
+      if (typeof L !== 'undefined') {
+        if (!leafletMap) {
+          leafletMap = L.map('locationMap').setView([20.5937, 78.9629], 5);
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+          }).addTo(leafletMap);
+          leafletLayers = L.layerGroup().addTo(leafletMap);
+        }
+        setTimeout(() => leafletMap.invalidateSize(), 120);
+      }
+
       try {
-        const res = await apiRequest(`/location/admin/timeline?deviceId=${encodeURIComponent(deviceId)}&date=${encodeURIComponent(dateVal)}`, {}, '/api');
+        const locResp = await fetch(`/api/location/admin/timeline?deviceId=${encodeURIComponent(deviceId)}&date=${encodeURIComponent(dateVal)}`, {
+          headers: currentToken ? { Authorization: `Bearer ${currentToken}` } : {}
+        });
+        const res = await locResp.json();
+        if (!locResp.ok) throw new Error(res.error || `HTTP ${locResp.status}`);
         const sel = document.getElementById('locDeviceSelect');
         if (sel && Array.isArray(res.devices)) {
           const prev = sel.value;
