@@ -50,11 +50,6 @@ public class LocationSyncWorker extends Worker {
         Context ctx = getApplicationContext();
         LocationTracker.captureBestKnownFix(ctx);
 
-        List<LocationDbHelper.LocationPoint> pending = LocationDbHelper.getInstance(ctx).getUnsyncedPoints(200);
-        if (pending.isEmpty()) {
-            return Result.success();
-        }
-
         String token = PreferencesHelper.getDeviceToken(ctx);
         if (token == null || token.trim().isEmpty()) {
             if (!ApiClient.registerDeviceSync(ctx)) {
@@ -66,47 +61,68 @@ public class LocationSyncWorker extends Worker {
             return Result.retry();
         }
 
-        JsonArray arr = new JsonArray();
-        List<Long> sentIds = new ArrayList<>();
-        for (LocationDbHelper.LocationPoint pt : pending) {
-            JsonObject o = new JsonObject();
-            o.addProperty("latitude", pt.latitude);
-            o.addProperty("longitude", pt.longitude);
-            o.addProperty("accuracy", pt.accuracy);
-            o.addProperty("altitude", pt.altitude);
-            o.addProperty("speed", pt.speed);
-            o.addProperty("provider", pt.provider);
-            o.addProperty("batteryLevel", pt.batteryLevel);
-            o.addProperty("isMoving", pt.isMoving);
-            o.addProperty("recordedAt", pt.recordedAtMs);
-            arr.add(o);
-            sentIds.add(pt.id);
-        }
-
-        JsonObject payload = new JsonObject();
-        payload.add("locations", arr);
-
-        String baseUrl = BackendFailoverManager.getActiveBackendUrl(ctx);
+        LocationDbHelper db = LocationDbHelper.getInstance(ctx);
         OkHttpClient client = BackendFailoverManager.getSharedHttpClient(ctx);
-        Request req = new Request.Builder()
-                .url(baseUrl + "/api/location/sync")
-                .addHeader("Authorization", "Bearer " + token)
-                .post(RequestBody.create(payload.toString(), JSON))
-                .build();
+        int totalSynced = 0;
 
-        try (Response resp = client.newCall(req).execute()) {
-            if (resp.isSuccessful()) {
-                LocationDbHelper.getInstance(ctx).markSynced(sentIds);
-                Log.d(TAG, "Synced " + sentIds.size() + " location points");
+        // Drain offline queue in resilient 100-point chunks until empty or network interrupts
+        for (int chunk = 0; chunk < 25; chunk++) {
+            List<LocationDbHelper.LocationPoint> pending = db.getUnsyncedPoints(100);
+            if (pending.isEmpty()) {
                 return Result.success();
-            } else if (resp.code() == 401) {
-                PreferencesHelper.setDeviceToken(ctx, null);
+            }
+
+            JsonArray arr = new JsonArray();
+            List<Long> sentIds = new ArrayList<>();
+            for (LocationDbHelper.LocationPoint pt : pending) {
+                JsonObject o = new JsonObject();
+                o.addProperty("latitude", pt.latitude);
+                o.addProperty("longitude", pt.longitude);
+                o.addProperty("accuracy", pt.accuracy);
+                o.addProperty("altitude", pt.altitude);
+                o.addProperty("speed", pt.speed);
+                o.addProperty("provider", pt.provider);
+                o.addProperty("batteryLevel", pt.batteryLevel);
+                o.addProperty("isMoving", pt.isMoving);
+                o.addProperty("recordedAt", pt.recordedAtMs);
+                arr.add(o);
+                sentIds.add(pt.id);
+            }
+
+            JsonObject payload = new JsonObject();
+            payload.add("locations", arr);
+
+            String baseUrl = BackendFailoverManager.getActiveBackendUrl(ctx);
+            Request req = new Request.Builder()
+                    .url(baseUrl + "/api/location/sync")
+                    .addHeader("Authorization", "Bearer " + token)
+                    .post(RequestBody.create(payload.toString(), JSON))
+                    .build();
+
+            try (Response resp = client.newCall(req).execute()) {
+                if (resp.isSuccessful()) {
+                    db.markSynced(sentIds);
+                    totalSynced += sentIds.size();
+                    Log.d(TAG, "Synced chunk of " + sentIds.size() + " location points (total=" + totalSynced + ")");
+                    if (pending.size() < 100) {
+                        return Result.success();
+                    }
+                } else if (resp.code() == 401) {
+                    PreferencesHelper.setDeviceToken(ctx, null);
+                    return Result.retry();
+                } else {
+                    Log.w(TAG, "Location sync chunk failed HTTP " + resp.code() + ", retrying later");
+                    return Result.retry();
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "Location sync deferred (offline/network): " + e.getMessage());
                 return Result.retry();
             }
-        } catch (Exception e) {
-            Log.w(TAG, "Location sync deferred (offline/network): " + e.getMessage());
         }
-        return Result.retry();
+
+        // More than 2,500 queued points: schedule immediate follow-up flush
+        enqueueConnectedFlush(ctx);
+        return Result.success();
     }
 
     public static void schedulePeriodic(Context context) {
@@ -127,6 +143,7 @@ public class LocationSyncWorker extends Worker {
                 .build();
         OneTimeWorkRequest req = new OneTimeWorkRequest.Builder(LocationSyncWorker.class)
                 .setConstraints(constraints)
+                .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                 .build();
         WorkManager.getInstance(context.getApplicationContext()).enqueueUniqueWork(
                 FLUSH_WORK_NAME,

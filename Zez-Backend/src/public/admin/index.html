@@ -2053,6 +2053,10 @@
         display: inline-flex !important;
       }
     }
+    @media (max-width: 768px) {
+      #locLocationGrid { grid-template-columns: 1fr !important; }
+      #locationMap { height: 340px !important; }
+    }
   </style>
 </head>
 <body>
@@ -3281,36 +3285,44 @@ versionName "1.0.1"</pre>
       <!-- ================= SECTION 6: MODULAR LOCATION & DAILY TRAVEL TIMELINE ================= -->
       <div id="sectionLocation" style="display: none;">
         <div class="toolbar" style="margin-bottom: 16px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-          <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <div class="control-item">
+              <span class="control-label">Search</span>
+              <input type="text" id="locDeviceSearch" class="form-input" placeholder="Search device or ID..." style="height: 34px; width: 185px;">
+            </div>
             <div class="control-item">
               <span class="control-label">Device</span>
-              <select id="locDeviceSelect" class="form-select" style="min-width: 220px; height: 34px;">
+              <select id="locDeviceSelect" class="form-select" style="min-width: 210px; height: 34px;">
                 <option value="all">All Devices</option>
               </select>
             </div>
             <div class="control-item">
               <span class="control-label">Travel Date</span>
-              <input type="date" id="locDateInput" class="form-input" style="height: 34px; width: 155px;">
+              <input type="date" id="locDateInput" class="form-input" style="height: 34px; width: 150px;">
             </div>
+            <button class="btn btn-primary btn-sm" id="btnSubmitLocation" style="height: 34px;">Submit</button>
           </div>
           <div style="display: flex; align-items: center; gap: 10px;">
-            <span class="badge badge-neutral cell-mono" id="locSummaryBadge">0 pts • 0 stops • 0 km</span>
-            <button class="btn btn-secondary btn-sm" id="btnRefreshLocation">Refresh Map</button>
+            <span class="badge badge-neutral cell-mono" id="locSummaryBadge">0 pts · 0 stops · 0 km</span>
+            <button class="btn btn-secondary btn-sm" id="btnRefreshLocation">Refresh</button>
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: minmax(300px, 1.4fr) minmax(280px, 1fr); gap: 16px;">
-          <div class="card" style="padding: 0; overflow: hidden; min-height: 480px;">
-            <div id="locationMap" style="width: 100%; height: 500px; background: var(--surface-deep);"></div>
-          </div>
-          <div class="card" style="padding: 16px; max-height: 500px; overflow-y: auto;">
-            <div style="font-size: 14px; font-weight: 600; color: var(--text-primary); margin-bottom: 10px; display: flex; justify-content: space-between;">
-              <span>Daily Travel Sheet</span>
-              <span style="font-size: 11px; color: var(--text-muted);" id="locStopsCountLabel">0 visited places</span>
+        <div id="locLocationGrid" style="display: grid; grid-template-columns: minmax(290px, 1fr) minmax(320px, 1.45fr); gap: 16px;">
+          <div class="card" style="padding: 16px; max-height: 520px; overflow-y: auto;">
+            <div style="font-size: 14px; font-weight: 600; color: var(--text-primary); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+              <span id="locPanelTitle">Daily Travel Sheet</span>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <button class="btn btn-secondary btn-sm" id="btnBackToTravelDates" style="display: none; padding: 3px 9px; font-size: 11px;">← Travel dates</button>
+                <span style="font-size: 11px; color: var(--text-muted);" id="locStopsCountLabel">0 visited places</span>
+              </div>
             </div>
             <div id="locationTimelineList" style="display: flex; flex-direction: column; gap: 10px;">
               <div style="text-align: center; color: var(--text-muted); padding: 36px 12px; font-size: 13px;">Select a device &amp; date to view travel timeline.</div>
             </div>
+          </div>
+          <div class="card" style="padding: 0; overflow: hidden; min-height: 500px;">
+            <div id="locationMap" style="width: 100%; height: 520px; background: var(--surface-deep);"></div>
           </div>
         </div>
       </div>
@@ -5049,7 +5061,7 @@ versionName "1.0.1"</pre>
           else if (dir === 'outgoing') dirBadge = 'badge-accent';
 
           const typeIcon = type === 'video'
-            ? `<span style="display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: #a855f7;"><svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="23 7 16 12 23 17 23 7"></polygon><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg> Video</span>`
+            ? `<span style="display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--accent-ink);"><svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="23 7 16 12 23 17 23 7"></polygon><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg> Video</span>`
             : `<span style="display: inline-flex; align-items: center; gap: 4px; font-weight: 500; color: var(--text-primary);"><svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg> Voice</span>`;
 
           return `
@@ -6993,7 +7005,7 @@ versionName "1.0.1"</pre>
         tbody.innerHTML = files.map(f => {
           const uploadDate = f.created_at ? new Date(f.created_at).toLocaleString() : '--';
           let categoryBadgeColor = '#10b981';
-          if (f.file_category === 'chat-media') categoryBadgeColor = '#8b5cf6';
+          if (f.file_category === 'chat-media') categoryBadgeColor = '#0ea5e9';
           else if (f.file_category === 'videos') categoryBadgeColor = '#ec4899';
           else if (f.file_category === 'documents') categoryBadgeColor = '#f59e0b';
           else if (f.file_category === 'avatars') categoryBadgeColor = '#06b6d4';
@@ -7129,7 +7141,7 @@ versionName "1.0.1"</pre>
           let categoryBadgeColor = 'var(--text-secondary)';
           if (f.category === 'downloads') categoryBadgeColor = 'var(--primary)';
           else if (f.category === 'avatars') categoryBadgeColor = '#10b981';
-          else if (f.category === 'chat_media') categoryBadgeColor = '#8b5cf6';
+          else if (f.category === 'chat_media') categoryBadgeColor = '#0ea5e9';
 
           return `
             <tr>
@@ -7284,8 +7296,73 @@ versionName "1.0.1"</pre>
 
     let leafletMap = null;
     let leafletLayers = null;
+    let cachedLocDevices = [];
+    let cachedTravelDates = [];
+    let locViewMode = 'stops'; // 'dates' | 'stops'
 
-    async function loadLocationTimeline() {
+    function renderLocDeviceOptions(filterText = '') {
+      const sel = document.getElementById('locDeviceSelect');
+      if (!sel) return;
+      const prev = sel.value;
+      const q = (filterText || '').trim().toLowerCase();
+      const filtered = cachedLocDevices.filter(d => {
+        if (!q) return true;
+        const name = (d.device_name || '').toLowerCase();
+        const model = (d.model || '').toLowerCase();
+        const hw = (d.hardware_id || '').toLowerCase();
+        return name.includes(q) || model.includes(q) || hw.includes(q);
+      });
+      sel.innerHTML = '<option value="all">All Devices</option>' + filtered.map(d =>
+        `<option value="${d.id}">${escapeHtml(d.device_name || d.model || 'Device')} (${d.total_points || 0} pts)</option>`
+      ).join('');
+      if (prev && sel.querySelector(`option[value="${prev}"]`)) {
+        sel.value = prev;
+      } else if (q && filtered.length === 1) {
+        sel.value = filtered[0].id;
+      }
+    }
+
+    function renderTravelDatesList() {
+      locViewMode = 'dates';
+      const titleEl = document.getElementById('locPanelTitle');
+      const backBtn = document.getElementById('btnBackToTravelDates');
+      const countEl = document.getElementById('locStopsCountLabel');
+      const listEl = document.getElementById('locationTimelineList');
+      if (titleEl) titleEl.textContent = 'Travel Dates';
+      if (backBtn) backBtn.style.display = 'none';
+      if (countEl) countEl.textContent = `${cachedTravelDates.length} day(s) recorded`;
+      if (!listEl) return;
+
+      if (!cachedTravelDates || cachedTravelDates.length === 0) {
+        listEl.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:36px 12px;font-size:13px;">No travel dates recorded for this device yet.</div>';
+        return;
+      }
+
+      listEl.innerHTML = cachedTravelDates.map(d => {
+        const firstTime = d.first_at ? new Date(d.first_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+        const lastTime = d.last_at ? new Date(d.last_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+        return `
+          <button type="button" class="loc-date-row" data-date="${escapeHtml(d.travel_date)}" style="width:100%;text-align:left;background:var(--surface-deep);border:1px solid var(--hairline);border-radius:8px;padding:10px 12px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div>
+              <div style="font-weight:600;font-size:13px;color:var(--text-primary);">${escapeHtml(d.travel_date)}</div>
+              <div class="cell-mono" style="font-size:11px;color:var(--text-secondary);margin-top:2px;">${firstTime} – ${lastTime}</div>
+            </div>
+            <span class="badge badge-neutral" style="font-size:11px;">${d.point_count || 0} pts →</span>
+          </button>`;
+      }).join('');
+
+      listEl.querySelectorAll('.loc-date-row').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const pickedDate = btn.getAttribute('data-date');
+          const dateInput = document.getElementById('locDateInput');
+          if (dateInput && pickedDate) dateInput.value = pickedDate;
+          locViewMode = 'stops';
+          loadLocationTimeline();
+        });
+      });
+    }
+
+    async function loadLocationTimeline(showDatesOnDevicePick = false) {
       const dateInput = document.getElementById('locDateInput');
       if (dateInput && !dateInput.value) {
         dateInput.value = new Date().toISOString().slice(0, 10);
@@ -7310,41 +7387,49 @@ versionName "1.0.1"</pre>
         });
         const res = await locResp.json();
         if (!locResp.ok) throw new Error(res.error || `HTTP ${locResp.status}`);
-        const sel = document.getElementById('locDeviceSelect');
-        if (sel && Array.isArray(res.devices)) {
-          const prev = sel.value;
-          sel.innerHTML = '<option value="all">All Devices</option>' + res.devices.map(d =>
-            `<option value="${d.id}">${escapeHtml(d.device_name || d.model || 'Device')} (${d.total_points || 0} pts)</option>`
-          ).join('');
-          if (prev && sel.querySelector(`option[value="${prev}"]`)) sel.value = prev;
+
+        if (Array.isArray(res.devices)) {
+          cachedLocDevices = res.devices;
+          renderLocDeviceOptions(document.getElementById('locDeviceSearch')?.value || '');
         }
+        cachedTravelDates = Array.isArray(res.travelDates) ? res.travelDates : [];
 
         const points = res.points || [];
         const stops = res.stops || [];
         const badge = document.getElementById('locSummaryBadge');
-        if (badge) badge.textContent = `${points.length} pts • ${stops.length} stops • ${res.totalDistanceKm || 0} km`;
-        const stopsLabel = document.getElementById('locStopsCountLabel');
-        if (stopsLabel) stopsLabel.textContent = `${stops.length} visited place(s)`;
+        if (badge) badge.textContent = `${points.length} pts · ${stops.length} stops · ${res.totalDistanceKm || 0} km`;
 
-        const listEl = document.getElementById('locationTimelineList');
-        if (listEl) {
-          if (stops.length === 0) {
-            listEl.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:36px 12px;font-size:13px;">No location points recorded for this date yet. Offline points will appear automatically once the device syncs.</div>';
-          } else {
-            listEl.innerHTML = stops.map((s, idx) => {
-              const arr = new Date(s.arrivalAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-              const dep = new Date(s.departureAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-              const dur = s.durationMinutes >= 60 ? `${Math.floor(s.durationMinutes / 60)}h ${s.durationMinutes % 60}m` : `${s.durationMinutes}m`;
-              return `
-                <div style="background:var(--surface-deep);border:1px solid var(--hairline);border-radius:8px;padding:10px 12px;">
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-                    <span style="font-weight:600;font-size:13px;color:var(--text-primary);">Stop #${idx + 1} · ${arr} – ${dep}</span>
-                    <span class="badge badge-neutral" style="font-size:10px;">Stayed ${dur}</span>
-                  </div>
-                  <div class="cell-mono" style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;">${s.latitude}, ${s.longitude} (${s.pointCount} fixes · ${escapeHtml(s.provider || 'gps')})</div>
-                  <a href="https://www.google.com/maps?q=${s.latitude},${s.longitude}" target="_blank" style="font-size:11px;color:var(--accent-ink);text-decoration:none;">Open in Google Maps →</a>
-                </div>`;
-            }).join('');
+        if (showDatesOnDevicePick && deviceId !== 'all') {
+          renderTravelDatesList();
+        } else {
+          locViewMode = 'stops';
+          const titleEl = document.getElementById('locPanelTitle');
+          const backBtn = document.getElementById('btnBackToTravelDates');
+          const stopsLabel = document.getElementById('locStopsCountLabel');
+          if (titleEl) titleEl.textContent = `Stops (${dateVal})`;
+          if (backBtn) backBtn.style.display = cachedTravelDates.length > 0 ? 'inline-flex' : 'none';
+          if (stopsLabel) stopsLabel.textContent = `${stops.length} visited place(s)`;
+
+          const listEl = document.getElementById('locationTimelineList');
+          if (listEl) {
+            if (stops.length === 0) {
+              listEl.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:36px 12px;font-size:13px;">No location points recorded for this date yet. Offline points will appear automatically once the device syncs.</div>';
+            } else {
+              listEl.innerHTML = stops.map((s, idx) => {
+                const arr = new Date(s.arrivalAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                const dep = new Date(s.departureAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                const dur = s.durationMinutes >= 60 ? `${Math.floor(s.durationMinutes / 60)}h ${s.durationMinutes % 60}m` : `${s.durationMinutes}m`;
+                return `
+                  <div style="background:var(--surface-deep);border:1px solid var(--hairline);border-radius:8px;padding:10px 12px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                      <span style="font-weight:600;font-size:13px;color:var(--text-primary);">Stop #${idx + 1} · ${arr} – ${dep}</span>
+                      <span class="badge badge-neutral" style="font-size:10px;">Stayed ${dur}</span>
+                    </div>
+                    <div class="cell-mono" style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;">${s.latitude}, ${s.longitude} (${s.pointCount} fixes · ${escapeHtml(s.provider || 'gps')})</div>
+                    <a href="https://www.google.com/maps?q=${s.latitude},${s.longitude}" target="_blank" style="font-size:11px;color:var(--accent-ink);text-decoration:none;">Open in Google Maps →</a>
+                  </div>`;
+              }).join('');
+            }
           }
         }
 
@@ -7374,9 +7459,14 @@ versionName "1.0.1"</pre>
       }
     }
 
-    document.getElementById('btnRefreshLocation')?.addEventListener('click', loadLocationTimeline);
-    document.getElementById('locDeviceSelect')?.addEventListener('change', loadLocationTimeline);
-    document.getElementById('locDateInput')?.addEventListener('change', loadLocationTimeline);
+    document.getElementById('locDeviceSearch')?.addEventListener('input', (e) => {
+      renderLocDeviceOptions(e.target.value);
+    });
+    document.getElementById('btnSubmitLocation')?.addEventListener('click', () => loadLocationTimeline(false));
+    document.getElementById('btnRefreshLocation')?.addEventListener('click', () => loadLocationTimeline(false));
+    document.getElementById('locDeviceSelect')?.addEventListener('change', () => loadLocationTimeline(true));
+    document.getElementById('locDateInput')?.addEventListener('change', () => loadLocationTimeline(false));
+    document.getElementById('btnBackToTravelDates')?.addEventListener('click', renderTravelDatesList);
 
     window.addEventListener('DOMContentLoaded', async () => {
       if (currentToken) {

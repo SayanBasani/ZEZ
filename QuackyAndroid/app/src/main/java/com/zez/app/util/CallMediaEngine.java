@@ -84,6 +84,7 @@ public class CallMediaEngine {
         void onRemoteVideoFrame(byte[] jpegBytes);
         void onRemoteHangup(String reason);
         void onNetworkQualityChanged(int tier, int rttMs);
+        default void onRemoteMediaState(boolean remoteMuted, boolean remoteCameraOn) {}
     }
 
     private final Context appContext;
@@ -162,6 +163,22 @@ public class CallMediaEngine {
 
     public void setMuted(boolean isMuted) {
         this.muted.set(isMuted);
+    }
+
+    public void sendControlState(boolean isMutedState, boolean isCameraOnState) {
+        WebSocket ws = webSocket;
+        if (ws == null || !wsConnected.get() || stopped.get()) return;
+        try {
+            JsonObject obj = new JsonObject();
+            obj.addProperty("type", "media_state");
+            obj.addProperty("muted", isMutedState);
+            obj.addProperty("cameraOn", isCameraOnState);
+            byte[] payload = obj.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            byte[] pkt = new byte[1 + payload.length];
+            pkt[0] = PKT_CTRL;
+            System.arraycopy(payload, 0, pkt, 1, payload.length);
+            ws.send(ByteString.of(pkt));
+        } catch (Exception ignored) {}
     }
 
     public int getNetworkTier() {
@@ -274,6 +291,12 @@ public class CallMediaEngine {
                         if ("ended".equalsIgnoreCase(ctrlType) || "rejected".equalsIgnoreCase(ctrlType)) {
                             if (listener != null) {
                                 mainHandler.post(() -> listener.onRemoteHangup(ctrlType));
+                            }
+                        } else if ("media_state".equalsIgnoreCase(ctrlType)) {
+                            boolean remoteMuted = json.has("muted") && json.get("muted").getAsBoolean();
+                            boolean remoteCamOn = !json.has("cameraOn") || json.get("cameraOn").getAsBoolean();
+                            if (listener != null) {
+                                mainHandler.post(() -> listener.onRemoteMediaState(remoteMuted, remoteCamOn));
                             }
                         }
                     } catch (Exception ignored) {}

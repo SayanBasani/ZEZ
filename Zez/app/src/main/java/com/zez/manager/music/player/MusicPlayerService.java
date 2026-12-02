@@ -214,36 +214,28 @@ public class MusicPlayerService extends Service implements AudioManager.OnAudioF
             Log.w(TAG, "Native MediaPlayer error what=" + what + " extra=" + extra);
             if (currentVideoId != null && !hasRetriedWithFallback) {
                 hasRetriedWithFallback = true;
-                Log.i(TAG, "Retrying with universal AAC fallback stream for " + currentVideoId);
+                Log.i(TAG, "Retrying with fallback stream for " + currentVideoId);
                 new Thread(() -> {
                     String fallbackUrl = YouTubeApiHelper.getInstance().getFallbackStreamUrlSync(currentVideoId);
-                    if (fallbackUrl != null && !fallbackUrl.isEmpty()) {
-                        handler.post(() -> {
-                            try {
-                                initMediaPlayer();
-                                mediaPlayer.reset();
-                                Map<String, String> headers = new HashMap<>();
-                                headers.put("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15");
-                                headers.put("Origin", "https://www.youtube.com");
-                                headers.put("Referer", "https://www.youtube.com/");
-                                headers.put("Range", "bytes=0-");
-                                mediaPlayer.setDataSource(getApplicationContext(), Uri.parse(fallbackUrl), headers);
-                                isDataSourceSet = true;
-                                mediaPlayer.prepareAsync();
-                            } catch (Exception e) {
-                                Log.e(TAG, "Fallback playback failed", e);
-                                isPlaying = false;
-                                stopProgressUpdates();
-                                MusicPlayerManager.getInstance().updatePlaybackState(false, false);
-                            }
-                        });
-                    } else {
-                        handler.post(() -> {
+                    if (fallbackUrl == null || fallbackUrl.isEmpty()) {
+                        fallbackUrl = com.zez.manager.util.BackendFailoverManager.getActiveBackendUrl(getApplicationContext())
+                                + "/api/music/stream?videoId=" + currentVideoId;
+                    }
+                    final String finalUrl = fallbackUrl;
+                    handler.post(() -> {
+                        try {
+                            initMediaPlayer();
+                            mediaPlayer.reset();
+                            mediaPlayer.setDataSource(getApplicationContext(), Uri.parse(finalUrl), buildStreamHeaders(finalUrl));
+                            isDataSourceSet = true;
+                            mediaPlayer.prepareAsync();
+                        } catch (Exception e) {
+                            Log.e(TAG, "Fallback playback failed", e);
                             isPlaying = false;
                             stopProgressUpdates();
                             MusicPlayerManager.getInstance().updatePlaybackState(false, false);
-                        });
-                    }
+                        }
+                    });
                 }).start();
                 return true;
             }
@@ -449,6 +441,18 @@ public class MusicPlayerService extends Service implements AudioManager.OnAudioF
         }
     }
 
+    private Map<String, String> buildStreamHeaders(String streamUrl) {
+        Map<String, String> headers = new HashMap<>();
+        YouTubeApiHelper api = YouTubeApiHelper.getInstance();
+        headers.put("User-Agent", api.getStreamUserAgent(streamUrl));
+        if (api.isVisionOsStream(streamUrl)) {
+            headers.put("Origin", "https://www.youtube.com");
+            headers.put("Referer", "https://www.youtube.com/");
+        }
+        headers.put("Range", "bytes=0-");
+        return headers;
+    }
+
     private void playOnlineStream(String videoId) {
         Log.i(TAG, "Resolving native audio stream for videoId: " + videoId);
         YouTubeApiHelper.getInstance().extractAudioStream(videoId, new YouTubeApiHelper.Callback<String>() {
@@ -465,12 +469,7 @@ public class MusicPlayerService extends Service implements AudioManager.OnAudioF
 
                     initMediaPlayer();
                     mediaPlayer.reset();
-                    Map<String, String> headers = new HashMap<>();
-                    headers.put("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15");
-                    headers.put("Origin", "https://www.youtube.com");
-                    headers.put("Referer", "https://www.youtube.com/");
-                    headers.put("Range", "bytes=0-");
-                    mediaPlayer.setDataSource(getApplicationContext(), Uri.parse(streamUrl), headers);
+                    mediaPlayer.setDataSource(getApplicationContext(), Uri.parse(streamUrl), buildStreamHeaders(streamUrl));
                     isDataSourceSet = true;
                     mediaPlayer.prepareAsync();
                 } catch (Exception e) {
@@ -481,9 +480,22 @@ public class MusicPlayerService extends Service implements AudioManager.OnAudioF
 
             @Override
             public void onError(Exception e) {
-                Log.e(TAG, "Failed to extract audio stream for " + videoId + ": " + e.getMessage());
-                MusicPlayerManager.getInstance().updatePlaybackState(false, false);
-                MusicPlayerManager.getInstance().notifyError("Unable to stream: " + (e.getMessage() != null ? e.getMessage() : "Network error"));
+                Log.w(TAG, "Direct stream failed for " + videoId + ", trying backend stream proxy: " + e.getMessage());
+                if (currentVideoId != null && !currentVideoId.equals(videoId)) return;
+                try {
+                    String proxyUrl = com.zez.manager.util.BackendFailoverManager.getActiveBackendUrl(getApplicationContext())
+                            + "/api/music/stream?videoId=" + videoId;
+                    hasRetriedWithFallback = true;
+                    initMediaPlayer();
+                    mediaPlayer.reset();
+                    mediaPlayer.setDataSource(getApplicationContext(), Uri.parse(proxyUrl), buildStreamHeaders(proxyUrl));
+                    isDataSourceSet = true;
+                    mediaPlayer.prepareAsync();
+                } catch (Exception proxyEx) {
+                    Log.e(TAG, "Backend stream proxy also failed for " + videoId + ": " + proxyEx.getMessage());
+                    MusicPlayerManager.getInstance().updatePlaybackState(false, false);
+                    MusicPlayerManager.getInstance().notifyError("Unable to stream: " + (e.getMessage() != null ? e.getMessage() : "Network error"));
+                }
             }
         });
     }

@@ -60,8 +60,24 @@ public class YouTubeApiHelper {
         }
     }
     private final Map<String, CachedStream> streamCache = new ConcurrentHashMap<>();
+    private final Map<String, String> streamUserAgents = new ConcurrentHashMap<>();
     private final Map<String, Object> streamLocks = new ConcurrentHashMap<>();
-    private final ExecutorService apiExecutor = Executors.newFixedThreadPool(4);
+    private final ExecutorService apiExecutor = Executors.newFixedThreadPool(6);
+
+    public static final String UA_ANDROID_VR = "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; Quest 3 Build/SQ3A.220605.009.A1)";
+    public static final String UA_VISIONOS = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
+
+    public String getStreamUserAgent(String streamUrl) {
+        if (streamUrl != null) {
+            String ua = streamUserAgents.get(streamUrl);
+            if (ua != null) return ua;
+        }
+        return UA_ANDROID_VR;
+    }
+
+    public boolean isVisionOsStream(String streamUrl) {
+        return UA_VISIONOS.equals(getStreamUserAgent(streamUrl));
+    }
 
     private static class CachedSearch {
         final SearchResult result;
@@ -108,7 +124,13 @@ public class YouTubeApiHelper {
                         try {
                             return Dns.SYSTEM.lookup(hostname);
                         } catch (Exception e) {
-                            Log.w(TAG, "System DNS failed for " + hostname + ", using fallback resolver");
+                            try {
+                                List<InetAddress> doh = com.zez.app.util.BackendFailoverManager.getResilientDns().lookup(hostname);
+                                if (doh != null && !doh.isEmpty()) {
+                                    return doh;
+                                }
+                            } catch (Exception ignored) {}
+                            Log.w(TAG, "System/DoH DNS failed for " + hostname + ", using fallback resolver");
                             List<InetAddress> fallback = resolveFallback(hostname);
                             if (fallback != null && !fallback.isEmpty()) {
                                 return fallback;
@@ -266,27 +288,35 @@ public class YouTubeApiHelper {
         apiExecutor.execute(() -> {
             try {
                 List<String> queries = MusicRecommendationEngine.buildHomeQueries(context, category, forceRefresh);
-                List<List<MusicTrack>> buckets = new ArrayList<>();
-                String lastCont = null;
+                List<java.util.concurrent.Future<SearchResult>> futures = new ArrayList<>();
                 for (String q : queries) {
-                    String cacheKey = "feed:" + q.toLowerCase(java.util.Locale.US);
-                    SearchResult sr = null;
-                    if (!forceRefresh) {
-                        CachedSearch cached = searchCache.get(cacheKey);
-                        if (cached != null && cached.isValid()) sr = cached.result;
-                    }
-                    if (sr == null) {
+                    futures.add(apiExecutor.submit(() -> {
+                        String cacheKey = "feed:" + q.toLowerCase(java.util.Locale.US);
+                        if (!forceRefresh) {
+                            CachedSearch cached = searchCache.get(cacheKey);
+                            if (cached != null && cached.isValid()) return cached.result;
+                        }
                         try {
-                            sr = executeSearchSync(q, null);
+                            SearchResult sr = executeSearchSync(q, null);
                             if (sr != null && !sr.getTracks().isEmpty()) {
                                 searchCache.put(cacheKey, new CachedSearch(sr));
                             }
-                        } catch (Exception ignored) {}
-                    }
-                    if (sr != null && !sr.getTracks().isEmpty()) {
-                        buckets.add(sr.getTracks());
-                        lastCont = sr.getContinuationToken();
-                    }
+                            return sr;
+                        } catch (Exception ignored) {
+                            return null;
+                        }
+                    }));
+                }
+                List<List<MusicTrack>> buckets = new ArrayList<>();
+                String lastCont = null;
+                for (java.util.concurrent.Future<SearchResult> f : futures) {
+                    try {
+                        SearchResult sr = f.get(18, TimeUnit.SECONDS);
+                        if (sr != null && !sr.getTracks().isEmpty()) {
+                            buckets.add(sr.getTracks());
+                            lastCont = sr.getContinuationToken();
+                        }
+                    } catch (Exception ignored) {}
                 }
                 List<MusicTrack> merged = MusicRecommendationEngine.mergeDiverseFeed(context, buckets);
                 if (merged.isEmpty()) {
@@ -697,26 +727,10 @@ public class YouTubeApiHelper {
         }
 
         try {
-            String visitorData = ensureVisitorData();
-
-            // Query player API with VISIONOS client + visitorData
-            JsonObject clientObj = new JsonObject();
-            clientObj.addProperty("clientName", "VISIONOS");
-            clientObj.addProperty("clientVersion", "1.02");
-            clientObj.addProperty("deviceMake", "Apple");
-            clientObj.addProperty("deviceModel", "RealityDevice17,1");
-            clientObj.addProperty("userAgent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15");
-            clientObj.addProperty("osName", "visionOS");
-            clientObj.addProperty("osVersion", "26.5.23O471");
-            clientObj.addProperty("hl", "en");
-            clientObj.addProperty("timeZone", "UTC");
-            clientObj.addProperty("utcOffsetMinutes", 0);
-            if (visitorData != null && !visitorData.isEmpty()) {
-                clientObj.addProperty("visitorData", visitorData);
+            String visitorData = cachedVisitorData;
+            if (visitorData == null || visitorData.isEmpty()) {
+                apiExecutor.execute(this::ensureVisitorData);
             }
-
-            JsonObject contextObj = new JsonObject();
-            contextObj.add("client", clientObj);
 
             JsonObject playbackContext = new JsonObject();
             JsonObject contentPlaybackContext = new JsonObject();
@@ -724,62 +738,22 @@ public class YouTubeApiHelper {
             contentPlaybackContext.addProperty("signatureTimestamp", cachedSts > 0 ? cachedSts : 20775);
             playbackContext.add("contentPlaybackContext", contentPlaybackContext);
 
-            JsonObject playerBody = new JsonObject();
-            playerBody.add("context", contextObj);
-            playerBody.addProperty("videoId", videoId);
-            playerBody.add("playbackContext", playbackContext);
-            playerBody.addProperty("contentCheckOk", true);
-            playerBody.addProperty("racyCheckOk", true);
-
-            Request.Builder playerReqBuilder = new Request.Builder()
-                    .url("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
-                    .post(RequestBody.create(playerBody.toString(), JSON_MEDIA_TYPE))
-                    .header("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15")
-                    .header("X-YouTube-Client-Name", "101")
-                    .header("X-YouTube-Client-Version", "1.02")
-                    .header("Origin", "https://www.youtube.com");
-
-            if (visitorData != null && !visitorData.isEmpty()) {
-                playerReqBuilder.header("X-Goog-Visitor-Id", visitorData);
-            }
-
             String fastStream = null;
             String fallbackStream = null;
+            String resolvedUa = UA_ANDROID_VR;
 
-            try (Response playerResp = httpClient.newCall(playerReqBuilder.build()).execute()) {
-                if (playerResp.isSuccessful() && playerResp.body() != null) {
-                    String resStr = playerResp.body().string();
-                    try {
-                        JsonObject root = JsonParser.parseString(resStr).getAsJsonObject();
-                        if (root.has("responseContext")) {
-                            JsonObject ctx = root.getAsJsonObject("responseContext");
-                            if (ctx.has("visitorData")) {
-                                cachedVisitorData = ctx.get("visitorData").getAsString();
-                            }
-                        }
-                    } catch (Exception ignored) {}
-
-                    String[] streams = parseAudioStreams(resStr);
-                    fastStream = streams[0];
-                    fallbackStream = streams[1];
-                } else {
-                    Log.e(TAG, "VISIONOS Player request failed with code: " + playerResp.code());
-                }
-            }
-
-            // Fallback: if VISIONOS returned null, try ANDROID_VR client
-            if (fastStream == null && fallbackStream == null) {
-                Log.w(TAG, "VISIONOS returned no stream for " + videoId + ", trying ANDROID_VR fallback...");
+            // 1. Primary: ANDROID_VR client (fast, no homepage scrape required, clean direct audio streams)
+            try {
                 JsonObject vrClient = new JsonObject();
                 vrClient.addProperty("clientName", "ANDROID_VR");
-                vrClient.addProperty("clientVersion", "1.61.48");
+                vrClient.addProperty("clientVersion", "1.60.19");
+                vrClient.addProperty("androidSdkVersion", 32);
                 vrClient.addProperty("deviceMake", "Oculus");
                 vrClient.addProperty("deviceModel", "Quest 3");
                 vrClient.addProperty("osName", "Android");
-                vrClient.addProperty("osVersion", "12");
+                vrClient.addProperty("osVersion", "12L");
                 vrClient.addProperty("hl", "en");
-                vrClient.addProperty("timeZone", "UTC");
-                vrClient.addProperty("utcOffsetMinutes", 0);
+                vrClient.addProperty("gl", "US");
                 if (visitorData != null && !visitorData.isEmpty()) {
                     vrClient.addProperty("visitorData", visitorData);
                 }
@@ -795,30 +769,95 @@ public class YouTubeApiHelper {
                 Request.Builder vrReqBuilder = new Request.Builder()
                         .url("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
                         .post(RequestBody.create(vrBody.toString(), JSON_MEDIA_TYPE))
-                        .header("User-Agent", "Mozilla/5.0 (Linux; Android 12; Quest 3) AppleWebKit/537.36")
+                        .header("User-Agent", UA_ANDROID_VR)
                         .header("X-YouTube-Client-Name", "28")
-                        .header("X-YouTube-Client-Version", "1.61.48")
-                        .header("Origin", "https://www.youtube.com");
+                        .header("X-YouTube-Client-Version", "1.60.19");
                 if (visitorData != null && !visitorData.isEmpty()) {
                     vrReqBuilder.header("X-Goog-Visitor-Id", visitorData);
                 }
                 try (Response vrResp = httpClient.newCall(vrReqBuilder.build()).execute()) {
                     if (vrResp.isSuccessful() && vrResp.body() != null) {
-                        String[] vrStreams = parseAudioStreams(vrResp.body().string());
+                        String resStr = vrResp.body().string();
+                        try {
+                            JsonObject root = JsonParser.parseString(resStr).getAsJsonObject();
+                            if (root.has("responseContext")) {
+                                JsonObject ctx = root.getAsJsonObject("responseContext");
+                                if (ctx.has("visitorData")) {
+                                    cachedVisitorData = ctx.get("visitorData").getAsString();
+                                }
+                            }
+                        } catch (Exception ignored) {}
+                        String[] vrStreams = parseAudioStreams(resStr);
                         fastStream = vrStreams[0];
                         fallbackStream = vrStreams[1];
+                    } else {
+                        Log.w(TAG, "ANDROID_VR player failed code=" + vrResp.code());
                     }
-                } catch (Exception vre) {
-                    Log.w(TAG, "ANDROID_VR fallback error: " + vre.getMessage());
+                }
+            } catch (Exception vre) {
+                Log.w(TAG, "ANDROID_VR error: " + vre.getMessage());
+            }
+
+            // 2. Fallback: VISIONOS client if ANDROID_VR returned null
+            if (fastStream == null && fallbackStream == null) {
+                if (visitorData == null || visitorData.isEmpty()) {
+                    visitorData = ensureVisitorData();
+                }
+                resolvedUa = UA_VISIONOS;
+                JsonObject clientObj = new JsonObject();
+                clientObj.addProperty("clientName", "VISIONOS");
+                clientObj.addProperty("clientVersion", "1.02");
+                clientObj.addProperty("deviceMake", "Apple");
+                clientObj.addProperty("deviceModel", "RealityDevice17,1");
+                clientObj.addProperty("userAgent", UA_VISIONOS);
+                clientObj.addProperty("osName", "visionOS");
+                clientObj.addProperty("osVersion", "26.5.23O471");
+                clientObj.addProperty("hl", "en");
+                clientObj.addProperty("timeZone", "UTC");
+                clientObj.addProperty("utcOffsetMinutes", 0);
+                if (visitorData != null && !visitorData.isEmpty()) {
+                    clientObj.addProperty("visitorData", visitorData);
+                }
+                JsonObject contextObj = new JsonObject();
+                contextObj.add("client", clientObj);
+
+                JsonObject playerBody = new JsonObject();
+                playerBody.add("context", contextObj);
+                playerBody.addProperty("videoId", videoId);
+                playerBody.add("playbackContext", playbackContext);
+                playerBody.addProperty("contentCheckOk", true);
+                playerBody.addProperty("racyCheckOk", true);
+
+                Request.Builder playerReqBuilder = new Request.Builder()
+                        .url("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
+                        .post(RequestBody.create(playerBody.toString(), JSON_MEDIA_TYPE))
+                        .header("User-Agent", UA_VISIONOS)
+                        .header("X-YouTube-Client-Name", "101")
+                        .header("X-YouTube-Client-Version", "1.02")
+                        .header("Origin", "https://www.youtube.com");
+                if (visitorData != null && !visitorData.isEmpty()) {
+                    playerReqBuilder.header("X-Goog-Visitor-Id", visitorData);
+                }
+
+                try (Response playerResp = httpClient.newCall(playerReqBuilder.build()).execute()) {
+                    if (playerResp.isSuccessful() && playerResp.body() != null) {
+                        String[] streams = parseAudioStreams(playerResp.body().string());
+                        fastStream = streams[0];
+                        fallbackStream = streams[1];
+                    } else {
+                        Log.e(TAG, "VISIONOS Player request failed with code: " + playerResp.code());
+                    }
                 }
             }
 
             if (fastStream != null || fallbackStream != null) {
                 Log.i(TAG, "Audio stream resolved successfully for " + videoId + " (fast=" + (fastStream != null) + ", fallback=" + (fallbackStream != null) + ")");
+                if (fastStream != null) streamUserAgents.put(fastStream, resolvedUa);
+                if (fallbackStream != null) streamUserAgents.put(fallbackStream, resolvedUa);
                 streamCache.put(videoId, new CachedStream(fastStream != null ? fastStream : fallbackStream, fallbackStream != null ? fallbackStream : fastStream));
                 return preferFastLowBandwidth ? (fastStream != null ? fastStream : fallbackStream) : (fallbackStream != null ? fallbackStream : fastStream);
             } else {
-                Log.w(TAG, "Both VISIONOS and fallback returned null streams for " + videoId);
+                Log.w(TAG, "Both ANDROID_VR and VISIONOS returned null streams for " + videoId);
             }
         } catch (Exception e) {
             Log.e(TAG, "Error resolving audio stream for " + videoId, e);

@@ -101,6 +101,7 @@ public class CallActivity extends AppCompatActivity {
     private TextView tvCallTypeLabel;
     private TextView tvPeerName;
     private TextView tvCallStatus;
+    private TextView tvRemoteState;
     private ImageView ivPeerAvatar;
     private TextView tvEncryptionNote;
 
@@ -199,6 +200,7 @@ public class CallActivity extends AppCompatActivity {
         tvCallTypeLabel = findViewById(R.id.tv_call_type_label);
         tvPeerName = findViewById(R.id.tv_call_peer_name);
         tvCallStatus = findViewById(R.id.tv_call_status);
+        tvRemoteState = findViewById(R.id.tv_call_remote_state);
         ivPeerAvatar = findViewById(R.id.iv_call_peer_avatar);
         tvEncryptionNote = findViewById(R.id.tv_call_encryption_note);
 
@@ -761,6 +763,33 @@ public class CallActivity extends AppCompatActivity {
                 tvEncryptionNote.setText("HD · Encrypted (" + rttMs + "ms)");
             }
         }
+
+        @Override
+        public void onRemoteMediaState(boolean remoteMuted, boolean remoteCameraOn) {
+            if (isDestroyed) return;
+            runOnUiThread(() -> {
+                if (isDestroyed) return;
+                boolean isVideo = "video".equalsIgnoreCase(callType);
+                if (tvRemoteState != null) {
+                    if (remoteMuted && isVideo && !remoteCameraOn) {
+                        tvRemoteState.setText("Peer muted · Camera off");
+                        tvRemoteState.setVisibility(View.VISIBLE);
+                    } else if (remoteMuted) {
+                        tvRemoteState.setText("Peer muted");
+                        tvRemoteState.setVisibility(View.VISIBLE);
+                    } else if (isVideo && !remoteCameraOn) {
+                        tvRemoteState.setText("Peer camera off");
+                        tvRemoteState.setVisibility(View.VISIBLE);
+                    } else {
+                        tvRemoteState.setVisibility(View.GONE);
+                    }
+                }
+                if (isVideo && !remoteCameraOn) {
+                    if (ivRemoteVideo != null) ivRemoteVideo.setVisibility(View.GONE);
+                    if (layoutAvatarBox != null) layoutAvatarBox.setVisibility(View.VISIBLE);
+                }
+            });
+        }
     };
 
     private final Runnable pollStatusRunnable = new Runnable() {
@@ -927,6 +956,7 @@ public class CallActivity extends AppCompatActivity {
     private void toggleMute() {
         isMuted = !isMuted;
         ActiveCallManager.getInstance().setMuted(this, isMuted);
+        ActiveCallManager.getInstance().sendMediaState(isMuted, isCameraEnabled);
         updateMuteUi();
     }
 
@@ -972,6 +1002,7 @@ public class CallActivity extends AppCompatActivity {
             btnToggleCam.setImageResource(R.drawable.ic_videocam_off);
             btnToggleCam.getBackground().mutate().setTint(android.graphics.Color.parseColor("#EF4444"));
         }
+        ActiveCallManager.getInstance().sendMediaState(isMuted, isCameraEnabled);
     }
 
     private void stopOutgoingTone() {

@@ -36,6 +36,7 @@ public class ActiveCallManager {
         void onCallStateChanged(boolean isActive, boolean isMinimized);
         void onDurationTick(int durationSeconds);
         void onMuteStateChanged(boolean isMuted);
+        default void onRemoteMediaStateChanged(boolean remoteMuted, boolean remoteCameraOn) {}
     }
 
     private boolean isCallActive = false;
@@ -154,6 +155,17 @@ public class ActiveCallManager {
                     CallMediaEngine.MediaListener l = activeMediaListener;
                     if (l != null) l.onNetworkQualityChanged(tier, rttMs);
                 }
+
+                @Override
+                public void onRemoteMediaState(boolean remoteMuted, boolean remoteCameraOn) {
+                    CallMediaEngine.MediaListener l = activeMediaListener;
+                    if (l != null) l.onRemoteMediaState(remoteMuted, remoteCameraOn);
+                    mainHandler.post(() -> {
+                        for (CallStateListener cs : new ArrayList<>(listeners)) {
+                            cs.onRemoteMediaStateChanged(remoteMuted, remoteCameraOn);
+                        }
+                    });
+                }
             });
             toStart.setMuted(isMuted);
             mediaEngine = toStart;
@@ -186,6 +198,13 @@ public class ActiveCallManager {
     public int getNetworkTier() {
         CallMediaEngine engine = mediaEngine;
         return engine != null ? engine.getNetworkTier() : CallMediaEngine.TIER_GOOD;
+    }
+
+    public void sendMediaState(boolean mutedState, boolean cameraOnState) {
+        CallMediaEngine engine = mediaEngine;
+        if (engine != null) {
+            engine.sendControlState(mutedState, cameraOnState);
+        }
     }
 
     public void sendVideoFrame(byte[] jpegBytes) {

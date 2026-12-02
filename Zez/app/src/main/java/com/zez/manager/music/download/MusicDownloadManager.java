@@ -228,9 +228,9 @@ public class MusicDownloadManager {
                         YouTubeApiHelper.getInstance().invalidateCachedStream(videoId);
                         currentUrl = YouTubeApiHelper.getInstance().getStreamUrlSync(videoId, attempt == 2);
                     } else {
-                        // Last-resort proxy fallback via configured backend
+                        // Last-resort proxy fallback via active failover backend
                         usingBackendFallback = true;
-                        currentUrl = PreferencesHelper.getApiUrl(context)
+                        currentUrl = com.zez.manager.util.BackendFailoverManager.getActiveBackendUrl(context)
                                 + "/api/music/download?videoId=" + URLEncoder.encode(videoId, "UTF-8")
                                 + "&title=" + URLEncoder.encode(task.getTitle(), "UTF-8");
                     }
@@ -252,12 +252,15 @@ public class MusicDownloadManager {
                                 return;
                             }
 
+                            String reqUa = usingBackendFallback
+                                    ? YouTubeApiHelper.UA_ANDROID_VR
+                                    : YouTubeApiHelper.getInstance().getStreamUserAgent(currentUrl);
                             Request.Builder reqBuilder = new Request.Builder()
                                     .url(currentUrl)
                                     .get()
                                     .addHeader("Accept", "*/*")
                                     .addHeader("Accept-Encoding", "identity")
-                                    .addHeader("User-Agent", "Mozilla/5.0 (Linux; Android 12; Quest 3) AppleWebKit/537.36");
+                                    .addHeader("User-Agent", reqUa);
 
                             if (!usingBackendFallback) {
                                 long rangeEnd = (knownTotalBytes > 0)

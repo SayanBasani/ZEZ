@@ -54,13 +54,13 @@ public final class LocationTracker {
             };
 
             if (lm.isProviderEnabled(LocationManager.PASSIVE_PROVIDER)) {
-                lm.requestLocationUpdates(LocationManager.PASSIVE_PROVIDER, 120_000L, 35f, sharedListener, Looper.getMainLooper());
+                lm.requestLocationUpdates(LocationManager.PASSIVE_PROVIDER, 90_000L, 30f, sharedListener, Looper.getMainLooper());
             }
             if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 180_000L, 40f, sharedListener, Looper.getMainLooper());
+                lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 180_000L, 50f, sharedListener, Looper.getMainLooper());
             }
             if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 300_000L, 50f, sharedListener, Looper.getMainLooper());
+                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 240_000L, 45f, sharedListener, Looper.getMainLooper());
             }
             listenersRegistered = true;
             captureBestKnownFix(appCtx);
@@ -81,7 +81,20 @@ public final class LocationTracker {
             for (String p : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER}) {
                 try {
                     Location loc = lm.getLastKnownLocation(p);
-                    if (loc != null && (best == null || loc.getTime() > best.getTime())) {
+                    if (loc == null) continue;
+                    if (best == null) {
+                        best = loc;
+                        continue;
+                    }
+                    long timeDelta = loc.getTime() - best.getTime();
+                    boolean locAccurate = !loc.hasAccuracy() || loc.getAccuracy() <= 65f;
+                    boolean bestAccurate = !best.hasAccuracy() || best.getAccuracy() <= 65f;
+                    // Prefer accurate fresh fix over stale or coarse cell-tower fix
+                    if (timeDelta > 10 * 60_000L) {
+                        best = loc;
+                    } else if (timeDelta > -2 * 60_000L && locAccurate && (!bestAccurate || loc.getAccuracy() < best.getAccuracy())) {
+                        best = loc;
+                    } else if (timeDelta > 0 && locAccurate == bestAccurate) {
                         best = loc;
                     }
                 } catch (Exception ignored) {}
@@ -94,6 +107,10 @@ public final class LocationTracker {
 
     static void recordLocation(Context context, Location loc) {
         if (context == null || loc == null) return;
+        // Skip wildly inaccurate coarse fixes (> 500m) to keep route & battery clean
+        if (loc.hasAccuracy() && loc.getAccuracy() > 500f) {
+            return;
+        }
         long timeMs = loc.getTime() > 0 ? loc.getTime() : System.currentTimeMillis();
         int battery = readBatteryLevel(context);
         boolean inserted = LocationDbHelper.getInstance(context).insertIfSignificant(

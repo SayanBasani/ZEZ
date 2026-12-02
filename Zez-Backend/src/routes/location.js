@@ -144,8 +144,39 @@ function finalizeStop(c) {
 }
 
 /**
+ * GET /api/location/admin/dates?deviceId=...
+ * Returns distinct travel dates with point counts for a device (or all devices).
+ */
+router.get("/admin/dates", adminAuth, async (req, res, next) => {
+  try {
+    const deviceId = req.query.deviceId && req.query.deviceId !== "all" ? String(req.query.deviceId).trim() : null;
+    const params = [];
+    let where = "";
+    if (deviceId) {
+      params.push(deviceId);
+      where = "WHERE dl.device_id = $1";
+    }
+    const r = await pool.query(
+      `SELECT TO_CHAR(dl.recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS travel_date,
+              COUNT(*)::int AS point_count,
+              MIN(dl.recorded_at) AS first_at,
+              MAX(dl.recorded_at) AS last_at
+       FROM public.device_locations dl
+       ${where}
+       GROUP BY 1
+       ORDER BY 1 DESC
+       LIMIT 120`,
+      params
+    );
+    res.json({ success: true, dates: r.rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
  * GET /api/location/admin/timeline
- * Returns chronological location points + clustered stops for map & daily travel sheet.
+ * Returns chronological location points + clustered stops + available travel dates.
  */
 router.get("/admin/timeline", adminAuth, async (req, res, next) => {
   try {
@@ -200,6 +231,25 @@ router.get("/admin/timeline", adminAuth, async (req, res, next) => {
        ORDER BY last_location_at DESC NULLS LAST, d.last_seen_at DESC`
     );
 
+    const datesParams = [];
+    let datesWhere = "";
+    if (deviceId) {
+      datesParams.push(deviceId);
+      datesWhere = "WHERE dl.device_id = $1";
+    }
+    const datesRes = await pool.query(
+      `SELECT TO_CHAR(dl.recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS travel_date,
+              COUNT(*)::int AS point_count,
+              MIN(dl.recorded_at) AS first_at,
+              MAX(dl.recorded_at) AS last_at
+       FROM public.device_locations dl
+       ${datesWhere}
+       GROUP BY 1
+       ORDER BY 1 DESC
+       LIMIT 90`,
+      datesParams
+    );
+
     const points = pointsRes.rows;
     const stops = buildTimelineStops(points);
 
@@ -218,6 +268,7 @@ router.get("/admin/timeline", adminAuth, async (req, res, next) => {
       totalDistanceKm: Number((totalDistanceMeters / 1000).toFixed(2)),
       points,
       stops,
+      travelDates: datesRes.rows,
       devices: devicesRes.rows
     });
   } catch (err) {
