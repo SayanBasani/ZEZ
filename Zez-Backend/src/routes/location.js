@@ -1,7 +1,7 @@
 const express = require("express");
 const { pool } = require("../db");
-const { authenticateDevice } = require("../middleware/deviceAuth");
-const { requireAdminAuth } = require("../middleware/adminAuth");
+const { deviceAuth } = require("../middleware/deviceAuth");
+const { adminAuth } = require("../middleware/adminAuth");
 
 const router = express.Router();
 
@@ -10,7 +10,7 @@ const router = express.Router();
  * Device uploads offline-queued or live geographic location points.
  * Idempotent on (device_id, recorded_at).
  */
-router.post("/sync", authenticateDevice, async (req, res, next) => {
+router.post("/sync", deviceAuth, async (req, res, next) => {
   try {
     const deviceId = req.device && req.device.id;
     const locations = Array.isArray(req.body && req.body.locations) ? req.body.locations : [];
@@ -147,7 +147,7 @@ function finalizeStop(c) {
  * GET /api/location/admin/timeline
  * Returns chronological location points + clustered stops for map & daily travel sheet.
  */
-router.get("/admin/timeline", requireAdminAuth, async (req, res, next) => {
+router.get("/admin/timeline", adminAuth, async (req, res, next) => {
   try {
     const deviceId = req.query.deviceId && req.query.deviceId !== "all" ? String(req.query.deviceId).trim() : null;
     const dateStr = req.query.date ? String(req.query.date).trim() : null;
@@ -179,7 +179,7 @@ router.get("/admin/timeline", requireAdminAuth, async (req, res, next) => {
     }
 
     const pointsRes = await pool.query(
-      `SELECT dl.id, dl.device_id, d.device_name, d.manufacturer, d.model,
+      `SELECT dl.id, dl.device_id, d.device_name, d.manufacturer, d.device_model AS model,
               dl.latitude, dl.longitude, dl.accuracy, dl.altitude, dl.speed,
               dl.provider, dl.battery_level, dl.is_moving, dl.recorded_at, dl.synced_at
        FROM public.device_locations dl
@@ -191,7 +191,7 @@ router.get("/admin/timeline", requireAdminAuth, async (req, res, next) => {
     );
 
     const devicesRes = await pool.query(
-      `SELECT d.id, d.device_name, d.model, d.manufacturer, d.device_id AS hardware_id,
+      `SELECT d.id, d.device_name, d.device_model AS model, d.manufacturer, d.androidid AS hardware_id,
               COUNT(dl.id)::int AS total_points,
               MAX(dl.recorded_at) AS last_location_at
        FROM public.devices d
