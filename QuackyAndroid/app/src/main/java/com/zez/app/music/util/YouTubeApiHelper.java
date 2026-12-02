@@ -59,7 +59,32 @@ public class YouTubeApiHelper {
             return (System.currentTimeMillis() - timestamp) < (4 * 3600 * 1000L); // 4 hours
         }
     }
+    public static class VideoStreamOption {
+        public final String qualityLabel;
+        public final int height;
+        public final String url;
+        public final int itag;
+        public final boolean hasAudio;
+        public final String mimeType;
+        public final long contentLength;
+        public final String userAgent;
+
+        public VideoStreamOption(String qualityLabel, int height, String url, int itag, boolean hasAudio,
+                                 String mimeType, long contentLength, String userAgent) {
+            this.qualityLabel = qualityLabel;
+            this.height = height;
+            this.url = url;
+            this.itag = itag;
+            this.hasAudio = hasAudio;
+            this.mimeType = mimeType;
+            this.contentLength = contentLength;
+            this.userAgent = userAgent;
+        }
+    }
+
     private final Map<String, CachedStream> streamCache = new ConcurrentHashMap<>();
+    private final Map<String, List<VideoStreamOption>> videoStreamCache = new ConcurrentHashMap<>();
+    private final Map<String, Long> videoStreamCacheTs = new ConcurrentHashMap<>();
     private final Map<String, String> streamUserAgents = new ConcurrentHashMap<>();
     private final Map<String, Object> streamLocks = new ConcurrentHashMap<>();
     private final ExecutorService apiExecutor = Executors.newFixedThreadPool(6);
@@ -790,6 +815,7 @@ public class YouTubeApiHelper {
                         String[] vrStreams = parseAudioStreams(resStr);
                         fastStream = vrStreams[0];
                         fallbackStream = vrStreams[1];
+                        parseAndCacheVideoStreams(videoId, resStr, UA_ANDROID_VR);
                     } else {
                         Log.w(TAG, "ANDROID_VR player failed code=" + vrResp.code());
                     }
@@ -841,9 +867,11 @@ public class YouTubeApiHelper {
 
                 try (Response playerResp = httpClient.newCall(playerReqBuilder.build()).execute()) {
                     if (playerResp.isSuccessful() && playerResp.body() != null) {
-                        String[] streams = parseAudioStreams(playerResp.body().string());
+                        String visionJson = playerResp.body().string();
+                        String[] streams = parseAudioStreams(visionJson);
                         fastStream = streams[0];
                         fallbackStream = streams[1];
+                        parseAndCacheVideoStreams(videoId, visionJson, UA_VISIONOS);
                     } else {
                         Log.e(TAG, "VISIONOS Player request failed with code: " + playerResp.code());
                     }
@@ -863,6 +891,94 @@ public class YouTubeApiHelper {
             Log.e(TAG, "Error resolving audio stream for " + videoId, e);
         }
         return null;
+    }
+
+    public void extractVideoQualities(String videoId, Callback<List<VideoStreamOption>> callback) {
+        if (videoId == null || videoId.isEmpty()) {
+            mainHandler.post(() -> callback.onError(new IllegalArgumentException("Video ID is empty")));
+            return;
+        }
+        List<VideoStreamOption> cached = videoStreamCache.get(videoId);
+        Long ts = videoStreamCacheTs.get(videoId);
+        if (cached != null && !cached.isEmpty() && ts != null && (System.currentTimeMillis() - ts) < (4 * 3600 * 1000L)) {
+            mainHandler.post(() -> callback.onSuccess(new ArrayList<>(cached)));
+            return;
+        }
+        apiExecutor.execute(() -> {
+            Object lock = streamLocks.computeIfAbsent(videoId, k -> new Object());
+            synchronized (lock) {
+                getStreamUrlSync(videoId, true);
+                List<VideoStreamOption> list = videoStreamCache.get(videoId);
+                if (list != null && !list.isEmpty()) {
+                    mainHandler.post(() -> callback.onSuccess(new ArrayList<>(list)));
+                } else {
+                    mainHandler.post(() -> callback.onError(new IOException("No playable video qualities found")));
+                }
+            }
+        });
+    }
+
+    private void parseAndCacheVideoStreams(String videoId, String jsonStr, String userAgent) {
+        try {
+            JsonObject root = JsonParser.parseString(jsonStr).getAsJsonObject();
+            JsonObject streamingData = root.getAsJsonObject("streamingData");
+            if (streamingData == null) return;
+
+            java.util.LinkedHashMap<Integer, VideoStreamOption> byHeight = new java.util.LinkedHashMap<>();
+
+            // 1. Muxed formats (video + audio) first
+            JsonArray combined = streamingData.getAsJsonArray("formats");
+            if (combined != null) {
+                for (JsonElement el : combined) {
+                    if (!el.isJsonObject()) continue;
+                    JsonObject f = el.getAsJsonObject();
+                    if (!f.has("url")) continue;
+                    String mime = f.has("mimeType") ? f.get("mimeType").getAsString() : "";
+                    if (!mime.contains("video/mp4")) continue;
+                    String u = f.get("url").getAsString();
+                    int itag = f.has("itag") ? f.get("itag").getAsInt() : 0;
+                    int height = f.has("height") ? f.get("height").getAsInt() : (itag == 22 ? 720 : 360);
+                    String label = f.has("qualityLabel") ? f.get("qualityLabel").getAsString() : (height + "p");
+                    long cl = f.has("contentLength") ? parseLongSafe(f.get("contentLength").getAsString()) : 0L;
+                    streamUserAgents.put(u, userAgent);
+                    byHeight.put(height, new VideoStreamOption(label, height, u, itag, true, mime, cl, userAgent));
+                }
+            }
+
+            // 2. Adaptive video/mp4 formats (higher resolutions: 1080p, 720p, 480p, etc.)
+            JsonArray adaptive = streamingData.getAsJsonArray("adaptiveFormats");
+            if (adaptive != null) {
+                for (JsonElement el : adaptive) {
+                    if (!el.isJsonObject()) continue;
+                    JsonObject f = el.getAsJsonObject();
+                    if (!f.has("url")) continue;
+                    String mime = f.has("mimeType") ? f.get("mimeType").getAsString() : "";
+                    if (!mime.startsWith("video/mp4")) continue;
+                    int height = f.has("height") ? f.get("height").getAsInt() : 0;
+                    if (height <= 0) continue;
+                    if (byHeight.containsKey(height)) continue; // keep muxed if same height exists
+                    String u = f.get("url").getAsString();
+                    int itag = f.has("itag") ? f.get("itag").getAsInt() : 0;
+                    String label = f.has("qualityLabel") ? f.get("qualityLabel").getAsString() : (height + "p");
+                    long cl = f.has("contentLength") ? parseLongSafe(f.get("contentLength").getAsString()) : 0L;
+                    streamUserAgents.put(u, userAgent);
+                    byHeight.put(height, new VideoStreamOption(label, height, u, itag, false, mime, cl, userAgent));
+                }
+            }
+
+            if (!byHeight.isEmpty()) {
+                List<VideoStreamOption> sorted = new ArrayList<>(byHeight.values());
+                java.util.Collections.sort(sorted, (a, b) -> Integer.compare(b.height, a.height));
+                videoStreamCache.put(videoId, sorted);
+                videoStreamCacheTs.put(videoId, System.currentTimeMillis());
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Error parsing video qualities: " + e.getMessage());
+        }
+    }
+
+    private static long parseLongSafe(String s) {
+        try { return Long.parseLong(s); } catch (Exception e) { return 0L; }
     }
 
     private String[] parseAudioStreams(String jsonStr) {

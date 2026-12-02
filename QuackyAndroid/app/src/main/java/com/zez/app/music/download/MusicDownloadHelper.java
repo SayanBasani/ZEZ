@@ -46,13 +46,57 @@ public class MusicDownloadHelper {
     }
 
     public static void showDownloadDialog(Context context, MusicTrack track, DownloadCallback callback) {
-        if (track == null) return;
-        // Start download directly without disruptive modal dialogs or blocking circles
-        MusicDownloadManager.getInstance().startDownload(context, track, null, true);
-        if (callback != null) {
-            String cleanTitle = track.getTitle().replaceAll("[\\\\/:*?\"<>|]", "_").trim();
-            callback.onDownloadStarted(cleanTitle + ".m4a");
-        }
+        if (track == null || context == null) return;
+        String cleanTitle = track.getTitle().replaceAll("[\\\\/:*?\"<>|]", "_").trim();
+        if (cleanTitle.isEmpty()) cleanTitle = "track_" + track.getId();
+        final String finalCleanTitle = cleanTitle;
+
+        String[] options = new String[]{"Audio (M4A)", "Video (MP4 · Select Quality)"};
+        new AlertDialog.Builder(context)
+                .setTitle("Download " + track.getTitle())
+                .setItems(options, (dialog, which) -> {
+                    if (which == 0) {
+                        MusicDownloadManager.getInstance().startDownload(context, track, null, true);
+                        if (callback != null) callback.onDownloadStarted(finalCleanTitle + ".m4a");
+                    } else {
+                        Toast.makeText(context, "Fetching video qualities...", Toast.LENGTH_SHORT).show();
+                        com.zez.app.music.util.YouTubeApiHelper.getInstance().extractVideoQualities(track.getId(),
+                                new com.zez.app.music.util.YouTubeApiHelper.Callback<List<com.zez.app.music.util.YouTubeApiHelper.VideoStreamOption>>() {
+                                    @Override
+                                    public void onSuccess(List<com.zez.app.music.util.YouTubeApiHelper.VideoStreamOption> qualities) {
+                                        if (qualities == null || qualities.isEmpty()) {
+                                            MusicDownloadManager.getInstance().startDownload(context, track, null, false);
+                                            if (callback != null) callback.onDownloadStarted(finalCleanTitle + ".mp4");
+                                            return;
+                                        }
+                                        String[] labels = new String[qualities.size()];
+                                        for (int i = 0; i < qualities.size(); i++) {
+                                            com.zez.app.music.util.YouTubeApiHelper.VideoStreamOption q = qualities.get(i);
+                                            labels[i] = q.qualityLabel + (q.hasAudio ? " (MP4 · Audio+Video)" : " (MP4 Video)");
+                                        }
+                                        new AlertDialog.Builder(context)
+                                                .setTitle("Select Video Quality")
+                                                .setItems(labels, (d2, qIdx) -> {
+                                                    com.zez.app.music.util.YouTubeApiHelper.VideoStreamOption chosen = qualities.get(qIdx);
+                                                    String fileName = finalCleanTitle + "_" + chosen.qualityLabel + ".mp4";
+                                                    MusicDownloadManager.getInstance().startDownloadWithUrl(context, track, fileName, false, chosen.url);
+                                                    if (callback != null) callback.onDownloadStarted(fileName);
+                                                })
+                                                .setNegativeButton("Cancel", null)
+                                                .show();
+                                    }
+
+                                    @Override
+                                    public void onError(Exception e) {
+                                        Toast.makeText(context, "Could not load video qualities, downloading default...", Toast.LENGTH_SHORT).show();
+                                        MusicDownloadManager.getInstance().startDownload(context, track, null, false);
+                                        if (callback != null) callback.onDownloadStarted(finalCleanTitle + ".mp4");
+                                    }
+                                });
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     public static void startDownloadWithWebView(Context context, MusicTrack track, boolean isAudio, DownloadCallback callback) {

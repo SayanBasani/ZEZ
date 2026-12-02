@@ -115,6 +115,10 @@ public class MusicAdapter extends RecyclerView.Adapter<MusicAdapter.TrackViewHol
     }
 
     public void showTrackOptionsSheet(MusicTrack track) {
+        showTrackOptionsSheet(track, false, null, null);
+    }
+
+    public void showTrackOptionsSheet(MusicTrack track, boolean showVideoQuality, String currentQualityLabel, Runnable onVideoQualityClick) {
         if (track == null) return;
         BottomSheetDialog dialog = new BottomSheetDialog(context);
         View view = LayoutInflater.from(context).inflate(R.layout.bottom_sheet_track_options, null);
@@ -125,7 +129,27 @@ public class MusicAdapter extends RecyclerView.Adapter<MusicAdapter.TrackViewHol
         TextView tvArtist = view.findViewById(R.id.tv_opt_artist);
         View optPlayAudio = view.findViewById(R.id.opt_play_audio);
         View optPlayVideo = view.findViewById(R.id.opt_play_video);
+        View optVideoQuality = view.findViewById(R.id.opt_video_quality);
+        TextView tvVideoQuality = view.findViewById(R.id.tv_opt_video_quality);
         View optDownload = view.findViewById(R.id.opt_download);
+
+        if (optVideoQuality != null) {
+            if (showVideoQuality && onVideoQualityClick != null) {
+                optVideoQuality.setVisibility(View.VISIBLE);
+                if (tvVideoQuality != null) {
+                    String qText = (currentQualityLabel != null && !currentQualityLabel.isEmpty())
+                            ? "Video Quality (" + currentQualityLabel + ")"
+                            : "Video Quality";
+                    tvVideoQuality.setText(qText);
+                }
+                optVideoQuality.setOnClickListener(v -> {
+                    dialog.dismiss();
+                    onVideoQualityClick.run();
+                });
+            } else {
+                optVideoQuality.setVisibility(View.GONE);
+            }
+        }
         View optPlayNext = view.findViewById(R.id.opt_play_next);
         View optAddQueue = view.findViewById(R.id.opt_add_queue);
         View optShare = view.findViewById(R.id.opt_share);

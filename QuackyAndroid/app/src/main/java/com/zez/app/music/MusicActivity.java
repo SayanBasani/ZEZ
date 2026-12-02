@@ -805,12 +805,21 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
                 btnPlayerMore.setOnClickListener(v -> {
                     MusicTrack current = MusicPlayerManager.getInstance().getCurrentTrack();
                     if (current != null && musicAdapter != null) {
-                        musicAdapter.showTrackOptionsSheet(current);
+                        boolean isVid = MusicPlayerManager.getInstance().isVideoMode();
+                        String qLabel = nativeVideoController != null ? nativeVideoController.getCurrentQualityLabel() : "Auto";
+                        musicAdapter.showTrackOptionsSheet(current, isVid, qLabel, () -> {
+                            if (nativeVideoController != null) {
+                                nativeVideoController.showQualityPickerDialog(MusicActivity.this);
+                            }
+                        });
                     }
                 });
             }
 
             playerSheetDialog.setOnDismissListener(dialog -> {
+                if (nativeVideoController != null) {
+                    nativeVideoController.release();
+                }
                 if (layoutPlayerVideoContainer != null) {
                     layoutPlayerVideoContainer.removeAllViews();
                 }
@@ -924,7 +933,7 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
         }
     }
 
-    private WebView activityVideoWebView = null;
+    private com.zez.app.music.player.NativeVideoPlayerController nativeVideoController = null;
 
     private void updateVideoModeUI(boolean isVideo) {
         if (btnModeAudio == null || btnModeVideo == null) return;
@@ -937,21 +946,10 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
             if (layoutPlayerVideoContainer != null) {
                 MusicTrack current = MusicPlayerManager.getInstance().getCurrentTrack();
                 if (current != null) {
-                    if (activityVideoWebView == null) {
-                        activityVideoWebView = new WebView(this);
-                        activityVideoWebView.getSettings().setJavaScriptEnabled(true);
-                        activityVideoWebView.getSettings().setDomStorageEnabled(true);
-                        activityVideoWebView.getSettings().setMediaPlaybackRequiresUserGesture(false);
+                    if (nativeVideoController == null) {
+                        nativeVideoController = new com.zez.app.music.player.NativeVideoPlayerController(this);
                     }
-                    if (activityVideoWebView.getParent() != layoutPlayerVideoContainer) {
-                        if (activityVideoWebView.getParent() instanceof ViewGroup) {
-                            ((ViewGroup) activityVideoWebView.getParent()).removeView(activityVideoWebView);
-                        }
-                        layoutPlayerVideoContainer.removeAllViews();
-                        layoutPlayerVideoContainer.addView(activityVideoWebView, new FrameLayout.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-                    }
-                    activityVideoWebView.loadUrl("https://www.youtube.com/embed/" + current.getId() + "?autoplay=1");
+                    nativeVideoController.attachAndPlay(layoutPlayerVideoContainer, current.getId());
                 }
                 layoutPlayerVideoContainer.setVisibility(View.VISIBLE);
                 layoutPlayerVideoContainer.setAlpha(1.0f);
@@ -963,11 +961,11 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
             btnModeVideo.setTextColor(ContextCompat.getColor(this, R.color.theme_text_muted));
             btnModeVideo.setBackground(null);
 
-            if (activityVideoWebView != null) {
-                activityVideoWebView.loadUrl("about:blank");
-                if (layoutPlayerVideoContainer != null) {
-                    layoutPlayerVideoContainer.removeAllViews();
-                }
+            if (nativeVideoController != null) {
+                nativeVideoController.release();
+            }
+            if (layoutPlayerVideoContainer != null) {
+                layoutPlayerVideoContainer.removeAllViews();
             }
 
             if (ivPlayerArt != null) {
@@ -1110,6 +1108,9 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
         if (fabPlayerPlayPause != null) {
             fabPlayerPlayPause.setImageResource(isPlaying ? R.drawable.ic_pause : R.drawable.ic_play_arrow);
         }
+        if (nativeVideoController != null && MusicPlayerManager.getInstance().isVideoMode()) {
+            nativeVideoController.syncPlaybackState(isPlaying);
+        }
     }
 
     public static int parseDurationToSeconds(String durStr) {
@@ -1127,6 +1128,9 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
 
     @Override
     public void onProgressUpdate(int currentSeconds, int totalSeconds) {
+        if (nativeVideoController != null && MusicPlayerManager.getInstance().isVideoMode()) {
+            nativeVideoController.syncProgressSeconds(currentSeconds);
+        }
         if (totalSeconds <= 0) {
             MusicTrack current = MusicPlayerManager.getInstance().getCurrentTrack();
             if (current != null) {
@@ -1268,11 +1272,9 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
         if (playerSheetDialog != null && playerSheetDialog.isShowing()) {
             playerSheetDialog.dismiss();
         }
-        if (activityVideoWebView != null) {
-            try {
-                activityVideoWebView.destroy();
-            } catch (Exception ignored) {}
-            activityVideoWebView = null;
+        if (nativeVideoController != null) {
+            nativeVideoController.release();
+            nativeVideoController = null;
         }
         super.onDestroy();
     }

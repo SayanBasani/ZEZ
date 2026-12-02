@@ -449,7 +449,6 @@ public class MusicPlayerService extends Service implements AudioManager.OnAudioF
             headers.put("Origin", "https://www.youtube.com");
             headers.put("Referer", "https://www.youtube.com/");
         }
-        headers.put("Range", "bytes=0-");
         return headers;
     }
 

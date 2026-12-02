@@ -420,9 +420,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/build.gradle": {
-    "mtime": 1796219087.8879633,
-    "seen": 1796219295.5137262,
-    "ast_hash": "a057faa0739c2e1716509c5aba35c8cd",
+    "mtime": 1796222397.2736447,
+    "seen": 1796222740.0024161,
+    "ast_hash": "d43840528a9e20e9318e60993e47205f",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/AlarmFiringActivity.java": {
@@ -696,9 +696,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/music/MusicActivity.java": {
-    "mtime": 1795700038.8261263,
-    "seen": 1795701735.436448,
-    "ast_hash": "cb0a16c55c973be5c9cad0651884ea78",
+    "mtime": 1796222498.0927694,
+    "seen": 1796222740.0025327,
+    "ast_hash": "5a087f34c81aa8df0e16c91777f4ce7c",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/music/adapter/ActiveDownloadAdapter.java": {
@@ -708,9 +708,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/music/adapter/MusicAdapter.java": {
-    "mtime": 1795699953.004184,
-    "seen": 1795701735.436453,
-    "ast_hash": "22051c347d113d134592647da363340e",
+    "mtime": 1796222210.2060711,
+    "seen": 1796222740.002537,
+    "ast_hash": "d6702cc25d2a9f3207c57efcbac34930",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/music/adapter/MusicSuggestionAdapter.java": {
@@ -726,15 +726,15 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/music/download/MusicDownloadHelper.java": {
-    "mtime": 1795632498.2822554,
-    "seen": 1795684416.7002783,
-    "ast_hash": "e8299d17517ee1a6c9683e33f80dc0da",
+    "mtime": 1796222375.6503913,
+    "seen": 1796222740.0025427,
+    "ast_hash": "2920bc802c3efcac3cd0b06643470c6c",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/music/download/MusicDownloadManager.java": {
-    "mtime": 1796216505.0131888,
-    "seen": 1796217783.8940086,
-    "ast_hash": "b28edbad5df0c92e9f313102bc683e36",
+    "mtime": 1796222026.0345082,
+    "seen": 1796222740.0025449,
+    "ast_hash": "1e7e3a9e482b317b0f049867b1580f61",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/music/model/MusicTrack.java": {
@@ -750,9 +750,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/music/player/MusicPlayerService.java": {
-    "mtime": 1796216460.8096838,
-    "seen": 1796217783.8940177,
-    "ast_hash": "3d05b44b3e6829badeea82d2111d2a5a",
+    "mtime": 1796222004.0754764,
+    "seen": 1796222740.002551,
+    "ast_hash": "9c0a9ba94aa43bf2255fe1d40235343a",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/music/util/MusicHistoryManager.java": {
@@ -762,9 +762,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/music/util/YouTubeApiHelper.java": {
-    "mtime": 1796216272.128935,
-    "seen": 1796217783.894027,
-    "ast_hash": "0271c5024bf754e33514f9b616e6778f",
+    "mtime": 1796221943.9851441,
+    "seen": 1796222740.0025609,
+    "ast_hash": "cefed385998728a0820677e41773ec31",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/observer/CallLogObserver.java": {
@@ -1032,9 +1032,9 @@
     "semantic_hash": ""
   },
   "Zez/app/build.gradle": {
-    "mtime": 1796219092.3264682,
-    "seen": 1796219295.5139666,
-    "ast_hash": "ed64218f50bceeaf804d9285700840b8",
+    "mtime": 1796222402.2304606,
+    "seen": 1796222740.0027938,
+    "ast_hash": "8e1133d3d74990ae763eecf8933e169d",
     "semantic_hash": ""
   },
   "Zez/build.gradle": {
@@ -1368,9 +1368,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/music/MusicViewController.java": {
-    "mtime": 1795717085.2215085,
-    "seen": 1795718307.8174655,
-    "ast_hash": "74ecb2140b631aaac9635ede65cac010",
+    "mtime": 1796222337.5529156,
+    "seen": 1796222740.0028708,
+    "ast_hash": "24855060a20e4eb282123364ab293fab",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/music/adapter/ActiveDownloadAdapter.java": {
@@ -1380,9 +1380,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/music/adapter/MusicAdapter.java": {
-    "mtime": 1795716814.5806532,
-    "seen": 1795718307.817471,
-    "ast_hash": "93abf37e3405f6d323920f7972d1b424",
+    "mtime": 1796222216.2338078,
+    "seen": 1796222740.002875,
+    "ast_hash": "0dea1e705595de894c975254b180d175",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/music/adapter/MusicSuggestionAdapter.java": {
@@ -1398,15 +1398,15 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/music/download/MusicDownloadHelper.java": {
-    "mtime": 1796186106.0100129,
-    "seen": 1796188348.0915008,
-    "ast_hash": "e03fc8c5e6c8a58bc3142e717ceda082",
+    "mtime": 1796222380.4112053,
+    "seen": 1796222740.002881,
+    "ast_hash": "a4c8e44b86b47836d0e7ef703a219eb1",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/music/download/MusicDownloadManager.java": {
-    "mtime": 1796216521.3174512,
-    "seen": 1796217783.894512,
-    "ast_hash": "842e243f28e204df6d67507fd540c129",
+    "mtime": 1796222047.8504233,
+    "seen": 1796222740.002883,
+    "ast_hash": "e84ecbf949ace36f4ac8e7b69f4c6780",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/music/model/MusicTrack.java": {
@@ -1422,9 +1422,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/music/player/MusicPlayerService.java": {
-    "mtime": 1796216477.0614438,
-    "seen": 1796217783.8945208,
-    "ast_hash": "685ff62c22baf15a77005f604c38a972",
+    "mtime": 1796222008.5637076,
+    "seen": 1796222740.0028887,
+    "ast_hash": "faf7b4e5176e34a3f3689144b65e6247",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/music/util/MusicHistoryManager.java": {
@@ -1440,9 +1440,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/music/util/YouTubeApiHelper.java": {
-    "mtime": 1796216280.2717254,
-    "seen": 1796217783.8945317,
-    "ast_hash": "b07e9d4f3b4232835ffb524d995dcb0d",
+    "mtime": 1796221959.8336346,
+    "seen": 1796222740.0028968,
+    "ast_hash": "a8a111d7aa380c0fd3f7dac274bd420e",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/util/ZezStorageHelper.java": {
@@ -1719,6 +1719,18 @@
     "mtime": 1796216874.9580305,
     "seen": 1796217783.894483,
     "ast_hash": "407a8d7e02969210aa08267f0b0c7f21",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/java/com/zez/app/music/player/NativeVideoPlayerController.java": {
+    "mtime": 1796222125.1823516,
+    "seen": 1796222740.0025537,
+    "ast_hash": "d91424234de1c7222da61e6534740f31",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/music/player/NativeVideoPlayerController.java": {
+    "mtime": 1796222129.0542111,
+    "seen": 1796222740.0028908,
+    "ast_hash": "b86e25a1d575d9397042091bb5169bbe",
     "semantic_hash": ""
   },
   "Zez-Backend/package-lock.json": {

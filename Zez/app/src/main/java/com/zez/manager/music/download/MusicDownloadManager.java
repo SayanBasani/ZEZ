@@ -161,7 +161,41 @@ public class MusicDownloadManager {
             }
         });
 
-        downloadExecutor.execute(() -> executeDownload(appContext, task, isAudio));
+        downloadExecutor.execute(() -> executeDownload(appContext, task, isAudio, null));
+    }
+
+    public void startDownloadWithUrl(Context context, MusicTrack track, String customFileName, boolean isAudio, String explicitStreamUrl) {
+        if (track == null || track.getId() == null) return;
+        Context appContext = context.getApplicationContext();
+
+        if (activeTasks.containsKey(track.getId())) {
+            Toast.makeText(appContext, "Already downloading: " + track.getTitle(), Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        String cleanTitle = (customFileName != null && !customFileName.trim().isEmpty())
+                ? customFileName.trim()
+                : track.getTitle().replaceAll("[\\\\/:*?\"<>|]", "_").trim();
+        if (cleanTitle.isEmpty()) cleanTitle = "track_" + track.getId();
+
+        String extension = isAudio ? ".m4a" : ".mp4";
+        if (!cleanTitle.toLowerCase().endsWith(".m4a") && !cleanTitle.toLowerCase().endsWith(".mp3") && !cleanTitle.toLowerCase().endsWith(".mp4")) {
+            cleanTitle += extension;
+        }
+
+        File destFile = MusicDownloadHelper.getDestinationFile(appContext, cleanTitle);
+        DownloadTask task = new DownloadTask(track, cleanTitle, destFile);
+        task.setStatus(DownloadTask.STATUS_DOWNLOADING);
+        activeTasks.put(track.getId(), task);
+
+        mainHandler.post(() -> {
+            Toast.makeText(appContext, "Starting download: " + task.getTitle(), Toast.LENGTH_SHORT).show();
+            for (DownloadProgressListener l : listeners) {
+                l.onDownloadStarted(task);
+            }
+        });
+
+        downloadExecutor.execute(() -> executeDownload(appContext, task, isAudio, explicitStreamUrl));
     }
 
     private String resolveStreamUrl(Context context, String videoId, boolean isAudio) {
@@ -183,7 +217,7 @@ public class MusicDownloadManager {
         return null;
     }
 
-    private void executeDownload(Context context, DownloadTask task, boolean isAudio) {
+    private void executeDownload(Context context, DownloadTask task, boolean isAudio, String explicitStreamUrl) {
         String videoId = task.getVideoId();
         OkHttpClient client = YouTubeApiHelper.getInstance().getDownloadHttpClient();
 
@@ -200,7 +234,7 @@ public class MusicDownloadManager {
         try {
             long totalRead = 0L;
             long knownTotalBytes = -1L;
-            final long CHUNK_SIZE = 512L * 1024L; // 512 KB range slices bypass YouTube stream throttling & prevent read timeouts
+            final long CHUNK_SIZE = 2L * 1024L * 1024L; // 2 MB range slices for high throughput & fewer round-trips
 
             if (tempFile.getParentFile() != null && !tempFile.getParentFile().exists()) {
                 tempFile.getParentFile().mkdirs();
@@ -222,7 +256,9 @@ public class MusicDownloadManager {
                     }
 
                     if (attempt == 0) {
-                        currentUrl = resolveStreamUrl(context, videoId, isAudio);
+                        currentUrl = (explicitStreamUrl != null && !explicitStreamUrl.trim().isEmpty())
+                                ? explicitStreamUrl
+                                : resolveStreamUrl(context, videoId, isAudio);
                     } else if (attempt < 3) {
                         capturedStreamUrls.remove(videoId);
                         YouTubeApiHelper.getInstance().invalidateCachedStream(videoId);
@@ -312,7 +348,7 @@ public class MusicDownloadManager {
                                 }
 
                                 raf.seek(totalRead);
-                                byte[] buffer = new byte[65536];
+                                byte[] buffer = new byte[131072];
                                 int read;
                                 try (InputStream is = body.byteStream()) {
                                     while ((read = is.read(buffer)) != -1) {
