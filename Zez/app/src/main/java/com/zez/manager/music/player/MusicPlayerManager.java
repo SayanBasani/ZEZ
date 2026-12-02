@@ -84,6 +84,8 @@ public class MusicPlayerManager {
         }
     }
 
+    private volatile boolean isFetchingRelated = false;
+
     public synchronized void playTrack(MusicTrack track) {
         if (track == null) return;
         queue.clear();
@@ -91,6 +93,7 @@ public class MusicPlayerManager {
         currentIndex = 0;
         playCurrentTrack();
         notifyQueueChanged();
+        fetchAndAppendRelatedRadio(track.getId(), false);
     }
 
     public synchronized void playQueue(List<MusicTrack> tracks, int startIndex) {
@@ -104,6 +107,50 @@ public class MusicPlayerManager {
         }
         playCurrentTrack();
         notifyQueueChanged();
+        if (queue.size() <= 1 && currentTrack != null) {
+            fetchAndAppendRelatedRadio(currentTrack.getId(), false);
+        }
+    }
+
+    private void fetchAndAppendRelatedRadio(String seedVideoId, boolean advanceWhenLoaded) {
+        if (seedVideoId == null || seedVideoId.isEmpty() || isFetchingRelated) return;
+        isFetchingRelated = true;
+        com.zez.manager.music.util.YouTubeApiHelper.getInstance().getRelatedRadioTracks(seedVideoId,
+                new com.zez.manager.music.util.YouTubeApiHelper.Callback<List<MusicTrack>>() {
+                    @Override
+                    public void onSuccess(List<MusicTrack> related) {
+                        isFetchingRelated = false;
+                        if (related == null || related.isEmpty()) return;
+                        boolean addedAny = false;
+                        int startNextIdx = -1;
+                        synchronized (MusicPlayerManager.this) {
+                            java.util.HashSet<String> existing = new java.util.HashSet<>();
+                            for (MusicTrack q : queue) {
+                                if (q != null && q.getId() != null) existing.add(q.getId());
+                            }
+                            for (MusicTrack r : related) {
+                                if (r != null && r.getId() != null && !existing.contains(r.getId())) {
+                                    if (startNextIdx == -1) startNextIdx = queue.size();
+                                    queue.add(r);
+                                    existing.add(r.getId());
+                                    addedAny = true;
+                                }
+                            }
+                            if (addedAny) {
+                                notifyQueueChanged();
+                                if (advanceWhenLoaded && startNextIdx >= 0 && startNextIdx < queue.size()) {
+                                    currentIndex = startNextIdx;
+                                    playCurrentTrack();
+                                }
+                            }
+                        }
+                    }
+
+                    @Override
+                    public void onError(Exception e) {
+                        isFetchingRelated = false;
+                    }
+                });
     }
 
     public synchronized void addToQueue(MusicTrack track) {
@@ -278,9 +325,16 @@ public class MusicPlayerManager {
                     currentIndex = 0;
                 } else {
                     currentIndex = queue.size() - 1;
-                    pause();
+                    MusicTrack seed = currentTrack != null ? currentTrack : queue.get(currentIndex);
+                    if (seed != null && seed.getId() != null) {
+                        fetchAndAppendRelatedRadio(seed.getId(), true);
+                    } else {
+                        pause();
+                    }
                     return;
                 }
+            } else if (currentIndex >= queue.size() - 2 && currentTrack != null) {
+                fetchAndAppendRelatedRadio(currentTrack.getId(), false);
             }
         }
         playCurrentTrack();

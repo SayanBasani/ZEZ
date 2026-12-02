@@ -116,6 +116,7 @@ public class YouTubeApiHelper {
         }
     }
     private final Map<String, CachedSearch> searchCache = new ConcurrentHashMap<>();
+    private final Map<String, List<MusicTrack>> relatedCache = new ConcurrentHashMap<>();
 
     public interface Callback<T> {
         void onSuccess(T result);
@@ -307,6 +308,156 @@ public class YouTubeApiHelper {
             String responseStr = response.body().string();
             return parseSearchResultWithContinuation(responseStr);
         }
+    }
+
+    public void getRelatedRadioTracks(String videoId, Callback<List<MusicTrack>> callback) {
+        if (videoId == null || videoId.isEmpty()) {
+            mainHandler.post(() -> callback.onError(new IllegalArgumentException("Video ID is empty")));
+            return;
+        }
+        List<MusicTrack> cached = relatedCache.get(videoId);
+        if (cached != null && !cached.isEmpty()) {
+            mainHandler.post(() -> callback.onSuccess(new ArrayList<>(cached)));
+            return;
+        }
+        apiExecutor.execute(() -> {
+            try {
+                JsonObject clientObj = new JsonObject();
+                clientObj.addProperty("clientName", "WEB");
+                clientObj.addProperty("clientVersion", "2.20240101.01.00");
+                clientObj.addProperty("hl", "en");
+                clientObj.addProperty("gl", "IN");
+
+                JsonObject contextObj = new JsonObject();
+                contextObj.add("client", clientObj);
+
+                JsonObject bodyObj = new JsonObject();
+                bodyObj.add("context", contextObj);
+                bodyObj.addProperty("videoId", videoId);
+                bodyObj.addProperty("playlistId", "RD" + videoId);
+
+                Request req = new Request.Builder()
+                        .url("https://www.youtube.com/youtubei/v1/next?prettyPrint=false")
+                        .post(RequestBody.create(bodyObj.toString(), JSON_MEDIA_TYPE))
+                        .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+                        .header("Accept-Language", "en-US,en;q=0.9")
+                        .build();
+
+                try (Response resp = httpClient.newCall(req).execute()) {
+                    if (!resp.isSuccessful() || resp.body() == null) {
+                        throw new IOException("HTTP " + resp.code());
+                    }
+                    String jsonStr = resp.body().string();
+                    List<MusicTrack> tracks = parseRelatedNextTracks(jsonStr, videoId);
+                    if (!tracks.isEmpty()) {
+                        relatedCache.put(videoId, tracks);
+                    }
+                    mainHandler.post(() -> callback.onSuccess(new ArrayList<>(tracks)));
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "Failed fetching YouTube Radio /next for " + videoId + ": " + e.getMessage());
+                mainHandler.post(() -> callback.onError(e));
+            }
+        });
+    }
+
+    private List<MusicTrack> parseRelatedNextTracks(String jsonStr, String seedVideoId) {
+        List<MusicTrack> tracks = new ArrayList<>();
+        java.util.HashSet<String> seenIds = new java.util.HashSet<>();
+        if (seedVideoId != null) seenIds.add(seedVideoId);
+        try {
+            JsonObject root = JsonParser.parseString(jsonStr).getAsJsonObject();
+            JsonObject contents = root.getAsJsonObject("contents");
+            if (contents == null) return tracks;
+            JsonObject twoCol = contents.getAsJsonObject("twoColumnWatchNextResults");
+            if (twoCol == null) return tracks;
+
+            JsonObject playlistWrap = twoCol.getAsJsonObject("playlist");
+            if (playlistWrap != null && playlistWrap.has("playlist")) {
+                JsonObject playlist = playlistWrap.getAsJsonObject("playlist");
+                JsonArray items = playlist.getAsJsonArray("contents");
+                if (items != null) {
+                    for (JsonElement el : items) {
+                        if (!el.isJsonObject()) continue;
+                        JsonObject obj = el.getAsJsonObject();
+                        if (!obj.has("playlistPanelVideoRenderer")) continue;
+                        JsonObject r = obj.getAsJsonObject("playlistPanelVideoRenderer");
+                        String vid = r.has("videoId") ? r.get("videoId").getAsString() : null;
+                        if (vid == null || vid.isEmpty() || seenIds.contains(vid)) continue;
+                        seenIds.add(vid);
+
+                        String title = extractText(r.get("title"));
+                        String artist = extractText(r.get("longBylineText"));
+                        if (artist.isEmpty()) artist = extractText(r.get("shortBylineText"));
+                        if (artist.isEmpty()) artist = "YouTube Music";
+                        String duration = extractText(r.get("lengthText"));
+                        String thumb = "https://i.ytimg.com/vi/" + vid + "/hqdefault.jpg";
+                        if (r.has("thumbnail")) {
+                            JsonObject thObj = r.getAsJsonObject("thumbnail");
+                            if (thObj.has("thumbnails")) {
+                                JsonArray thArr = thObj.getAsJsonArray("thumbnails");
+                                if (thArr.size() > 0) {
+                                    thumb = thArr.get(thArr.size() - 1).getAsJsonObject().get("url").getAsString();
+                                }
+                            }
+                        }
+                        if (!title.isEmpty()) {
+                            tracks.add(new MusicTrack(vid, title, artist, duration, thumb, ""));
+                        }
+                    }
+                }
+            }
+
+            if (tracks.isEmpty() && twoCol.has("secondaryResults")) {
+                JsonObject secWrap = twoCol.getAsJsonObject("secondaryResults");
+                if (secWrap.has("secondaryResults")) {
+                    JsonObject sec = secWrap.getAsJsonObject("secondaryResults");
+                    JsonArray results = sec.getAsJsonArray("results");
+                    if (results != null) {
+                        for (JsonElement el : results) {
+                            if (!el.isJsonObject()) continue;
+                            JsonObject obj = el.getAsJsonObject();
+                            if (!obj.has("compactVideoRenderer")) continue;
+                            JsonObject r = obj.getAsJsonObject("compactVideoRenderer");
+                            String vid = r.has("videoId") ? r.get("videoId").getAsString() : null;
+                            if (vid == null || vid.isEmpty() || seenIds.contains(vid)) continue;
+                            seenIds.add(vid);
+
+                            String title = extractText(r.get("title"));
+                            String artist = extractText(r.get("longBylineText"));
+                            if (artist.isEmpty()) artist = extractText(r.get("shortBylineText"));
+                            if (artist.isEmpty()) artist = "YouTube Music";
+                            String duration = extractText(r.get("lengthText"));
+                            String thumb = "https://i.ytimg.com/vi/" + vid + "/hqdefault.jpg";
+                            if (!title.isEmpty()) {
+                                tracks.add(new MusicTrack(vid, title, artist, duration, thumb, ""));
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Error parsing /next related tracks: " + e.getMessage());
+        }
+        return tracks;
+    }
+
+    private static String extractText(JsonElement el) {
+        if (el == null || el.isJsonNull()) return "";
+        if (el.isJsonObject()) {
+            JsonObject o = el.getAsJsonObject();
+            if (o.has("simpleText")) return o.get("simpleText").getAsString();
+            if (o.has("runs") && o.get("runs").isJsonArray()) {
+                StringBuilder sb = new StringBuilder();
+                for (JsonElement r : o.getAsJsonArray("runs")) {
+                    if (r.isJsonObject() && r.getAsJsonObject().has("text")) {
+                        sb.append(r.getAsJsonObject().get("text").getAsString());
+                    }
+                }
+                return sb.toString().trim();
+            }
+        }
+        return "";
     }
 
     public void getPersonalizedFeed(android.content.Context context, String category, boolean forceRefresh, Callback<SearchResult> callback) {

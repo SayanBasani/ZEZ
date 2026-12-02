@@ -137,6 +137,7 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
     private final Handler searchDebounceHandler = new Handler(Looper.getMainLooper());
     private Runnable searchDebounceRunnable;
     private boolean isSelectingSuggestion = false;
+    private volatile boolean suppressSuggestions = false;
     private boolean isSearchResultMode = false;
     private String currentCategory = "Trending";
 
@@ -309,6 +310,7 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
                     rvSuggestions.setVisibility(View.GONE);
                     return;
                 }
+                suppressSuggestions = false;
                 if (s.length() > 1) {
                     if (searchDebounceRunnable != null) {
                         searchDebounceHandler.removeCallbacks(searchDebounceRunnable);
@@ -325,12 +327,14 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
         });
 
         etSearch.setOnEditorActionListener((v, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_SEARCH ||
+            if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE ||
                     (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER && event.getAction() == KeyEvent.ACTION_DOWN)) {
                 String q = etSearch.getText().toString().trim();
                 if (!q.isEmpty()) {
+                    suppressSuggestions = true;
                     searchDebounceHandler.removeCallbacksAndMessages(null);
                     rvSuggestions.setVisibility(View.GONE);
+                    etSearch.clearFocus();
                     hideKeyboard();
                     performSearch(q);
                 }
@@ -469,10 +473,12 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
             @Override
             public void onSuggestionClick(String query) {
                 isSelectingSuggestion = true;
+                suppressSuggestions = true;
                 searchDebounceHandler.removeCallbacksAndMessages(null);
                 etSearch.setText(query);
                 etSearch.setSelection(query.length());
                 rvSuggestions.setVisibility(View.GONE);
+                etSearch.clearFocus();
                 hideKeyboard();
                 performSearch(query);
                 isSelectingSuggestion = false;
@@ -636,7 +642,7 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
     }
 
     private void showRecentSearchSuggestions() {
-        if (isSelectingSuggestion || isFinishing() || isDestroyed()) return;
+        if (isSelectingSuggestion || suppressSuggestions || isFinishing() || isDestroyed()) return;
         List<String> history = MusicHistoryManager.getSearchHistory(this);
         if (history != null && !history.isEmpty() && layoutSearchBox.getVisibility() == View.VISIBLE) {
             suggestionAdapter.setHistorySuggestions(history);
@@ -647,12 +653,14 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
     }
 
     private void performSearch(String query) {
+        suppressSuggestions = true;
         isSearchResultMode = true;
         if (musicAdapter != null) musicAdapter.setSearchResultMode(true);
         currentContinuationToken = null;
         MusicHistoryManager.addSearchQuery(this, query);
         searchDebounceHandler.removeCallbacksAndMessages(null);
         rvSuggestions.setVisibility(View.GONE);
+        etSearch.clearFocus();
         pbLoading.setVisibility(View.VISIBLE);
         layoutEmpty.setVisibility(View.GONE);
         musicAdapter.setTracks(null);
@@ -723,12 +731,13 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
     }
 
     private void fetchSuggestions(String query) {
-        if (isSelectingSuggestion || pbLoading.getVisibility() == View.VISIBLE) return;
+        if (isSelectingSuggestion || suppressSuggestions || pbLoading.getVisibility() == View.VISIBLE) return;
         YouTubeApiHelper.getInstance().getSuggestions(query, new YouTubeApiHelper.Callback<List<String>>() {
             @Override
             public void onSuccess(List<String> result) {
                 if (isFinishing() || isDestroyed()) return;
-                if (!isSelectingSuggestion && result != null && !result.isEmpty() && layoutSearchBox.getVisibility() == View.VISIBLE) {
+                if (!isSelectingSuggestion && !suppressSuggestions && result != null && !result.isEmpty()
+                        && layoutSearchBox.getVisibility() == View.VISIBLE && etSearch.hasFocus()) {
                     suggestionAdapter.setSuggestions(result);
                     rvSuggestions.setVisibility(View.VISIBLE);
                 } else {
