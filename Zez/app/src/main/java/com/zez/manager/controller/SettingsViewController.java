@@ -1699,7 +1699,12 @@ public class SettingsViewController {
             @Override
             public void onComplete(File file) {
                 dlProgress.dismiss();
-                if (!AppUpdateHelper.canInstallPackages(activity)) {
+                boolean isRollbackDowngrade = activity.getPackageName().equals(expectedPackage)
+                        && info.latestVersionCode > 0
+                        && info.latestVersionCode < AppUpdateHelper.getCurrentVersionCode(activity);
+                if (isRollbackDowngrade) {
+                    AppUpdateHelper.handleDowngradeRollback(activity, file, info);
+                } else if (!AppUpdateHelper.canInstallPackages(activity)) {
                     new AlertDialog.Builder(activity)
                             .setTitle("Install Permission Required")
                             .setMessage("Please allow Zez to install updates from unknown sources.")

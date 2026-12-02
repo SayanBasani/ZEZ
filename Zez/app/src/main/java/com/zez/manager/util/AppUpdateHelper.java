@@ -421,6 +421,72 @@ public class AppUpdateHelper {
         activity.startActivity(install);
     }
 
+    private static File saveRollbackApkToPublicDownloads(Context context, File sourceApk, String publicName) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                android.content.ContentValues cv = new android.content.ContentValues();
+                cv.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, publicName);
+                cv.put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive");
+                cv.put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS);
+                android.content.ContentResolver resolver = context.getContentResolver();
+                Uri uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                if (uri != null) {
+                    try (FileInputStream fis = new FileInputStream(sourceApk);
+                         java.io.OutputStream os = resolver.openOutputStream(uri)) {
+                        if (os != null) {
+                            byte[] buf = new byte[16384];
+                            int n;
+                            while ((n = fis.read(buf)) > 0) os.write(buf, 0, n);
+                        }
+                    }
+                    return new File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), publicName);
+                }
+            } else {
+                File dir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS);
+                if (!dir.exists()) dir.mkdirs();
+                File out = new File(dir, publicName);
+                try (FileInputStream fis = new FileInputStream(sourceApk);
+                     FileOutputStream fos = new FileOutputStream(out)) {
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = fis.read(buf)) > 0) fos.write(buf, 0, n);
+                }
+                return out;
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Failed saving rollback APK to public Downloads: " + e.getMessage());
+        }
+        return null;
+    }
+
+    public static void handleDowngradeRollback(Activity activity, File privateApkFile, ReleaseInfo info) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        String publicName = "zez-rollback-v" + info.latestVersionName + ".apk";
+        File saved = saveRollbackApkToPublicDownloads(activity, privateApkFile, publicName);
+        String locationNote = (saved != null)
+                ? "Saved to Downloads/" + publicName
+                : "Saved at " + privateApkFile.getAbsolutePath();
+
+        new android.app.AlertDialog.Builder(activity)
+                .setTitle("Uninstall Required for Rollback")
+                .setMessage("Android does not allow installing an older version (v" + info.latestVersionName
+                        + ") directly over a newer version (v" + getCurrentVersionName(activity) + ").\n\n"
+                        + locationNote + "\n\n"
+                        + "1. Tap 'Uninstall Current Version' below.\n"
+                        + "2. Open your Downloads / Files app and tap " + publicName + " to install.")
+                .setPositiveButton("Uninstall Current Version", (d, w) -> {
+                    try {
+                        Intent del = new Intent(Intent.ACTION_DELETE);
+                        del.setData(Uri.parse("package:" + activity.getPackageName()));
+                        activity.startActivity(del);
+                    } catch (Exception e) {
+                        Toast.makeText(activity, "Please uninstall Zez manually, then install " + publicName + " from Downloads.", Toast.LENGTH_LONG).show();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
     private static boolean hasPkHeader(File file) {
         try (FileInputStream fis = new FileInputStream(file)) {
             byte[] b = new byte[2];

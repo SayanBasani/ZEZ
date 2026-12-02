@@ -420,9 +420,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/build.gradle": {
-    "mtime": 1796217600.802082,
-    "seen": 1796217783.8938057,
-    "ast_hash": "29cd2a1d12dc47eb9619905ff271f7a0",
+    "mtime": 1796219087.8879633,
+    "seen": 1796219295.5137262,
+    "ast_hash": "a057faa0739c2e1716509c5aba35c8cd",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/AlarmFiringActivity.java": {
@@ -858,9 +858,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/AppUpdateHelper.java": {
-    "mtime": 1796187465.5595613,
-    "seen": 1796188348.0908594,
-    "ast_hash": "b677ef333c6d49faa1bfec1aedebb84d",
+    "mtime": 1796219163.9322386,
+    "seen": 1796219295.5138388,
+    "ast_hash": "8483d178f492458c410cca8d5b53e929",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/CallLogHelper.java": {
@@ -1032,9 +1032,9 @@
     "semantic_hash": ""
   },
   "Zez/app/build.gradle": {
-    "mtime": 1796217606.123917,
-    "seen": 1796217783.8943784,
-    "ast_hash": "6ca2adad85d02c14e83b247c074be44b",
+    "mtime": 1796219092.3264682,
+    "seen": 1796219295.5139666,
+    "ast_hash": "ed64218f50bceeaf804d9285700840b8",
     "semantic_hash": ""
   },
   "Zez/build.gradle": {
@@ -1314,9 +1314,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/util/AppUpdateHelper.java": {
-    "mtime": 1796187498.2837265,
-    "seen": 1796188348.0915809,
-    "ast_hash": "4e91a04b804ed56251356f9d62649e2a",
+    "mtime": 1796219073.0991423,
+    "seen": 1796219295.514046,
+    "ast_hash": "164a42abddc3a388bda2d2ad1e065e5f",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/util/BackupManager.java": {
@@ -1614,9 +1614,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/controller/SettingsViewController.java": {
-    "mtime": 1796199754.9271617,
-    "seen": 1796201081.8254008,
-    "ast_hash": "89fcb347b6e2be8bd4a18039e1597f26",
+    "mtime": 1796219076.1754613,
+    "seen": 1796219295.513983,
+    "ast_hash": "4d58bc3e3d0661da6d077786dcee42e5",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/theme/ThemeManager.java": {
