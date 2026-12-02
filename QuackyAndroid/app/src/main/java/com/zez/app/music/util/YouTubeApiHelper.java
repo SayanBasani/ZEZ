@@ -85,6 +85,7 @@ public class YouTubeApiHelper {
         this.httpClient = new OkHttpClient.Builder()
                 .connectTimeout(15, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)
+                .addInterceptor(com.zez.app.util.BackendFailoverManager.createFailoverInterceptor(null))
                 .cookieJar(new CookieJar() {
                     private final Map<String, List<Cookie>> cookieStore = new ConcurrentHashMap<>();
 

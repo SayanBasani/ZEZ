@@ -60,7 +60,7 @@ public class IncomingCallActivity extends AppCompatActivity {
     private final Handler pollHandler = new Handler(Looper.getMainLooper());
     private boolean isFinished = false;
 
-    private final OkHttpClient httpClient = new OkHttpClient();
+    private final OkHttpClient httpClient = com.zez.app.util.ChatApiClient.getOkHttpClient();
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {

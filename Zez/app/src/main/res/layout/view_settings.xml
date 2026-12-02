@@ -559,7 +559,7 @@
                             android:id="@+id/tv_setting_server_current"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Active: https://zez-chat-backend.onrender.com"
+                            android:text="Active: https://zez-backend.sayanbasani1.workers.dev"
                             android:textSize="12sp"
                             android:singleLine="true"
                             android:ellipsize="end"

@@ -70,11 +70,12 @@ public class AppUpdateHelper {
     };
 
     private static final OkHttpClient client = new OkHttpClient.Builder()
-            .dns(IPV4_FIRST_DNS)
-            .connectTimeout(25, TimeUnit.SECONDS)
+            .dns(BackendFailoverManager.getResilientDns())
+            .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(90, TimeUnit.SECONDS)
             .callTimeout(5, TimeUnit.MINUTES)
             .retryOnConnectionFailure(true)
+            .addInterceptor(BackendFailoverManager.createFailoverInterceptor(null, APP_ID))
             .build();
 
     public static class ReleaseInfo {

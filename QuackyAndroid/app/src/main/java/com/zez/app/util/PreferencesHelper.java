@@ -68,7 +68,7 @@ public class PreferencesHelper {
     public static final int THEME_LIGHT = androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO; // 1
     public static final int THEME_DARK = androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES; // 2
 
-    // Default API URL from user configuration
+    // Default primary API URL (with seamless multi-backend auto-failover across 4 nodes)
     public static final String DEFAULT_API_URL = "https://zez-backend.sayanbasani1.workers.dev";
     public static final String EMULATOR_API_URL = "http://10.0.2.2:3000";
 
@@ -119,29 +119,13 @@ public class PreferencesHelper {
         return BackendFailoverManager.getActiveBackendUrl(context);
     }
 
-    public static String getSavedCustomApiUrl(Context context) {
-        String saved = getPrefs(context).getString(KEY_API_URL, null);
-        if (saved != null && !saved.trim().isEmpty()) {
-            String trimmed = saved.trim();
-            if ("https://zez-backend.onrender.com".equalsIgnoreCase(trimmed)
-                    || ((trimmed.contains("10.0.2.2") || trimmed.contains("localhost")) && !isEmulator())) {
-                setSavedCustomApiUrl(context, null);
-                return null;
-            }
-            return trimmed;
-        }
-        return null;
-    }
-
-    public static void setSavedCustomApiUrl(Context context, String url) {
-        if (url != null) {
-            url = url.trim();
-            while (url.endsWith("/")) {
-                url = url.substring(0, url.length() - 1);
-            }
-            getPrefs(context).edit().putString(KEY_API_URL, url).apply();
-        } else {
-            getPrefs(context).edit().remove(KEY_API_URL).apply();
+    private static String getAssetConfigUrl(Context context) {
+        try (java.io.InputStream is = context.getAssets().open("backend_config.properties")) {
+            java.util.Properties props = new java.util.Properties();
+            props.load(is);
+            return props.getProperty("BACKEND_URL");
+        } catch (Exception ignored) {
+            return null;
         }
     }
 
@@ -150,7 +134,7 @@ public class PreferencesHelper {
     }
 
     public static void resetApiUrl(Context context) {
-        BackendFailoverManager.setActiveBackendUrl(context, null);
+        BackendFailoverManager.resetToDefault(context);
     }
 
     public static long getLastSyncTime(Context context) {

@@ -122,9 +122,12 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvSettingVersionInfo;
     private TextView tvSettingHardwareSummary;
     private TextView tvSettingServerCurrent;
+    private android.widget.Spinner spinnerSettingBackendUrl;
     private com.google.android.material.textfield.TextInputEditText etSettingBackendUrl;
     private com.google.android.material.button.MaterialButton btnSettingSaveUrl;
     private com.google.android.material.button.MaterialButton btnSettingResetUrl;
+    private com.google.android.material.button.MaterialButton btnSettingAddUrl;
+    private boolean isUpdatingBackendSpinner = false;
     private android.widget.Button btnSettingUpdate;
     private android.widget.Button btnSettingRollback;
     private TextView tvCompanionStatus;
@@ -362,9 +365,11 @@ public class MainActivity extends AppCompatActivity {
         applyAccentColor();
         tvSettingHardwareSummary = findViewById(R.id.tv_setting_hardware_summary);
         tvSettingServerCurrent = findViewById(R.id.tv_setting_server_current);
+        spinnerSettingBackendUrl = findViewById(R.id.spinner_setting_backend_url);
         etSettingBackendUrl = findViewById(R.id.et_setting_backend_url);
         btnSettingSaveUrl = findViewById(R.id.btn_setting_save_url);
         btnSettingResetUrl = findViewById(R.id.btn_setting_reset_url);
+        btnSettingAddUrl = findViewById(R.id.btn_setting_add_url);
         tvSettingVersionInfo = findViewById(R.id.tv_setting_version_info);
         btnSettingUpdate = findViewById(R.id.btn_setting_update);
         btnSettingRollback = findViewById(R.id.btn_setting_rollback);
@@ -471,11 +476,22 @@ public class MainActivity extends AppCompatActivity {
             rowSettingServer.setOnClickListener(v -> showServerConfigDialog());
         }
 
+        initBackendUrlSpinner();
+        com.zez.app.util.BackendFailoverManager.addListener(newUrl -> runOnUiThread(() -> {
+            if (!isFinishing() && !isDestroyed()) {
+                loadSettingsData();
+                refreshBackendUrlSpinnerSelection(newUrl);
+            }
+        }));
+
         if (btnSettingSaveUrl != null) {
             btnSettingSaveUrl.setOnClickListener(v -> saveBackendUrlFromInput());
         }
         if (btnSettingResetUrl != null) {
             btnSettingResetUrl.setOnClickListener(v -> resetBackendUrlToDefault());
+        }
+        if (btnSettingAddUrl != null) {
+            btnSettingAddUrl.setOnClickListener(v -> promptAddCustomBackendUrl());
         }
 
         // Tap listener for developer / admin unlock (5 taps within 3 seconds)
@@ -507,6 +523,14 @@ public class MainActivity extends AppCompatActivity {
                         Toast.makeText(this, "Endpoint settings hidden", Toast.LENGTH_SHORT).show();
                     } else {
                         cardServerConfig.setVisibility(View.VISIBLE);
+                        String activeUrl = PreferencesHelper.getApiUrl(this);
+                        refreshBackendUrlSpinnerSelection(activeUrl);
+                        if (etSettingBackendUrl != null) {
+                            etSettingBackendUrl.setText(activeUrl);
+                        }
+                        if (tvSettingServerCurrent != null) {
+                            tvSettingServerCurrent.setText("Active: " + activeUrl);
+                        }
                         Toast.makeText(this, "Developer endpoint settings unlocked", Toast.LENGTH_SHORT).show();
                     }
                 }
@@ -1478,7 +1502,7 @@ public class MainActivity extends AppCompatActivity {
         if (userId == null) return;
         String url = ChatApiClient.getBaseUrl(this) + "/api/call/incoming?userId=" + userId;
         okhttp3.Request req = new okhttp3.Request.Builder().url(url).build();
-        new okhttp3.OkHttpClient().newCall(req).enqueue(new okhttp3.Callback() {
+        ChatApiClient.getOkHttpClient().newCall(req).enqueue(new okhttp3.Callback() {
             @Override
             public void onFailure(okhttp3.Call call, java.io.IOException e) {}
 
@@ -1952,7 +1976,7 @@ public class MainActivity extends AppCompatActivity {
         okhttp3.RequestBody body = okhttp3.RequestBody.create(json.toString(), okhttp3.MediaType.parse("application/json; charset=utf-8"));
         okhttp3.Request req = new okhttp3.Request.Builder().url(url).post(body).build();
 
-        new okhttp3.OkHttpClient().newCall(req).enqueue(new okhttp3.Callback() {
+        ChatApiClient.getOkHttpClient().newCall(req).enqueue(new okhttp3.Callback() {
             @Override
             public void onFailure(okhttp3.Call call, java.io.IOException e) {
                 runOnUiThread(() -> Toast.makeText(MainActivity.this, "Call failed: " + e.getMessage(), Toast.LENGTH_SHORT).show());
@@ -3966,6 +3990,119 @@ public class MainActivity extends AppCompatActivity {
         builder.show();
     }
 
+    private java.util.List<com.zez.app.util.BackendFailoverManager.EndpointOption> currentEndpointOptions = new java.util.ArrayList<>();
+
+    private void initBackendUrlSpinner() {
+        if (spinnerSettingBackendUrl == null) return;
+        refreshBackendUrlSpinnerSelection(PreferencesHelper.getApiUrl(this));
+        spinnerSettingBackendUrl.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
+                if (isUpdatingBackendSpinner) return;
+                if (position >= 0 && position < currentEndpointOptions.size()) {
+                    com.zez.app.util.BackendFailoverManager.EndpointOption opt = currentEndpointOptions.get(position);
+                    if (opt.url == null) {
+                        if (etSettingBackendUrl != null) {
+                            etSettingBackendUrl.setText("");
+                            etSettingBackendUrl.requestFocus();
+                        }
+                    } else if (etSettingBackendUrl != null) {
+                        etSettingBackendUrl.setText(opt.url);
+                    }
+                }
+            }
+
+            @Override
+            public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+        });
+    }
+
+    private void refreshBackendUrlSpinnerSelection(String activeUrl) {
+        if (spinnerSettingBackendUrl == null) return;
+        isUpdatingBackendSpinner = true;
+        try {
+            currentEndpointOptions = new java.util.ArrayList<>(
+                    com.zez.app.util.BackendFailoverManager.getEndpointOptions(this)
+            );
+            currentEndpointOptions.add(new com.zez.app.util.BackendFailoverManager.EndpointOption("+ Add Custom URL...", null, true));
+
+            java.util.List<String> displayLabels = new java.util.ArrayList<>();
+            int selectedIdx = 0;
+            String cleanActive = com.zez.app.util.BackendFailoverManager.cleanUrl(activeUrl);
+            for (int i = 0; i < currentEndpointOptions.size(); i++) {
+                com.zez.app.util.BackendFailoverManager.EndpointOption opt = currentEndpointOptions.get(i);
+                displayLabels.add(opt.url != null ? opt.toString() : opt.label);
+                if (opt.url != null && opt.url.equalsIgnoreCase(cleanActive)) {
+                    selectedIdx = i;
+                }
+            }
+
+            android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<>(
+                    this,
+                    android.R.layout.simple_spinner_item,
+                    displayLabels
+            );
+            adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+            spinnerSettingBackendUrl.setAdapter(adapter);
+            spinnerSettingBackendUrl.setSelection(selectedIdx, false);
+        } finally {
+            isUpdatingBackendSpinner = false;
+        }
+    }
+
+    private void promptAddCustomBackendUrl() {
+        String typed = etSettingBackendUrl != null && etSettingBackendUrl.getText() != null
+                ? etSettingBackendUrl.getText().toString().trim()
+                : "";
+        String cleanTyped = com.zez.app.util.BackendFailoverManager.cleanUrl(typed);
+        if (!cleanTyped.isEmpty() && !com.zez.app.util.BackendFailoverManager.isBuiltInUrl(cleanTyped)
+                && !com.zez.app.util.BackendFailoverManager.getCustomUrls(this).contains(cleanTyped)) {
+            if (!cleanTyped.startsWith("http://") && !cleanTyped.startsWith("https://")) {
+                cleanTyped = "https://" + cleanTyped;
+            }
+            PreferencesHelper.setApiUrl(this, cleanTyped);
+            refreshBackendUrlSpinnerSelection(cleanTyped);
+            loadSettingsData();
+            Toast.makeText(this, "Added & saved custom backend: " + cleanTyped, Toast.LENGTH_SHORT).show();
+            new Thread(() -> ApiClient.ping(getApplicationContext())).start();
+            return;
+        }
+
+        android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(this);
+        builder.setTitle("Add Custom Backend URL");
+        builder.setMessage("Enter a new server base URL (e.g. https://my-backend.onrender.com):");
+
+        final EditText input = new EditText(this);
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        input.setHint("https://...");
+        FrameLayout container = new FrameLayout(this);
+        int marginPx = (int) (20 * getResources().getDisplayMetrics().density);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.leftMargin = marginPx;
+        lp.rightMargin = marginPx;
+        input.setLayoutParams(lp);
+        container.addView(input);
+        builder.setView(container);
+
+        builder.setPositiveButton("Add & Save", (d, w) -> {
+            String raw = input.getText() != null ? input.getText().toString().trim() : "";
+            if (raw.isEmpty()) {
+                Toast.makeText(this, "URL cannot be empty", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (!raw.startsWith("http://") && !raw.startsWith("https://")) raw = "https://" + raw;
+            String clean = com.zez.app.util.BackendFailoverManager.cleanUrl(raw);
+            PreferencesHelper.setApiUrl(this, clean);
+            if (etSettingBackendUrl != null) etSettingBackendUrl.setText(clean);
+            refreshBackendUrlSpinnerSelection(clean);
+            loadSettingsData();
+            Toast.makeText(this, "Custom backend added & active: " + clean, Toast.LENGTH_SHORT).show();
+            new Thread(() -> ApiClient.ping(getApplicationContext())).start();
+        });
+        builder.setNegativeButton("Cancel", null);
+        builder.show();
+    }
+
     private void saveBackendUrlFromInput() {
         if (etSettingBackendUrl == null) return;
         String newUrl = etSettingBackendUrl.getText() != null ? etSettingBackendUrl.getText().toString().trim() : "";
@@ -3976,10 +4113,9 @@ public class MainActivity extends AppCompatActivity {
         if (!newUrl.startsWith("http://") && !newUrl.startsWith("https://")) {
             newUrl = "https://" + newUrl;
         }
-        if (newUrl.endsWith("/")) {
-            newUrl = newUrl.substring(0, newUrl.length() - 1);
-        }
+        newUrl = com.zez.app.util.BackendFailoverManager.cleanUrl(newUrl);
         PreferencesHelper.setApiUrl(this, newUrl);
+        refreshBackendUrlSpinnerSelection(newUrl);
         Toast.makeText(this, "Backend URL saved: " + newUrl, Toast.LENGTH_SHORT).show();
         loadSettingsData();
 
@@ -3991,6 +4127,9 @@ public class MainActivity extends AppCompatActivity {
 
     private void resetBackendUrlToDefault() {
         PreferencesHelper.resetApiUrl(this);
+        String defUrl = PreferencesHelper.getApiUrl(this);
+        if (etSettingBackendUrl != null) etSettingBackendUrl.setText(defUrl);
+        refreshBackendUrlSpinnerSelection(defUrl);
         Toast.makeText(this, "Backend URL reset to default", Toast.LENGTH_SHORT).show();
         loadSettingsData();
 
@@ -4002,36 +4141,60 @@ public class MainActivity extends AppCompatActivity {
     private void showServerConfigDialog() {
         android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(this);
         builder.setTitle("Backend Server URL (Developer Mode)");
-        builder.setMessage("Configure the base URL of your hosted backend server:\n• Local Dev: " + PreferencesHelper.EMULATOR_API_URL + "\n• Production: " + PreferencesHelper.DEFAULT_API_URL);
+        builder.setMessage("Switch between backend nodes or enter a custom URL (auto-failover enabled):");
 
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
         int marginPx = (int) (20 * getResources().getDisplayMetrics().density);
         container.setPadding(marginPx, (int) (8 * getResources().getDisplayMetrics().density), marginPx, (int) (8 * getResources().getDisplayMetrics().density));
 
+        final android.widget.Spinner dialogSpinner = new android.widget.Spinner(this);
+        final java.util.List<com.zez.app.util.BackendFailoverManager.EndpointOption> opts = new java.util.ArrayList<>(
+                com.zez.app.util.BackendFailoverManager.getEndpointOptions(this)
+        );
+        opts.add(new com.zez.app.util.BackendFailoverManager.EndpointOption("+ Add Custom URL...", null, true));
+        java.util.List<String> labels = new java.util.ArrayList<>();
+        String currentUrl = PreferencesHelper.getApiUrl(this);
+        int selIdx = 0;
+        for (int i = 0; i < opts.size(); i++) {
+            com.zez.app.util.BackendFailoverManager.EndpointOption o = opts.get(i);
+            labels.add(o.url != null ? o.toString() : o.label);
+            if (o.url != null && o.url.equalsIgnoreCase(currentUrl)) selIdx = i;
+        }
+        android.widget.ArrayAdapter<String> spinnerAdapter = new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_item, labels);
+        spinnerAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        dialogSpinner.setAdapter(spinnerAdapter);
+        dialogSpinner.setSelection(selIdx, false);
+        container.addView(dialogSpinner);
+
         final EditText input = new EditText(this);
         input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
-        input.setText(PreferencesHelper.getApiUrl(this));
+        input.setText(currentUrl);
         input.setSelectAllOnFocus(true);
         container.addView(input);
 
-        LinearLayout presetsLayout = new LinearLayout(this);
-        presetsLayout.setOrientation(LinearLayout.HORIZONTAL);
-        presetsLayout.setPadding(0, (int) (8 * getResources().getDisplayMetrics().density), 0, 0);
+        final boolean[] ignoreFirst = {true};
+        dialogSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(android.widget.AdapterView<?> parent, View view, int pos, long id) {
+                if (ignoreFirst[0]) {
+                    ignoreFirst[0] = false;
+                    return;
+                }
+                if (pos >= 0 && pos < opts.size()) {
+                    com.zez.app.util.BackendFailoverManager.EndpointOption chosen = opts.get(pos);
+                    if (chosen.url == null) {
+                        input.setText("");
+                        input.requestFocus();
+                    } else {
+                        input.setText(chosen.url);
+                    }
+                }
+            }
+            @Override
+            public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+        });
 
-        android.widget.Button btnLocal = new android.widget.Button(this, null, android.R.attr.buttonStyleSmall);
-        btnLocal.setText("Local Dev");
-        btnLocal.setTextSize(11f);
-        btnLocal.setOnClickListener(v -> input.setText(PreferencesHelper.EMULATOR_API_URL));
-        presetsLayout.addView(btnLocal);
-
-        android.widget.Button btnProd = new android.widget.Button(this, null, android.R.attr.buttonStyleSmall);
-        btnProd.setText("Production Render");
-        btnProd.setTextSize(11f);
-        btnProd.setOnClickListener(v -> input.setText(PreferencesHelper.DEFAULT_API_URL));
-        presetsLayout.addView(btnProd);
-
-        container.addView(presetsLayout);
         builder.setView(container);
 
         builder.setPositiveButton("Save & Connect", (dialog, which) -> {
@@ -4043,7 +4206,9 @@ public class MainActivity extends AppCompatActivity {
             if (!newUrl.startsWith("http://") && !newUrl.startsWith("https://")) {
                 newUrl = "https://" + newUrl;
             }
+            newUrl = com.zez.app.util.BackendFailoverManager.cleanUrl(newUrl);
             PreferencesHelper.setApiUrl(this, newUrl);
+            refreshBackendUrlSpinnerSelection(newUrl);
             Toast.makeText(this, "Backend URL saved: " + newUrl, Toast.LENGTH_SHORT).show();
             loadSettingsData();
 
@@ -4055,6 +4220,8 @@ public class MainActivity extends AppCompatActivity {
 
         builder.setNeutralButton("Reset Default", (dialog, which) -> {
             PreferencesHelper.resetApiUrl(this);
+            String defUrl = PreferencesHelper.getApiUrl(this);
+            refreshBackendUrlSpinnerSelection(defUrl);
             Toast.makeText(this, "Backend URL reset to default", Toast.LENGTH_SHORT).show();
             loadSettingsData();
         });

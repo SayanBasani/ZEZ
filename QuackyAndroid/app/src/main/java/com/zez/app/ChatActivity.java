@@ -3476,7 +3476,7 @@ public class ChatActivity extends AppCompatActivity {
         RequestBody body = RequestBody.create(json.toString(), MediaType.parse("application/json; charset=utf-8"));
         Request req = new Request.Builder().url(url).post(body).build();
 
-        new OkHttpClient().newCall(req).enqueue(new Callback() {
+        ChatApiClient.getOkHttpClient().newCall(req).enqueue(new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
                 runOnUiThread(() -> Toast.makeText(ChatActivity.this, "Call failed: " + e.getMessage(), Toast.LENGTH_SHORT).show());

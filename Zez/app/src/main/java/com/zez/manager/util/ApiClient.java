@@ -33,39 +33,8 @@ public class ApiClient {
     private static final ConcurrentHashMap<String, List<InetAddress>> dnsCache = new ConcurrentHashMap<>();
 
     private static final OkHttpClient client = new OkHttpClient.Builder()
-            .dns(new Dns() {
-                @Override
-                public List<InetAddress> lookup(String hostname) throws UnknownHostException {
-                    try {
-                        List<InetAddress> all = Dns.SYSTEM.lookup(hostname);
-                        if (all != null && !all.isEmpty()) {
-                            List<InetAddress> v4First = new ArrayList<>();
-                            List<InetAddress> others = new ArrayList<>();
-                            for (InetAddress a : all) {
-                                if (a instanceof Inet4Address) v4First.add(a);
-                                else others.add(a);
-                            }
-                            v4First.addAll(others);
-                            dnsCache.put(hostname, v4First);
-                            return v4First;
-                        }
-                    } catch (UnknownHostException e) {
-                        List<InetAddress> cached = dnsCache.get(hostname);
-                        if (cached != null && !cached.isEmpty()) return cached;
-                        if (hostname.toLowerCase().contains("onrender.com")) {
-                            try {
-                                List<InetAddress> fallback = new ArrayList<>();
-                                fallback.add(InetAddress.getByAddress(hostname, new byte[]{(byte) 216, 24, 57, 18}));
-                                fallback.add(InetAddress.getByAddress(hostname, new byte[]{(byte) 216, 24, 57, 16}));
-                                return fallback;
-                            } catch (Exception ignored) {}
-                        }
-                        throw e;
-                    }
-                    return Dns.SYSTEM.lookup(hostname);
-                }
-            })
-            .connectTimeout(20, TimeUnit.SECONDS)
+            .dns(BackendFailoverManager.getResilientDns())
+            .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)
             .addInterceptor(BackendFailoverManager.createFailoverInterceptor(null))

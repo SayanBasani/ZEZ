@@ -21,6 +21,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class ChatNotificationManager {
     private static final String TAG = "ChatNotifManager";
@@ -66,6 +67,8 @@ public class ChatNotificationManager {
         return instance;
     }
 
+    private final AtomicInteger wsCandidateOffset = new AtomicInteger(0);
+
     public synchronized void start(Context context) {
         if (context != null) {
             this.appContext = context.getApplicationContext();
@@ -74,7 +77,6 @@ public class ChatNotificationManager {
         ChatNotificationHelper.createNotificationChannel(appContext);
         ChatNotificationHelper.createCallNotificationChannel(appContext);
         BackendFailoverManager.addListener(newUrl -> {
-            Log.i(TAG, "Backend changed to " + newUrl + ", reconnecting notification websocket...");
             scheduler.execute(() -> {
                 if (notifyWebSocket != null) {
                     try { notifyWebSocket.close(1000, "failover"); } catch (Exception ignored) {}
@@ -111,13 +113,17 @@ public class ChatNotificationManager {
             notifyWebSocket = null;
         }
         notifyWsUserId = userId;
-        String baseUrl = ChatApiClient.getBaseUrl(appContext);
+        List<String> wsCandidates = BackendFailoverManager.getWebSocketCandidateUrls(appContext);
+        String baseUrl = wsCandidates.isEmpty()
+                ? ChatApiClient.getBaseUrl(appContext)
+                : wsCandidates.get(Math.abs(wsCandidateOffset.get()) % wsCandidates.size());
         String wsBase = baseUrl.startsWith("https://")
                 ? "wss://" + baseUrl.substring(8)
                 : (baseUrl.startsWith("http://") ? "ws://" + baseUrl.substring(7) : "ws://" + baseUrl);
         String wsUrl = wsBase + "/ws/notify?userId=" + android.net.Uri.encode(userId);
 
-        okhttp3.OkHttpClient wsClient = ChatApiClient.getOkHttpClient().newBuilder()
+        okhttp3.OkHttpClient wsClient = new okhttp3.OkHttpClient.Builder()
+                .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(0, TimeUnit.SECONDS)
                 .pingInterval(20, TimeUnit.SECONDS)
                 .build();
@@ -172,10 +178,7 @@ public class ChatNotificationManager {
                 if (notifyWebSocket == webSocket) {
                     notifyWebSocket = null;
                 }
-                // If notification websocket failed to connect, switch to next available backend
-                try {
-                    BackendFailoverManager.switchToNextBackend(appContext, baseUrl);
-                } catch (Exception ignored) {}
+                wsCandidateOffset.incrementAndGet();
                 if (isRunning) {
                     scheduler.schedule(ChatNotificationManager.this::connectNotifyWebSocket, 3, TimeUnit.SECONDS);
                 }

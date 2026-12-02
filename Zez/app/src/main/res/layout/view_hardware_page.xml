@@ -573,11 +573,38 @@
                             <TextView
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:text="Configured endpoint for calls, chat, and telemetry"
+                                android:text="Switch backend node or add a custom URL (auto-failover enabled)"
                                 android:textSize="12sp"
                                 android:textColor="?attr/colorThemeTextSecondary" />
                         </LinearLayout>
                     </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Select Backend Server"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:textColor="?attr/colorThemeTextSecondary"
+                        android:layout_marginBottom="4dp" />
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="10dp"
+                        app:cardCornerRadius="10dp"
+                        app:cardElevation="0dp"
+                        app:strokeWidth="1dp"
+                        app:strokeColor="?attr/colorThemeBorder"
+                        app:cardBackgroundColor="@android:color/transparent">
+
+                        <Spinner
+                            android:id="@+id/spinner_setting_backend_url"
+                            android:layout_width="match_parent"
+                            android:layout_height="44dp"
+                            android:paddingHorizontal="8dp"
+                            android:spinnerMode="dropdown" />
+                    </com.google.android.material.card.MaterialCardView>
 
                     <com.google.android.material.textfield.TextInputLayout
                         android:layout_width="match_parent"
@@ -588,7 +615,7 @@
                         app:boxCornerRadiusBottomStart="10dp"
                         app:boxCornerRadiusBottomEnd="10dp"
                         app:boxStrokeColor="@color/primary"
-                        android:hint="Backend URL"
+                        android:hint="Backend URL (select above or enter custom)"
                         android:layout_marginBottom="12dp">
 
                         <com.google.android.material.textfield.TextInputEditText
@@ -605,13 +632,15 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="horizontal"
-                        android:gravity="end">
+                        android:gravity="end"
+                        android:layout_marginBottom="8dp">
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_setting_reset_url"
                             style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
                             android:layout_height="40dp"
+                            android:layout_weight="1"
                             android:layout_marginEnd="8dp"
                             android:text="Reset Default"
                             android:textSize="12sp"
@@ -620,24 +649,36 @@
                             android:textColor="?attr/colorThemeTextSecondary" />
 
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btn_setting_save_url"
-                            android:layout_width="wrap_content"
+                            android:id="@+id/btn_setting_add_url"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            android:layout_width="0dp"
                             android:layout_height="40dp"
-                            android:text="Save &amp; Connect"
+                            android:layout_weight="1"
+                            android:text="+ Add Custom"
                             android:textSize="12sp"
                             android:textAllCaps="false"
-                            app:backgroundTint="@color/primary"
-                            android:textColor="@android:color/white" />
+                            app:strokeColor="@color/primary"
+                            android:textColor="@color/primary" />
                     </LinearLayout>
 
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_setting_save_url"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:text="Save &amp; Connect"
+                        android:textSize="13sp"
+                        android:textAllCaps="false"
+                        app:backgroundTint="@color/primary"
+                        android:textColor="@android:color/white" />
+
                     <TextView
-                        android:id="@+id/tv_setting_server_current"
+                        android:id="@+id/tv_hardware_server_current"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:textSize="11sp"
                         android:textColor="?attr/colorThemeTextMuted"
-                        android:text="Active: https://zez-chat-backend.onrender.com" />
+                        android:text="Active: https://zez-backend.sayanbasani1.workers.dev" />
 
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>

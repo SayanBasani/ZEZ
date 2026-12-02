@@ -1,29 +1,46 @@
 package com.zez.manager.util;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.util.Log;
 
+import org.json.JSONArray;
+
 import java.io.IOException;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
+import okhttp3.Dns;
 import okhttp3.HttpUrl;
 import okhttp3.Interceptor;
+import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
 
 /**
  * BackendFailoverManager for ZEZ Manager
  * Automatically switches between available backend server URLs seamlessly
- * whenever any backend is down (502, 503, 504, timeout, network failure).
+ * whenever any backend is down (timeout, network error, 5xx, Cloudflare/Render outage).
+ * Also stores user-selected & custom-added endpoints for the Diagnostic Server Dropdown UI.
  */
 public class BackendFailoverManager {
     private static final String TAG = "ZezFailoverManager";
+    private static final String PREF_NAME = "backend_failover_prefs";
+    private static final String KEY_ACTIVE_URL = "active_backend_url";
+    private static final String KEY_CUSTOM_URLS = "custom_backend_urls";
 
-    // Candidate backend endpoints provided by user
+    public static final String LOCAL_EMULATOR_URL = "http://10.0.2.2:3000";
+
+    // The 4 primary production backends
     public static final List<String> BACKEND_URLS = Collections.unmodifiableList(Arrays.asList(
             "https://zez-backend.sayanbasani1.workers.dev",
             "https://zez-chat-backend0-1.onrender.com",
@@ -31,9 +48,26 @@ public class BackendFailoverManager {
             "https://zez-chat-backend-87vv.onrender.com"
     ));
 
-    private static final AtomicInteger currentIndex = new AtomicInteger(0);
     private static volatile String activeBackendUrl = BACKEND_URLS.get(0);
     private static volatile boolean initialized = false;
+    private static volatile OkHttpClient sharedClient;
+
+    public static class EndpointOption {
+        public final String label;
+        public final String url;
+        public final boolean isCustom;
+
+        public EndpointOption(String label, String url, boolean isCustom) {
+            this.label = label;
+            this.url = url;
+            this.isCustom = isCustom;
+        }
+
+        @Override
+        public String toString() {
+            return label + " (" + url.replace("https://", "").replace("http://", "") + ")";
+        }
+    }
 
     public interface BackendChangeListener {
         void onBackendChanged(String newUrl);
@@ -66,57 +100,128 @@ public class BackendFailoverManager {
     }
 
     public static synchronized void init(Context context) {
-        if (initialized) return;
+        if (initialized || context == null) return;
         initialized = true;
 
-        String saved = getSavedUrl(context);
-        if (saved != null && !saved.trim().isEmpty() && !saved.contains("10.0.2.2") && !saved.contains("localhost")) {
-            activeBackendUrl = cleanUrl(saved);
-            for (int i = 0; i < BACKEND_URLS.size(); i++) {
-                if (BACKEND_URLS.get(i).equalsIgnoreCase(activeBackendUrl)) {
-                    currentIndex.set(i);
-                    break;
-                }
+        Context appCtx = context.getApplicationContext();
+        String saved = getSavedActiveUrl(appCtx);
+
+        // Migrate from legacy zez_manager_prefs if not yet stored here
+        if (saved == null || saved.trim().isEmpty()) {
+            try {
+                SharedPreferences legacy = appCtx.getSharedPreferences("zez_manager_prefs", Context.MODE_PRIVATE);
+                saved = legacy.getString("api_base_url", null);
+            } catch (Exception ignored) {}
+        }
+
+        if (saved != null && !saved.trim().isEmpty()) {
+            String clean = cleanUrl(saved);
+            if ("https://zez-backend.onrender.com".equalsIgnoreCase(clean)) {
+                clean = BACKEND_URLS.get(0);
+            }
+            if ((clean.contains("10.0.2.2") || clean.contains("localhost")) && !PreferencesHelper.isEmulator()) {
+                clean = BACKEND_URLS.get(0);
+            }
+            activeBackendUrl = clean;
+            if (!isBuiltInUrl(clean) && !LOCAL_EMULATOR_URL.equalsIgnoreCase(clean)) {
+                saveCustomUrl(appCtx, clean);
             }
         } else {
             activeBackendUrl = BACKEND_URLS.get(0);
-            currentIndex.set(0);
         }
     }
 
-    private static boolean isEmulator() {
-        return android.os.Build.FINGERPRINT.contains("generic")
-                || android.os.Build.FINGERPRINT.contains("emu64")
-                || android.os.Build.FINGERPRINT.contains("sdk_gphone")
-                || android.os.Build.HARDWARE.contains("goldfish")
-                || android.os.Build.HARDWARE.contains("ranchu")
-                || android.os.Build.MODEL.contains("google_sdk")
-                || android.os.Build.MODEL.contains("Emulator")
-                || android.os.Build.MODEL.contains("sdk_gphone")
-                || android.os.Build.MODEL.contains("Android SDK")
-                || android.os.Build.PRODUCT.contains("sdk_gphone");
+    private static SharedPreferences getPrefs(Context context) {
+        return context.getApplicationContext().getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
     }
 
-    private static String getSavedUrl(Context context) {
+    private static String getSavedActiveUrl(Context context) {
         if (context == null) return null;
         try {
-            android.content.SharedPreferences prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE);
-            return prefs.getString("api_url", null);
+            return getPrefs(context).getString(KEY_ACTIVE_URL, null);
         } catch (Exception ignored) {
             return null;
         }
     }
 
-    private static void saveUrl(Context context, String url) {
+    private static void persistActiveUrl(Context context, String url) {
         if (context == null) return;
         try {
-            android.content.SharedPreferences prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE);
-            if (url != null) {
-                prefs.edit().putString("api_url", url).apply();
-            } else {
-                prefs.edit().remove("api_url").apply();
+            SharedPreferences.Editor ed = getPrefs(context).edit();
+            if (url != null) ed.putString(KEY_ACTIVE_URL, url);
+            else ed.remove(KEY_ACTIVE_URL);
+            ed.apply();
+
+            SharedPreferences legacy = context.getApplicationContext().getSharedPreferences("zez_manager_prefs", Context.MODE_PRIVATE);
+            if (url != null) legacy.edit().putString("api_base_url", url).apply();
+            else legacy.edit().remove("api_base_url").apply();
+        } catch (Exception ignored) {}
+    }
+
+    public static List<String> getCustomUrls(Context context) {
+        List<String> list = new ArrayList<>();
+        if (context == null) return list;
+        try {
+            String raw = getPrefs(context).getString(KEY_CUSTOM_URLS, "[]");
+            JSONArray arr = new JSONArray(raw);
+            for (int i = 0; i < arr.length(); i++) {
+                String u = cleanUrl(arr.optString(i, ""));
+                if (!u.isEmpty() && !isBuiltInUrl(u) && !LOCAL_EMULATOR_URL.equalsIgnoreCase(u) && !list.contains(u)) {
+                    list.add(u);
+                }
             }
         } catch (Exception ignored) {}
+        return list;
+    }
+
+    private static void saveCustomUrl(Context context, String url) {
+        if (context == null) return;
+        String clean = cleanUrl(url);
+        if (clean.isEmpty() || isBuiltInUrl(clean) || LOCAL_EMULATOR_URL.equalsIgnoreCase(clean)) return;
+        List<String> existing = getCustomUrls(context);
+        if (!existing.contains(clean)) {
+            existing.add(clean);
+            JSONArray arr = new JSONArray();
+            for (String u : existing) arr.put(u);
+            getPrefs(context).edit().putString(KEY_CUSTOM_URLS, arr.toString()).apply();
+        }
+    }
+
+    public static boolean isBuiltInUrl(String url) {
+        String clean = cleanUrl(url);
+        for (String b : BACKEND_URLS) {
+            if (b.equalsIgnoreCase(clean)) return true;
+        }
+        return false;
+    }
+
+    public static List<EndpointOption> getEndpointOptions(Context context) {
+        List<EndpointOption> opts = new ArrayList<>();
+        opts.add(new EndpointOption("Cloudflare Edge", BACKEND_URLS.get(0), false));
+        opts.add(new EndpointOption("Render Node 0-1", BACKEND_URLS.get(1), false));
+        opts.add(new EndpointOption("Render Primary", BACKEND_URLS.get(2), false));
+        opts.add(new EndpointOption("Render Backup 87vv", BACKEND_URLS.get(3), false));
+        for (String custom : getCustomUrls(context)) {
+            opts.add(new EndpointOption("Custom", custom, true));
+        }
+        opts.add(new EndpointOption("Local Dev Emulator", LOCAL_EMULATOR_URL, false));
+        return opts;
+    }
+
+    public static List<String> getCandidateUrls(Context context) {
+        if (!initialized && context != null) {
+            init(context);
+        }
+        Set<String> ordered = new LinkedHashSet<>();
+        String current = cleanUrl(activeBackendUrl);
+        if (!current.isEmpty()) {
+            ordered.add(current);
+        }
+        ordered.addAll(BACKEND_URLS);
+        if (context != null) {
+            ordered.addAll(getCustomUrls(context));
+        }
+        return new ArrayList<>(ordered);
     }
 
     public static String getActiveBackendUrl(Context context) {
@@ -126,38 +231,66 @@ public class BackendFailoverManager {
         return activeBackendUrl;
     }
 
-    public static synchronized String switchToNextBackend(Context context, String failedUrl) {
-        if (failedUrl != null && !cleanUrl(failedUrl).equalsIgnoreCase(cleanUrl(activeBackendUrl))) {
-            return activeBackendUrl;
-        }
-
-        int nextIdx = (currentIndex.get() + 1) % BACKEND_URLS.size();
-        currentIndex.set(nextIdx);
-        String nextUrl = BACKEND_URLS.get(nextIdx);
-        activeBackendUrl = nextUrl;
-        Log.w(TAG, "Backend failed (" + failedUrl + "). Seamlessly switched active backend to: " + nextUrl);
-
-        saveUrl(context, nextUrl);
-        notifyListeners(nextUrl);
-        return nextUrl;
-    }
-
     public static synchronized void setActiveBackendUrl(Context context, String url) {
         if (url == null || url.trim().isEmpty()) {
             activeBackendUrl = BACKEND_URLS.get(0);
-            currentIndex.set(0);
-            saveUrl(context, null);
+            persistActiveUrl(context, activeBackendUrl);
         } else {
-            activeBackendUrl = cleanUrl(url);
-            for (int i = 0; i < BACKEND_URLS.size(); i++) {
-                if (BACKEND_URLS.get(i).equalsIgnoreCase(activeBackendUrl)) {
-                    currentIndex.set(i);
-                    break;
-                }
+            String clean = cleanUrl(url);
+            if (!clean.startsWith("http://") && !clean.startsWith("https://")) {
+                clean = "https://" + clean;
             }
-            saveUrl(context, activeBackendUrl);
+            activeBackendUrl = clean;
+            if (context != null) {
+                saveCustomUrl(context, clean);
+            }
+            persistActiveUrl(context, clean);
         }
+        initialized = true;
         notifyListeners(activeBackendUrl);
+    }
+
+    public static synchronized void resetToDefault(Context context) {
+        activeBackendUrl = BACKEND_URLS.get(0);
+        initialized = true;
+        persistActiveUrl(context, activeBackendUrl);
+        notifyListeners(activeBackendUrl);
+    }
+
+    public static synchronized String switchToNextBackend(Context context, String failedUrl) {
+        List<String> candidates = getCandidateUrls(context);
+        if (candidates.size() <= 1) return activeBackendUrl;
+
+        String cleanFailed = cleanUrl(failedUrl);
+        if (cleanFailed != null && !cleanFailed.isEmpty() && !cleanFailed.equalsIgnoreCase(cleanUrl(activeBackendUrl))) {
+            return activeBackendUrl;
+        }
+
+        int idx = 0;
+        for (int i = 0; i < candidates.size(); i++) {
+            if (candidates.get(i).equalsIgnoreCase(cleanUrl(activeBackendUrl))) {
+                idx = i;
+                break;
+            }
+        }
+        String nextUrl = candidates.get((idx + 1) % candidates.size());
+        if (!nextUrl.equalsIgnoreCase(activeBackendUrl)) {
+            activeBackendUrl = nextUrl;
+            Log.w(TAG, "Backend failed (" + failedUrl + "). Switched active backend to: " + nextUrl);
+            persistActiveUrl(context, nextUrl);
+            notifyListeners(nextUrl);
+        }
+        return activeBackendUrl;
+    }
+
+    private static synchronized void promoteHealthyBackend(Context context, String healthyUrl) {
+        String clean = cleanUrl(healthyUrl);
+        if (!clean.isEmpty() && !clean.equalsIgnoreCase(cleanUrl(activeBackendUrl))) {
+            activeBackendUrl = clean;
+            Log.i(TAG, "Promoted healthy failover backend to active: " + clean);
+            persistActiveUrl(context, clean);
+            notifyListeners(clean);
+        }
     }
 
     public static String cleanUrl(String url) {
@@ -169,9 +302,10 @@ public class BackendFailoverManager {
         return clean;
     }
 
-    public static boolean isCandidateBackend(String host) {
+    public static boolean isCandidateHost(Context context, String host) {
         if (host == null) return false;
-        for (String u : BACKEND_URLS) {
+        if ("10.0.2.2".equalsIgnoreCase(host) || "localhost".equalsIgnoreCase(host)) return true;
+        for (String u : getCandidateUrls(context)) {
             try {
                 HttpUrl parsed = HttpUrl.parse(u);
                 if (parsed != null && parsed.host().equalsIgnoreCase(host)) {
@@ -182,11 +316,113 @@ public class BackendFailoverManager {
         return false;
     }
 
-    /**
-     * OkHttp Interceptor that automatically retries the request against the next backend
-     * if the current backend fails with network exception or HTTP 502/503/504.
-     */
+    private static final ConcurrentHashMap<String, List<InetAddress>> dnsCache = new ConcurrentHashMap<>();
+    private static volatile Dns resilientDns;
+
+    public static Dns getResilientDns() {
+        if (resilientDns == null) {
+            synchronized (BackendFailoverManager.class) {
+                if (resilientDns == null) {
+                    resilientDns = hostname -> {
+                        try {
+                            List<InetAddress> sys = Dns.SYSTEM.lookup(hostname);
+                            if (sys != null && !sys.isEmpty()) {
+                                List<InetAddress> v4First = new ArrayList<>();
+                                List<InetAddress> others = new ArrayList<>();
+                                for (InetAddress a : sys) {
+                                    if (a instanceof Inet4Address) v4First.add(a);
+                                    else others.add(a);
+                                }
+                                v4First.addAll(others);
+                                dnsCache.put(hostname, v4First);
+                                return v4First;
+                            }
+                        } catch (UnknownHostException ignored) {}
+
+                        List<InetAddress> cached = dnsCache.get(hostname);
+                        if (cached != null && !cached.isEmpty()) return cached;
+
+                        try {
+                            java.net.URL dohUrl = new java.net.URL("https://8.8.8.8/resolve?name=" + java.net.URLEncoder.encode(hostname, "UTF-8") + "&type=A");
+                            java.net.HttpURLConnection conn = (java.net.HttpURLConnection) dohUrl.openConnection();
+                            conn.setConnectTimeout(4000);
+                            conn.setReadTimeout(4000);
+                            conn.setRequestProperty("Accept", "application/dns-json");
+                            if (conn.getResponseCode() == 200) {
+                                try (java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(conn.getInputStream()))) {
+                                    StringBuilder sb = new StringBuilder();
+                                    String line;
+                                    while ((line = br.readLine()) != null) sb.append(line);
+                                    org.json.JSONObject json = new org.json.JSONObject(sb.toString());
+                                    org.json.JSONArray answers = json.optJSONArray("Answer");
+                                    if (answers != null) {
+                                        List<InetAddress> dohAddrs = new ArrayList<>();
+                                        for (int i = 0; i < answers.length(); i++) {
+                                            org.json.JSONObject ans = answers.optJSONObject(i);
+                                            if (ans != null && ans.optInt("type") == 1) {
+                                                String ip = ans.optString("data", "");
+                                                if (!ip.isEmpty()) {
+                                                    dohAddrs.add(InetAddress.getByAddress(hostname, InetAddress.getByName(ip).getAddress()));
+                                                }
+                                            }
+                                        }
+                                        if (!dohAddrs.isEmpty()) {
+                                            dnsCache.put(hostname, dohAddrs);
+                                            return dohAddrs;
+                                        }
+                                    }
+                                }
+                            }
+                        } catch (Exception ignored) {}
+
+                        String lower = hostname.toLowerCase();
+                        try {
+                            List<InetAddress> fallback = new ArrayList<>();
+                            if (lower.endsWith(".workers.dev")) {
+                                fallback.add(InetAddress.getByAddress(hostname, new byte[]{104, 21, 40, 20}));
+                                fallback.add(InetAddress.getByAddress(hostname, new byte[]{(byte) 172, 67, (byte) 174, (byte) 146}));
+                                return fallback;
+                            } else if (lower.endsWith(".onrender.com")) {
+                                fallback.add(InetAddress.getByAddress(hostname, new byte[]{(byte) 216, 24, 57, 16}));
+                                fallback.add(InetAddress.getByAddress(hostname, new byte[]{(byte) 216, 24, 57, 18}));
+                                return fallback;
+                            }
+                        } catch (Exception ignored) {}
+
+                        throw new UnknownHostException("Unable to resolve host: " + hostname);
+                    };
+                }
+            }
+        }
+        return resilientDns;
+    }
+
+    public static OkHttpClient getSharedHttpClient(Context context) {
+        if (sharedClient == null) {
+            synchronized (BackendFailoverManager.class) {
+                if (sharedClient == null) {
+                    sharedClient = new OkHttpClient.Builder()
+                            .dns(getResilientDns())
+                            .connectTimeout(15, TimeUnit.SECONDS)
+                            .readTimeout(30, TimeUnit.SECONDS)
+                            .writeTimeout(30, TimeUnit.SECONDS)
+                            .addInterceptor(createFailoverInterceptor(context))
+                            .build();
+                }
+            }
+        }
+        return sharedClient;
+    }
+
     public static Interceptor createFailoverInterceptor(Context context) {
+        return createFailoverInterceptor(context, null);
+    }
+
+    /**
+     * OkHttp Interceptor that seamlessly retries any failed backend request across all candidate
+     * backends in round-robin order starting from the currently active backend.
+     */
+    public static Interceptor createFailoverInterceptor(Context context, final String expectedAppChannel) {
         final Context appContext = context != null ? context.getApplicationContext() : null;
         return new Interceptor() {
             @Override
@@ -195,51 +431,81 @@ public class BackendFailoverManager {
                 HttpUrl originalUrl = originalRequest.url();
                 String host = originalUrl.host();
 
-                // If not one of our backend servers, just proceed normally
-                if (!isCandidateBackend(host) && !host.equals("10.0.2.2")) {
+                if (!isCandidateHost(appContext, host)) {
+                    return chain.proceed(originalRequest);
+                }
+
+                List<String> candidates = getCandidateUrls(appContext);
+                if (candidates.isEmpty()) {
                     return chain.proceed(originalRequest);
                 }
 
                 IOException lastException = null;
-                Response response = null;
+                Response lastResponse = null;
 
-                int maxAttempts = BACKEND_URLS.size();
-                for (int attempt = 0; attempt < maxAttempts; attempt++) {
-                    String currentActive = getActiveBackendUrl(appContext);
-                    HttpUrl activeHttpUrl = HttpUrl.parse(currentActive);
+                for (int i = 0; i < candidates.size(); i++) {
+                    String candidateUrl = candidates.get(i);
+                    HttpUrl candidateHttpUrl = HttpUrl.parse(candidateUrl);
+                    if (candidateHttpUrl == null) continue;
 
                     Request requestToExecute = originalRequest;
-                    if (activeHttpUrl != null && !activeHttpUrl.host().equalsIgnoreCase(originalRequest.url().host())) {
+                    if (!candidateHttpUrl.host().equalsIgnoreCase(originalRequest.url().host())
+                            || candidateHttpUrl.port() != originalRequest.url().port()
+                            || !candidateHttpUrl.scheme().equalsIgnoreCase(originalRequest.url().scheme())) {
                         HttpUrl newUrl = originalRequest.url().newBuilder()
-                                .scheme(activeHttpUrl.scheme())
-                                .host(activeHttpUrl.host())
-                                .port(activeHttpUrl.port())
+                                .scheme(candidateHttpUrl.scheme())
+                                .host(candidateHttpUrl.host())
+                                .port(candidateHttpUrl.port())
                                 .build();
                         requestToExecute = originalRequest.newBuilder().url(newUrl).build();
                     }
 
+                    boolean isLastAttempt = (i == candidates.size() - 1);
                     try {
-                        response = chain.proceed(requestToExecute);
+                        Chain attemptChain = chain.connectTimeoutMillis() > 10000
+                                ? chain.withConnectTimeout(10, TimeUnit.SECONDS)
+                                : chain;
+                        Response response = attemptChain.proceed(requestToExecute);
                         int code = response.code();
-                        if (code == 502 || code == 503 || code == 504) {
-                            Log.w(TAG, "HTTP " + code + " on " + requestToExecute.url() + ", trying failover...");
+
+                        boolean serverUnhealthy = (code == 500 || code == 502 || code == 503 || code == 504 || code >= 520 || code == 429);
+                        String ct = response.header("Content-Type", "");
+                        boolean isJson = ct != null && ct.toLowerCase().contains("application/json");
+                        String path = requestToExecute.url().encodedPath();
+                        boolean isBinaryEndpoint = path.startsWith("/api/storage/file/") || path.startsWith("/api/app/download/") || path.startsWith("/downloads/") || path.startsWith("/api/music/");
+                        boolean nonJsonErrorPage = !isBinaryEndpoint && !isJson && (code == 403 || code == 404);
+
+                        boolean appChannelMismatch = false;
+                        if (!serverUnhealthy && !nonJsonErrorPage && expectedAppChannel != null && code == 200 && path.startsWith("/api/app/latest")) {
+                            try {
+                                String peek = response.peekBody(4096).string();
+                                if (!peek.contains("\"appId\"")) {
+                                    appChannelMismatch = true;
+                                }
+                            } catch (Exception ignored) {}
+                        }
+
+                        if (!isLastAttempt && (serverUnhealthy || nonJsonErrorPage || appChannelMismatch)) {
+                            Log.w(TAG, "Backend " + candidateUrl + " unhealthy (HTTP " + code + "), failing over...");
                             response.close();
-                            switchToNextBackend(appContext, currentActive);
                             continue;
+                        }
+
+                        if (response.isSuccessful() && !appChannelMismatch) {
+                            promoteHealthyBackend(appContext, candidateUrl);
                         }
                         return response;
                     } catch (IOException e) {
-                        Log.w(TAG, "Network failure on " + requestToExecute.url() + " (" + e.getMessage() + "), trying failover...");
+                        Log.w(TAG, "Backend " + candidateUrl + " network failure (" + e.getMessage() + "), failing over...");
                         lastException = e;
-                        switchToNextBackend(appContext, currentActive);
                     }
                 }
 
                 if (lastException != null) {
                     throw lastException;
                 }
-                if (response != null) {
-                    return response;
+                if (lastResponse != null) {
+                    return lastResponse;
                 }
                 throw new IOException("All backend servers failed to respond.");
             }

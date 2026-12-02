@@ -139,7 +139,7 @@ public class CallActivity extends AppCompatActivity {
     private volatile boolean isFetchingRemoteFallback = false;
     private boolean isRemoteFitCenter = false;
 
-    private final OkHttpClient httpClient = new OkHttpClient();
+    private final OkHttpClient httpClient = com.zez.app.util.ChatApiClient.getOkHttpClient();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final Handler frameHandler = new Handler(Looper.getMainLooper());
     private final AtomicBoolean isSendingFrame = new AtomicBoolean(false);

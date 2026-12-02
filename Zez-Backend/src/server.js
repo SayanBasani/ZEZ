@@ -158,8 +158,13 @@ app.get('/downloads/:filename', async (req, res, next) => {
   next();
 });
 
-app.use('/downloads', express.static(path.join(serverBaseDir, 'public/downloads')));
-app.use('/uploads', express.static(path.join(serverBaseDir, 'public/uploads')));
+if (globalThis.__CF_WORKER__) {
+  app.use('/downloads', (_req, res) => res.status(404).json({ success: false, error: 'Download file not found.' }));
+  app.use('/uploads', (_req, res) => res.status(404).json({ success: false, error: 'Legacy local upload not found.' }));
+} else {
+  app.use('/downloads', express.static(path.join(serverBaseDir, 'public/downloads')));
+  app.use('/uploads', express.static(path.join(serverBaseDir, 'public/uploads')));
+}
 app.get('/', (_req, res) => res.redirect('/admin'));
 
 // API Routes

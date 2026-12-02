@@ -108,30 +108,12 @@ public class PreferencesHelper {
         return BackendFailoverManager.getActiveBackendUrl(context);
     }
 
-    public static String getSavedCustomApiUrl(Context context) {
-        String saved = getPrefs(context).getString(KEY_API_URL, "");
-        if (saved != null && !saved.trim().isEmpty()) {
-            return saved.trim();
-        }
-        return null;
-    }
-
-    public static void setSavedCustomApiUrl(Context context, String url) {
-        if (url == null || url.trim().isEmpty()) {
-            getPrefs(context).edit().remove(KEY_API_URL).apply();
-        } else {
-            String clean = url.trim();
-            while (clean.endsWith("/")) clean = clean.substring(0, clean.length() - 1);
-            getPrefs(context).edit().putString(KEY_API_URL, clean).apply();
-        }
-    }
-
     public static void setApiUrl(Context context, String url) {
         BackendFailoverManager.setActiveBackendUrl(context, url);
     }
 
     public static void resetApiUrl(Context context) {
-        BackendFailoverManager.setActiveBackendUrl(context, null);
+        BackendFailoverManager.resetToDefault(context);
     }
 
     public static String getPersistentUuid(Context context) {

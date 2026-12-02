@@ -138,7 +138,7 @@ public class CallMediaEngine {
         this.peerId = peerId;
         this.listener = listener;
 
-        this.wsHttpClient = ChatApiClient.getOkHttpClient().newBuilder()
+        this.wsHttpClient = new OkHttpClient.Builder()
                 .connectTimeout(8, TimeUnit.SECONDS)
                 .readTimeout(0, TimeUnit.SECONDS)
                 .writeTimeout(8, TimeUnit.SECONDS)
@@ -221,9 +221,14 @@ public class CallMediaEngine {
         }
     }
 
+    private final AtomicInteger wsCandidateOffset = new AtomicInteger(0);
+
     private void connectWebSocket() {
         if (stopped.get()) return;
-        String baseUrl = ChatApiClient.getBaseUrl(appContext);
+        java.util.List<String> wsCandidates = BackendFailoverManager.getWebSocketCandidateUrls(appContext);
+        String baseUrl = wsCandidates.isEmpty()
+                ? ChatApiClient.getBaseUrl(appContext)
+                : wsCandidates.get(Math.abs(wsCandidateOffset.get()) % wsCandidates.size());
         String wsBase = baseUrl.startsWith("https://")
                 ? "wss://" + baseUrl.substring(8)
                 : (baseUrl.startsWith("http://") ? "ws://" + baseUrl.substring(7) : "ws://" + baseUrl);
@@ -279,11 +284,7 @@ public class CallMediaEngine {
             public void onFailure(@NonNull WebSocket ws, @NonNull Throwable t, @Nullable Response response) {
                 wsConnected.set(false);
                 updateQualityTier(TIER_LOW, 600);
-                if (wsReconnectAttempts.get() >= 2) {
-                    try {
-                        BackendFailoverManager.switchToNextBackend(appContext, baseUrl);
-                    } catch (Exception ignored) {}
-                }
+                wsCandidateOffset.incrementAndGet();
                 scheduleReconnect();
             }
 

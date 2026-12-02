@@ -48,6 +48,7 @@ public class ChatApiClient {
     }
 
     private static final OkHttpClient client = new OkHttpClient.Builder()
+            .dns(BackendFailoverManager.getResilientDns())
             .dispatcher(dispatcher)
             .connectionPool(new ConnectionPool(12, 5, TimeUnit.MINUTES))
             .connectTimeout(15, TimeUnit.SECONDS)

@@ -53,7 +53,7 @@ public class ActiveCallManager {
 
     private final List<CallStateListener> listeners = new ArrayList<>();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private final OkHttpClient httpClient = new OkHttpClient();
+    private final OkHttpClient httpClient = ChatApiClient.getOkHttpClient();
     private volatile CallMediaEngine mediaEngine;
     private volatile CallMediaEngine.MediaListener activeMediaListener;
 

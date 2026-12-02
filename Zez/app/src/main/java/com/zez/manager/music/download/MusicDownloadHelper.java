@@ -85,7 +85,7 @@ public class MusicDownloadHelper {
                         .url(downloadUrl)
                         .get()
                         .build();
-                okhttp3.Response response = new okhttp3.OkHttpClient().newCall(request).execute();
+                okhttp3.Response response = com.zez.manager.util.BackendFailoverManager.getSharedHttpClient(context).newCall(request).execute();
                 if (response.isSuccessful() && response.body() != null) {
                     if (destFile.getParentFile() != null && !destFile.getParentFile().exists()) {
                         destFile.getParentFile().mkdirs();

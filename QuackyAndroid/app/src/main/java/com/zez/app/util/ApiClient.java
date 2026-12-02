@@ -26,39 +26,8 @@ public class ApiClient {
     private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
 
     private static OkHttpClient client = new OkHttpClient.Builder()
-            .dns(new okhttp3.Dns() {
-                private final java.util.concurrent.ConcurrentHashMap<String, List<java.net.InetAddress>> cache = new java.util.concurrent.ConcurrentHashMap<>();
-
-                @Override
-                public List<java.net.InetAddress> lookup(String hostname) throws java.net.UnknownHostException {
-                    try {
-                        List<java.net.InetAddress> addresses = okhttp3.Dns.SYSTEM.lookup(hostname);
-                        if (addresses != null && !addresses.isEmpty()) {
-                            cache.put(hostname, addresses);
-                            return addresses;
-                        }
-                    } catch (java.net.UnknownHostException e) {
-                        List<java.net.InetAddress> cached = cache.get(hostname);
-                        if (cached != null && !cached.isEmpty()) {
-                            Log.w(TAG, "DNS lookup failed for " + hostname + ", using cached addresses: " + cached);
-                            return cached;
-                        }
-                        if ("zez-backend.onrender.com".equalsIgnoreCase(hostname)
-                                || "zez-chat-backend.onrender.com".equalsIgnoreCase(hostname)) {
-                            try {
-                                List<java.net.InetAddress> fallback = new java.util.ArrayList<>();
-                                fallback.add(java.net.InetAddress.getByAddress(hostname, new byte[]{(byte) 216, 24, 57, 18}));
-                                fallback.add(java.net.InetAddress.getByAddress(hostname, new byte[]{(byte) 216, 24, 57, 16}));
-                                Log.w(TAG, "Using fallback IP addresses for " + hostname);
-                                return fallback;
-                            } catch (Exception ignored) {}
-                        }
-                        throw e;
-                    }
-                    return okhttp3.Dns.SYSTEM.lookup(hostname);
-                }
-            })
-            .connectTimeout(30, TimeUnit.SECONDS)
+            .dns(BackendFailoverManager.getResilientDns())
+            .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)
             .addInterceptor(BackendFailoverManager.createFailoverInterceptor(null))
