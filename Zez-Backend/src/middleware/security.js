@@ -10,6 +10,10 @@ const API_MAX_REQUESTS = 300;
 const API_WINDOW_MS = 60 * 1000; // 1 minute window
 
 function getClientIp(req) {
+  const cfIp = req.headers['cf-connecting-ip'];
+  if (cfIp) {
+    return String(cfIp).trim();
+  }
   const forwarded = req.headers['x-forwarded-for'];
   if (forwarded) {
     return String(forwarded).split(',')[0].trim();
@@ -104,20 +108,22 @@ function sanitizePrototypePollution(req, res, next) {
   next();
 }
 
-// Clean up memory maps every 10 minutes
-setInterval(() => {
-  const now = Date.now();
-  for (const [ip, entry] of loginAttempts.entries()) {
-    if (entry.blockedUntil < now && now - entry.firstAttempt > LOGIN_WINDOW_MS) {
-      loginAttempts.delete(ip);
+// Clean up memory maps every 10 minutes on persistent Node servers
+if (!globalThis.__CF_WORKER__) {
+  setInterval(() => {
+    const now = Date.now();
+    for (const [ip, entry] of loginAttempts.entries()) {
+      if (entry.blockedUntil < now && now - entry.firstAttempt > LOGIN_WINDOW_MS) {
+        loginAttempts.delete(ip);
+      }
     }
-  }
-  for (const [ip, entry] of apiRequests.entries()) {
-    if (now - entry.windowStart > API_WINDOW_MS) {
-      apiRequests.delete(ip);
+    for (const [ip, entry] of apiRequests.entries()) {
+      if (now - entry.windowStart > API_WINDOW_MS) {
+        apiRequests.delete(ip);
+      }
     }
-  }
-}, 10 * 60 * 1000);
+  }, 10 * 60 * 1000);
+}
 
 module.exports = {
   adminLoginRateLimiter,

@@ -1,18 +1,7 @@
-const {
-  S3Client,
-  PutObjectCommand,
-  GetObjectCommand,
-  HeadObjectCommand,
-  DeleteObjectCommand,
-  ListObjectsV2Command
-} = require("@aws-sdk/client-s3");
-const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 const crypto = require("node:crypto");
 const path = require("node:path");
 const fs = require("node:fs");
-
-// Cache the S3 client instance
-let s3ClientInstance = null;
+const { Readable } = require("node:stream");
 
 /**
  * Validates and returns the Backblaze B2 configuration from environment variables.
@@ -32,6 +21,7 @@ function getB2Config() {
   if (formattedEndpoint && !formattedEndpoint.startsWith("http://") && !formattedEndpoint.startsWith("https://")) {
     formattedEndpoint = `https://${formattedEndpoint}`;
   }
+  formattedEndpoint = formattedEndpoint.replace(/\/+$/, "");
 
   return {
     isConfigured,
@@ -45,29 +35,12 @@ function getB2Config() {
   };
 }
 
-/**
- * Returns a reusable S3Client configured for Backblaze B2 S3-compatible API.
- */
 function getS3Client() {
-  if (s3ClientInstance) return s3ClientInstance;
-
   const config = getB2Config();
   if (!config.isConfigured) {
     throw new Error("Backblaze B2 is not configured. Missing required environment variables (B2_KEY_ID, B2_APPLICATION_KEY, B2_BUCKET_NAME, B2_ENDPOINT).");
   }
-
-  s3ClientInstance = new S3Client({
-    endpoint: config.endpoint,
-    region: config.region,
-    credentials: {
-      accessKeyId: config.keyId,
-      secretAccessKey: config.applicationKey
-    },
-    // Backblaze B2 works with both virtual-hosted and path-style; default is reliable
-    forcePathStyle: false
-  });
-
-  return s3ClientInstance;
+  return { config };
 }
 
 /**
@@ -80,13 +53,9 @@ const CATEGORY_LIMITS = {
   },
   "chat-media": {
     allowedMimes: [
-      // Images
       "image/jpeg", "image/png", "image/webp", "image/gif", "image/svg+xml", "image/bmp",
-      // Videos
       "video/mp4", "video/webm", "video/quicktime", "video/3gpp", "video/x-matroska",
-      // Audio
       "audio/mpeg", "audio/mp4", "audio/ogg", "audio/wav", "audio/aac", "audio/webm", "audio/3gpp",
-      // Documents
       "application/pdf", "text/plain", "application/zip", "application/x-zip-compressed",
       "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -106,7 +75,7 @@ const CATEGORY_LIMITS = {
     maxSizeBytes: 150 * 1024 * 1024 // 150MB
   },
   uploads: {
-    allowedMimes: null, // Allow all standard
+    allowedMimes: null,
     maxSizeBytes: 100 * 1024 * 1024 // 100MB
   },
   releases: {
@@ -120,9 +89,6 @@ const CATEGORY_LIMITS = {
   }
 };
 
-/**
- * Sanitizes an object key to prevent path traversal, leading slashes, and control chars.
- */
 function sanitizeKey(rawKey) {
   if (!rawKey || typeof rawKey !== "string") {
     throw new Error("Invalid object key.");
@@ -136,15 +102,11 @@ function sanitizeKey(rawKey) {
     throw new Error("Null byte injection detected.");
   }
 
-  // Replace backslashes with forward slashes
   clean = clean.trim().replace(/\\/g, "/");
-  // Normalize consecutive slashes
   clean = clean.replace(/\/+/g, "/");
-  // Iteratively strip directory traversal sequences
   while (clean.includes("..")) {
     clean = clean.replace(/\.\./g, "");
   }
-  // Strip leading and trailing slashes
   clean = clean.replace(/^\/+/, "").replace(/\/+$/, "");
   if (!clean || clean === "." || clean.startsWith("/")) {
     throw new Error("Sanitized object key is empty.");
@@ -152,9 +114,6 @@ function sanitizeKey(rawKey) {
   return clean;
 }
 
-/**
- * Generates a collision-resistant unique object key with a logical category prefix.
- */
 function generateObjectKey(category = "uploads", originalName = "") {
   const ext = originalName ? path.extname(originalName).toLowerCase() : "";
   const safeExt = ext && ext.length <= 10 && /^[a-z0-9.]+$/.test(ext) ? ext : ".bin";
@@ -163,9 +122,6 @@ function generateObjectKey(category = "uploads", originalName = "") {
   return `${prefix}/${uniqueId}${safeExt}`;
 }
 
-/**
- * Validates a file against allowed categories, MIME types, and size constraints.
- */
 function validateFile(category, mimeType, sizeBytes) {
   const limits = CATEGORY_LIMITS[category] || CATEGORY_LIMITS.uploads;
 
@@ -184,15 +140,270 @@ function validateFile(category, mimeType, sizeBytes) {
   return true;
 }
 
-/**
- * Formats bytes into a human-readable string (e.g. 10.5 MB)
- */
 function formatBytes(bytes) {
   if (bytes === 0 || !bytes) return "0 B";
   const k = 1024;
   const sizes = ["B", "KB", "MB", "GB", "TB"];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
+}
+
+// ============================================================================
+// Pure AWS Signature V4 + Native Fetch S3 Engine (Works on Node 20+ & CF Workers)
+// ============================================================================
+
+function rfc3986Encode(str) {
+  return encodeURIComponent(str).replace(/[!'()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+}
+
+function encodeS3Path(bucketName, objectKey = "") {
+  const segments = [bucketName];
+  if (objectKey) {
+    for (const seg of objectKey.split("/")) {
+      segments.push(seg);
+    }
+  }
+  return "/" + segments.map(rfc3986Encode).join("/");
+}
+
+function sha256Hex(data) {
+  return crypto.createHash("sha256").update(data || "").digest("hex");
+}
+
+function hmacSha256(key, data) {
+  return crypto.createHmac("sha256", key).update(data).digest();
+}
+
+function getSigningKey(secretKey, dateStamp, region, service = "s3") {
+  const kDate = hmacSha256("AWS4" + secretKey, dateStamp);
+  const kRegion = hmacSha256(kDate, region);
+  const kService = hmacSha256(kRegion, service);
+  return hmacSha256(kService, "aws4_request");
+}
+
+function getAmzDate(now = new Date()) {
+  const iso = now.toISOString().replace(/[:-]|\.\d{3}/g, "");
+  return {
+    amzDate: iso,
+    dateStamp: iso.slice(0, 8)
+  };
+}
+
+function buildCanonicalQuery(queryParams = {}) {
+  const entries = Object.entries(queryParams)
+    .filter(([, v]) => v !== undefined && v !== null)
+    .map(([k, v]) => [rfc3986Encode(String(k)), rfc3986Encode(String(v))])
+    .sort((a, b) => (a[0] === b[0] ? (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0) : a[0] < b[0] ? -1 : 1));
+  return entries.map(([k, v]) => `${k}=${v}`).join("&");
+}
+
+async function signedS3Fetch({ method, objectKey = "", query = {}, headers = {}, body = null }) {
+  const config = getB2Config();
+  if (!config.isConfigured) {
+    throw new Error("Backblaze B2 is not configured. Missing required environment variables.");
+  }
+
+  const endpointUrl = new URL(config.endpoint);
+  const host = endpointUrl.host;
+  const canonicalUri = encodeS3Path(config.bucketName, objectKey);
+  const canonicalQuery = buildCanonicalQuery(query);
+  const { amzDate, dateStamp } = getAmzDate();
+
+  let payloadHash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+  if (body !== null && body !== undefined) {
+    if (Buffer.isBuffer(body) || typeof body === "string" || body instanceof Uint8Array) {
+      payloadHash = sha256Hex(body);
+    } else {
+      payloadHash = "UNSIGNED-PAYLOAD";
+    }
+  }
+
+  const signHeaders = {
+    host,
+    "x-amz-content-sha256": payloadHash,
+    "x-amz-date": amzDate
+  };
+
+  for (const [k, v] of Object.entries(headers)) {
+    if (v !== undefined && v !== null) {
+      signHeaders[k.toLowerCase()] = String(v).trim();
+    }
+  }
+
+  const sortedHeaderKeys = Object.keys(signHeaders).sort();
+  const canonicalHeaders = sortedHeaderKeys.map((k) => `${k}:${signHeaders[k]}\n`).join("");
+  const signedHeaders = sortedHeaderKeys.join(";");
+
+  const canonicalRequest = [
+    method.toUpperCase(),
+    canonicalUri,
+    canonicalQuery,
+    canonicalHeaders,
+    signedHeaders,
+    payloadHash
+  ].join("\n");
+
+  const credentialScope = `${dateStamp}/${config.region}/s3/aws4_request`;
+  const stringToSign = [
+    "AWS4-HMAC-SHA256",
+    amzDate,
+    credentialScope,
+    sha256Hex(canonicalRequest)
+  ].join("\n");
+
+  const signingKey = getSigningKey(config.applicationKey, dateStamp, config.region, "s3");
+  const signature = crypto.createHmac("sha256", signingKey).update(stringToSign).digest("hex");
+
+  const authorization = `AWS4-HMAC-SHA256 Credential=${config.keyId}/${credentialScope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
+
+  const fetchHeaders = {};
+  for (const k of sortedHeaderKeys) {
+    if (k !== "host") {
+      fetchHeaders[k] = signHeaders[k];
+    }
+  }
+  fetchHeaders["authorization"] = authorization;
+
+  const fullUrl = `${config.endpoint}${canonicalUri}${canonicalQuery ? "?" + canonicalQuery : ""}`;
+
+  const fetchOpts = {
+    method: method.toUpperCase(),
+    headers: fetchHeaders
+  };
+  if (body !== null && body !== undefined && method.toUpperCase() !== "GET" && method.toUpperCase() !== "HEAD") {
+    fetchOpts.body = body;
+  }
+
+  return fetch(fullUrl, fetchOpts);
+}
+
+function buildPresignedS3Url({ method, objectKey, expiresInSeconds = 3600, extraQuery = {}, extraHeaders = {} }) {
+  const config = getB2Config();
+  if (!config.isConfigured) {
+    throw new Error("Backblaze B2 is not configured.");
+  }
+
+  const endpointUrl = new URL(config.endpoint);
+  const host = endpointUrl.host;
+  const canonicalUri = encodeS3Path(config.bucketName, objectKey);
+  const { amzDate, dateStamp } = getAmzDate();
+  const credentialScope = `${dateStamp}/${config.region}/s3/aws4_request`;
+
+  const signHeaders = { host };
+  for (const [k, v] of Object.entries(extraHeaders)) {
+    if (v !== undefined && v !== null) {
+      signHeaders[k.toLowerCase()] = String(v).trim();
+    }
+  }
+  const sortedHeaderKeys = Object.keys(signHeaders).sort();
+  const canonicalHeaders = sortedHeaderKeys.map((k) => `${k}:${signHeaders[k]}\n`).join("");
+  const signedHeaders = sortedHeaderKeys.join(";");
+
+  const queryParams = {
+    ...extraQuery,
+    "X-Amz-Algorithm": "AWS4-HMAC-SHA256",
+    "X-Amz-Credential": `${config.keyId}/${credentialScope}`,
+    "X-Amz-Date": amzDate,
+    "X-Amz-Expires": String(expiresInSeconds),
+    "X-Amz-SignedHeaders": signedHeaders
+  };
+
+  const canonicalQuery = buildCanonicalQuery(queryParams);
+  const canonicalRequest = [
+    method.toUpperCase(),
+    canonicalUri,
+    canonicalQuery,
+    canonicalHeaders,
+    signedHeaders,
+    "UNSIGNED-PAYLOAD"
+  ].join("\n");
+
+  const stringToSign = [
+    "AWS4-HMAC-SHA256",
+    amzDate,
+    credentialScope,
+    sha256Hex(canonicalRequest)
+  ].join("\n");
+
+  const signingKey = getSigningKey(config.applicationKey, dateStamp, config.region, "s3");
+  const signature = crypto.createHmac("sha256", signingKey).update(stringToSign).digest("hex");
+
+  return `${config.endpoint}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`;
+}
+
+function extractCustomMetadata(headersObj) {
+  const meta = {};
+  if (!headersObj) return meta;
+  headersObj.forEach((value, key) => {
+    const lk = key.toLowerCase();
+    if (lk.startsWith("x-amz-meta-")) {
+      meta[lk.substring(11)] = value;
+    }
+  });
+  return meta;
+}
+
+function decodeXmlEntities(str) {
+  return String(str || "")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
+}
+
+function parseListObjectsXml(xmlText) {
+  const objects = [];
+  const contentsRegex = /<Contents>([\s\S]*?)<\/Contents>/g;
+  let m;
+  while ((m = contentsRegex.exec(xmlText)) !== null) {
+    const block = m[1];
+    const keyMatch = block.match(/<Key>([\s\S]*?)<\/Key>/);
+    const sizeMatch = block.match(/<Size>(\d+)<\/Size>/);
+    const modMatch = block.match(/<LastModified>([\s\S]*?)<\/LastModified>/);
+    const etagMatch = block.match(/<ETag>([\s\S]*?)<\/ETag>/);
+    if (keyMatch) {
+      const size = sizeMatch ? Number(sizeMatch[1]) : 0;
+      objects.push({
+        key: decodeXmlEntities(keyMatch[1]),
+        size,
+        formattedSize: formatBytes(size),
+        lastModified: modMatch ? modMatch[1] : null,
+        etag: etagMatch ? decodeXmlEntities(etagMatch[1]) : ""
+      });
+    }
+  }
+
+  const truncatedMatch = xmlText.match(/<IsTruncated>(true|false)<\/IsTruncated>/i);
+  const tokenMatch = xmlText.match(/<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/);
+  const countMatch = xmlText.match(/<KeyCount>(\d+)<\/KeyCount>/);
+
+  return {
+    objects,
+    keyCount: countMatch ? Number(countMatch[1]) : objects.length,
+    isTruncated: truncatedMatch ? truncatedMatch[1].toLowerCase() === "true" : false,
+    nextContinuationToken: tokenMatch ? decodeXmlEntities(tokenMatch[1]) : null
+  };
+}
+
+async function streamToBuffer(bodyOrStream) {
+  if (!bodyOrStream) return Buffer.alloc(0);
+  if (Buffer.isBuffer(bodyOrStream)) return bodyOrStream;
+  if (typeof bodyOrStream.getReader === "function") {
+    const reader = bodyOrStream.getReader();
+    const chunks = [];
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) chunks.push(Buffer.from(value));
+    }
+    return Buffer.concat(chunks);
+  }
+  const chunks = [];
+  for await (const chunk of bodyOrStream) {
+    chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks);
 }
 
 /**
@@ -208,45 +419,51 @@ async function uploadFile({
   originalName = "",
   metadata = {}
 }) {
-  const client = getS3Client();
   const config = getB2Config();
 
   let bodyData;
-  let fileLength = 0;
-
   if (buffer) {
-    bodyData = buffer;
-    fileLength = buffer.length;
+    bodyData = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer);
   } else if (filePath && fs.existsSync(filePath)) {
     bodyData = fs.readFileSync(filePath);
-    fileLength = bodyData.length;
   } else if (stream) {
-    bodyData = stream;
+    bodyData = await streamToBuffer(stream);
   } else {
     throw new Error("No file content provided for upload (buffer, stream, or filePath required).");
   }
 
+  const fileLength = bodyData.length;
   if (fileLength > 0) {
     validateFile(category, mimeType, fileLength);
   }
 
   const finalKey = sanitizeKey(key || generateObjectKey(category, originalName));
 
-  const command = new PutObjectCommand({
-    Bucket: config.bucketName,
-    Key: finalKey,
-    Body: bodyData,
-    ContentType: mimeType,
-    ContentLength: fileLength > 0 ? fileLength : undefined,
-    Metadata: {
-      ...metadata,
-      originalName: encodeURIComponent(originalName || ""),
-      category: category,
-      uploadedAt: new Date().toISOString()
+  const putHeaders = {
+    "content-type": mimeType,
+    "content-length": String(fileLength),
+    "x-amz-meta-originalname": encodeURIComponent(originalName || ""),
+    "x-amz-meta-category": category,
+    "x-amz-meta-uploadedat": new Date().toISOString()
+  };
+
+  for (const [mk, mv] of Object.entries(metadata || {})) {
+    if (mv !== undefined && mv !== null) {
+      putHeaders[`x-amz-meta-${mk.toLowerCase()}`] = String(mv);
     }
+  }
+
+  const res = await signedS3Fetch({
+    method: "PUT",
+    objectKey: finalKey,
+    headers: putHeaders,
+    body: bodyData
   });
 
-  const res = await client.send(command);
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`Backblaze B2 PUT failed (HTTP ${res.status}): ${errText.slice(0, 200)}`);
+  }
 
   return {
     success: true,
@@ -254,7 +471,7 @@ async function uploadFile({
     bucketName: config.bucketName,
     fileSize: fileLength,
     mimeType,
-    etag: res.ETag || "",
+    etag: res.headers.get("etag") || "",
     category,
     publicUrl: `${config.endpoint}/${config.bucketName}/${finalKey}`
   };
@@ -264,68 +481,82 @@ async function uploadFile({
  * Retrieves a file as a Buffer from Backblaze B2.
  */
 async function getFile(key) {
-  const client = getS3Client();
-  const config = getB2Config();
   const safeKey = sanitizeKey(key);
+  const res = await signedS3Fetch({ method: "GET", objectKey: safeKey });
 
-  const command = new GetObjectCommand({
-    Bucket: config.bucketName,
-    Key: safeKey
-  });
+  if (res.status === 404) {
+    const err = new Error("NoSuchKey");
+    err.name = "NoSuchKey";
+    err.$metadata = { httpStatusCode: 404 };
+    throw err;
+  }
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`B2 GET failed (HTTP ${res.status}): ${errText.slice(0, 200)}`);
+  }
 
-  const res = await client.send(command);
-
-  // Convert stream to Buffer
-  const streamToBuffer = async (readableStream) => {
-    const chunks = [];
-    for await (const chunk of readableStream) {
-      chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
-    }
-    return Buffer.concat(chunks);
-  };
-
-  const buffer = await streamToBuffer(res.Body);
+  const arrayBuf = await res.arrayBuffer();
+  const buffer = Buffer.from(arrayBuf);
+  const cl = res.headers.get("content-length");
 
   return {
     body: buffer,
-    contentType: res.ContentType || "application/octet-stream",
-    contentLength: res.ContentLength || buffer.length,
-    lastModified: res.LastModified,
-    etag: res.ETag,
-    metadata: res.Metadata || {}
+    contentType: res.headers.get("content-type") || "application/octet-stream",
+    contentLength: cl ? Number(cl) : buffer.length,
+    lastModified: res.headers.get("last-modified") || null,
+    etag: res.headers.get("etag") || null,
+    metadata: extractCustomMetadata(res.headers)
   };
 }
 
 /**
- * Returns a readable stream from Backblaze B2 with optional HTTP Range support.
+ * Returns a readable Node stream from Backblaze B2 with optional HTTP Range support.
  */
 async function getFileStream(key, rangeHeader = null) {
-  const client = getS3Client();
-  const config = getB2Config();
   const safeKey = sanitizeKey(key);
-
-  const params = {
-    Bucket: config.bucketName,
-    Key: safeKey
-  };
-
+  const extraHeaders = {};
   if (rangeHeader) {
-    params.Range = rangeHeader;
+    extraHeaders["range"] = rangeHeader;
   }
 
-  const command = new GetObjectCommand(params);
-  const res = await client.send(command);
+  const res = await signedS3Fetch({
+    method: "GET",
+    objectKey: safeKey,
+    headers: extraHeaders
+  });
+
+  if (res.status === 404) {
+    const err = new Error("NoSuchKey");
+    err.name = "NoSuchKey";
+    err.$metadata = { httpStatusCode: 404 };
+    throw err;
+  }
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`B2 GET stream failed (HTTP ${res.status}): ${errText.slice(0, 200)}`);
+  }
+
+  let nodeStream;
+  if (res.body && typeof Readable.fromWeb === "function") {
+    nodeStream = Readable.fromWeb(res.body);
+  } else {
+    const buf = Buffer.from(await res.arrayBuffer());
+    nodeStream = Readable.from(buf);
+  }
+
+  const cl = res.headers.get("content-length");
+  const cr = res.headers.get("content-range");
 
   return {
-    stream: res.Body,
-    contentType: res.ContentType || "application/octet-stream",
-    contentLength: res.ContentLength,
-    contentRange: res.ContentRange,
-    acceptRanges: res.AcceptRanges || "bytes",
-    lastModified: res.LastModified,
-    etag: res.ETag,
-    statusCode: res.ContentRange ? 206 : 200,
-    metadata: res.Metadata || {}
+    stream: nodeStream,
+    contentType: res.headers.get("content-type") || "application/octet-stream",
+    contentLength: cl !== null ? Number(cl) : undefined,
+    contentRange: cr || undefined,
+    acceptRanges: res.headers.get("accept-ranges") || "bytes",
+    lastModified: res.headers.get("last-modified") || undefined,
+    etag: res.headers.get("etag") || undefined,
+    statusCode: cr || res.status === 206 ? 206 : 200,
+    metadata: extractCustomMetadata(res.headers)
   };
 }
 
@@ -333,73 +564,51 @@ async function getFileStream(key, rangeHeader = null) {
  * Returns file metadata without downloading the object body.
  */
 async function getFileMetadata(key) {
-  const client = getS3Client();
-  const config = getB2Config();
   const safeKey = sanitizeKey(key);
+  const res = await signedS3Fetch({ method: "HEAD", objectKey: safeKey });
 
-  try {
-    const command = new HeadObjectCommand({
-      Bucket: config.bucketName,
-      Key: safeKey
-    });
-
-    const res = await client.send(command);
-    return {
-      exists: true,
-      contentType: res.ContentType,
-      contentLength: res.ContentLength,
-      lastModified: res.LastModified,
-      etag: res.ETag,
-      metadata: res.Metadata || {}
-    };
-  } catch (err) {
-    if (err.name === "NotFound" || err.$metadata?.httpStatusCode === 404) {
-      return { exists: false };
-    }
-    throw err;
+  if (res.status === 404) {
+    return { exists: false };
   }
+  if (!res.ok) {
+    throw new Error(`B2 HEAD failed (HTTP ${res.status})`);
+  }
+
+  const cl = res.headers.get("content-length");
+  return {
+    exists: true,
+    contentType: res.headers.get("content-type") || undefined,
+    contentLength: cl !== null ? Number(cl) : undefined,
+    lastModified: res.headers.get("last-modified") || undefined,
+    etag: res.headers.get("etag") || undefined,
+    metadata: extractCustomMetadata(res.headers)
+  };
 }
 
-/**
- * Checks whether an object exists in the Backblaze B2 bucket.
- */
 async function fileExists(key) {
   const meta = await getFileMetadata(key);
   return meta.exists;
 }
 
-/**
- * Deletes a file from Backblaze B2.
- */
 async function deleteFile(key) {
-  const client = getS3Client();
-  const config = getB2Config();
   const safeKey = sanitizeKey(key);
-
-  const command = new DeleteObjectCommand({
-    Bucket: config.bucketName,
-    Key: safeKey
-  });
-
-  await client.send(command);
+  const res = await signedS3Fetch({ method: "DELETE", objectKey: safeKey });
+  if (!res.ok && res.status !== 204 && res.status !== 404) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`B2 DELETE failed (HTTP ${res.status}): ${errText.slice(0, 200)}`);
+  }
   return { success: true, key: safeKey };
 }
 
-/**
- * Generates a short-lived presigned upload (PUT) URL for direct client-to-B2 uploads.
- */
 async function generateUploadUrl(key, mimeType = "application/octet-stream", expiresInSeconds = 900) {
-  const client = getS3Client();
   const config = getB2Config();
   const safeKey = sanitizeKey(key);
-
-  const command = new PutObjectCommand({
-    Bucket: config.bucketName,
-    Key: safeKey,
-    ContentType: mimeType
+  const uploadUrl = buildPresignedS3Url({
+    method: "PUT",
+    objectKey: safeKey,
+    expiresInSeconds,
+    extraHeaders: { "content-type": mimeType }
   });
-
-  const uploadUrl = await getSignedUrl(client, command, { expiresIn: expiresInSeconds });
 
   return {
     uploadUrl,
@@ -410,26 +619,20 @@ async function generateUploadUrl(key, mimeType = "application/octet-stream", exp
   };
 }
 
-/**
- * Generates a temporary presigned download (GET) URL for secure direct file retrieval.
- */
 async function generateDownloadUrl(key, expiresInSeconds = 3600, downloadFilename = null) {
-  const client = getS3Client();
-  const config = getB2Config();
   const safeKey = sanitizeKey(key);
-
-  const params = {
-    Bucket: config.bucketName,
-    Key: safeKey
-  };
-
+  const extraQuery = {};
   if (downloadFilename) {
     const encoded = encodeURIComponent(downloadFilename);
-    params.ResponseContentDisposition = `attachment; filename="${encoded}"`;
+    extraQuery["response-content-disposition"] = `attachment; filename="${encoded}"`;
   }
 
-  const command = new GetObjectCommand(params);
-  const downloadUrl = await getSignedUrl(client, command, { expiresIn: expiresInSeconds });
+  const downloadUrl = buildPresignedS3Url({
+    method: "GET",
+    objectKey: safeKey,
+    expiresInSeconds,
+    extraQuery
+  });
 
   return {
     downloadUrl,
@@ -438,41 +641,29 @@ async function generateDownloadUrl(key, expiresInSeconds = 3600, downloadFilenam
   };
 }
 
-/**
- * Lists objects in the Backblaze B2 bucket with pagination.
- */
 async function listFiles({ prefix = "", maxKeys = 100, continuationToken = undefined } = {}) {
-  const client = getS3Client();
-  const config = getB2Config();
+  const query = {
+    "list-type": "2",
+    "max-keys": String(Math.min(maxKeys, 1000))
+  };
+  if (prefix) query["prefix"] = sanitizeKey(prefix);
+  if (continuationToken) query["continuation-token"] = continuationToken;
 
-  const command = new ListObjectsV2Command({
-    Bucket: config.bucketName,
-    Prefix: prefix ? sanitizeKey(prefix) : undefined,
-    MaxKeys: Math.min(maxKeys, 1000),
-    ContinuationToken: continuationToken || undefined
+  const res = await signedS3Fetch({
+    method: "GET",
+    objectKey: "",
+    query
   });
 
-  const res = await client.send(command);
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`B2 ListObjectsV2 failed (HTTP ${res.status}): ${errText.slice(0, 200)}`);
+  }
 
-  const objects = (res.Contents || []).map(obj => ({
-    key: obj.Key,
-    size: obj.Size,
-    formattedSize: formatBytes(obj.Size),
-    lastModified: obj.LastModified,
-    etag: obj.ETag
-  }));
-
-  return {
-    objects,
-    keyCount: res.KeyCount || objects.length,
-    isTruncated: Boolean(res.IsTruncated),
-    nextContinuationToken: res.NextContinuationToken || null
-  };
+  const xml = await res.text();
+  return parseListObjectsXml(xml);
 }
 
-/**
- * Computes storage metrics and category breakdown for the Backblaze B2 bucket.
- */
 async function getStorageStats() {
   const config = getB2Config();
   if (!config.isConfigured) {
@@ -481,8 +672,6 @@ async function getStorageStats() {
       status: "unconfigured"
     };
   }
-
-  const client = getS3Client();
 
   let totalObjects = 0;
   let totalBytes = 0;
@@ -500,21 +689,15 @@ async function getStorageStats() {
   const recentFiles = [];
 
   do {
-    const command = new ListObjectsV2Command({
-      Bucket: config.bucketName,
-      MaxKeys: 1000,
-      ContinuationToken: continuationToken
-    });
-
-    const res = await client.send(command);
-    const contents = res.Contents || [];
+    const listRes = await listFiles({ maxKeys: 1000, continuationToken });
+    const contents = listRes.objects || [];
 
     for (const item of contents) {
-      const size = Number(item.Size || 0);
+      const size = Number(item.size || 0);
       totalObjects++;
       totalBytes += size;
 
-      const key = item.Key || "";
+      const key = item.key || "";
       if (key.startsWith("avatars/")) {
         categories.avatars.count++;
         categories.avatars.bytes += size;
@@ -539,25 +722,17 @@ async function getStorageStats() {
       }
 
       if (recentFiles.length < 50) {
-        recentFiles.push({
-          key: item.Key,
-          size,
-          formattedSize: formatBytes(size),
-          lastModified: item.LastModified,
-          etag: item.ETag
-        });
+        recentFiles.push(item);
       }
     }
 
-    continuationToken = res.IsTruncated ? res.NextContinuationToken : undefined;
+    continuationToken = listRes.isTruncated ? listRes.nextContinuationToken : undefined;
   } while (continuationToken);
 
-  // Format category bytes
   for (const cat of Object.values(categories)) {
     cat.formatted = formatBytes(cat.bytes);
   }
 
-  // Backblaze B2 provides 10 GB (10 * 1024 * 1024 * 1024 bytes) free storage
   const freeTierBytes = 10 * 1024 * 1024 * 1024;
   const remainingBytes = Math.max(0, freeTierBytes - totalBytes);
   const usedPercentage = freeTierBytes > 0 ? parseFloat(((totalBytes / freeTierBytes) * 100).toFixed(2)) : 0;

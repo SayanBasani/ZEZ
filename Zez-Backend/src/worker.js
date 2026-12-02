@@ -1,6 +1,8 @@
 // Cloudflare Worker Entry Point for Zez Backend
 // Bridges Cloudflare Worker fetch requests to the Express.js application
 
+globalThis.__CF_WORKER__ = true;
+
 // Polyfill Node globals in ES module bundle if missing
 if (typeof globalThis.__dirname === 'undefined') {
   globalThis.__dirname = '/var/task';
@@ -54,9 +56,14 @@ export default {
 
     // If request is for static assets and not an API/dynamic route, let Cloudflare Assets handle it
     const pathname = url.pathname;
-    const isApiRoute = pathname.startsWith('/api/') || pathname === '/health';
+    const isDynamicRoute =
+      pathname === '/' ||
+      pathname === '/health' ||
+      pathname === '/api' ||
+      pathname.startsWith('/api/') ||
+      pathname.startsWith('/downloads/');
 
-    if (!isApiRoute && env.ASSETS && typeof env.ASSETS.fetch === 'function') {
+    if (!isDynamicRoute && env.ASSETS && typeof env.ASSETS.fetch === 'function') {
       try {
         const assetResp = await env.ASSETS.fetch(request);
         if (assetResp.status !== 404) {
@@ -123,36 +130,85 @@ export default {
       const res = new http.ServerResponse(req);
       res.assignSocket(socket);
 
+      // Capture headers passed via res.writeHead(...) so res.getHeaders() includes them
+      const explicitWriteHeadHeaders = {};
+      const origWriteHead = res.writeHead.bind(res);
+      res.writeHead = function (statusCode, statusMessage, headersObj) {
+        let hdrs = headersObj;
+        let reason = statusMessage;
+        if (typeof statusMessage === 'object' && statusMessage !== null) {
+          hdrs = statusMessage;
+          reason = undefined;
+        }
+        res.statusCode = statusCode;
+        if (reason) res.statusMessage = reason;
+        if (hdrs && typeof hdrs === 'object') {
+          for (const [hk, hv] of Object.entries(hdrs)) {
+            if (hv !== undefined) {
+              explicitWriteHeadHeaders[hk.toLowerCase()] = hv;
+              try { res.setHeader(hk, hv); } catch (_) {}
+            }
+          }
+        }
+        try { return origWriteHead(statusCode, statusMessage, headersObj); } catch (_) { return res; }
+      };
+
       const chunks = [];
+      let resolved = false;
       const responsePromise = new Promise((resolve) => {
+        const finishResponse = () => {
+          if (resolved) return;
+          resolved = true;
+
+          const respHeaders = new Headers();
+          const rawHeaders = res.getHeaders ? res.getHeaders() : {};
+          for (const [k, v] of Object.entries(rawHeaders)) {
+            if (Array.isArray(v)) {
+              for (const item of v) respHeaders.append(k, String(item));
+            } else if (v !== undefined) {
+              respHeaders.set(k, String(v));
+            }
+          }
+          for (const [k, v] of Object.entries(explicitWriteHeadHeaders)) {
+            if (Array.isArray(v)) {
+              respHeaders.delete(k);
+              for (const item of v) respHeaders.append(k, String(item));
+            } else if (v !== undefined) {
+              respHeaders.set(k, String(v));
+            }
+          }
+
+          const bodyBuf = (request.method === 'HEAD' || res.statusCode === 204 || res.statusCode === 304)
+            ? null
+            : Buffer.concat(chunks);
+
+          resolve(new Response(bodyBuf, {
+            status: res.statusCode || 200,
+            statusText: res.statusMessage || 'OK',
+            headers: respHeaders
+          }));
+        };
+
         res.write = function (chunk, encoding, cb) {
-          if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding));
+          if (chunk !== undefined && chunk !== null) {
+            if (Buffer.isBuffer(chunk)) chunks.push(chunk);
+            else if (chunk instanceof Uint8Array) chunks.push(Buffer.from(chunk));
+            else chunks.push(Buffer.from(String(chunk), typeof encoding === 'string' ? encoding : 'utf8'));
+          }
           if (typeof encoding === 'function') encoding();
           else if (typeof cb === 'function') cb();
           return true;
         };
 
         res.end = function (chunk, encoding, cb) {
-          if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding));
+          if (chunk !== undefined && chunk !== null) {
+            if (Buffer.isBuffer(chunk)) chunks.push(chunk);
+            else if (chunk instanceof Uint8Array) chunks.push(Buffer.from(chunk));
+            else chunks.push(Buffer.from(String(chunk), typeof encoding === 'string' ? encoding : 'utf8'));
+          }
           if (typeof encoding === 'function') encoding();
           else if (typeof cb === 'function') cb();
-
-          const respHeaders = new Headers();
-          const rawHeaders = res.getHeaders ? res.getHeaders() : {};
-          for (const [k, v] of Object.entries(rawHeaders)) {
-            if (Array.isArray(v)) {
-              for (const item of v) respHeaders.append(k, item);
-            } else if (v !== undefined) {
-              respHeaders.set(k, String(v));
-            }
-          }
-
-          const bodyBuf = Buffer.concat(chunks);
-          resolve(new Response(bodyBuf, {
-            status: res.statusCode || 200,
-            statusText: res.statusMessage || 'OK',
-            headers: respHeaders
-          }));
+          finishResponse();
         };
       });
 

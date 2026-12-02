@@ -9,32 +9,37 @@ const chatEventEmitter = require("../services/realtimeEvents");
 
 const router = express.Router();
 
-// Ensure local upload storage directories exist
+// Ensure local upload storage directories exist (when running on Node host)
+const isCfWorker = Boolean(globalThis.__CF_WORKER__);
 const chatBaseDir = typeof __dirname !== "undefined" ? __dirname : (process.cwd ? process.cwd() : ".");
 const mediaUploadDir = path.join(chatBaseDir, "../public/uploads/chat_media");
 const avatarUploadDir = path.join(chatBaseDir, "../public/uploads/avatars");
-if (!fs.existsSync(mediaUploadDir)) { try { fs.mkdirSync(mediaUploadDir, { recursive: true }); } catch (_) {} }
-if (!fs.existsSync(avatarUploadDir)) { try { fs.mkdirSync(avatarUploadDir, { recursive: true }); } catch (_) {} }
+if (!isCfWorker && !fs.existsSync(mediaUploadDir)) { try { fs.mkdirSync(mediaUploadDir, { recursive: true }); } catch (_) {} }
+if (!isCfWorker && !fs.existsSync(avatarUploadDir)) { try { fs.mkdirSync(avatarUploadDir, { recursive: true }); } catch (_) {} }
 
-const mediaStorage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, mediaUploadDir),
-  filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase();
-    const cleanExt = ext || ".bin";
-    const unique = `media-${Date.now()}-${Math.random().toString(36).substring(2, 8)}${cleanExt}`;
-    cb(null, unique);
-  }
-});
+const mediaStorage = isCfWorker
+  ? multer.memoryStorage()
+  : multer.diskStorage({
+      destination: (_req, _file, cb) => cb(null, mediaUploadDir),
+      filename: (_req, file, cb) => {
+        const ext = path.extname(file.originalname).toLowerCase();
+        const cleanExt = ext || ".bin";
+        const unique = `media-${Date.now()}-${Math.random().toString(36).substring(2, 8)}${cleanExt}`;
+        cb(null, unique);
+      }
+    });
 
-const avatarStorage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, avatarUploadDir),
-  filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase();
-    const cleanExt = ext || ".jpg";
-    const unique = `avatar-${Date.now()}-${Math.random().toString(36).substring(2, 8)}${cleanExt}`;
-    cb(null, unique);
-  }
-});
+const avatarStorage = isCfWorker
+  ? multer.memoryStorage()
+  : multer.diskStorage({
+      destination: (_req, _file, cb) => cb(null, avatarUploadDir),
+      filename: (_req, file, cb) => {
+        const ext = path.extname(file.originalname).toLowerCase();
+        const cleanExt = ext || ".jpg";
+        const unique = `avatar-${Date.now()}-${Math.random().toString(36).substring(2, 8)}${cleanExt}`;
+        cb(null, unique);
+      }
+    });
 
 const uploadMedia = multer({
   storage: mediaStorage,
@@ -49,15 +54,17 @@ const uploadAvatar = multer({
 // In-memory typing tracker: key = `${conversationId}:${userId}`, val = expiryTimestamp
 const typingUsers = new Map();
 
-// Periodic purge of expired typing states (every 10s)
-setInterval(() => {
-  const now = Date.now();
-  for (const [key, expiry] of typingUsers.entries()) {
-    if (expiry <= now) {
-      typingUsers.delete(key);
+// Periodic purge of expired typing states (every 10s on long-lived Node host)
+if (!isCfWorker) {
+  setInterval(() => {
+    const now = Date.now();
+    for (const [key, expiry] of typingUsers.entries()) {
+      if (expiry <= now) {
+        typingUsers.delete(key);
+      }
     }
-  }
-}, 10000);
+  }, 10000);
+}
 
 function normalizePhone(raw) {
   if (!raw) return "";
@@ -260,6 +267,7 @@ router.post("/upload", uploadMedia.single("file"), async (req, res) => {
 
     try {
       const uploadResult = await b2Storage.uploadFile({
+        buffer: req.file.buffer,
         filePath: req.file.path,
         mimeType: mime || "application/octet-stream",
         category: mediaType === "video" ? "videos" : (mediaType === "image" ? "chat-media" : "documents"),
@@ -290,11 +298,15 @@ router.post("/upload", uploadMedia.single("file"), async (req, res) => {
         ]
       );
 
-      // Clean up local temp file and preserve in instant local storage cache
-      saveToStorageCache(uploadResult.objectKey, req.file.path);
-      try { if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path); } catch (_) {}
+      if (!isCfWorker && req.file.path) {
+        saveToStorageCache(uploadResult.objectKey, req.file.path);
+        try { if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path); } catch (_) {}
+      }
     } catch (b2Err) {
-      console.warn("Backblaze B2 upload error, falling back to local disk:", b2Err.message);
+      console.warn("Backblaze B2 upload error:", b2Err.message);
+      if (isCfWorker || !req.file.filename) {
+        return res.status(500).json({ error: "Cloud storage upload failed: " + b2Err.message });
+      }
       relativeUrl = `/uploads/chat_media/${req.file.filename}`;
     }
 
@@ -328,6 +340,7 @@ router.post("/upload-avatar", uploadAvatar.single("avatar"), async (req, res) =>
 
     try {
       const uploadResult = await b2Storage.uploadFile({
+        buffer: req.file.buffer,
         filePath: req.file.path,
         mimeType: req.file.mimetype || "image/jpeg",
         category: "avatars",
@@ -359,11 +372,15 @@ router.post("/upload-avatar", uploadAvatar.single("avatar"), async (req, res) =>
         ]
       );
 
-      // Clean up local temp file and preserve in instant local storage cache
-      saveToStorageCache(uploadResult.objectKey, req.file.path);
-      try { if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path); } catch (_) {}
+      if (!isCfWorker && req.file.path) {
+        saveToStorageCache(uploadResult.objectKey, req.file.path);
+        try { if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path); } catch (_) {}
+      }
     } catch (b2Err) {
-      console.warn("Backblaze B2 avatar upload error, falling back to local disk:", b2Err.message);
+      console.warn("Backblaze B2 avatar upload error:", b2Err.message);
+      if (isCfWorker || !req.file.filename) {
+        return res.status(500).json({ error: "Cloud avatar upload failed: " + b2Err.message });
+      }
       relativeUrl = `/uploads/avatars/${req.file.filename}`;
     }
 
@@ -994,7 +1011,11 @@ router.get("/live-updates", async (req, res) => {
       }
     } catch (_) {}
 
-    // 3. No unpushed messages or calls: hold connection and await instant push event
+    // 3. No unpushed messages or calls: hold connection and await instant push event (short wait on CF Worker)
+    if (isCfWorker) {
+      return res.json({ success: true, hasNew: false, timeout: true });
+    }
+
     let finished = false;
     let timeoutId = null;
 
@@ -1606,6 +1627,10 @@ router.get("/game/:gameId/events", async (req, res) => {
     const current = serializeGame(result.rows[0]);
     if (current.version > sinceVersion || current.status === "ended") {
       return res.json({ success: true, changed: true, game: current });
+    }
+
+    if (isCfWorker) {
+      return res.json({ success: true, changed: false, timeout: true, game: current });
     }
 
     let finished = false;

@@ -15,9 +15,10 @@ const DEFAULT_PACKAGES = {
   zez: "com.zez.manager",
 };
 
+const isCfWorker = Boolean(globalThis.__CF_WORKER__);
 const baseDir = typeof __dirname !== "undefined" ? __dirname : (process.cwd ? process.cwd() : ".");
 const downloadsDir = path.join(baseDir, "../public/downloads");
-if (!fs.existsSync(downloadsDir)) {
+if (!isCfWorker && !fs.existsSync(downloadsDir)) {
   try { fs.mkdirSync(downloadsDir, { recursive: true }); } catch (_) {}
 }
 
@@ -41,8 +42,11 @@ function parseBool(val, defaultVal = false) {
   return s === "true" || s === "1" || s === "yes" || s === "on";
 }
 
-function isValidZipApk(filePath) {
-  const fd = fs.openSync(filePath, "r");
+function isValidZipApk(fileOrBuffer) {
+  if (Buffer.isBuffer(fileOrBuffer)) {
+    return fileOrBuffer.length >= 2 && fileOrBuffer[0] === 0x50 && fileOrBuffer[1] === 0x4b;
+  }
+  const fd = fs.openSync(fileOrBuffer, "r");
   try {
     const header = Buffer.alloc(4);
     const bytesRead = fs.readSync(fd, header, 0, 4, 0);
@@ -52,9 +56,13 @@ function isValidZipApk(filePath) {
   }
 }
 
-function sha256File(filePath) {
+function sha256File(fileOrBuffer) {
   const hash = crypto.createHash("sha256");
-  const fd = fs.openSync(filePath, "r");
+  if (Buffer.isBuffer(fileOrBuffer)) {
+    hash.update(fileOrBuffer);
+    return hash.digest("hex");
+  }
+  const fd = fs.openSync(fileOrBuffer, "r");
   try {
     const buf = Buffer.alloc(65536);
     let bytesRead;
@@ -102,8 +110,8 @@ function formatReleaseRow(row, clientVersionCode = null) {
   };
 }
 
-// Multer storage configuration for APK files
-const storage = multer.diskStorage({
+// Multer storage configuration for APK files (memory on Cloudflare Worker, disk on Node)
+const diskStorage = multer.diskStorage({
   destination: (_req, _file, cb) => {
     cb(null, downloadsDir);
   },
@@ -115,7 +123,7 @@ const storage = multer.diskStorage({
 });
 
 const upload = multer({
-  storage,
+  storage: isCfWorker ? multer.memoryStorage() : diskStorage,
   limits: {
     fileSize: 120 * 1024 * 1024, // 120 MB max
   },
@@ -138,7 +146,7 @@ router.get("/latest", async (req, res, next) => {
     res.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
     res.set("Pragma", "no-cache");
 
-    const appId = parseAppId(req.query.appId, "quacky");
+    const appId = parseAppId(req.query.appId || req.query.app, "quacky");
     if (!appId) {
       return res.status(400).json({
         success: false,
@@ -193,7 +201,7 @@ router.get("/rollback", async (req, res, next) => {
     res.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
     res.set("Pragma", "no-cache");
 
-    const appId = parseAppId(req.query.appId, "quacky");
+    const appId = parseAppId(req.query.appId || req.query.app, "quacky");
     if (!appId) {
       return res.status(400).json({
         success: false,
@@ -371,35 +379,36 @@ router.get("/download/:id", async (req, res, next) => {
     res.setHeader("Content-Type", "application/vnd.android.package-archive");
     res.setHeader("Content-Disposition", `attachment; filename="${cleanFileName}"`);
 
-    // 1. Check local disk candidates (downloadsDir or storageCacheDir)
-    const candidates = [];
-    if (row.download_url && row.download_url.startsWith("/downloads/")) {
-      candidates.push(path.join(downloadsDir, path.basename(row.download_url)));
-    }
-    if (row.file_name) {
-      candidates.push(path.join(downloadsDir, path.basename(row.file_name)));
-    }
-    if (row.download_url && row.download_url.startsWith("/api/storage/file/")) {
-      const safeKey = b2Storage.sanitizeKey(row.download_url.replace("/api/storage/file/", ""));
-      candidates.push(path.join(storageCacheDir, safeKey));
-    }
-
+    // 1. Check local disk candidates when not running on Cloudflare Worker
     let validCandidate = null;
-    for (const candidate of candidates) {
-      if (candidate && fs.existsSync(candidate)) {
-        try {
-          const st = fs.statSync(candidate);
-          if (expectedSize && st.size === expectedSize && st.size > 0) {
-            validCandidate = candidate;
-            break;
-          } else if (!expectedSize && st.size > 0) {
-            validCandidate = candidate;
-            break;
-          } else if (expectedSize && st.size !== expectedSize) {
-            // Delete truncated or corrupt cached file
-            try { fs.unlinkSync(candidate); } catch (_) {}
-          }
-        } catch (_) {}
+    if (!isCfWorker) {
+      const candidates = [];
+      if (row.download_url && row.download_url.startsWith("/downloads/")) {
+        candidates.push(path.join(downloadsDir, path.basename(row.download_url)));
+      }
+      if (row.file_name) {
+        candidates.push(path.join(downloadsDir, path.basename(row.file_name)));
+      }
+      if (row.download_url && row.download_url.startsWith("/api/storage/file/")) {
+        const safeKey = b2Storage.sanitizeKey(row.download_url.replace("/api/storage/file/", ""));
+        candidates.push(path.join(storageCacheDir, safeKey));
+      }
+
+      for (const candidate of candidates) {
+        if (candidate && fs.existsSync(candidate)) {
+          try {
+            const st = fs.statSync(candidate);
+            if (expectedSize && st.size === expectedSize && st.size > 0) {
+              validCandidate = candidate;
+              break;
+            } else if (!expectedSize && st.size > 0) {
+              validCandidate = candidate;
+              break;
+            } else if (expectedSize && st.size !== expectedSize) {
+              try { fs.unlinkSync(candidate); } catch (_) {}
+            }
+          } catch (_) {}
+        }
       }
     }
 
@@ -440,7 +449,7 @@ router.get("/download/:id", async (req, res, next) => {
           let tmpFile = null;
           let streamEnded = false;
 
-          if (!rangeHeader && (!b2Res.statusCode || b2Res.statusCode === 200)) {
+          if (!isCfWorker && !rangeHeader && (!b2Res.statusCode || b2Res.statusCode === 200)) {
             try {
               fs.mkdirSync(path.dirname(cacheDest), { recursive: true });
               tmpFile = `${cacheDest}.tmp.${Date.now()}`;
@@ -504,10 +513,12 @@ router.get("/download/:id", async (req, res, next) => {
             res.setHeader("Content-Length", String(fileData.contentLength || fileData.body.length));
           }
           // Cache buffer to disk atomically if possible
-          try {
-            fs.mkdirSync(path.dirname(cacheDest), { recursive: true });
-            fs.writeFileSync(cacheDest, fileData.body);
-          } catch (_) {}
+          if (!isCfWorker) {
+            try {
+              fs.mkdirSync(path.dirname(cacheDest), { recursive: true });
+              fs.writeFileSync(cacheDest, fileData.body);
+            } catch (_) {}
+          }
           return res.send(fileData.body);
         }
       } catch (b2Err) {
@@ -585,23 +596,30 @@ router.post("/upload", adminAuth, (req, res, next) => {
       return res.status(400).json({ success: false, error: err.message });
     }
 
+    const cleanupTempFile = () => {
+      if (req.file && req.file.path && fs.existsSync(req.file.path)) {
+        try { fs.unlinkSync(req.file.path); } catch {}
+      }
+    };
+
     try {
       if (!req.file) {
         return res.status(400).json({ success: false, error: "Please select an APK file to upload." });
       }
 
+      const fileSource = req.file.buffer || req.file.path;
       const body = req.body || {};
       const appId = parseAppId(body.appId, "quacky");
       if (!appId) {
-        if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+        cleanupTempFile();
         return res.status(400).json({
           success: false,
           error: "Unsupported application identifier. Expected 'quacky' or 'zez'.",
         });
       }
 
-      if (!isValidZipApk(req.file.path)) {
-        if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+      if (!isValidZipApk(fileSource)) {
+        cleanupTempFile();
         return res.status(400).json({
           success: false,
           error: "Uploaded file is not a valid Android APK archive (missing PK signature).",
@@ -618,26 +636,26 @@ router.post("/upload", adminAuth, (req, res, next) => {
         String(body.packageName || "").trim() || DEFAULT_PACKAGES[appId];
 
       if (!cleanVersionName) {
-        if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+        cleanupTempFile();
         return res.status(400).json({ success: false, error: "Version Name (e.g. 1.0.1) is required." });
       }
 
       if (Number.isNaN(numVersionCode) || numVersionCode <= 0) {
-        if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+        cleanupTempFile();
         return res.status(400).json({ success: false, error: "Version Code must be a positive integer." });
       }
 
-      const sha256Checksum = sha256File(req.file.path);
+      const sha256Checksum = sha256File(fileSource);
       const uploadedBy = req.admin ? req.admin.username : "admin";
       const safeVer = cleanVersionName.replace(/[^a-zA-Z0-9.-]/g, "_");
       const canonicalFileName = `${appId}-release-${safeVer}.apk`;
-      const diskFileName = req.file.filename;
+      const diskFileName = req.file.filename || canonicalFileName;
       let downloadUrl = `/downloads/${diskFileName}`;
 
-      // Copy into local public/downloads cleanly as canonical name too, and upload to B2 if configured
+      // Upload to B2 if configured
       const releaseKey = `releases/${appId}/${appId}-release-${safeVer}-${Date.now()}.apk`;
       try {
-        const fileBuffer = fs.readFileSync(req.file.path);
+        const fileBuffer = req.file.buffer || fs.readFileSync(req.file.path);
         const uploadResult = await b2Storage.uploadFile({
           buffer: fileBuffer,
           key: releaseKey,
@@ -663,13 +681,14 @@ router.post("/upload", adminAuth, (req, res, next) => {
             ]
           ).catch(() => {});
 
-          // Cache in storageCacheDir so /api/storage/file/ serves immediately from disk as well
-          try {
-            const cacheDest = path.join(storageCacheDir, b2Storage.sanitizeKey(uploadResult.objectKey));
-            fs.mkdirSync(path.dirname(cacheDest), { recursive: true });
-            fs.copyFileSync(req.file.path, cacheDest);
-            fs.unlinkSync(req.file.path);
-          } catch {}
+          if (!isCfWorker && req.file.path) {
+            try {
+              const cacheDest = path.join(storageCacheDir, b2Storage.sanitizeKey(uploadResult.objectKey));
+              fs.mkdirSync(path.dirname(cacheDest), { recursive: true });
+              fs.copyFileSync(req.file.path, cacheDest);
+              fs.unlinkSync(req.file.path);
+            } catch {}
+          }
         }
       } catch (b2Err) {
         console.warn("Backblaze B2 release upload note, serving from local downloads:", b2Err.message);
@@ -717,9 +736,7 @@ router.post("/upload", adminAuth, (req, res, next) => {
         release: insertResult.rows[0],
       });
     } catch (dbErr) {
-      if (req.file && fs.existsSync(req.file.path)) {
-        try { fs.unlinkSync(req.file.path); } catch {}
-      }
+      cleanupTempFile();
       next(dbErr);
     }
   });

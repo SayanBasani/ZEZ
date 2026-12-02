@@ -28,6 +28,9 @@ class SnakesLaddersEvents {
   }
 
   waitForSessionUpdate(gameId, timeoutMs = 20000) {
+    if (globalThis.__CF_WORKER__) {
+      return Promise.resolve({ changed: false, timeout: true, packet: null });
+    }
     return new Promise((resolve) => {
       let settled = false;
       const cleanup = () => {
@@ -49,6 +52,9 @@ class SnakesLaddersEvents {
   }
 
   waitForInvitationUpdate(invitationId, timeoutMs = 20000) {
+    if (globalThis.__CF_WORKER__) {
+      return Promise.resolve({ changed: false, timeout: true, packet: null });
+    }
     return new Promise((resolve) => {
       let settled = false;
       const cleanup = () => {

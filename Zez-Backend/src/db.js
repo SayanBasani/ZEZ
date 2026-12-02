@@ -1,12 +1,5 @@
 require("dotenv").config();
 const crypto = require("node:crypto");
-let Pool;
-try {
-  // Use Neon serverless Pool for zero-downtime connection pooling across edge & Cloudflare Workers
-  Pool = require("@neondatabase/serverless").Pool;
-} catch (_) {
-  Pool = require("pg").Pool;
-}
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -14,16 +7,51 @@ if (!connectionString) {
   throw new Error("DATABASE_URL is not configured. Check your .env file.");
 }
 
-const pool = new Pool({
-  connectionString,
-  max: 15,
-  idleTimeoutMillis: 30_000,
-  connectionTimeoutMillis: 30_000,
-});
+const isCfWorker = Boolean(
+  globalThis.__CF_WORKER__ ||
+  typeof WebSocketPair !== "undefined" ||
+  (typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers")
+);
 
-pool.on("error", (error) => {
-  console.error("Unexpected PostgreSQL pool error:", error.message);
-});
+let pool;
+
+if (isCfWorker) {
+  // Stateless HTTP SQL driver for Cloudflare Workers: zero persistent WebSockets or cross-request I/O leaks
+  const { neon } = require("@neondatabase/serverless");
+  const sql = neon(connectionString, { fullResults: true });
+
+  pool = {
+    query(text, params = []) {
+      return sql.query(text, params);
+    },
+    async connect() {
+      return {
+        async query(text, params = []) {
+          const cmd = String(text || "").trim().toUpperCase();
+          if (cmd === "BEGIN" || cmd === "COMMIT" || cmd === "ROLLBACK") {
+            return { rows: [], rowCount: 0 };
+          }
+          return sql.query(text, params);
+        },
+        release() {},
+      };
+    },
+    on() {},
+    async end() {},
+  };
+} else {
+  const { Pool } = require("pg");
+  pool = new Pool({
+    connectionString,
+    max: 15,
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 30_000,
+  });
+
+  pool.on("error", (error) => {
+    console.error("Unexpected PostgreSQL pool error:", error.message);
+  });
+}
 
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString("hex");

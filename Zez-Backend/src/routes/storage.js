@@ -7,13 +7,15 @@ const b2Storage = require("../services/b2StorageService");
 
 const router = express.Router();
 
+const isCfWorker = Boolean(globalThis.__CF_WORKER__);
 const storageBaseDir = typeof __dirname !== "undefined" ? __dirname : (process.cwd ? process.cwd() : ".");
 const STORAGE_CACHE_DIR = path.join(storageBaseDir, "../cache/storage");
-if (!fs.existsSync(STORAGE_CACHE_DIR)) {
+if (!isCfWorker && !fs.existsSync(STORAGE_CACHE_DIR)) {
   try { fs.mkdirSync(STORAGE_CACHE_DIR, { recursive: true }); } catch (_) {}
 }
 
 function saveToStorageCache(objectKey, sourcePathOrBuffer) {
+  if (isCfWorker) return;
   try {
     if (!objectKey) return;
     const dest = path.join(STORAGE_CACHE_DIR, b2Storage.sanitizeKey(objectKey));
@@ -68,8 +70,8 @@ router.get("/file/*key", async (req, res) => {
 
     const isApk = objectKey.endsWith('.apk');
 
-    // 1. Instant Cache Hit: Serve directly from local disk (<5ms)
-    if (fs.existsSync(cachedFilePath)) {
+    // 1. Instant Cache Hit: Serve directly from local disk (<5ms) when running on Node host
+    if (!isCfWorker && fs.existsSync(cachedFilePath)) {
       try {
         const st = fs.statSync(cachedFilePath);
         if (st.size > 0) {
@@ -160,11 +162,10 @@ router.get("/file/*key", async (req, res) => {
 
     res.writeHead(b2Res.statusCode || 200, headers);
 
-    // If streaming fails or in read-only environments (like Cloudflare Workers), handle fallbacks cleanly
     let writeStream = null;
     let tmpFile = null;
     let completed = false;
-    if (!rangeHeader && (!b2Res.statusCode || b2Res.statusCode === 200)) {
+    if (!isCfWorker && !rangeHeader && (!b2Res.statusCode || b2Res.statusCode === 200)) {
       try {
         fs.mkdirSync(path.dirname(cachedFilePath), { recursive: true });
         tmpFile = cachedFilePath + ".tmp." + Date.now();
