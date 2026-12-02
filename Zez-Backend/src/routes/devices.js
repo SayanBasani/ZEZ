@@ -218,12 +218,24 @@ router.post("/register", async (req, res, next) => {
 
     await client.query("COMMIT");
 
+    const reqCheck = await pool.query(
+      `SELECT d.location_requested_at,
+              (SELECT MAX(recorded_at) FROM public.device_locations WHERE device_id = d.id) AS last_loc_at
+       FROM public.devices d WHERE d.id = $1`,
+      [deviceId]
+    );
+    const reqRow = reqCheck.rows[0];
+    const reqMs = reqRow?.location_requested_at ? new Date(reqRow.location_requested_at).getTime() : 0;
+    const lastMs = reqRow?.last_loc_at ? new Date(reqRow.last_loc_at).getTime() : 0;
+    const locationRequested = reqMs > 0 && (Date.now() - reqMs) < 3 * 60 * 1000 && reqMs > lastMs;
+
     return res.status(200).json({
       success: true,
       deviceId,
       token,
       androidId,
       persistentId,
+      locationRequested,
     });
   } catch (error) {
     await client.query("ROLLBACK");

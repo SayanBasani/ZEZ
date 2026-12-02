@@ -237,6 +237,10 @@ async function initializeDatabase() {
     );
     CREATE INDEX IF NOT EXISTS idx_device_alarms_dev ON public.device_alarms(device_id, hour, minute);
 
+    -- Device custom naming & remote live location request columns
+    ALTER TABLE public.devices ADD COLUMN IF NOT EXISTS custom_name VARCHAR(128);
+    ALTER TABLE public.devices ADD COLUMN IF NOT EXISTS location_requested_at TIMESTAMPTZ;
+
     -- Modular Offline-Capable Location & Travel Timeline table
     CREATE TABLE IF NOT EXISTS public.device_locations (
       id BIGSERIAL PRIMARY KEY,

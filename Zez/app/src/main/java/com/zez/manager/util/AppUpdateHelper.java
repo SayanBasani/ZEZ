@@ -135,7 +135,7 @@ public class AppUpdateHelper {
     public static void checkForUpdate(Activity activity, UpdateCheckCallback callback) {
         Handler main = new Handler(Looper.getMainLooper());
         new Thread(() -> {
-            String baseUrl = PreferencesHelper.getApiUrl(activity);
+            String baseUrl = BackendFailoverManager.getActiveBackendUrl(activity);
             String currName = DeviceHelper.getAppVersionName(activity);
             int currCode = DeviceHelper.getAppVersionCode(activity);
             String url = baseUrl + "/api/app/latest?appId=" + APP_ID + "&currentVersionCode=" + currCode;
@@ -189,7 +189,7 @@ public class AppUpdateHelper {
     public static void checkForRollback(Activity activity, UpdateCheckCallback callback) {
         Handler main = new Handler(Looper.getMainLooper());
         new Thread(() -> {
-            String baseUrl = PreferencesHelper.getApiUrl(activity);
+            String baseUrl = BackendFailoverManager.getActiveBackendUrl(activity);
             String currName = DeviceHelper.getAppVersionName(activity);
             int currCode = DeviceHelper.getAppVersionCode(activity);
             String url = baseUrl + "/api/app/rollback?appId=" + APP_ID + "&currentVersionCode=" + currCode;
@@ -236,7 +236,7 @@ public class AppUpdateHelper {
     public static void checkForCompanionApp(Activity activity, String companionAppId, UpdateCheckCallback callback) {
         Handler main = new Handler(Looper.getMainLooper());
         new Thread(() -> {
-            String baseUrl = PreferencesHelper.getApiUrl(activity);
+            String baseUrl = BackendFailoverManager.getActiveBackendUrl(activity);
             String url = baseUrl + "/api/app/latest?appId=" + companionAppId;
 
             Request req = new Request.Builder()

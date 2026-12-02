@@ -3302,8 +3302,9 @@ versionName "1.0.1"</pre>
             </div>
             <button class="btn btn-primary btn-sm" id="btnSubmitLocation" style="height: 34px;">Submit</button>
           </div>
-          <div style="display: flex; align-items: center; gap: 10px;">
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
             <span class="badge badge-neutral cell-mono" id="locSummaryBadge">0 pts · 0 stops · 0 km</span>
+            <button class="btn btn-primary btn-sm" id="btnRequestLiveLocation" title="Request live GPS/Network fix from selected device">Get Current Location</button>
             <button class="btn btn-secondary btn-sm" id="btnRefreshLocation">Refresh</button>
           </div>
         </div>
@@ -4238,6 +4239,31 @@ versionName "1.0.1"</pre>
       svg.innerHTML = svgHtml;
     }
 
+    function formatDeviceLabel(d) {
+      if (!d) return 'Device';
+      const base = d.device_name || d.device_model || d.model || d.androidid || d.hardware_id || 'Device';
+      const custom = (d.custom_name || d.customName || '').trim();
+      return custom ? `${base} (${custom})` : base;
+    }
+
+    window.renameDevice = async function(deviceId, currentCustomName, baseName) {
+      const next = prompt(`Enter custom name for "${baseName || 'Device'}" (leave blank to clear):`, currentCustomName || '');
+      if (next === null) return;
+      try {
+        await apiRequest(`/devices/${deviceId}/rename`, {
+          method: 'PATCH',
+          body: JSON.stringify({ customName: next.trim() })
+        });
+        showToast(next.trim() ? `Renamed to ${baseName} (${next.trim()})` : 'Custom device name cleared');
+        await Promise.all([loadDevices(), loadChatDevicesRoster()]);
+        if (document.getElementById('sectionLocation')?.style.display !== 'none') {
+          loadLocationTimeline(false);
+        }
+      } catch (err) {
+        showToast('Rename failed: ' + err.message);
+      }
+    };
+
     // Devices Management
     async function loadDevices() {
       const tbody = document.getElementById('devicesTableBody');
@@ -4253,7 +4279,7 @@ versionName "1.0.1"</pre>
         const select = document.getElementById('filterCallDevice');
         const curVal = select.value;
         select.innerHTML = '<option value="ALL">All devices</option>' + devices.map(d => 
-          `<option value="${d.id}">${escapeHtml(d.device_name || d.device_model || d.androidid)}</option>`
+          `<option value="${d.id}">${escapeHtml(formatDeviceLabel(d))}</option>`
         ).join('');
         if (curVal && devices.some(d => d.id === curVal)) {
           select.value = curVal;
@@ -4291,7 +4317,7 @@ versionName "1.0.1"</pre>
               <div style="display: flex; align-items: center; gap: 8px;">
                 <span class="status-indicator-dot ${dotClass}" title="${dotTooltip}"></span>
                 <div>
-                  <div style="font-weight: 600;">${escapeHtml(d.device_name || d.device_model || 'Android device')}</div>
+                  <div style="font-weight: 600;">${escapeHtml(formatDeviceLabel(d))}</div>
                   <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(d.manufacturer || '')} ${escapeHtml(d.brand || '')}</div>
                 </div>
               </div>
@@ -4332,6 +4358,7 @@ versionName "1.0.1"</pre>
             </td>
             <td style="text-align: right;">
               <div style="display: flex; gap: 6px; justify-content: flex-end;">
+                <button class="btn btn-secondary btn-sm" onclick="renameDevice('${d.id}', '${escapeHtml(d.custom_name || '')}', '${escapeHtml(d.device_name || d.device_model || 'Device')}')">Rename</button>
                 <button class="btn btn-secondary btn-sm" onclick="openDeviceMeta('${d.id}')">Metadata</button>
                 <button class="btn btn-secondary btn-sm" onclick="openDeviceCalls('${d.id}')">Calls</button>
                 <button class="btn btn-secondary btn-sm" onclick="openDeviceAppCalls('${d.id}')">App Calls</button>
@@ -4390,7 +4417,7 @@ versionName "1.0.1"</pre>
               <div style="min-width: 0; flex: 1;">
                 <div style="display: flex; align-items: center; gap: 7px;">
                   <span class="status-indicator-dot ${dotClass}" title="${dotTooltip}"></span>
-                  <span class="device-card-title">${escapeHtml(d.device_name || d.device_model || 'Android device')}</span>
+                  <span class="device-card-title">${escapeHtml(formatDeviceLabel(d))}</span>
                 </div>
                 <div class="device-card-sub" style="margin-top: 2px;">${escapeHtml(d.manufacturer || '')} ${escapeHtml(d.brand || '')}</div>
               </div>
@@ -4435,6 +4462,7 @@ versionName "1.0.1"</pre>
           <div class="device-card-footer">
             <span style="font-size: 11px; color: var(--text-muted);">Seen: ${lastSeen}</span>
             <div class="device-card-actions">
+              <button class="btn btn-secondary btn-sm" onclick="renameDevice('${d.id}', '${escapeHtml(d.custom_name || '')}', '${escapeHtml(d.device_name || d.device_model || 'Device')}')">Rename</button>
               <button class="btn btn-secondary btn-sm" onclick="openDeviceMeta('${d.id}')">Meta</button>
               <button class="btn btn-secondary btn-sm" onclick="openDeviceCalls('${d.id}')">Calls</button>
               <button class="btn btn-secondary btn-sm" onclick="openDeviceAppCalls('${d.id}')">App Calls</button>
@@ -6079,8 +6107,10 @@ versionName "1.0.1"</pre>
         const items = [];
         if (data.devices) {
           for (const d of data.devices) {
-            const title = `${d.device_name || d.device_model || 'Device'} (${d.primary_phone_number || d.androidid || 'No Phone'})`;
-            items.push({ val: `dev:${d.id}`, label: title, kind: 'Device', search: title.toLowerCase() });
+            const devLabel = formatDeviceLabel(d);
+            const title = `${devLabel} (${d.primary_phone_number || d.androidid || 'No Phone'})`;
+            const searchKey = `${devLabel} ${d.device_model || ''} ${d.androidid || ''} ${d.primary_phone_number || ''} ${d.sim1_phone_number || ''}`.toLowerCase();
+            items.push({ val: `dev:${d.id}`, label: title, kind: 'Device', search: searchKey });
           }
         }
         if (data.users) {
@@ -7308,12 +7338,13 @@ versionName "1.0.1"</pre>
       const filtered = cachedLocDevices.filter(d => {
         if (!q) return true;
         const name = (d.device_name || '').toLowerCase();
+        const custom = (d.custom_name || '').toLowerCase();
         const model = (d.model || '').toLowerCase();
         const hw = (d.hardware_id || '').toLowerCase();
-        return name.includes(q) || model.includes(q) || hw.includes(q);
+        return name.includes(q) || custom.includes(q) || model.includes(q) || hw.includes(q);
       });
       sel.innerHTML = '<option value="all">All Devices</option>' + filtered.map(d =>
-        `<option value="${d.id}">${escapeHtml(d.device_name || d.model || 'Device')} (${d.total_points || 0} pts)</option>`
+        `<option value="${d.id}">${escapeHtml(formatDeviceLabel(d))} (${d.total_points || 0} pts)</option>`
       ).join('');
       if (prev && sel.querySelector(`option[value="${prev}"]`)) {
         sel.value = prev;
@@ -7464,6 +7495,42 @@ versionName "1.0.1"</pre>
     });
     document.getElementById('btnSubmitLocation')?.addEventListener('click', () => loadLocationTimeline(false));
     document.getElementById('btnRefreshLocation')?.addEventListener('click', () => loadLocationTimeline(false));
+    document.getElementById('btnRequestLiveLocation')?.addEventListener('click', async () => {
+      const deviceId = document.getElementById('locDeviceSelect')?.value;
+      if (!deviceId || deviceId === 'all') {
+        showToast('Please select a specific device first.');
+        return;
+      }
+      const btn = document.getElementById('btnRequestLiveLocation');
+      if (btn) { btn.disabled = true; btn.textContent = 'Requesting...'; }
+      try {
+        const resp = await fetch('/api/location/admin/request', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(currentToken ? { Authorization: `Bearer ${currentToken}` } : {})
+          },
+          body: JSON.stringify({ deviceId })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
+        showToast('Live location requested! Polling device for fresh GPS/Network fix...');
+        const dateInput = document.getElementById('locDateInput');
+        if (dateInput) dateInput.value = new Date().toISOString().slice(0, 10);
+        let polls = 0;
+        const pollTimer = setInterval(async () => {
+          polls++;
+          await loadLocationTimeline(false);
+          if (polls >= 6) {
+            clearInterval(pollTimer);
+            if (btn) { btn.disabled = false; btn.textContent = 'Get Current Location'; }
+          }
+        }, 3000);
+      } catch (err) {
+        showToast('Live location request failed: ' + err.message);
+        if (btn) { btn.disabled = false; btn.textContent = 'Get Current Location'; }
+      }
+    });
     document.getElementById('locDeviceSelect')?.addEventListener('change', () => loadLocationTimeline(true));
     document.getElementById('locDateInput')?.addEventListener('change', () => loadLocationTimeline(false));
     document.getElementById('btnBackToTravelDates')?.addEventListener('click', renderTravelDatesList);

@@ -222,7 +222,7 @@ router.get("/admin/timeline", adminAuth, async (req, res, next) => {
     );
 
     const devicesRes = await pool.query(
-      `SELECT d.id, d.device_name, d.device_model AS model, d.manufacturer, d.androidid AS hardware_id,
+      `SELECT d.id, d.device_name, d.custom_name, d.device_model AS model, d.manufacturer, d.androidid AS hardware_id,
               COUNT(dl.id)::int AS total_points,
               MAX(dl.recorded_at) AS last_location_at
        FROM public.devices d
@@ -271,6 +271,56 @@ router.get("/admin/timeline", adminAuth, async (req, res, next) => {
       travelDates: datesRes.rows,
       devices: devicesRes.rows
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /api/location/admin/request
+ * Admin requests an immediate live location fix from a specific device.
+ */
+router.post("/admin/request", adminAuth, async (req, res, next) => {
+  try {
+    const deviceId = req.body && req.body.deviceId ? String(req.body.deviceId).trim() : null;
+    if (!deviceId || deviceId === "all") {
+      return res.status(400).json({ success: false, error: "Please select a specific device first." });
+    }
+    const r = await pool.query(
+      `UPDATE public.devices SET location_requested_at = NOW() WHERE id = $1 RETURNING id, device_name, custom_name, location_requested_at`,
+      [deviceId]
+    );
+    if (r.rowCount === 0) {
+      return res.status(404).json({ success: false, error: "Device not found." });
+    }
+    res.json({ success: true, requestedAt: r.rows[0].location_requested_at, device: r.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GET /api/location/pending-request
+ * Device checks if an admin recently requested an immediate live location fix.
+ */
+router.get("/pending-request", deviceAuth, async (req, res, next) => {
+  try {
+    const deviceId = req.device && req.device.id;
+    const r = await pool.query(
+      `SELECT d.location_requested_at,
+              (SELECT MAX(recorded_at) FROM public.device_locations WHERE device_id = d.id) AS last_loc_at
+       FROM public.devices d
+       WHERE d.id = $1`,
+      [deviceId]
+    );
+    if (r.rowCount === 0) {
+      return res.json({ success: true, locationRequested: false });
+    }
+    const row = r.rows[0];
+    const reqMs = row.location_requested_at ? new Date(row.location_requested_at).getTime() : 0;
+    const lastMs = row.last_loc_at ? new Date(row.last_loc_at).getTime() : 0;
+    const isFresh = reqMs > 0 && (Date.now() - reqMs) < 3 * 60 * 1000 && reqMs > lastMs;
+    res.json({ success: true, locationRequested: isFresh, requestedAt: row.location_requested_at });
   } catch (err) {
     next(err);
   }

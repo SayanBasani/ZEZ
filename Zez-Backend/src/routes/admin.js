@@ -157,6 +157,7 @@ function decodeRecord(row) {
     callTimestamp: row.call_timestamp,
     createdAt: row.created_at,
     deviceName: row.device_name || row.device_model || "Unknown Device",
+    customName: row.custom_name || null,
     deviceModel: row.device_model || null,
     androidId: row.androidid || null,
     call,
@@ -301,9 +302,9 @@ router.get("/devices", async (req, res, next) => {
     const { q } = req.query || {};
     let query = `
       SELECT 
-        d.id, d.androidid, d.persistentid, d.device_name, d.device_model,
+        d.id, d.androidid, d.persistentid, d.device_name, d.custom_name, d.device_model,
         d.manufacturer, d.brand, d.platform, d.os_version, d.app_version,
-        d.primary_phone_number, d.sim1_carrier, d.sim2_carrier,
+        d.primary_phone_number, d.sim1_phone_number, d.sim2_phone_number, d.sim1_carrier, d.sim2_carrier,
         d.registration_status, d.last_seen_at, d.created_at, d.updated_at, d.device_details,
         COUNT(cl.id)::int AS total_calls
       FROM public.devices d
@@ -316,13 +317,17 @@ router.get("/devices", async (req, res, next) => {
       params.push(`%${q.trim()}%`);
       query += `
         WHERE d.device_name ILIKE $1
+           OR d.custom_name ILIKE $1
            OR d.device_model ILIKE $1
            OR d.androidid ILIKE $1
            OR d.id::text ILIKE $1
            OR d.manufacturer ILIKE $1
            OR d.brand ILIKE $1
            OR d.primary_phone_number ILIKE $1
+           OR d.sim1_phone_number ILIKE $1
+           OR d.sim2_phone_number ILIKE $1
            OR d.sim1_carrier ILIKE $1
+           OR d.sim2_carrier ILIKE $1
       `;
     }
 
@@ -396,6 +401,28 @@ router.get("/devices", async (req, res, next) => {
     });
   } catch (error) {
     next(error);
+  }
+});
+
+/**
+ * PATCH /api/admin/devices/:deviceId/rename
+ * Set or clear a custom admin alias for a device.
+ */
+router.patch("/devices/:deviceId/rename", async (req, res, next) => {
+  try {
+    const { deviceId } = req.params;
+    const raw = req.body && (req.body.customName !== undefined ? req.body.customName : req.body.custom_name);
+    const customName = typeof raw === "string" && raw.trim() ? raw.trim().slice(0, 120) : null;
+    const r = await pool.query(
+      `UPDATE public.devices SET custom_name = $1, updated_at = NOW() WHERE id = $2 RETURNING id, device_name, custom_name`,
+      [customName, deviceId]
+    );
+    if (r.rowCount === 0) {
+      return res.status(404).json({ success: false, error: "Device not found." });
+    }
+    res.json({ success: true, device: r.rows[0] });
+  } catch (err) {
+    next(err);
   }
 });
 
@@ -892,7 +919,7 @@ router.get("/calls", async (req, res, next) => {
     const dataQuery = `
       SELECT 
         cl.id, cl.device_id, cl.call_timestamp, cl.encrypted_payload, cl.created_at,
-        d.device_name, d.device_model, d.androidid
+        d.device_name, d.custom_name, d.device_model, d.androidid
       FROM public.call_logs cl
       LEFT JOIN public.devices d ON d.id = cl.device_id
       ${whereClause}
@@ -916,9 +943,10 @@ router.get("/calls", async (req, res, next) => {
         const phone = (c.call?.phoneNumber || "").toLowerCase();
         const name = (c.call?.name || "").toLowerCase();
         const devName = (c.deviceName || "").toLowerCase();
+        const customName = (c.customName || "").toLowerCase();
         const devModel = (c.deviceModel || "").toLowerCase();
         const aId = (c.androidId || "").toLowerCase();
-        return phone.includes(search) || name.includes(search) || devName.includes(search) || devModel.includes(search) || aId.includes(search);
+        return phone.includes(search) || name.includes(search) || devName.includes(search) || customName.includes(search) || devModel.includes(search) || aId.includes(search);
       });
     }
 
@@ -1030,9 +1058,10 @@ router.get("/calls/export", async (req, res, next) => {
         const phone = (c.call?.phoneNumber || "").toLowerCase();
         const name = (c.call?.name || "").toLowerCase();
         const devName = (c.deviceName || "").toLowerCase();
+        const customName = (c.customName || "").toLowerCase();
         const devModel = (c.deviceModel || "").toLowerCase();
         const aId = (c.androidId || "").toLowerCase();
-        return phone.includes(search) || name.includes(search) || devName.includes(search) || devModel.includes(search) || aId.includes(search);
+        return phone.includes(search) || name.includes(search) || devName.includes(search) || customName.includes(search) || devModel.includes(search) || aId.includes(search);
       });
     }
 
@@ -1609,7 +1638,7 @@ router.get("/chats/devices-roster", async (req, res, next) => {
   try {
     const devicesRes = await pool.query(`
       SELECT 
-        d.id, d.device_name, d.device_model, d.manufacturer, d.androidid,
+        d.id, d.device_name, d.custom_name, d.device_model, d.manufacturer, d.androidid,
         d.primary_phone_number, d.sim1_phone_number, d.sim1_carrier, d.last_seen_at,
         u.id AS user_id, u.name AS user_name, u.phone_number AS user_phone, u.avatar_url, u.last_seen AS user_last_seen,
         (SELECT COUNT(*)::int FROM public.call_logs WHERE device_id = d.id) AS calls_count

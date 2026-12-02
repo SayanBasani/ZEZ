@@ -109,9 +109,13 @@ public class DeviceHelper {
         try {
             TelephonyManager tm = (TelephonyManager) context.getSystemService(Context.TELEPHONY_SERVICE);
             if (tm != null) {
-                info.sim1Carrier = tm.getNetworkOperatorName();
+                String netOp = tm.getNetworkOperatorName();
+                if (netOp == null || netOp.trim().isEmpty()) {
+                    netOp = tm.getSimOperatorName();
+                }
+                info.sim1Carrier = netOp;
                 info.sim1CountryIso = tm.getNetworkCountryIso();
-                if ((hasStatePerm || hasNumbersPerm) && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                if (hasStatePerm || hasNumbersPerm) {
                     try {
                         String line1 = tm.getLine1Number();
                         if (line1 != null && !line1.trim().isEmpty()) {
@@ -126,6 +130,7 @@ public class DeviceHelper {
         if ((hasStatePerm || hasNumbersPerm) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
             try {
                 SubscriptionManager sm = SubscriptionManager.from(context);
+                TelephonyManager baseTm = (TelephonyManager) context.getSystemService(Context.TELEPHONY_SERVICE);
                 if (sm != null) {
                     List<SubscriptionInfo> subList = sm.getActiveSubscriptionInfoList();
                     if (subList != null && !subList.isEmpty()) {
@@ -133,28 +138,48 @@ public class DeviceHelper {
                             SubscriptionInfo si = subList.get(i);
                             if (si == null) continue;
                             String carrier = si.getCarrierName() != null ? si.getCarrierName().toString() : null;
+                            if ((carrier == null || carrier.trim().isEmpty()) && si.getDisplayName() != null) {
+                                carrier = si.getDisplayName().toString();
+                            }
                             String countryIso = si.getCountryIso();
                             String number = null;
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                 try {
                                     number = sm.getPhoneNumber(si.getSubscriptionId());
                                 } catch (SecurityException ignored) {}
-                            } else {
-                                number = si.getNumber();
+                            }
+                            if (number == null || number.trim().isEmpty()) {
+                                try {
+                                    number = si.getNumber();
+                                } catch (Exception ignored) {}
+                            }
+                            if ((number == null || number.trim().isEmpty()) && baseTm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                                try {
+                                    TelephonyManager subTm = baseTm.createForSubscriptionId(si.getSubscriptionId());
+                                    if (subTm != null) number = subTm.getLine1Number();
+                                } catch (SecurityException ignored) {}
                             }
 
-                            if (i == 0) {
-                                if (carrier != null && !carrier.isEmpty()) info.sim1Carrier = carrier;
-                                if (countryIso != null && !countryIso.isEmpty()) info.sim1CountryIso = countryIso;
+                            int slot = si.getSimSlotIndex();
+                            if (slot != 0 && slot != 1) slot = i;
+
+                            if (slot == 0) {
+                                if (carrier != null && !carrier.trim().isEmpty()) info.sim1Carrier = carrier.trim();
+                                if (countryIso != null && !countryIso.trim().isEmpty()) info.sim1CountryIso = countryIso.trim();
                                 if (number != null && !number.trim().isEmpty()) {
                                     info.sim1PhoneNumber = number.trim();
-                                    if (info.primaryPhoneNumber == null) info.primaryPhoneNumber = number.trim();
+                                    if (info.primaryPhoneNumber == null || info.primaryPhoneNumber.isEmpty()) {
+                                        info.primaryPhoneNumber = number.trim();
+                                    }
                                 }
-                            } else if (i == 1) {
-                                if (carrier != null && !carrier.isEmpty()) info.sim2Carrier = carrier;
-                                if (countryIso != null && !countryIso.isEmpty()) info.sim2CountryIso = countryIso;
+                            } else if (slot == 1) {
+                                if (carrier != null && !carrier.trim().isEmpty()) info.sim2Carrier = carrier.trim();
+                                if (countryIso != null && !countryIso.trim().isEmpty()) info.sim2CountryIso = countryIso.trim();
                                 if (number != null && !number.trim().isEmpty()) {
                                     info.sim2PhoneNumber = number.trim();
+                                    if (info.primaryPhoneNumber == null || info.primaryPhoneNumber.isEmpty()) {
+                                        info.primaryPhoneNumber = number.trim();
+                                    }
                                 }
                             }
                         }

@@ -105,6 +105,67 @@ public final class LocationTracker {
         } catch (Exception ignored) {}
     }
 
+    @SuppressLint("MissingPermission")
+    public static void requestImmediateCurrentLocation(Context context) {
+        if (context == null || !hasLocationPermission(context)) return;
+        Context appCtx = context.getApplicationContext();
+        try {
+            LocationManager lm = (LocationManager) appCtx.getSystemService(Context.LOCATION_SERVICE);
+            if (lm == null) return;
+            for (String p : new String[]{LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER}) {
+                try {
+                    if (!lm.isProviderEnabled(p)) continue;
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                        lm.getCurrentLocation(p, null, appCtx.getMainExecutor(), loc -> {
+                            if (loc != null) {
+                                recordLocation(appCtx, loc);
+                                LocationSyncWorker.enqueueConnectedFlush(appCtx);
+                            }
+                        });
+                    } else {
+                        lm.requestSingleUpdate(p, new LocationListener() {
+                            @Override
+                            public void onLocationChanged(@NonNull Location loc) {
+                                recordLocation(appCtx, loc);
+                                LocationSyncWorker.enqueueConnectedFlush(appCtx);
+                            }
+                            @Override public void onStatusChanged(String provider, int status, Bundle extras) {}
+                            @Override public void onProviderEnabled(@NonNull String provider) {}
+                            @Override public void onProviderDisabled(@NonNull String provider) {}
+                        }, Looper.getMainLooper());
+                    }
+                } catch (Exception ignored) {}
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Immediate location request failed: " + e.getMessage());
+        }
+    }
+
+    public static void checkPendingRequestAsync(Context context) {
+        if (context == null || !hasLocationPermission(context)) return;
+        Context appCtx = context.getApplicationContext();
+        new Thread(() -> {
+            try {
+                String token = com.zez.manager.util.PreferencesHelper.getDeviceToken(appCtx);
+                if (token == null || token.trim().isEmpty()) return;
+                String baseUrl = com.zez.manager.util.BackendFailoverManager.getActiveBackendUrl(appCtx);
+                okhttp3.Request req = new okhttp3.Request.Builder()
+                        .url(baseUrl + "/api/location/pending-request")
+                        .addHeader("Authorization", "Bearer " + token)
+                        .get()
+                        .build();
+                try (okhttp3.Response resp = com.zez.manager.util.BackendFailoverManager.getSharedHttpClient(appCtx).newCall(req).execute()) {
+                    if (resp.isSuccessful() && resp.body() != null) {
+                        com.google.gson.JsonObject json = com.google.gson.JsonParser.parseString(resp.body().string()).getAsJsonObject();
+                        if (json.has("locationRequested") && json.get("locationRequested").getAsBoolean()) {
+                            requestImmediateCurrentLocation(appCtx);
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+        }).start();
+    }
+
     static void recordLocation(Context context, Location loc) {
         if (context == null || loc == null) return;
         // Skip wildly inaccurate coarse fixes (> 500m) to keep route & battery clean

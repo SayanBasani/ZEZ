@@ -19,12 +19,15 @@ public final class LocationModule {
     public static void init(Context context) {
         if (context == null) return;
         LocationTracker.ensureTrackingActive(context);
+        LocationTracker.requestImmediateCurrentLocation(context);
         LocationSyncWorker.schedulePeriodic(context);
+        LocationSyncWorker.enqueueConnectedFlush(context);
     }
 
     public static void onPermissionsUpdated(Context context) {
         if (context == null) return;
         LocationTracker.ensureTrackingActive(context);
+        LocationTracker.requestImmediateCurrentLocation(context);
         LocationSyncWorker.schedulePeriodic(context);
         LocationSyncWorker.enqueueConnectedFlush(context);
     }

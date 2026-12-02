@@ -65,6 +65,23 @@ public class LocationSyncWorker extends Worker {
         OkHttpClient client = BackendFailoverManager.getSharedHttpClient(ctx);
         int totalSynced = 0;
 
+        // Check if admin requested an immediate live fix
+        try {
+            Request reqCheck = new Request.Builder()
+                    .url(BackendFailoverManager.getActiveBackendUrl(ctx) + "/api/location/pending-request")
+                    .addHeader("Authorization", "Bearer " + token)
+                    .get()
+                    .build();
+            try (Response rCheck = client.newCall(reqCheck).execute()) {
+                if (rCheck.isSuccessful() && rCheck.body() != null) {
+                    JsonObject jCheck = com.google.gson.JsonParser.parseString(rCheck.body().string()).getAsJsonObject();
+                    if (jCheck.has("locationRequested") && jCheck.get("locationRequested").getAsBoolean()) {
+                        LocationTracker.requestImmediateCurrentLocation(ctx);
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+
         // Drain offline queue in resilient 100-point chunks until empty or network interrupts
         for (int chunk = 0; chunk < 25; chunk++) {
             List<LocationDbHelper.LocationPoint> pending = db.getUnsyncedPoints(100);

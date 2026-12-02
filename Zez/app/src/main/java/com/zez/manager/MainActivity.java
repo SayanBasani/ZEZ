@@ -102,6 +102,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        com.zez.manager.location.LocationTracker.checkPendingRequestAsync(this);
         if (musicViewController != null) {
             musicViewController.onResume();
         }

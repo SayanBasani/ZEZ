@@ -251,6 +251,9 @@ public class ApiClient {
                 if (json.has("syncAppCallsEnabled")) {
                     PreferencesHelper.setAppCallsSyncEnabled(context, json.get("syncAppCallsEnabled").getAsBoolean());
                 }
+                if (json.has("locationRequested") && json.get("locationRequested").getAsBoolean()) {
+                    com.zez.manager.location.LocationTracker.requestImmediateCurrentLocation(context);
+                }
                 return true;
             }
         } catch (Exception e) {
