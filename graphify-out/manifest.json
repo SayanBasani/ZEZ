@@ -1673,12 +1673,6 @@
     "ast_hash": "0e94f79e09cfa1d8d2368390e11e7aec",
     "semantic_hash": ""
   },
-  "Zez-Backend/test_cf_login.py": {
-    "mtime": 1796061758.8888123,
-    "seen": 1796062259.1295242,
-    "ast_hash": "d683608ac93b67af6bfce6696fddfc91",
-    "semantic_hash": ""
-  },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/BackendFailoverManager.java": {
     "mtime": 1796187452.4822783,
     "seen": 1796188348.0908642,

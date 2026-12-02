@@ -13,19 +13,8 @@ run_worker_first = [
   "/"
 ]
 
-[vars]
-DATABASE_URL = "REDACTED_SECRET"
-PORTABLE_ENCRYPTION_KEY = "REDACTED_SECRET"
-ENCRYPTION_KEY = "REDACTED_SECRET"
-ADMIN_API_PASSWORD = "REDACTED_SECRET"
-ADMIN_USERNAME = "admin"
-ADMIN_PASSWORD = "REDACTED_SECRET"
-ADMIN_SESSION_SECRET = "REDACTED_SECRET"
-B2_KEY_ID = "REDACTED_SECRET"
-B2_APPLICATION_KEY = "REDACTED_SECRET"
-B2_BUCKET_NAME = "REDACTED_SECRET"
-B2_BUCKET_ID = "REDACTED_SECRET"
-B2_KEY_NAME = "REDACTED_SECRET"
-B2_ENDPOINT = "REDACTED_SECRET"
-B2_REGION = "us-east-005"
+# Secrets & environment variables MUST NOT be stored here.
+# - Local Node.js: read automatically from Zez-Backend/.env (gitignored; see Zez-Backend/.env.example)
+# - Local Wrangler dev: configure Zez-Backend/.dev.vars (gitignored)
+# - Cloudflare Workers production: configure encrypted Secrets via Cloudflare Dashboard or `npx wrangler secret put <KEY>`
 

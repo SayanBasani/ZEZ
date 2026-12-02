@@ -32,10 +32,16 @@ yarn-error.log*
 !**/.env.example
 .env.local
 .env.*.local
+.dev.vars
+.dev.vars.*
+**/.dev.vars
+**/.dev.vars.*
 *.key
 *.pem
 *.jks
 *.keystore
+*credentials*.json
+*secret*.json
 
 # User uploads & runtime media & disk caches
 Zez-Backend/src/public/uploads/
