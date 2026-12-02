@@ -19,6 +19,7 @@ function getMusicRouter() {
   return musicRouter;
 }
 const snakesLaddersModule = require("../games/snakes-and-ladders");
+const locationRouter = require("./routes/location");
 const { attachRealtimeWebSockets } = require("./services/callRelayWs");
 const path = require('path');
 const fs = require('fs');
@@ -178,6 +179,7 @@ app.use("/api/storage", storageRouter);
 app.use("/api/call", callSignalingRouter);
 app.use("/api/music", (req, res, next) => getMusicRouter()(req, res, next));
 app.use("/api/games/snakes-and-ladders", snakesLaddersModule.router);
+app.use("/api/location", locationRouter);
 
 app.use((error, _req, res, _next) => {
   if (error?.type === 'entity.too.large') {

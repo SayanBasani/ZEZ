@@ -600,69 +600,82 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:padding="16dp">
-
-                <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:src="@drawable/ic_system_update"
-                    app:tint="?attr/colorThemeIconTint"
-                    android:layout_marginEnd="14dp" />
+                android:orientation="vertical"
+                android:padding="14dp">
 
                 <LinearLayout
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
 
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Check App Updates"
-                        android:textSize="15sp"
-                        android:singleLine="true"
-                        android:ellipsize="end"
-                        android:textStyle="bold"
-                        android:textColor="?attr/colorThemeTextPrimary" />
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:src="@drawable/ic_system_update"
+                        app:tint="?attr/colorThemeIconTint"
+                        android:layout_marginEnd="12dp" />
 
-                    <TextView
-                        android:id="@+id/tv_setting_version_info"
-                        android:layout_width="match_parent"
+                    <LinearLayout
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:text="Installed: v1.0.5 (Build 6)"
-                        android:textSize="12sp"
-                        android:singleLine="true"
-                        android:ellipsize="end"
-                        android:textColor="?attr/colorThemeTextSecondary" />
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Check App Updates"
+                            android:textSize="14sp"
+                            android:singleLine="true"
+                            android:ellipsize="end"
+                            android:textStyle="bold"
+                            android:textColor="?attr/colorThemeTextPrimary" />
+
+                        <TextView
+                            android:id="@+id/tv_setting_version_info"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Installed: v1.0.5 (Build 6)"
+                            android:textSize="12sp"
+                            android:singleLine="true"
+                            android:ellipsize="end"
+                            android:textColor="?attr/colorThemeTextSecondary" />
+                    </LinearLayout>
                 </LinearLayout>
 
                 <LinearLayout
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal"
                     android:gravity="end">
-
-                    <Button
-                        android:id="@+id/btn_setting_update"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Check Now"
-                        android:textAllCaps="false"
-                        android:textSize="13sp"
-                        app:backgroundTint="@color/primary" />
 
                     <Button
                         android:id="@+id/btn_setting_rollback"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:text="Rollback Version"
+                        android:layout_height="38dp"
+                        android:minHeight="38dp"
+                        android:paddingHorizontal="14dp"
+                        android:layout_marginEnd="8dp"
+                        android:text="Rollback"
                         android:textAllCaps="false"
                         android:textSize="12sp"
                         android:visibility="gone"
+                        app:cornerRadius="10dp"
                         app:backgroundTint="#EF4444" />
+
+                    <Button
+                        android:id="@+id/btn_setting_update"
+                        android:layout_width="wrap_content"
+                        android:layout_height="38dp"
+                        android:minHeight="38dp"
+                        android:paddingHorizontal="16dp"
+                        android:text="Check Now"
+                        android:textAllCaps="false"
+                        android:textSize="12sp"
+                        app:cornerRadius="10dp"
+                        app:backgroundTint="@color/primary" />
                 </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
@@ -673,7 +686,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            app:cardCornerRadius="16dp"
+            app:cardCornerRadius="14dp"
             app:cardElevation="0dp"
             app:strokeWidth="1dp"
             app:strokeColor="?attr/colorThemeBorder"
@@ -682,74 +695,49 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:padding="14dp">
 
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical">
-
-                    <ImageView
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:src="@drawable/ic_chat"
-                        android:background="@drawable/bg_pill_badge"
-                        android:backgroundTint="#10B981"
-                        android:padding="8dp"
-                        app:tint="@android:color/white" />
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:layout_marginStart="12dp"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Quacky Private Messenger"
-                            android:textSize="15sp"
-                            android:textStyle="bold"
-                            android:textColor="?attr/colorThemeTextPrimary" />
-
-                        <TextView
-                            android:id="@+id/tv_companion_status"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:text="Checking status..."
-                            android:textSize="12sp"
-                            android:textColor="?attr/colorThemeTextSecondary" />
-                    </LinearLayout>
-                </LinearLayout>
+                <ImageView
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:src="@drawable/ic_chat"
+                    android:background="@drawable/bg_pill_badge"
+                    android:backgroundTint="#10B981"
+                    android:padding="7dp"
+                    app:tint="@android:color/white" />
 
                 <TextView
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="Real-time end-to-end messaging, HD VoIP calls, games, and music."
+                    android:layout_weight="1"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginEnd="8dp"
+                    android:text="Quacky"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:singleLine="true"
+                    android:ellipsize="end"
+                    android:textColor="?attr/colorThemeTextPrimary" />
+
+                <TextView
+                    android:id="@+id/tv_companion_status"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/btn_companion_action"
+                    android:layout_width="wrap_content"
+                    android:layout_height="38dp"
+                    android:minHeight="38dp"
+                    android:paddingHorizontal="14dp"
+                    android:text="Download &amp; Install"
+                    android:textAllCaps="false"
                     android:textSize="12sp"
-                    android:textColor="?attr/colorThemeTextMuted" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:orientation="horizontal"
-                    android:gravity="end">
-
-                    <Button
-                        android:id="@+id/btn_companion_action"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Download &amp; Install"
-                        android:textAllCaps="false"
-                        android:textSize="13sp"
-                        app:backgroundTint="#10B981" />
-                </LinearLayout>
+                    app:cornerRadius="10dp"
+                    app:backgroundTint="#10B981" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

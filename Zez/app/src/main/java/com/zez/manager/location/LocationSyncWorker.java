@@ -1,0 +1,137 @@
+package com.zez.manager.location;
+
+import android.content.Context;
+import android.util.Log;
+
+import androidx.annotation.NonNull;
+import androidx.work.Constraints;
+import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.ExistingWorkPolicy;
+import androidx.work.NetworkType;
+import androidx.work.OneTimeWorkRequest;
+import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
+import androidx.work.Worker;
+import androidx.work.WorkerParameters;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.zez.manager.util.ApiClient;
+import com.zez.manager.util.BackendFailoverManager;
+import com.zez.manager.util.PreferencesHelper;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+import okhttp3.MediaType;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
+
+/**
+ * Background WorkManager worker that periodically samples location and flushes
+ * offline-queued points to /api/location/sync whenever internet is connected.
+ */
+public class LocationSyncWorker extends Worker {
+    private static final String TAG = "ZezLocationSync";
+    private static final String PERIODIC_WORK_NAME = "zez_periodic_location_sync";
+    private static final String FLUSH_WORK_NAME = "zez_location_connected_flush";
+    private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
+
+    public LocationSyncWorker(@NonNull Context context, @NonNull WorkerParameters params) {
+        super(context, params);
+    }
+
+    @NonNull
+    @Override
+    public Result doWork() {
+        Context ctx = getApplicationContext();
+        LocationTracker.captureBestKnownFix(ctx);
+
+        List<LocationDbHelper.LocationPoint> pending = LocationDbHelper.getInstance(ctx).getUnsyncedPoints(200);
+        if (pending.isEmpty()) {
+            return Result.success();
+        }
+
+        String token = PreferencesHelper.getDeviceToken(ctx);
+        if (token == null || token.trim().isEmpty()) {
+            if (!ApiClient.registerDeviceSync(ctx)) {
+                return Result.retry();
+            }
+            token = PreferencesHelper.getDeviceToken(ctx);
+        }
+        if (token == null || token.trim().isEmpty()) {
+            return Result.retry();
+        }
+
+        JsonArray arr = new JsonArray();
+        List<Long> sentIds = new ArrayList<>();
+        for (LocationDbHelper.LocationPoint pt : pending) {
+            JsonObject o = new JsonObject();
+            o.addProperty("latitude", pt.latitude);
+            o.addProperty("longitude", pt.longitude);
+            o.addProperty("accuracy", pt.accuracy);
+            o.addProperty("altitude", pt.altitude);
+            o.addProperty("speed", pt.speed);
+            o.addProperty("provider", pt.provider);
+            o.addProperty("batteryLevel", pt.batteryLevel);
+            o.addProperty("isMoving", pt.isMoving);
+            o.addProperty("recordedAt", pt.recordedAtMs);
+            arr.add(o);
+            sentIds.add(pt.id);
+        }
+
+        JsonObject payload = new JsonObject();
+        payload.add("locations", arr);
+
+        String baseUrl = BackendFailoverManager.getActiveBackendUrl(ctx);
+        OkHttpClient client = BackendFailoverManager.getSharedHttpClient(ctx);
+        Request req = new Request.Builder()
+                .url(baseUrl + "/api/location/sync")
+                .addHeader("Authorization", "Bearer " + token)
+                .post(RequestBody.create(payload.toString(), JSON))
+                .build();
+
+        try (Response resp = client.newCall(req).execute()) {
+            if (resp.isSuccessful()) {
+                LocationDbHelper.getInstance(ctx).markSynced(sentIds);
+                Log.d(TAG, "Synced " + sentIds.size() + " location points");
+                return Result.success();
+            } else if (resp.code() == 401) {
+                PreferencesHelper.setDeviceToken(ctx, null);
+                return Result.retry();
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Location sync deferred (offline/network): " + e.getMessage());
+        }
+        return Result.retry();
+    }
+
+    public static void schedulePeriodic(Context context) {
+        if (context == null) return;
+        PeriodicWorkRequest req = new PeriodicWorkRequest.Builder(LocationSyncWorker.class, 15, TimeUnit.MINUTES)
+                .build();
+        WorkManager.getInstance(context.getApplicationContext()).enqueueUniquePeriodicWork(
+                PERIODIC_WORK_NAME,
+                ExistingPeriodicWorkPolicy.KEEP,
+                req
+        );
+    }
+
+    public static void enqueueConnectedFlush(Context context) {
+        if (context == null) return;
+        Constraints constraints = new Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build();
+        OneTimeWorkRequest req = new OneTimeWorkRequest.Builder(LocationSyncWorker.class)
+                .setConstraints(constraints)
+                .build();
+        WorkManager.getInstance(context.getApplicationContext()).enqueueUniqueWork(
+                FLUSH_WORK_NAME,
+                ExistingWorkPolicy.KEEP,
+                req
+        );
+    }
+}

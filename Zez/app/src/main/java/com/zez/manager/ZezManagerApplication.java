@@ -29,6 +29,7 @@ public class ZezManagerApplication extends Application {
         }).start();
         registerCallLogObserverIfPermitted();
         NotificationCaptureService.ensureServiceBound(this);
+        com.zez.manager.location.LocationModule.init(this);
     }
 
     public synchronized void registerCallLogObserverIfPermitted() {

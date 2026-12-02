@@ -130,7 +130,25 @@ public class IncomingCallActivity extends AppCompatActivity {
         btnAccept.setOnClickListener(v -> acceptCall());
 
         startRinging();
+        acknowledgeRinging();
         startStatusCheck();
+    }
+
+    private void acknowledgeRinging() {
+        if (callId == null || callId.isEmpty()) return;
+        String userId = ChatPreferencesHelper.getUserId(this);
+        String url = ChatApiClient.getBaseUrl(this) + "/api/call/ringing";
+        JsonObject body = new JsonObject();
+        body.addProperty("callId", callId);
+        if (userId != null) body.addProperty("userId", userId);
+        Request req = new Request.Builder()
+                .url(url)
+                .post(RequestBody.create(body.toString(), MediaType.parse("application/json; charset=utf-8")))
+                .build();
+        httpClient.newCall(req).enqueue(new Callback() {
+            @Override public void onFailure(Call call, IOException e) {}
+            @Override public void onResponse(Call call, Response response) { response.close(); }
+        });
     }
 
     private void startRinging() {

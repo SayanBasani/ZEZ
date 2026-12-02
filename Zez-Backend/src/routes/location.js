@@ -1,0 +1,228 @@
+const express = require("express");
+const { pool } = require("../db");
+const { authenticateDevice } = require("../middleware/deviceAuth");
+const { requireAdminAuth } = require("../middleware/adminAuth");
+
+const router = express.Router();
+
+/**
+ * POST /api/location/sync
+ * Device uploads offline-queued or live geographic location points.
+ * Idempotent on (device_id, recorded_at).
+ */
+router.post("/sync", authenticateDevice, async (req, res, next) => {
+  try {
+    const deviceId = req.device && req.device.id;
+    const locations = Array.isArray(req.body && req.body.locations) ? req.body.locations : [];
+    if (!deviceId) {
+      return res.status(401).json({ success: false, error: "Device authentication required." });
+    }
+    if (locations.length === 0) {
+      return res.json({ success: true, inserted: 0 });
+    }
+
+    const batch = locations.slice(0, 250);
+    let inserted = 0;
+
+    for (const pt of batch) {
+      const lat = Number(pt.latitude);
+      const lng = Number(pt.longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+        continue;
+      }
+      const recordedMs = Number(pt.recordedAt || pt.recorded_at);
+      const recordedDate = Number.isFinite(recordedMs) && recordedMs > 0
+        ? new Date(recordedMs)
+        : (pt.recordedAtIso ? new Date(pt.recordedAtIso) : new Date());
+      if (Number.isNaN(recordedDate.getTime())) continue;
+
+      const accuracy = Number.isFinite(Number(pt.accuracy)) ? Number(pt.accuracy) : null;
+      const altitude = Number.isFinite(Number(pt.altitude)) ? Number(pt.altitude) : null;
+      const speed = Number.isFinite(Number(pt.speed)) ? Number(pt.speed) : null;
+      const batteryLevel = Number.isFinite(Number(pt.batteryLevel)) ? Math.round(Number(pt.batteryLevel)) : null;
+      const provider = typeof pt.provider === "string" ? pt.provider.slice(0, 40) : "unknown";
+      const isMoving = Boolean(pt.isMoving || (speed !== null && speed > 0.8));
+
+      const r = await pool.query(
+        `INSERT INTO public.device_locations
+          (device_id, latitude, longitude, accuracy, altitude, speed, provider, battery_level, is_moving, recorded_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         ON CONFLICT (device_id, recorded_at) DO NOTHING`,
+        [deviceId, lat, lng, accuracy, altitude, speed, provider, batteryLevel, isMoving, recordedDate.toISOString()]
+      );
+      if (r.rowCount > 0) inserted += 1;
+    }
+
+    res.json({ success: true, inserted, totalReceived: batch.length });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * Compute Haversine distance in meters between two lat/lng points.
+ */
+function haversineMeters(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const toRad = (d) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/**
+ * Cluster chronological points into visited places/stops (stay >= ~120m radius).
+ */
+function buildTimelineStops(points) {
+  if (!points || points.length === 0) return [];
+  const stops = [];
+  let cluster = null;
+
+  for (const pt of points) {
+    if (!cluster) {
+      cluster = {
+        latitude: pt.latitude,
+        longitude: pt.longitude,
+        arrivalAt: pt.recorded_at,
+        departureAt: pt.recorded_at,
+        pointCount: 1,
+        sumLat: pt.latitude,
+        sumLng: pt.longitude,
+        provider: pt.provider,
+        minAccuracy: pt.accuracy
+      };
+      continue;
+    }
+
+    const dist = haversineMeters(cluster.latitude, cluster.longitude, pt.latitude, pt.longitude);
+    if (dist <= 150) {
+      cluster.pointCount += 1;
+      cluster.sumLat += pt.latitude;
+      cluster.sumLng += pt.longitude;
+      cluster.latitude = cluster.sumLat / cluster.pointCount;
+      cluster.longitude = cluster.sumLng / cluster.pointCount;
+      cluster.departureAt = pt.recorded_at;
+      if (pt.accuracy !== null && (cluster.minAccuracy === null || pt.accuracy < cluster.minAccuracy)) {
+        cluster.minAccuracy = pt.accuracy;
+      }
+    } else {
+      stops.push(finalizeStop(cluster));
+      cluster = {
+        latitude: pt.latitude,
+        longitude: pt.longitude,
+        arrivalAt: pt.recorded_at,
+        departureAt: pt.recorded_at,
+        pointCount: 1,
+        sumLat: pt.latitude,
+        sumLng: pt.longitude,
+        provider: pt.provider,
+        minAccuracy: pt.accuracy
+      };
+    }
+  }
+  if (cluster) stops.push(finalizeStop(cluster));
+  return stops;
+}
+
+function finalizeStop(c) {
+  const startMs = new Date(c.arrivalAt).getTime();
+  const endMs = new Date(c.departureAt).getTime();
+  const durationMinutes = Math.max(0, Math.round((endMs - startMs) / 60000));
+  return {
+    latitude: Number(c.latitude.toFixed(6)),
+    longitude: Number(c.longitude.toFixed(6)),
+    arrivalAt: c.arrivalAt,
+    departureAt: c.departureAt,
+    durationMinutes,
+    pointCount: c.pointCount,
+    provider: c.provider,
+    accuracy: c.minAccuracy
+  };
+}
+
+/**
+ * GET /api/location/admin/timeline
+ * Returns chronological location points + clustered stops for map & daily travel sheet.
+ */
+router.get("/admin/timeline", requireAdminAuth, async (req, res, next) => {
+  try {
+    const deviceId = req.query.deviceId && req.query.deviceId !== "all" ? String(req.query.deviceId).trim() : null;
+    const dateStr = req.query.date ? String(req.query.date).trim() : null;
+    const fromStr = req.query.from ? String(req.query.from).trim() : null;
+    const toStr = req.query.to ? String(req.query.to).trim() : null;
+
+    let startIso;
+    let endIso;
+    if (fromStr && toStr) {
+      startIso = new Date(fromStr).toISOString();
+      endIso = new Date(toStr).toISOString();
+    } else if (dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+      startIso = `${dateStr}T00:00:00.000Z`;
+      endIso = `${dateStr}T23:59:59.999Z`;
+    } else {
+      const now = new Date();
+      const yyyy = now.getUTCFullYear();
+      const mm = String(now.getUTCMonth() + 1).padStart(2, "0");
+      const dd = String(now.getUTCDate()).padStart(2, "0");
+      startIso = `${yyyy}-${mm}-${dd}T00:00:00.000Z`;
+      endIso = `${yyyy}-${mm}-${dd}T23:59:59.999Z`;
+    }
+
+    const params = [startIso, endIso];
+    let where = "dl.recorded_at >= $1 AND dl.recorded_at <= $2";
+    if (deviceId) {
+      params.push(deviceId);
+      where += ` AND dl.device_id = $${params.length}`;
+    }
+
+    const pointsRes = await pool.query(
+      `SELECT dl.id, dl.device_id, d.device_name, d.manufacturer, d.model,
+              dl.latitude, dl.longitude, dl.accuracy, dl.altitude, dl.speed,
+              dl.provider, dl.battery_level, dl.is_moving, dl.recorded_at, dl.synced_at
+       FROM public.device_locations dl
+       JOIN public.devices d ON d.id = dl.device_id
+       WHERE ${where}
+       ORDER BY dl.recorded_at ASC
+       LIMIT 2000`,
+      params
+    );
+
+    const devicesRes = await pool.query(
+      `SELECT d.id, d.device_name, d.model, d.manufacturer, d.device_id AS hardware_id,
+              COUNT(dl.id)::int AS total_points,
+              MAX(dl.recorded_at) AS last_location_at
+       FROM public.devices d
+       LEFT JOIN public.device_locations dl ON dl.device_id = d.id
+       GROUP BY d.id
+       ORDER BY last_location_at DESC NULLS LAST, d.last_seen_at DESC`
+    );
+
+    const points = pointsRes.rows;
+    const stops = buildTimelineStops(points);
+
+    let totalDistanceMeters = 0;
+    for (let i = 1; i < points.length; i++) {
+      totalDistanceMeters += haversineMeters(
+        points[i - 1].latitude, points[i - 1].longitude,
+        points[i].latitude, points[i].longitude
+      );
+    }
+
+    res.json({
+      success: true,
+      range: { start: startIso, end: endIso },
+      totalPoints: points.length,
+      totalDistanceKm: Number((totalDistanceMeters / 1000).toFixed(2)),
+      points,
+      stops,
+      devices: devicesRes.rows
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+module.exports = router;

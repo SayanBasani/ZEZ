@@ -166,11 +166,24 @@ public class DeviceHelper {
         return info;
     }
 
+    public static String getFriendlyDeviceName(Context context) {
+        try {
+            if (context != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
+                String globalName = Settings.Global.getString(context.getContentResolver(), Settings.Global.DEVICE_NAME);
+                if (globalName != null && !globalName.trim().isEmpty()) {
+                    return globalName.trim();
+                }
+            }
+        } catch (Exception ignored) {}
+        return Build.MODEL;
+    }
+
     public static JsonObject getDeviceDetails(Context context) {
         JsonObject root = new JsonObject();
 
         JsonObject deviceObj = new JsonObject();
-        deviceObj.addProperty("deviceName", Build.MODEL);
+        String friendlyName = getFriendlyDeviceName(context);
+        deviceObj.addProperty("deviceName", friendlyName);
         deviceObj.addProperty("model", Build.MODEL);
         deviceObj.addProperty("manufacturer", Build.MANUFACTURER);
         deviceObj.addProperty("brand", Build.BRAND);

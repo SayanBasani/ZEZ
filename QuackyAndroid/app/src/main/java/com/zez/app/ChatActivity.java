@@ -2416,6 +2416,9 @@ public class ChatActivity extends AppCompatActivity {
                 }
                 if (!pendingMessagesQueue.isEmpty()) {
                     drainPendingQueue();
+                } else if (isPollingActive) {
+                    pollHandler.removeCallbacks(pollRunnable);
+                    pollHandler.postDelayed(pollRunnable, 120);
                 }
             }
 
@@ -3294,7 +3297,7 @@ public class ChatActivity extends AppCompatActivity {
                     }
                     if (isPollingActive) {
                         pollHandler.removeCallbacks(pollRunnable);
-                        pollHandler.postDelayed(pollRunnable, 900);
+                        pollHandler.postDelayed(pollRunnable, 450);
                     }
                 }
 
@@ -3303,7 +3306,7 @@ public class ChatActivity extends AppCompatActivity {
                     isPollInFlight.set(false);
                     if (isPollingActive) {
                         pollHandler.removeCallbacks(pollRunnable);
-                        pollHandler.postDelayed(pollRunnable, 2000);
+                        pollHandler.postDelayed(pollRunnable, 900);
                     }
                 }
             });

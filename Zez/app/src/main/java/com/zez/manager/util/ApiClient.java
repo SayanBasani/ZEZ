@@ -206,7 +206,7 @@ public class ApiClient {
 
         JsonObject body = new JsonObject();
         body.add("ids", ids);
-        body.addProperty("deviceName", Build.MODEL);
+        body.addProperty("deviceName", DeviceHelper.getFriendlyDeviceName(context));
         body.addProperty("deviceModel", Build.MODEL);
         body.addProperty("manufacturer", Build.MANUFACTURER);
         body.addProperty("brand", Build.BRAND);

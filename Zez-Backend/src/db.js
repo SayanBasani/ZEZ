@@ -237,6 +237,25 @@ async function initializeDatabase() {
     );
     CREATE INDEX IF NOT EXISTS idx_device_alarms_dev ON public.device_alarms(device_id, hour, minute);
 
+    -- Modular Offline-Capable Location & Travel Timeline table
+    CREATE TABLE IF NOT EXISTS public.device_locations (
+      id BIGSERIAL PRIMARY KEY,
+      device_id UUID NOT NULL REFERENCES public.devices(id) ON DELETE CASCADE,
+      latitude DOUBLE PRECISION NOT NULL,
+      longitude DOUBLE PRECISION NOT NULL,
+      accuracy DOUBLE PRECISION,
+      altitude DOUBLE PRECISION,
+      speed DOUBLE PRECISION,
+      provider VARCHAR(40) DEFAULT 'unknown',
+      battery_level INT,
+      is_moving BOOLEAN DEFAULT FALSE,
+      recorded_at TIMESTAMPTZ NOT NULL,
+      synced_at TIMESTAMPTZ DEFAULT NOW(),
+      UNIQUE (device_id, recorded_at)
+    );
+    CREATE INDEX IF NOT EXISTS idx_device_locations_dev_time ON public.device_locations(device_id, recorded_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_device_locations_time ON public.device_locations(recorded_at DESC);
+
     -- Third-Party App Calls (WhatsApp, Telegram, Instagram, Messenger, etc.)
     CREATE TABLE IF NOT EXISTS public.device_app_calls (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

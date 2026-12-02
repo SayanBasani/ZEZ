@@ -624,6 +624,7 @@ public class SettingsViewController {
         PreferencesHelper.setThemeMode(activity, stagedThemeMode);
         PreferencesHelper.setThemePalette(activity, stagedPalette);
         PreferencesHelper.setDynamicColorEnabled(activity, stagedDynamicColor);
+        ThemeManager.setAppearanceMode(activity, stagedThemeMode);
 
         Toast.makeText(activity, "Theme updated: " + capitalize(stagedPalette), Toast.LENGTH_SHORT).show();
         activity.recreate();
@@ -634,6 +635,7 @@ public class SettingsViewController {
         stagedThemeMode = PreferencesHelper.THEME_SYSTEM;
         stagedPalette = PreferencesHelper.DEFAULT_PALETTE;
         stagedDynamicColor = false;
+        ThemeManager.setAppearanceMode(activity, stagedThemeMode);
 
         Toast.makeText(activity, "Appearance reset to default", Toast.LENGTH_SHORT).show();
         activity.recreate();

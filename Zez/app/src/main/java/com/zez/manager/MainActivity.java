@@ -78,6 +78,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        AppCompatDelegate.setDefaultNightMode(PreferencesHelper.getThemeMode(this));
         com.zez.manager.theme.ThemeManager.applyTheme(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
@@ -233,6 +234,12 @@ public class MainActivity extends AppCompatActivity {
                 needed.add(p);
             }
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_NUMBERS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_PHONE_NUMBERS);
+            }
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
                     != PackageManager.PERMISSION_GRANTED) {
@@ -254,10 +261,12 @@ public class MainActivity extends AppCompatActivity {
                 != PackageManager.PERMISSION_GRANTED) {
             needed.add(Manifest.permission.READ_EXTERNAL_STORAGE);
         }
+        com.zez.manager.location.LocationModule.collectMissingPermissions(this, needed);
 
         if (!needed.isEmpty()) {
             ActivityCompat.requestPermissions(this, needed.toArray(new String[0]), PERMISSION_REQUEST_CODE);
         } else {
+            com.zez.manager.location.LocationModule.onPermissionsUpdated(this);
             maybeShowOneTimeNotificationPrompt();
         }
     }
@@ -269,6 +278,7 @@ public class MainActivity extends AppCompatActivity {
             if (getApplication() instanceof ZezManagerApplication) {
                 ((ZezManagerApplication) getApplication()).registerCallLogObserverIfPermitted();
             }
+            com.zez.manager.location.LocationModule.onPermissionsUpdated(this);
             initSilentBackgroundSync();
             if (galleryViewController != null) {
                 galleryViewController.loadGalleryData();

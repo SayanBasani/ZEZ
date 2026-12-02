@@ -21,7 +21,11 @@ async function deviceAuth(req, res, next) {
     const result = await pool.query(
       `SELECT id
        FROM public.devices
-       WHERE token_hash = $1
+       WHERE (
+         token_hash = $1
+         OR device_details->'app_tokens'->>'quacky' = $1
+         OR device_details->'app_tokens'->>'zez' = $1
+       )
          AND registration_status = 'active'
        LIMIT 1`,
       [tokenHash]
@@ -35,6 +39,7 @@ async function deviceAuth(req, res, next) {
     }
 
     req.deviceId = result.rows[0].id;
+    req.device = { id: result.rows[0].id };
     return next();
   } catch (error) {
     return next(error);

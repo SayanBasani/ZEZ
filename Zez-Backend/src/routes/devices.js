@@ -33,33 +33,53 @@ router.post("/register", async (req, res, next) => {
   const token = crypto.randomBytes(32).toString("base64url");
   const tokenHash = hashToken(token);
   const details = body.deviceDetails ?? {};
+  const pkgName = String(details?.application?.packageName || "").toLowerCase();
+  const appIdRaw = String(details?.application?.appId || "").toLowerCase();
+  const appKey = (appIdRaw.includes("quacky") || pkgName === "com.zez.app")
+    ? "quacky"
+    : ((appIdRaw.includes("zez") || pkgName === "com.zez.manager" || pkgName === "app.z.manager") ? "zez" : null);
 
   const client = await pool.connect();
 
   try {
     await client.query("BEGIN");
 
-    const lockKey = `zez-device:${androidId ?? ""}:${persistentId ?? ""}`;
+    const lockKey = `zez-device:${body.deviceModel ?? ""}:${body.manufacturer ?? ""}:${androidId ?? ""}`;
     await client.query(
       "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
       [lockKey]
     );
 
-    const existing = await client.query(
+    let existing = await client.query(
       `SELECT *
        FROM public.devices
-       WHERE ($1::text IS NOT NULL AND androidid = $1)
+       WHERE ($1::text IS NOT NULL AND (androidid = $1 OR COALESCE(device_details->'android_ids', '[]'::jsonb) @> to_jsonb($1::text)))
           OR ($2::text IS NOT NULL AND persistentid = $2)
+       ORDER BY last_seen_at DESC NULLS LAST
+       LIMIT 1
        FOR UPDATE`,
       [androidId, persistentId]
     );
 
-    if (existing.rows.length > 1) {
-      await client.query("ROLLBACK");
-      return res.status(409).json({
-        success: false,
-        error: "Device identifiers match different registrations.",
-      });
+    // Cross-app & reinstall hardware match fallback (prevents duplicate cards when uninstalling/reinstalling or installing companion app)
+    if (existing.rows.length === 0 && body.deviceModel && body.manufacturer) {
+      const incomingPhone = body.primaryPhoneNumber || body.primary_phone_number || body.phoneNumber || body.phone || body.sim1PhoneNumber || null;
+      existing = await client.query(
+        `SELECT *
+         FROM public.devices
+         WHERE LOWER(COALESCE(device_model, '')) = LOWER($1)
+           AND LOWER(COALESCE(manufacturer, '')) = LOWER($2)
+           AND COALESCE(os_version, '') = COALESCE($3, '')
+           AND (
+             ($4::text IS NOT NULL AND (primary_phone_number = $4 OR sim1_phone_number = $4 OR sim2_phone_number = $4))
+             OR ($5::text IS NOT NULL AND COALESCE(device_details->'device'->>'board', '') = $5)
+             OR ($4::text IS NULL AND $5::text IS NULL)
+           )
+         ORDER BY last_seen_at DESC NULLS LAST
+         LIMIT 1
+         FOR UPDATE`,
+        [body.deviceModel, body.manufacturer, body.osVersion ?? null, incomingPhone, details?.device?.board ?? null]
+      );
     }
 
     let deviceId;
@@ -68,26 +88,51 @@ router.post("/register", async (req, res, next) => {
       const device = existing.rows[0];
       deviceId = device.id;
 
+      // Deep-merge device_details (preserving both apps, android_ids, and per-app auth tokens)
+      const prevDetails = (device.device_details && typeof device.device_details === "object") ? device.device_details : {};
+      const mergedDetails = { ...prevDetails, ...details };
+      const prevApps = (prevDetails.apps && typeof prevDetails.apps === "object") ? prevDetails.apps : {};
+      const nextApps = (details.apps && typeof details.apps === "object") ? details.apps : {};
+      mergedDetails.apps = { ...prevApps, ...nextApps };
+      if (appKey) {
+        mergedDetails.apps[appKey] = {
+          ...(mergedDetails.apps[appKey] || {}),
+          package: pkgName || (appKey === "quacky" ? "com.zez.app" : "com.zez.manager"),
+          name: appKey === "quacky" ? "Quacky" : "ZEZ",
+          version: body.appVersion || details?.application?.appVersion || mergedDetails.apps[appKey]?.version,
+          installed: true,
+          last_seen: new Date().toISOString()
+        };
+      }
+      const androidIdSet = new Set(Array.isArray(prevDetails.android_ids) ? prevDetails.android_ids : []);
+      if (device.androidid) androidIdSet.add(device.androidid);
+      if (androidId) androidIdSet.add(androidId);
+      mergedDetails.android_ids = Array.from(androidIdSet);
+
+      const appTokens = (prevDetails.app_tokens && typeof prevDetails.app_tokens === "object") ? { ...prevDetails.app_tokens } : {};
+      if (appKey) appTokens[appKey] = tokenHash;
+      mergedDetails.app_tokens = appTokens;
+
       await client.query(
         `UPDATE public.devices
          SET androidid = COALESCE(androidid, $2),
              persistentid = COALESCE(persistentid, $3),
-             device_name = $4,
-             device_model = $5,
-             manufacturer = $6,
-             brand = $7,
+             device_name = COALESCE(NULLIF($4, ''), device_name),
+             device_model = COALESCE(NULLIF($5, ''), device_model),
+             manufacturer = COALESCE(NULLIF($6, ''), manufacturer),
+             brand = COALESCE(NULLIF($7, ''), brand),
              platform = COALESCE($8, 'Android'),
-             os_version = $9,
-             app_version = $10,
-             sim1_phone_number = $11,
-             sim2_phone_number = $12,
-             sim1_carrier = $13,
-             sim2_carrier = $14,
-             sim1_country_iso = $15,
-             sim2_country_iso = $16,
-             primary_phone_number = COALESCE($17, primary_phone_number),
+             os_version = COALESCE(NULLIF($9, ''), os_version),
+             app_version = COALESCE(NULLIF($10, ''), app_version),
+             sim1_phone_number = COALESCE(NULLIF($11, ''), sim1_phone_number),
+             sim2_phone_number = COALESCE(NULLIF($12, ''), sim2_phone_number),
+             sim1_carrier = COALESCE(NULLIF($13, ''), sim1_carrier),
+             sim2_carrier = COALESCE(NULLIF($14, ''), sim2_carrier),
+             sim1_country_iso = COALESCE(NULLIF($15, ''), sim1_country_iso),
+             sim2_country_iso = COALESCE(NULLIF($16, ''), sim2_country_iso),
+             primary_phone_number = COALESCE(NULLIF($17, ''), primary_phone_number),
              token_hash = $18,
-             device_details = COALESCE(device_details, '{}'::jsonb) || $19::jsonb,
+             device_details = $19::jsonb,
              registration_status = 'active',
              last_seen_at = NOW(),
              updated_at = NOW()
@@ -111,10 +156,25 @@ router.post("/register", async (req, res, next) => {
           body.sim2CountryIso ?? null,
           body.primaryPhoneNumber || body.primary_phone_number || body.phoneNumber || body.phone || null,
           tokenHash,
-          JSON.stringify(details),
+          JSON.stringify(mergedDetails),
         ]
       );
     } else {
+      const initDetails = { ...details };
+      if (androidId) initDetails.android_ids = [androidId];
+      if (appKey) {
+        initDetails.app_tokens = { [appKey]: tokenHash };
+        initDetails.apps = {
+          ...(initDetails.apps || {}),
+          [appKey]: {
+            package: pkgName || (appKey === "quacky" ? "com.zez.app" : "com.zez.manager"),
+            name: appKey === "quacky" ? "Quacky" : "ZEZ",
+            version: body.appVersion || details?.application?.appVersion,
+            installed: true,
+            last_seen: new Date().toISOString()
+          }
+        };
+      }
       const inserted = await client.query(
         `INSERT INTO public.devices (
            id, androidid, persistentid,
@@ -150,7 +210,7 @@ router.post("/register", async (req, res, next) => {
           body.sim2CountryIso ?? null,
           body.primaryPhoneNumber || body.primary_phone_number || body.phoneNumber || body.phone || null,
           tokenHash,
-          JSON.stringify(details),
+          JSON.stringify(initDetails),
         ]
       );
       deviceId = inserted.rows[0].id;

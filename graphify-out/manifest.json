@@ -12,9 +12,9 @@
     "semantic_hash": "b5318fa003631b97782bdab1080191fd"
   },
   "Zez-Backend/src/db.js": {
-    "mtime": 1796185098.7931685,
-    "seen": 1796188348.0911682,
-    "ast_hash": "ff1fbc0e9264d813ca124635ee9ae28d",
+    "mtime": 1796200023.729404,
+    "seen": 1796201081.825344,
+    "ast_hash": "b419a726c301b3b1881fb616393ca4f4",
     "semantic_hash": ""
   },
   "Zez-Backend/src/middleware/adminAuth.js": {
@@ -24,9 +24,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/middleware/deviceAuth.js": {
-    "mtime": 1795019933.6289198,
-    "seen": 1795020833.1436992,
-    "ast_hash": "df7c7e6d291c94f48d278a4b48057368",
+    "mtime": 1796200229.5554004,
+    "seen": 1796201081.8253467,
+    "ast_hash": "f41f19cc5016b40ea1a948b5f4293e94",
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/admin.js": {
@@ -60,15 +60,15 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/devices.js": {
-    "mtime": 1795752452.219511,
-    "seen": 1795753104.146077,
-    "ast_hash": "a0b78d16ddb57073948237c0f423c9c2",
+    "mtime": 1796200237.5407774,
+    "seen": 1796201081.8253582,
+    "ast_hash": "d14cf7d21c23a00b9b12cd17eaea2a0a",
     "semantic_hash": ""
   },
   "Zez-Backend/src/server.js": {
-    "mtime": 1796186197.9017487,
-    "seen": 1796188348.0912275,
-    "ast_hash": "fa2c8295ca086b77cf87489563d708ff",
+    "mtime": 1796200029.9377387,
+    "seen": 1796201081.825364,
+    "ast_hash": "9b5d8d17408783f28e3d60429fdf6b67",
     "semantic_hash": ""
   },
   "Zez-Backend/test_backend_suite.js": {
@@ -114,9 +114,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/public/admin/index.html": {
-    "mtime": 1796185426.2357328,
-    "seen": 1796188348.0917513,
-    "ast_hash": "61548f6e6d0325d82bedc68a1cddcbba",
+    "mtime": 1796200594.831143,
+    "seen": 1796201081.8255126,
+    "ast_hash": "70ee95908bf1b50722fc38ca3f0b2cfa",
     "semantic_hash": ""
   },
   "Zez-Backend/src/types/index.d.ts": {
@@ -276,9 +276,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/callSignaling.js": {
-    "mtime": 1795632498.275809,
-    "seen": 1795635946.524106,
-    "ast_hash": "fff15677815a164538b28570aee96c13",
+    "mtime": 1796199894.9240167,
+    "seen": 1796201081.825354,
+    "ast_hash": "1e344471df1aa68b2d4b8ecf591ac75c",
     "semantic_hash": ""
   },
   "Zez-Backend/scripts/analyze-admin.js": {
@@ -420,9 +420,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/build.gradle": {
-    "mtime": 1796186500.4411337,
-    "seen": 1796188348.0904734,
-    "ast_hash": "054ae95bb3a6fb7e14c5653c978918a8",
+    "mtime": 1796200610.2973783,
+    "seen": 1796201081.82512,
+    "ast_hash": "349952c9a48dc38cd33c6b1261468a69",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/AlarmFiringActivity.java": {
@@ -438,15 +438,15 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/CallActivity.java": {
-    "mtime": 1796185930.7509868,
-    "seen": 1796188348.0905185,
-    "ast_hash": "d9c461bda9ac275a3358b82e411747e0",
+    "mtime": 1796199931.1388185,
+    "seen": 1796201081.8251414,
+    "ast_hash": "bba6237ef65dc80de196f006aba7a258",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/ChatActivity.java": {
-    "mtime": 1796185944.9721763,
-    "seen": 1796188348.0905247,
-    "ast_hash": "b0a44691e95f4540f7693a933b609197",
+    "mtime": 1796199946.4740236,
+    "seen": 1796201081.8251438,
+    "ast_hash": "4422ca0281e00d152e4942383ef1c072",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/ContactsActivity.java": {
@@ -468,9 +468,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/IncomingCallActivity.java": {
-    "mtime": 1796185934.9265857,
-    "seen": 1796188348.090547,
-    "ast_hash": "bacc8e30dcf522f2cbe4998421ecb0e3",
+    "mtime": 1796199934.1733227,
+    "seen": 1796201081.825153,
+    "ast_hash": "0c9270c9c4c094d556ff2219b9122ce8",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/MainActivity.java": {
@@ -894,9 +894,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/ChatNotificationManager.java": {
-    "mtime": 1796186041.508047,
-    "seen": 1796188348.0908916,
-    "ast_hash": "2902d893a779220896ebbb878ae74876",
+    "mtime": 1796199943.4702222,
+    "seen": 1796201081.825262,
+    "ast_hash": "8c275d643807762985335e97660d5689",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/ChatPreferencesHelper.java": {
@@ -1032,9 +1032,9 @@
     "semantic_hash": ""
   },
   "Zez/app/build.gradle": {
-    "mtime": 1796186506.418368,
-    "seen": 1796188348.091302,
-    "ast_hash": "ec82989a35344b80024b13db1d0dd3fb",
+    "mtime": 1796200615.524186,
+    "seen": 1796201081.8253841,
+    "ast_hash": "d5015afa9d5a6a95b88b1e46a242d52a",
     "semantic_hash": ""
   },
   "Zez/build.gradle": {
@@ -1242,15 +1242,15 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/MainActivity.java": {
-    "mtime": 1796039594.3477683,
-    "seen": 1796043821.6840973,
-    "ast_hash": "c96908b29e0099774779cb41586226b4",
+    "mtime": 1796200254.0766702,
+    "seen": 1796201081.8253858,
+    "ast_hash": "c1445096a6da0df31202f620118e1604",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/ZezManagerApplication.java": {
-    "mtime": 1796039594.3501189,
-    "seen": 1796043821.684099,
-    "ast_hash": "b9e8bbf71918fe2dce57fa23290bfca7",
+    "mtime": 1796200124.0631166,
+    "seen": 1796201081.825387,
+    "ast_hash": "b99d06e38221d91b816488a44c3a800a",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/adapter/CallLogAdapter.java": {
@@ -1302,9 +1302,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/util/ApiClient.java": {
-    "mtime": 1796187491.8350217,
-    "seen": 1796188348.0915718,
-    "ast_hash": "008470c108ba6c7ae96923bfa430b99e",
+    "mtime": 1796200294.955089,
+    "seen": 1796201081.8254635,
+    "ast_hash": "57ce29aa47a532f5726a01cbc8308e66",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/util/AppCallDetector.java": {
@@ -1332,9 +1332,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/util/DeviceHelper.java": {
-    "mtime": 1795711200.0822773,
-    "seen": 1795711666.2842405,
-    "ast_hash": "cea9fb0ff8438f97e044d1e19175ab63",
+    "mtime": 1796200288.9849546,
+    "seen": 1796201081.825472,
+    "ast_hash": "b789b2ce0de784faa6e53fa5ae76ab04",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/util/PreferencesHelper.java": {
@@ -1614,9 +1614,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/controller/SettingsViewController.java": {
-    "mtime": 1796186494.8844447,
-    "seen": 1796188348.0913558,
-    "ast_hash": "57387e9b625917487312063a73ca9fcc",
+    "mtime": 1796199754.9271617,
+    "seen": 1796201081.8254008,
+    "ast_hash": "89fcb347b6e2be8bd4a18039e1597f26",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/theme/ThemeManager.java": {
@@ -1689,6 +1689,36 @@
     "mtime": 1796188313.215728,
     "seen": 1796188348.0911162,
     "ast_hash": "e9a7d582cda0de44a251ad89f7572f63",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/src/routes/location.js": {
+    "mtime": 1796199988.259931,
+    "seen": 1796201081.8253598,
+    "ast_hash": "3cd813366fc1e42c19a833bc1d4db839",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/location/LocationDbHelper.java": {
+    "mtime": 1796200056.1306608,
+    "seen": 1796201081.8254294,
+    "ast_hash": "64227448b872b295e4febc2a0b141d00",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/location/LocationModule.java": {
+    "mtime": 1796200080.7505448,
+    "seen": 1796201081.825431,
+    "ast_hash": "142744131cbf64681f0f45a6a39a0c50",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/location/LocationSyncWorker.java": {
+    "mtime": 1796200071.203274,
+    "seen": 1796201081.8254323,
+    "ast_hash": "73a2320a75a573059089c1db211482e7",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/location/LocationTracker.java": {
+    "mtime": 1796200060.0700579,
+    "seen": 1796201081.8254333,
+    "ast_hash": "6f99fbd7143e87196fc9e2ae8c82f74c",
     "semantic_hash": ""
   },
   "Zez-Backend/package-lock.json": {

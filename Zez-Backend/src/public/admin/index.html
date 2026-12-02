@@ -7,6 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <style>
     /* Graphite Neutral Ramps from Tokens */
     :root[data-theme="dark"] {
@@ -2148,6 +2150,10 @@
           <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
           Chat Monitor <span class="nav-badge" id="chatsBadge">0</span>
         </button>
+        <button class="nav-link" id="tabLocationBtn">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          Location Map
+        </button>
         <button class="nav-link" id="tabSettingsBtn">
           <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           Settings
@@ -2202,6 +2208,12 @@
             <span>Chat Monitoring</span>
           </div>
           <span class="badge badge-neutral" id="drawerChatsBadge">0</span>
+        </button>
+        <button class="drawer-nav-item" id="drawerTabLocation">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            <span>Location Map</span>
+          </div>
         </button>
         <button class="drawer-nav-item" id="drawerTabSettings">
           <div style="display: flex; align-items: center; gap: 10px;">
@@ -2828,11 +2840,14 @@ versionName "1.0.1"</pre>
               <svg class="search-icon-svg" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" style="position:absolute; left:10px; top:10px; opacity:0.6;"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
               <input type="text" id="chatSearchInput" class="search-input" placeholder="Filter conversations..." style="padding-left: 32px; width: 100%;">
             </div>
-            <div class="control-item">
+            <div class="control-item" style="position: relative;">
               <span class="control-label">Device / User</span>
-              <select id="chatDeviceFilter" class="form-select filter-select" style="min-width: 220px; height: 34px;">
-                <option value="ALL">All Devices & Numbers</option>
-              </select>
+              <input type="hidden" id="chatDeviceFilter" value="ALL">
+              <div style="position: relative; min-width: 240px;">
+                <input type="text" id="chatDeviceSearchInput" class="search-input" placeholder="All Devices & Numbers (search...)" autocomplete="off" style="height: 34px; width: 100%; padding-right: 26px;">
+                <button type="button" id="btnClearChatDeviceFilter" title="Reset to All Devices & Numbers" style="display:none; position:absolute; right:6px; top:7px; background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:13px;">✕</button>
+                <div id="chatDeviceDropdown" style="display:none; position:absolute; top:38px; left:0; right:0; z-index:40; background:var(--card-bg); border:1px solid var(--hairline-hover); border-radius:8px; max-height:280px; overflow-y:auto; box-shadow:0 12px 28px rgba(0,0,0,0.45);"></div>
+              </div>
             </div>
             <select id="chatModeFilter" class="form-select" style="width: auto; height: 34px;">
               <option value="all">All Message Modes</option>
@@ -3262,6 +3277,43 @@ versionName "1.0.1"</pre>
           </div>
         </div>
       </div>
+
+      <!-- ================= SECTION 6: MODULAR LOCATION & DAILY TRAVEL TIMELINE ================= -->
+      <div id="sectionLocation" style="display: none;">
+        <div class="toolbar" style="margin-bottom: 16px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+          <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+            <div class="control-item">
+              <span class="control-label">Device</span>
+              <select id="locDeviceSelect" class="form-select" style="min-width: 220px; height: 34px;">
+                <option value="all">All Devices</option>
+              </select>
+            </div>
+            <div class="control-item">
+              <span class="control-label">Travel Date</span>
+              <input type="date" id="locDateInput" class="form-input" style="height: 34px; width: 155px;">
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <span class="badge badge-neutral cell-mono" id="locSummaryBadge">0 pts • 0 stops • 0 km</span>
+            <button class="btn btn-secondary btn-sm" id="btnRefreshLocation">Refresh Map</button>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: minmax(300px, 1.4fr) minmax(280px, 1fr); gap: 16px;">
+          <div class="card" style="padding: 0; overflow: hidden; min-height: 480px;">
+            <div id="locationMap" style="width: 100%; height: 500px; background: var(--surface-deep);"></div>
+          </div>
+          <div class="card" style="padding: 16px; max-height: 500px; overflow-y: auto;">
+            <div style="font-size: 14px; font-weight: 600; color: var(--text-primary); margin-bottom: 10px; display: flex; justify-content: space-between;">
+              <span>Daily Travel Sheet</span>
+              <span style="font-size: 11px; color: var(--text-muted);" id="locStopsCountLabel">0 visited places</span>
+            </div>
+            <div id="locationTimelineList" style="display: flex; flex-direction: column; gap: 10px;">
+              <div style="text-align: center; color: var(--text-muted); padding: 36px 12px; font-size: 13px;">Select a device &amp; date to view travel timeline.</div>
+            </div>
+          </div>
+        </div>
+      </div>
     </main>
     <!-- Fixed Mobile Bottom Navigation Bar -->
     <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Mobile Navigation Bar">
@@ -3306,7 +3358,10 @@ versionName "1.0.1"</pre>
   <div id="deviceMetaModal" class="modal-overlay">
     <div class="modal-content" style="max-width: 760px;">
       <div class="modal-header">
-        <span class="modal-title" id="metaModalTitle">Device metadata</span>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <span class="modal-title" id="metaModalTitle">Device metadata</span>
+          <span id="metaSourceBadge"></span>
+        </div>
         <button class="modal-close" onclick="closeMetaModal()">
           <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
@@ -3325,9 +3380,10 @@ versionName "1.0.1"</pre>
   <div id="deviceCallsModal" class="modal-overlay">
     <div class="modal-content">
       <div class="modal-header">
-        <div style="display: flex; align-items: center; gap: 8px;">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
           <span class="modal-title" id="devCallsModalTitle">Device call records</span>
           <span class="badge badge-neutral" id="dcmCallsBadge" style="font-size: 11px;">0</span>
+          <span id="dcmSourceBadge"></span>
         </div>
         <button class="modal-close" onclick="closeDeviceCallsModal()" aria-label="Close modal">
           <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -3373,6 +3429,17 @@ versionName "1.0.1"</pre>
               </button>
             </div>
 
+            <select id="devCsvRangeSelect" class="form-select" style="width: auto; height: 32px; font-size: 12px;" title="CSV Export Time Range">
+              <option value="all">All Time</option>
+              <option value="1d">Last 1 Day</option>
+              <option value="7d">Last 7 Days</option>
+              <option value="1m">Last 1 Month</option>
+              <option value="2m">Last 2 Months</option>
+              <option value="3m">Last 3 Months</option>
+              <option value="custom">Custom Range...</option>
+            </select>
+            <input type="date" id="devCsvFromDate" class="form-input" style="display: none; width: 130px; height: 32px; font-size: 11px;">
+            <input type="date" id="devCsvToDate" class="form-input" style="display: none; width: 130px; height: 32px; font-size: 11px;">
             <button class="btn btn-secondary btn-sm" id="btnExportDevCallsCsv">Export CSV</button>
             <button class="btn btn-danger btn-sm" id="btnDeleteSelectedDevCalls" style="display: none;">
               Delete (<span id="selectedDevCallsCount">0</span>)
@@ -3415,9 +3482,10 @@ versionName "1.0.1"</pre>
   <div id="deviceNotificationsModal" class="modal-overlay">
     <div class="modal-content" style="max-width: 900px;">
       <div class="modal-header">
-        <div style="display: flex; align-items: center; gap: 8px;">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
           <span class="modal-title" id="devNotifsModalTitle">Stored device notifications</span>
           <span class="badge badge-neutral" id="dcmNotifsBadge" style="font-size: 11px;">0</span>
+          <span id="dnmSourceBadge"></span>
         </div>
         <button class="modal-close" onclick="closeDeviceNotificationsModal()" aria-label="Close modal">
           <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -3462,9 +3530,10 @@ versionName "1.0.1"</pre>
   <div id="deviceAppCallsModal" class="modal-overlay">
     <div class="modal-content" style="max-width: 950px;">
       <div class="modal-header">
-        <div style="display: flex; align-items: center; gap: 8px;">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
           <span class="modal-title" id="devAppCallsModalTitle">Third-Party App Calls</span>
           <span class="badge badge-neutral" id="dcmAppCallsBadge" style="font-size: 11px;">0</span>
+          <span id="dacmSourceBadge"></span>
         </div>
         <button class="modal-close" onclick="closeDeviceAppCallsModal()" aria-label="Close modal">
           <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -3525,9 +3594,10 @@ versionName "1.0.1"</pre>
             <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6M22 6l-3-3"/></svg>
           </div>
           <div>
-            <div style="display: flex; align-items: center; gap: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
               <span class="modal-title" style="font-size: 15px; font-weight: 600;">Device Alarms &amp; Remote Scheduler</span>
               <span class="badge badge-neutral cell-mono" id="damAlarmsBadge" style="font-size: 11px;">0</span>
+              <span id="damSourceBadge"></span>
             </div>
             <div style="font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 6px;">
               <span class="status-dot" style="background: var(--positive);"></span>
@@ -3848,12 +3918,14 @@ versionName "1.0.1"</pre>
     const tabDevicesBtn = document.getElementById('tabDevicesBtn');
     const tabAllCallsBtn = document.getElementById('tabAllCallsBtn');
     const tabChatsBtn = document.getElementById('tabChatsBtn');
+    const tabLocationBtn = document.getElementById('tabLocationBtn');
     const tabSettingsBtn = document.getElementById('tabSettingsBtn');
     const tabReleasesBtn = document.getElementById('tabReleasesBtn');
     const tabSystemBtn = document.getElementById('tabSystemBtn');
     const sectionDevices = document.getElementById('sectionDevices');
     const sectionAllCalls = document.getElementById('sectionAllCalls');
     const sectionChats = document.getElementById('sectionChats');
+    const sectionLocation = document.getElementById('sectionLocation');
     const sectionSettings = document.getElementById('sectionSettings');
     const sectionReleases = document.getElementById('sectionReleases');
     const sectionSystem = document.getElementById('sectionSystem');
@@ -3863,6 +3935,7 @@ versionName "1.0.1"</pre>
       tabDevicesBtn.classList.toggle('active', tab === 'devices');
       tabAllCallsBtn.classList.toggle('active', tab === 'calls');
       tabChatsBtn.classList.toggle('active', tab === 'chats');
+      tabLocationBtn?.classList.toggle('active', tab === 'location');
       tabSettingsBtn.classList.toggle('active', tab === 'settings');
       tabReleasesBtn.classList.toggle('active', tab === 'releases');
       tabSystemBtn.classList.toggle('active', tab === 'system');
@@ -3871,6 +3944,7 @@ versionName "1.0.1"</pre>
       document.getElementById('drawerTabDevices')?.classList.toggle('active', tab === 'devices');
       document.getElementById('drawerTabCalls')?.classList.toggle('active', tab === 'calls');
       document.getElementById('drawerTabChats')?.classList.toggle('active', tab === 'chats');
+      document.getElementById('drawerTabLocation')?.classList.toggle('active', tab === 'location');
       document.getElementById('drawerTabSettings')?.classList.toggle('active', tab === 'settings');
       document.getElementById('drawerTabReleases')?.classList.toggle('active', tab === 'releases');
       document.getElementById('drawerTabSystem')?.classList.toggle('active', tab === 'system');
@@ -3880,11 +3954,12 @@ versionName "1.0.1"</pre>
       document.getElementById('bnavCalls')?.classList.toggle('active', tab === 'calls');
       document.getElementById('bnavChats')?.classList.toggle('active', tab === 'chats');
       document.getElementById('bnavReleases')?.classList.toggle('active', tab === 'releases');
-      document.getElementById('bnavMore')?.classList.toggle('active', tab === 'settings' || tab === 'system');
+      document.getElementById('bnavMore')?.classList.toggle('active', tab === 'settings' || tab === 'system' || tab === 'location');
 
       sectionDevices.style.display = tab === 'devices' ? 'block' : 'none';
       sectionAllCalls.style.display = tab === 'calls' ? 'block' : 'none';
       sectionChats.style.display = tab === 'chats' ? 'block' : 'none';
+      if (sectionLocation) sectionLocation.style.display = tab === 'location' ? 'block' : 'none';
       sectionSettings.style.display = tab === 'settings' ? 'block' : 'none';
       sectionReleases.style.display = tab === 'releases' ? 'block' : 'none';
       sectionSystem.style.display = tab === 'system' ? 'block' : 'none';
@@ -3937,6 +4012,17 @@ versionName "1.0.1"</pre>
       setActiveTab('chats');
       await loadChatDevicesRoster();
       await loadAdminChats();
+    });
+
+    tabLocationBtn?.addEventListener('click', () => {
+      setActiveTab('location');
+      loadLocationTimeline();
+    });
+
+    document.getElementById('drawerTabLocation')?.addEventListener('click', () => {
+      closeMobileDrawer();
+      setActiveTab('location');
+      loadLocationTimeline();
     });
 
     tabSettingsBtn.addEventListener('click', () => {
@@ -4406,12 +4492,41 @@ versionName "1.0.1"</pre>
       }
     };
 
+    function getDeviceSourceBadgeHtml(d, category) {
+      if (!d) return '';
+      const apps = d.apps_status || {};
+      const hasQuacky = Boolean(apps.quacky?.installed || d.device_details?.apps?.quacky?.installed);
+      const hasZez = Boolean(apps.zez?.installed || d.device_details?.apps?.zez?.installed);
+
+      const pill = (label, isQuacky) => `
+        <span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid ${isQuacky ? 'rgba(56,189,248,0.45)' : 'rgba(16,185,129,0.45)'};background:${isQuacky ? 'rgba(56,189,248,0.14)' : 'rgba(16,185,129,0.14)'};color:${isQuacky ? '#38bdf8' : '#10b981'};">
+          ${isQuacky ? 'Q · Quacky' : 'Z · ZEZ'}
+        </span>`;
+
+      // Calls, App Calls, Notifs are primarily gathered by ZEZ (unless only Quacky exists)
+      if (category === 'calls' || category === 'app_calls' || category === 'notifs') {
+        if (hasZez && hasQuacky) return pill('ZEZ', false) + ' <span style="font-size:11px;color:var(--text-muted);">Primary Source</span>';
+        if (hasZez) return pill('ZEZ', false);
+        if (hasQuacky) return pill('Quacky', true);
+        return pill('ZEZ', false);
+      }
+      // Alarms & Metadata can come from ZEZ, Quacky, or Both
+      if (hasZez && hasQuacky) {
+        return pill('ZEZ', false) + ' ' + pill('Quacky', true) + ' <span style="font-size:11px;color:var(--text-muted);font-weight:600;">(Both)</span>';
+      }
+      if (hasZez) return pill('ZEZ', false);
+      if (hasQuacky) return pill('Quacky', true);
+      return '';
+    }
+
     // Metadata Modal
     window.openDeviceMeta = function(deviceId) {
       const d = cachedDevices.find(item => item.id === deviceId);
       if (!d) return;
 
       document.getElementById('metaModalTitle').textContent = `Metadata: ${d.device_name || d.device_model || 'Device'}`;
+      const srcEl = document.getElementById('metaSourceBadge');
+      if (srcEl) srcEl.innerHTML = getDeviceSourceBadgeHtml(d, 'meta');
       const container = document.getElementById('metaGridContainer');
 
       container.innerHTML = `
@@ -4524,6 +4639,8 @@ versionName "1.0.1"</pre>
       document.getElementById('dcmTotalCalls').textContent = d ? (d.total_calls || 0) : '0';
       const badge = document.getElementById('dcmCallsBadge');
       if (badge) badge.textContent = d ? (d.total_calls || 0) : '0';
+      const srcEl = document.getElementById('dcmSourceBadge');
+      if (srcEl) srcEl.innerHTML = getDeviceSourceBadgeHtml(d, 'calls');
 
       selectedDeviceCallIds.clear();
       updateSelectedDevCallsBar();
@@ -4713,8 +4830,52 @@ versionName "1.0.1"</pre>
       }
     });
 
-    document.getElementById('btnExportDevCallsCsv')?.addEventListener('click', () => {
-      exportToCsv(cachedDeviceCalls, `calls_${currentActiveDeviceId || 'device'}.csv`);
+    document.getElementById('devCsvRangeSelect')?.addEventListener('change', (e) => {
+      const isCustom = e.target.value === 'custom';
+      const f = document.getElementById('devCsvFromDate');
+      const t = document.getElementById('devCsvToDate');
+      if (f) f.style.display = isCustom ? 'inline-block' : 'none';
+      if (t) t.style.display = isCustom ? 'inline-block' : 'none';
+    });
+
+    document.getElementById('btnExportDevCallsCsv')?.addEventListener('click', async () => {
+      const range = document.getElementById('devCsvRangeSelect')?.value || 'all';
+      let callsToExport = cachedDeviceCalls || [];
+      if (currentActiveDeviceId) {
+        try {
+          let url = `/devices/${currentActiveDeviceId}/calls?limit=5000`;
+          const now = Date.now();
+          let fromMs = null;
+          let toMs = null;
+          if (range === '1d') fromMs = now - 1 * 86400000;
+          else if (range === '7d') fromMs = now - 7 * 86400000;
+          else if (range === '1m') fromMs = now - 30 * 86400000;
+          else if (range === '2m') fromMs = now - 60 * 86400000;
+          else if (range === '3m') fromMs = now - 90 * 86400000;
+          else if (range === 'custom') {
+            const fVal = document.getElementById('devCsvFromDate')?.value;
+            const tVal = document.getElementById('devCsvToDate')?.value;
+            if (fVal) fromMs = new Date(fVal + 'T00:00:00').getTime();
+            if (tVal) toMs = new Date(tVal + 'T23:59:59').getTime();
+          }
+          const res = await apiRequest(url);
+          let allCalls = res.calls || callsToExport;
+          if (fromMs !== null || toMs !== null) {
+            allCalls = allCalls.filter(c => {
+              const t = c.callTimestamp ? new Date(c.callTimestamp).getTime() : 0;
+              if (fromMs !== null && t < fromMs) return false;
+              if (toMs !== null && t > toMs) return false;
+              return true;
+            });
+          }
+          callsToExport = allCalls;
+        } catch (err) {
+          console.warn('Range fetch fallback to cached calls:', err.message);
+        }
+      }
+      const d = cachedDevices.find(item => item.id === currentActiveDeviceId);
+      const devLabel = (d ? (d.device_name || d.device_model || 'device') : 'device').replace(/[^a-zA-Z0-9_-]+/g, '_');
+      exportToCsv(callsToExport, `calls_${devLabel}_${range}.csv`, d);
     });
 
     // Device Notifications Modal Logic
@@ -4730,6 +4891,8 @@ versionName "1.0.1"</pre>
       document.getElementById('dnmTotalNotifs').textContent = '0';
       const badge = document.getElementById('dcmNotifsBadge');
       if (badge) badge.textContent = '0';
+      const srcEl = document.getElementById('dnmSourceBadge');
+      if (srcEl) srcEl.innerHTML = getDeviceSourceBadgeHtml(d, 'notifs');
       const searchInput = document.getElementById('devNotifSearchInput');
       if (searchInput) searchInput.value = '';
 
@@ -4815,6 +4978,8 @@ versionName "1.0.1"</pre>
       document.getElementById('dacmTotalCalls').textContent = '0';
       const badge = document.getElementById('dcmAppCallsBadge');
       if (badge) badge.textContent = '0';
+      const srcEl = document.getElementById('dacmSourceBadge');
+      if (srcEl) srcEl.innerHTML = getDeviceSourceBadgeHtml(d, 'app_calls');
       const searchInput = document.getElementById('devAppCallSearchInput');
       if (searchInput) searchInput.value = '';
       const filterApp = document.getElementById('devAppCallFilterApp');
@@ -4930,6 +5095,8 @@ versionName "1.0.1"</pre>
       document.getElementById('damTotalAlarms').textContent = '0';
       const badge = document.getElementById('damAlarmsBadge');
       if (badge) badge.textContent = '0';
+      const srcEl = document.getElementById('damSourceBadge');
+      if (srcEl) srcEl.innerHTML = getDeviceSourceBadgeHtml(d, 'alarms');
 
       document.getElementById('deviceAlarmsModal').style.display = 'flex';
       await loadDeviceAlarms();
@@ -5544,40 +5711,65 @@ versionName "1.0.1"</pre>
       }
     };
 
-    function exportToCsv(calls, filename) {
+    function exportToCsv(calls, filename, deviceObj = null) {
       if (!calls || calls.length === 0) {
         showToast('No call records to export');
         return;
       }
 
+      const csvCell = (val) => `"${String(val == null ? '' : val).replace(/"/g, '""')}"`;
+      const fmtPhone = (num) => {
+        const s = String(num || '').trim();
+        if (!s) return csvCell('Private / Unknown');
+        // Excel-safe formula string prevents scientific notation on long phone numbers
+        return `"=""${s.replace(/"/g, '')}"""`;
+      };
+      const fmtDurationReadable = (secRaw) => {
+        const secs = Math.max(0, Math.round(Number(secRaw) || 0));
+        if (secs === 0) return '0s';
+        const hrs = Math.floor(secs / 3600);
+        const mins = Math.floor((secs % 3600) / 60);
+        const rem = secs % 60;
+        const parts = [];
+        if (hrs > 0) parts.push(`${hrs}h`);
+        if (mins > 0) parts.push(`${mins}m`);
+        parts.push(`${rem}s`);
+        return `${parts.join(' ')} (${secs}s)`;
+      };
+
+      const defaultDevName = deviceObj ? `${deviceObj.device_name || deviceObj.device_model || 'Device'}${deviceObj.manufacturer ? ' (' + deviceObj.manufacturer + ')' : ''}` : '';
+
       const rows = [
-        ['Call ID', 'Device', 'Device ID', 'Type', 'Contact', 'Phone Number', 'Duration (Seconds)', 'Timestamp', 'Created At']
+        ['Device Name', 'Contact Name', 'Phone Number', 'Call Type', 'Duration', 'Duration (Seconds)', 'Date & Time (Local)', 'Call ID']
       ];
 
       calls.forEach(c => {
         const d = c.call || {};
+        const devName = c.deviceName || defaultDevName || c.deviceId || 'Device';
+        const secNum = Math.max(0, Math.round(Number(d.duration) || 0));
+        const localTime = c.callTimestamp ? new Date(c.callTimestamp).toLocaleString() : (c.createdAt ? new Date(c.createdAt).toLocaleString() : '');
         rows.push([
-          c.id,
-          `"${(c.deviceName || '').replace(/"/g, '""')}"`,
-          c.deviceId || '',
-          d.type || 'UNKNOWN',
-          `"${(d.name || '').replace(/"/g, '""')}"`,
-          `"${d.phoneNumber || ''}"`,
-          d.duration || 0,
-          c.callTimestamp || '',
-          c.createdAt || ''
+          csvCell(devName),
+          csvCell(d.name || 'Unknown Contact'),
+          fmtPhone(d.phoneNumber),
+          csvCell((d.type || 'UNKNOWN').toUpperCase()),
+          csvCell(fmtDurationReadable(secNum)),
+          secNum,
+          csvCell(localTime),
+          csvCell(c.id)
         ]);
       });
 
-      const csvContent = 'data:text/csv;charset=utf-8,' + rows.map(r => r.join(',')).join('\n');
-      const encodedUri = encodeURI(csvContent);
+      const blob = new Blob(['\uFEFF' + rows.map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
-      link.setAttribute('href', encodedUri);
+      link.setAttribute('href', url);
       link.setAttribute('download', filename);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      showToast('Export downloaded');
+      URL.revokeObjectURL(url);
+      showToast('Human-readable CSV downloaded');
     }
 
     function getBadgeClass(type) {
@@ -5802,39 +5994,90 @@ versionName "1.0.1"</pre>
     // ==========================================
     // Note: cachedAdminChats and related state variables are hoisted at top of script to prevent TDZ issues.
 
+    let chatRosterItems = [];
+
+    function renderChatDeviceDropdown(query = '') {
+      const dd = document.getElementById('chatDeviceDropdown');
+      if (!dd) return;
+      const q = query.trim().toLowerCase();
+      const filtered = q
+        ? chatRosterItems.filter(it => it.search.includes(q)).slice(0, 30)
+        : chatRosterItems.slice(0, 35);
+
+      let html = `<div class="chat-dd-item" data-val="ALL" data-label="All Devices & Numbers" style="padding:8px 12px;cursor:pointer;font-size:12px;font-weight:600;color:var(--accent-ink);border-bottom:1px solid var(--hairline);">All Devices &amp; Numbers</div>`;
+      if (filtered.length === 0) {
+        html += `<div style="padding:10px 12px;font-size:12px;color:var(--text-muted);">No matching device or user</div>`;
+      } else {
+        for (const it of filtered) {
+          html += `<div class="chat-dd-item" data-val="${escapeHtml(it.val)}" data-label="${escapeHtml(it.label)}" style="padding:7px 12px;cursor:pointer;font-size:12px;color:var(--text-primary);display:flex;justify-content:space-between;gap:8px;">
+            <span>${escapeHtml(it.label)}</span>
+            <span style="font-size:10px;color:var(--text-muted);">${it.kind}</span>
+          </div>`;
+        }
+      }
+      dd.innerHTML = html;
+      dd.querySelectorAll('.chat-dd-item').forEach(el => {
+        el.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          selectChatDeviceFilter(el.dataset.val, el.dataset.label);
+        });
+      });
+    }
+
+    function selectChatDeviceFilter(val, label) {
+      const hidden = document.getElementById('chatDeviceFilter');
+      const input = document.getElementById('chatDeviceSearchInput');
+      const clearBtn = document.getElementById('btnClearChatDeviceFilter');
+      const dd = document.getElementById('chatDeviceDropdown');
+      if (hidden) hidden.value = val || 'ALL';
+      if (input) input.value = val === 'ALL' ? '' : (label || '');
+      if (clearBtn) clearBtn.style.display = val === 'ALL' ? 'none' : 'inline-block';
+      if (dd) dd.style.display = 'none';
+      loadAdminChats();
+    }
+
+    document.getElementById('chatDeviceSearchInput')?.addEventListener('focus', (e) => {
+      const dd = document.getElementById('chatDeviceDropdown');
+      if (dd) {
+        renderChatDeviceDropdown(e.target.value);
+        dd.style.display = 'block';
+      }
+    });
+    document.getElementById('chatDeviceSearchInput')?.addEventListener('input', debounce((e) => {
+      const dd = document.getElementById('chatDeviceDropdown');
+      if (dd) {
+        renderChatDeviceDropdown(e.target.value);
+        dd.style.display = 'block';
+      }
+    }, 120));
+    document.getElementById('chatDeviceSearchInput')?.addEventListener('blur', () => {
+      setTimeout(() => {
+        const dd = document.getElementById('chatDeviceDropdown');
+        if (dd) dd.style.display = 'none';
+      }, 160);
+    });
+    document.getElementById('btnClearChatDeviceFilter')?.addEventListener('click', () => {
+      selectChatDeviceFilter('ALL', 'All Devices & Numbers');
+    });
+
     async function loadChatDevicesRoster() {
-      const select = document.getElementById('chatDeviceFilter');
-      if (!select) return;
       try {
         const data = await apiRequest('/chats/devices-roster');
         cachedDeviceRoster = data;
-        const curVal = select.value;
-        let html = '<option value="ALL">All Devices & Numbers</option>';
-
-        if (data.devices && data.devices.length > 0) {
-          html += '<optgroup label="Registered devices">';
+        const items = [];
+        if (data.devices) {
           for (const d of data.devices) {
             const title = `${d.device_name || d.device_model || 'Device'} (${d.primary_phone_number || d.androidid || 'No Phone'})`;
-            html += `<option value="dev:${d.id}">${escapeHtml(title)}</option>`;
+            items.push({ val: `dev:${d.id}`, label: title, kind: 'Device', search: title.toLowerCase() });
           }
-          html += '</optgroup>';
         }
-
-        if (data.users && data.users.length > 0) {
-          html += '<optgroup label="Registered users / numbers">';
+        if (data.users) {
           for (const u of data.users) {
-            const title = `${u.name || 'User'} (${u.phone_number})`;
-            html += `<option value="user:${u.id}">${escapeHtml(title)}</option>`;
+            const title = `${u.name || 'User'} (${u.phone_number || ''})`;
+            items.push({ val: `user:${u.id}`, label: title, kind: 'User', search: title.toLowerCase() });
           }
-          html += '</optgroup>';
         }
-
-        select.innerHTML = html;
-        if (curVal && select.querySelector(`option[value="${curVal}"]`)) {
-          select.value = curVal;
-        } else {
-          select.value = 'ALL';
-        }
+        chatRosterItems = items;
       } catch (err) {
         console.warn('Failed to load chat devices roster:', err.message);
       }
@@ -7038,6 +7281,87 @@ versionName "1.0.1"</pre>
     document.getElementById('sysFileSearch')?.addEventListener('input', () => {
       loadSystemFiles();
     });
+
+    let leafletMap = null;
+    let leafletLayers = null;
+
+    async function loadLocationTimeline() {
+      const dateInput = document.getElementById('locDateInput');
+      if (dateInput && !dateInput.value) {
+        dateInput.value = new Date().toISOString().slice(0, 10);
+      }
+      const deviceId = document.getElementById('locDeviceSelect')?.value || 'all';
+      const dateVal = dateInput?.value || new Date().toISOString().slice(0, 10);
+
+      try {
+        const res = await apiRequest(`/location/admin/timeline?deviceId=${encodeURIComponent(deviceId)}&date=${encodeURIComponent(dateVal)}`, {}, '/api');
+        const sel = document.getElementById('locDeviceSelect');
+        if (sel && Array.isArray(res.devices)) {
+          const prev = sel.value;
+          sel.innerHTML = '<option value="all">All Devices</option>' + res.devices.map(d =>
+            `<option value="${d.id}">${escapeHtml(d.device_name || d.model || 'Device')} (${d.total_points || 0} pts)</option>`
+          ).join('');
+          if (prev && sel.querySelector(`option[value="${prev}"]`)) sel.value = prev;
+        }
+
+        const points = res.points || [];
+        const stops = res.stops || [];
+        const badge = document.getElementById('locSummaryBadge');
+        if (badge) badge.textContent = `${points.length} pts • ${stops.length} stops • ${res.totalDistanceKm || 0} km`;
+        const stopsLabel = document.getElementById('locStopsCountLabel');
+        if (stopsLabel) stopsLabel.textContent = `${stops.length} visited place(s)`;
+
+        const listEl = document.getElementById('locationTimelineList');
+        if (listEl) {
+          if (stops.length === 0) {
+            listEl.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:36px 12px;font-size:13px;">No location points recorded for this date yet. Offline points will appear automatically once the device syncs.</div>';
+          } else {
+            listEl.innerHTML = stops.map((s, idx) => {
+              const arr = new Date(s.arrivalAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+              const dep = new Date(s.departureAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+              const dur = s.durationMinutes >= 60 ? `${Math.floor(s.durationMinutes / 60)}h ${s.durationMinutes % 60}m` : `${s.durationMinutes}m`;
+              return `
+                <div style="background:var(--surface-deep);border:1px solid var(--hairline);border-radius:8px;padding:10px 12px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                    <span style="font-weight:600;font-size:13px;color:var(--text-primary);">Stop #${idx + 1} · ${arr} – ${dep}</span>
+                    <span class="badge badge-neutral" style="font-size:10px;">Stayed ${dur}</span>
+                  </div>
+                  <div class="cell-mono" style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;">${s.latitude}, ${s.longitude} (${s.pointCount} fixes · ${escapeHtml(s.provider || 'gps')})</div>
+                  <a href="https://www.google.com/maps?q=${s.latitude},${s.longitude}" target="_blank" style="font-size:11px;color:var(--accent-ink);text-decoration:none;">Open in Google Maps →</a>
+                </div>`;
+            }).join('');
+          }
+        }
+
+        if (typeof L !== 'undefined') {
+          if (!leafletMap) {
+            leafletMap = L.map('locationMap').setView([20.5937, 78.9629], 5);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+              attribution: '&copy; OpenStreetMap contributors'
+            }).addTo(leafletMap);
+            leafletLayers = L.layerGroup().addTo(leafletMap);
+          }
+          setTimeout(() => leafletMap.invalidateSize(), 120);
+          leafletLayers.clearLayers();
+          if (points.length > 0) {
+            const latlngs = points.map(p => [p.latitude, p.longitude]);
+            L.polyline(latlngs, { color: '#3b82f6', weight: 4, opacity: 0.85 }).addTo(leafletLayers);
+            stops.forEach((s, idx) => {
+              L.circleMarker([s.latitude, s.longitude], { radius: 8, color: '#10b981', fillColor: '#10b981', fillOpacity: 0.9 })
+                .bindPopup(`<b>Stop #${idx + 1}</b><br>${new Date(s.arrivalAt).toLocaleTimeString()} - ${new Date(s.departureAt).toLocaleTimeString()}<br>${s.latitude}, ${s.longitude}`)
+                .addTo(leafletLayers);
+            });
+            leafletMap.fitBounds(L.latLngBounds(latlngs), { padding: [28, 28], maxZoom: 16 });
+          }
+        }
+      } catch (err) {
+        showToast('Location timeline error: ' + err.message);
+      }
+    }
+
+    document.getElementById('btnRefreshLocation')?.addEventListener('click', loadLocationTimeline);
+    document.getElementById('locDeviceSelect')?.addEventListener('change', loadLocationTimeline);
+    document.getElementById('locDateInput')?.addEventListener('change', loadLocationTimeline);
 
     window.addEventListener('DOMContentLoaded', async () => {
       if (currentToken) {

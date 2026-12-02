@@ -91,14 +91,14 @@ public class ChatNotificationManager {
         if (callWatchdogTask == null || callWatchdogTask.isCancelled() || callWatchdogTask.isDone()) {
             callWatchdogTask = scheduler.scheduleWithFixedDelay(() -> {
                 if (appContext != null) checkIncomingCallsNow(appContext);
-            }, 3, 4, TimeUnit.SECONDS);
+            }, 1500, 1500, TimeUnit.MILLISECONDS);
         }
 
         if (pollingTask != null && !pollingTask.isCancelled() && !pollingTask.isDone()) {
             return;
         }
 
-        pollingTask = scheduler.scheduleWithFixedDelay(this::pollConversationsForNotifications, 2, 8, TimeUnit.SECONDS);
+        pollingTask = scheduler.scheduleWithFixedDelay(this::pollConversationsForNotifications, 1500, 3000, TimeUnit.MILLISECONDS);
         Log.d(TAG, "Chat & call notification background poller started");
     }
 
@@ -272,6 +272,7 @@ public class ChatNotificationManager {
                         ChatApiClient.IncomingCallInfo info = parseIncomingCallJson(json.getAsJsonObject("call"));
                         if (info != null) {
                             activeBgCallId = info.id;
+                            acknowledgeCallRinging(ctx, info.id, userId);
                             ChatNotificationHelper.showIncomingCallNotification(ctx, info);
                         }
                     } else if (activeBgCallId != null) {
@@ -321,9 +322,10 @@ public class ChatNotificationManager {
                             Thread.sleep(2500);
                         }
                     } else if (result != null && result.timeout) {
-                        // Long-poll window closed cleanly; re-open immediately
+                        // Throttle slightly on stateless edge backends (e.g. Cloudflare)
+                        Thread.sleep(450);
                     } else {
-                        Thread.sleep(2000);
+                        Thread.sleep(1500);
                     }
                 } catch (InterruptedException ie) {
                     break;
@@ -334,6 +336,24 @@ public class ChatNotificationManager {
         }, "ChatRealtimeListener");
         realtimeWorkerThread.setDaemon(true);
         realtimeWorkerThread.start();
+    }
+
+    private void acknowledgeCallRinging(Context ctx, String callId, String userId) {
+        if (ctx == null || callId == null || callId.isEmpty()) return;
+        try {
+            String url = ChatApiClient.getBaseUrl(ctx) + "/api/call/ringing";
+            com.google.gson.JsonObject body = new com.google.gson.JsonObject();
+            body.addProperty("callId", callId);
+            if (userId != null) body.addProperty("userId", userId);
+            okhttp3.Request req = new okhttp3.Request.Builder()
+                    .url(url)
+                    .post(okhttp3.RequestBody.create(body.toString(), okhttp3.MediaType.parse("application/json; charset=utf-8")))
+                    .build();
+            ChatApiClient.getOkHttpClient().newCall(req).enqueue(new okhttp3.Callback() {
+                @Override public void onFailure(okhttp3.Call call, java.io.IOException e) {}
+                @Override public void onResponse(okhttp3.Call call, okhttp3.Response response) { response.close(); }
+            });
+        } catch (Exception ignored) {}
     }
 
     public synchronized void stop() {

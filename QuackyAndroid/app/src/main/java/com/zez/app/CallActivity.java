@@ -121,6 +121,7 @@ public class CallActivity extends AppCompatActivity {
     private boolean isFrontCamera = true;
     private boolean isConnected = false;
     private boolean isDestroyed = false;
+    private boolean hasStartedRingback = false;
 
     private AudioManager audioManager;
     private ToneGenerator outgoingTone;
@@ -214,7 +215,10 @@ public class CallActivity extends AppCompatActivity {
 
         boolean isVideo = "video".equalsIgnoreCase(callType);
         tvCallTypeLabel.setText(isVideo ? "Quacky Video Call" : "Quacky Voice Call");
-        tvPeerName.setText(peerName != null && !peerName.isEmpty() ? peerName : "Contact");
+        String displayPeer = (peerName != null && !peerName.trim().isEmpty())
+                ? peerName.trim()
+                : ((peerPhone != null && !peerPhone.trim().isEmpty()) ? peerPhone.trim() : "Contact");
+        tvPeerName.setText(displayPeer);
         tvCallStatus.setText(isCaller ? "Calling..." : "Connecting...");
 
         if (peerAvatar != null && !peerAvatar.isEmpty()) {
@@ -335,13 +339,15 @@ public class CallActivity extends AppCompatActivity {
             audioManager.setSpeakerphoneOn(isSpeakerOn);
             updateSpeakerUi();
         }
+    }
 
-        if (isCaller) {
-            try {
-                outgoingTone = new ToneGenerator(AudioManager.STREAM_VOICE_CALL, 60);
-                outgoingTone.startTone(ToneGenerator.TONE_SUP_RINGTONE, 2000);
-            } catch (Exception ignored) {}
-        }
+    private void startRingbackToneIfNeeded() {
+        if (hasStartedRingback || !isCaller || isConnected || isDestroyed) return;
+        hasStartedRingback = true;
+        try {
+            outgoingTone = new ToneGenerator(AudioManager.STREAM_VOICE_CALL, 60);
+            outgoingTone.startTone(ToneGenerator.TONE_SUP_RINGTONE, 2500);
+        } catch (Exception ignored) {}
     }
 
     private void checkPermissionsAndStart() {
@@ -780,7 +786,18 @@ public class CallActivity extends AppCompatActivity {
                             String body = r.body().string();
                             JsonObject json = JsonParser.parseString(body).getAsJsonObject();
                             String st = json.has("status") ? json.get("status").getAsString() : "";
-                            if ("connected".equalsIgnoreCase(st)) {
+                            if ("calling".equalsIgnoreCase(st)) {
+                                mainHandler.post(() -> {
+                                    if (!isConnected && !isDestroyed) tvCallStatus.setText("Calling...");
+                                });
+                            } else if ("ringing".equalsIgnoreCase(st)) {
+                                mainHandler.post(() -> {
+                                    if (!isConnected && !isDestroyed) {
+                                        tvCallStatus.setText("Ringing...");
+                                        startRingbackToneIfNeeded();
+                                    }
+                                });
+                            } else if ("connected".equalsIgnoreCase(st)) {
                                 mainHandler.post(() -> onCallConnected());
                                 return;
                             } else if ("rejected".equalsIgnoreCase(st) || "busy".equalsIgnoreCase(st) || "ended".equalsIgnoreCase(st) || "missed".equalsIgnoreCase(st)) {

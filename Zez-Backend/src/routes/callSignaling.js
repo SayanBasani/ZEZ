@@ -20,11 +20,11 @@ router.post("/initiate", async (req, res, next) => {
       return res.status(400).json({ success: false, error: "Cannot call yourself." });
     }
 
-    // Auto-expire stale ringing calls older than 60 seconds
+    // Auto-expire stale calling/ringing calls older than 60 seconds
     await pool.query(
       `UPDATE public.active_calls 
        SET status = 'missed', ended_at = NOW() 
-       WHERE status = 'ringing' AND started_at < NOW() - INTERVAL '60 seconds'`
+       WHERE status IN ('calling', 'ringing') AND started_at < NOW() - INTERVAL '60 seconds'`
     );
 
     // Fetch caller user info
@@ -51,11 +51,11 @@ router.post("/initiate", async (req, res, next) => {
       return res.json({ success: false, isBusy: true, error: "User is busy on another call." });
     }
 
-    // Insert active call
+    // Insert active call in 'calling' state until callee device confirms receipt ('ringing')
     const insertRes = await pool.query(
       `INSERT INTO public.active_calls 
        (caller_id, callee_id, call_type, status, caller_name, caller_avatar, caller_phone, started_at)
-       VALUES ($1, $2, $3, 'ringing', $4, $5, $6, NOW())
+       VALUES ($1, $2, $3, 'calling', $4, $5, $6, NOW())
        RETURNING *`,
       [callerId, calleeId, callType, caller.name, caller.avatar_url, caller.phone_number]
     );
@@ -98,16 +98,16 @@ router.get("/incoming", async (req, res, next) => {
       return res.status(400).json({ success: false, error: "userId query param required." });
     }
 
-    // Expire stale ringing calls
+    // Expire stale calling/ringing calls
     await pool.query(
       `UPDATE public.active_calls 
        SET status = 'missed', ended_at = NOW() 
-       WHERE status = 'ringing' AND started_at < NOW() - INTERVAL '60 seconds'`
+       WHERE status IN ('calling', 'ringing') AND started_at < NOW() - INTERVAL '60 seconds'`
     );
 
     const result = await pool.query(
       `SELECT * FROM public.active_calls 
-       WHERE callee_id = $1 AND status = 'ringing' 
+       WHERE callee_id = $1 AND status IN ('calling', 'ringing') 
        ORDER BY started_at DESC LIMIT 1`,
       [userId]
     );
@@ -205,6 +205,46 @@ async function logCallToChat(call, finalStatus, durationSeconds) {
 }
 
 /**
+ * POST /api/call/ringing
+ * Callee device acknowledges receipt and is actively ringing
+ */
+router.post("/ringing", async (req, res, next) => {
+  try {
+    const { callId, userId } = req.body || {};
+    if (!callId) {
+      return res.status(400).json({ success: false, error: "callId is required." });
+    }
+    const updateRes = userId
+      ? await pool.query(
+          `UPDATE public.active_calls
+           SET status = 'ringing'
+           WHERE id = $1 AND callee_id = $2 AND status = 'calling'
+           RETURNING *`,
+          [callId, userId]
+        )
+      : await pool.query(
+          `UPDATE public.active_calls
+           SET status = 'ringing'
+           WHERE id = $1 AND status = 'calling'
+           RETURNING *`,
+          [callId]
+        );
+    if (updateRes.rowCount > 0) {
+      const call = updateRes.rows[0];
+      realtimeEvents.emit(`call_status:${call.caller_id}`, { callId: call.id, status: "ringing" });
+      return res.json({ success: true, callId: call.id, status: call.status });
+    }
+    const existing = await pool.query("SELECT id, status FROM public.active_calls WHERE id = $1", [callId]);
+    if (existing.rowCount === 0) {
+      return res.status(404).json({ success: false, error: "Call not found." });
+    }
+    res.json({ success: true, callId: existing.rows[0].id, status: existing.rows[0].status });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
  * POST /api/call/respond
  * Callee accepts, rejects, or reports busy
  */
@@ -227,10 +267,10 @@ router.post("/respond", async (req, res, next) => {
     const query = isConnected
       ? `UPDATE public.active_calls 
          SET status = 'connected', connected_at = NOW() 
-         WHERE id = $1 AND status = 'ringing' RETURNING *`
+         WHERE id = $1 AND status IN ('calling', 'ringing') RETURNING *`
       : `UPDATE public.active_calls 
          SET status = $2, ended_at = NOW() 
-         WHERE id = $1 AND status = 'ringing' RETURNING *`;
+         WHERE id = $1 AND status IN ('calling', 'ringing') RETURNING *`;
 
     const values = isConnected ? [callId] : [callId, newStatus];
     const updateRes = await pool.query(query, values);
