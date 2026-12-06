@@ -52,7 +52,7 @@
 
 - **Changes Made:**
   - Excluded `*.p12` and `*.pfx` in [.gitignore](file:///d:/Call%20Log%20Mannager/.gitignore).
-  - Created [setup-local-signing.ps1](file:///d:/Call%20Log%20Mannager/scripts/setup-local-signing.ps1) and [ANDROID_SIGNING_AND_RELEASE_GUIDE.md](file:///d:/Call%20Log%20Mannager/ANDROID_SIGNING_AND_RELEASE_GUIDE.md).
+  - Created [setup-local-signing.ps1](scripts/setup-local-signing.ps1) and [docs/ANDROID_SIGNING_AND_RELEASE_GUIDE.md](docs/ANDROID_SIGNING_AND_RELEASE_GUIDE.md).
   - Zero hosting, DNS, WebSocket, or backend route changes made.
 - **Backend & Endpoint Verification:**
   - `node tests/phase21_ota_compatibility.test.js`: **`PASS`** (`1/1` — `appId` isolation, `packageName`, `/rollback`).
