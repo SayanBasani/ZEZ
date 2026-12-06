@@ -309,8 +309,7 @@ public class CallActivity extends AppCompatActivity {
         body.addProperty("callId", callId);
         if (currentUserId != null) body.addProperty("userId", currentUserId);
         body.addProperty("action", "accept");
-        Request req = new Request.Builder()
-                .url(url)
+        Request req = ChatApiClient.authedBuilder(this, url)
                 .post(RequestBody.create(body.toString(), MediaType.parse("application/json; charset=utf-8")))
                 .build();
         httpClient.newCall(req).enqueue(new Callback() {
@@ -797,7 +796,7 @@ public class CallActivity extends AppCompatActivity {
         public void run() {
             if (isDestroyed || isConnected) return;
             String url = ChatApiClient.getBaseUrl(CallActivity.this) + "/api/call/status?callId=" + callId;
-            Request req = new Request.Builder().url(url).build();
+            Request req = ChatApiClient.authedBuilder(CallActivity.this, url).build();
             httpClient.newCall(req).enqueue(new Callback() {
                 @Override
                 public void onFailure(Call call, IOException e) {
@@ -873,7 +872,7 @@ public class CallActivity extends AppCompatActivity {
         public void run() {
             if (isDestroyed) return;
             String url = ChatApiClient.getBaseUrl(CallActivity.this) + "/api/call/status?callId=" + callId;
-            Request req = new Request.Builder().url(url).build();
+            Request req = ChatApiClient.authedBuilder(CallActivity.this, url).build();
             httpClient.newCall(req).enqueue(new Callback() {
                 @Override
                 public void onFailure(Call call, IOException e) {
@@ -922,7 +921,7 @@ public class CallActivity extends AppCompatActivity {
                 if (!wsUp && peerId != null && !peerId.isEmpty() && !isFetchingRemoteFallback) {
                     isFetchingRemoteFallback = true;
                     String url = ChatApiClient.getBaseUrl(CallActivity.this) + "/api/call/frame?callId=" + callId + "&senderId=" + peerId;
-                    httpClient.newCall(new Request.Builder().url(url).build()).enqueue(new Callback() {
+                    httpClient.newCall(ChatApiClient.authedBuilder(CallActivity.this, url).build()).enqueue(new Callback() {
                         @Override
                         public void onFailure(Call call, IOException e) {
                             isFetchingRemoteFallback = false;
@@ -1035,7 +1034,7 @@ public class CallActivity extends AppCompatActivity {
             json.addProperty("userId", currentUserId);
 
             RequestBody body = RequestBody.create(json.toString(), MediaType.parse("application/json; charset=utf-8"));
-            Request req = new Request.Builder().url(url).post(body).build();
+            Request req = ChatApiClient.authedBuilder(this, url).post(body).build();
             httpClient.newCall(req).enqueue(new Callback() {
                 @Override
                 public void onFailure(Call call, IOException e) {}

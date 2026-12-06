@@ -40,15 +40,20 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
-    // Diagnostic route to inspect worker state & env keys safely
+    // Diagnostic route disabled for unauthenticated callers in production
     if (url.pathname === '/api/cf-diagnostics') {
+      const auth = request.headers.get('authorization') || '';
+      if (!auth.startsWith('Bearer ')) {
+        return new Response(JSON.stringify({ success: false, error: 'Unauthorized' }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      }
       return new Response(JSON.stringify({
         status: 'ok',
         time: new Date().toISOString(),
-        hasEnv: Boolean(env),
-        envKeys: env ? Object.keys(env).filter(k => k !== 'ASSETS') : [],
         processEnvDb: Boolean(process.env.DATABASE_URL),
-        initError: initError ? (initError.message + '\n' + initError.stack) : null
+        hasInitError: Boolean(initError)
       }), {
         headers: { 'Content-Type': 'application/json' }
       });
@@ -78,9 +83,7 @@ export default {
     } catch (err) {
       return new Response(JSON.stringify({
         success: false,
-        error: 'Failed to initialize backend on Cloudflare Worker: ' + err.message,
-        stack: err.stack,
-        hint: !process.env.DATABASE_URL ? 'DATABASE_URL secret is not set in Cloudflare Workers settings.' : undefined
+        error: 'Backend initialization failed.'
       }), {
         status: 500,
         headers: { 'Content-Type': 'application/json' }

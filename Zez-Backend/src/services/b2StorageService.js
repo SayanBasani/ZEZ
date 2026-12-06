@@ -104,8 +104,8 @@ function sanitizeKey(rawKey) {
 
   clean = clean.trim().replace(/\\/g, "/");
   clean = clean.replace(/\/+/g, "/");
-  while (clean.includes("..")) {
-    clean = clean.replace(/\.\./g, "");
+  if (clean.split("/").some((seg) => seg === "..") || clean.includes("..")) {
+    throw new Error("Path traversal detected.");
   }
   clean = clean.replace(/^\/+/, "").replace(/\/+$/, "");
   if (!clean || clean === "." || clean.startsWith("/")) {

@@ -221,9 +221,15 @@ public class ChatActivity extends AppCompatActivity {
     private ActivityResultLauncher<String> contactPermissionLauncher;
     private ActivityResultLauncher<Intent> ticTacToeLauncher;
     private ActivityResultLauncher<Intent> snakesLaddersLauncher;
+    private ActivityResultLauncher<Intent> wallpaperPickerLauncher;
 
     private String pendingGalleryFilterAfterPerm = "image";
     private final AtomicBoolean isPollInFlight = new AtomicBoolean(false);
+
+    @Override
+    protected void attachBaseContext(android.content.Context newBase) {
+        super.attachBaseContext(com.zez.app.theme.ThemeManager.wrapContext(newBase));
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -285,6 +291,10 @@ public class ChatActivity extends AppCompatActivity {
 
         pickWallpaperLauncher = registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
             if (uri != null) saveAndApplyCustomWallpaper(uri);
+        });
+
+        wallpaperPickerLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+            applyEffectiveWallpaper();
         });
 
         pickAvatarLauncher = registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
@@ -432,11 +442,16 @@ public class ChatActivity extends AppCompatActivity {
                     performChatSearch(s != null ? s.toString() : "");
                 }
                 @Override
-                public void afterTextChanged(android.text.Editable s) {}
+                public void afterTextChanged(android.text.Editable s) {
+                    if (btnSendContainer != null) {
+                        boolean hasText = s != null && !s.toString().trim().isEmpty();
+                        btnSendContainer.setAlpha(hasText ? 1.0f : 0.75f);
+                    }
+                }
             });
         }
 
-        applyChatTheme(ChatPreferencesHelper.getChatTheme(this));
+        applyEffectiveWallpaper();
 
         boolean isSelfChat = otherUserId != null && otherUserId.equals(currentUserId);
         if (isSelfChat) {
@@ -454,6 +469,18 @@ public class ChatActivity extends AppCompatActivity {
         int accentColor = com.zez.app.util.PreferencesHelper.getAccentColorInt(this);
         if (btnSendContainer != null) {
             androidx.core.view.ViewCompat.setBackgroundTintList(btnSendContainer, android.content.res.ColorStateList.valueOf(accentColor));
+            btnSendContainer.setAlpha(0.75f);
+        }
+
+        if (recyclerView != null) {
+            recyclerView.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                if (bottom < oldBottom && adapter != null && adapter.getItemCount() > 0 && layoutManager != null) {
+                    int lastVisible = layoutManager.findLastVisibleItemPosition();
+                    if (lastVisible >= adapter.getItemCount() - 3) {
+                        recyclerView.post(() -> recyclerView.scrollToPosition(adapter.getItemCount() - 1));
+                    }
+                }
+            });
         }
 
         btnBack.setOnClickListener(v -> finish());
@@ -477,7 +504,12 @@ public class ChatActivity extends AppCompatActivity {
                 }
 
                 @Override
-                public void afterTextChanged(android.text.Editable s) {}
+                public void afterTextChanged(android.text.Editable s) {
+                    if (btnSendContainer != null) {
+                        boolean hasText = s != null && !s.toString().trim().isEmpty();
+                        btnSendContainer.setAlpha(hasText ? 1.0f : 0.75f);
+                    }
+                }
             });
         }
         if (btnAttach != null) {
@@ -835,149 +867,55 @@ public class ChatActivity extends AppCompatActivity {
     }
 
     private void saveAndApplyCustomWallpaper(Uri uri) {
-        try {
-            java.io.InputStream is = getContentResolver().openInputStream(uri);
-            if (is != null) {
-                File wallpaperFile = new File(getFilesDir(), "custom_chat_wallpaper.jpg");
-                java.io.FileOutputStream fos = new java.io.FileOutputStream(wallpaperFile);
-                byte[] buf = new byte[8192];
-                int read;
-                while ((read = is.read(buf)) != -1) {
-                    fos.write(buf, 0, read);
-                }
-                fos.close();
-                is.close();
-                ChatPreferencesHelper.saveChatTheme(this, "custom");
-                applyChatTheme("custom");
-                Toast.makeText(this, "Custom wallpaper applied", Toast.LENGTH_SHORT).show();
+        com.zez.app.wallpaper.ChatWallpaperManager.importGalleryImage(this, uri, new com.zez.app.wallpaper.ChatWallpaperManager.ImportCallback() {
+            @Override
+            public void onSuccess(@androidx.annotation.NonNull com.zez.app.wallpaper.ChatWallpaperModel importedModel) {
+                if (isFinishing() || isDestroyed()) return;
+                com.zez.app.wallpaper.ChatWallpaperManager.setConversationWallpaper(
+                        ChatActivity.this, getWallpaperConversationKey(), importedModel);
+                applyEffectiveWallpaper();
+                Toast.makeText(ChatActivity.this, "Custom wallpaper applied", Toast.LENGTH_SHORT).show();
             }
-        } catch (Exception e) {
-            Toast.makeText(this, "Failed to apply wallpaper: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-        }
+
+            @Override
+            public void onError(@androidx.annotation.NonNull String message) {
+                if (isFinishing() || isDestroyed()) return;
+                Toast.makeText(ChatActivity.this, "Failed to apply wallpaper: " + message, Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
-    private void applyChatTheme(String theme) {
-        if (layoutChatRoot == null) return;
-        float savedDim = ChatPreferencesHelper.getWallpaperDim(this);
+    private String getWallpaperConversationKey() {
+        return com.zez.app.wallpaper.ChatWallpaperManager.resolveConversationKey(conversationId, otherUserId);
+    }
 
-        if ("custom".equalsIgnoreCase(theme)) {
-            File wallpaperFile = new File(getFilesDir(), "custom_chat_wallpaper.jpg");
-            if (wallpaperFile.exists()) {
-                if (ivChatWallpaper != null) {
-                    ivChatWallpaper.setVisibility(View.VISIBLE);
-                    com.bumptech.glide.Glide.with(this)
-                            .load(wallpaperFile)
-                            .centerCrop()
-                            .into(ivChatWallpaper);
-                }
-                if (viewChatWallpaperDim != null) {
-                    viewChatWallpaperDim.setVisibility(savedDim > 0.001f ? View.VISIBLE : View.GONE);
-                    viewChatWallpaperDim.setAlpha(savedDim);
-                }
-                layoutChatRoot.setBackground(null);
-                return;
-            }
-        }
-
-        if (ivChatWallpaper != null) {
-            ivChatWallpaper.setVisibility(View.GONE);
-        }
-        if (viewChatWallpaperDim != null) {
-            viewChatWallpaperDim.setVisibility(savedDim > 0.001f ? View.VISIBLE : View.GONE);
-            viewChatWallpaperDim.setAlpha(savedDim);
-        }
-
-        int resId = R.drawable.bg_chat_theme_default;
-        if ("charcoal".equalsIgnoreCase(theme)) resId = R.drawable.bg_chat_theme_charcoal;
-        else if ("emerald".equalsIgnoreCase(theme)) resId = R.drawable.bg_chat_theme_emerald;
-        else if ("ocean".equalsIgnoreCase(theme)) resId = R.drawable.bg_chat_theme_ocean;
-        else if ("sunset".equalsIgnoreCase(theme)) resId = R.drawable.bg_chat_theme_sunset;
-        layoutChatRoot.setBackgroundResource(resId);
+    private void applyEffectiveWallpaper() {
+        com.zez.app.wallpaper.ChatWallpaperModel wp =
+                com.zez.app.wallpaper.ChatWallpaperManager.getEffectiveWallpaper(this, getWallpaperConversationKey());
+        com.zez.app.wallpaper.ChatWallpaperManager.applyWallpaper(
+                this,
+                ivChatWallpaper,
+                viewChatWallpaperDim,
+                layoutChatRoot,
+                wp
+        );
     }
 
     private void showThemeDialog() {
-        com.google.android.material.bottomsheet.BottomSheetDialog sheet =
-                new com.google.android.material.bottomsheet.BottomSheetDialog(this);
-        View view = LayoutInflater.from(this).inflate(R.layout.dialog_chat_theme, null);
-        sheet.setContentView(view);
-
-        int[] optIds = {
-                R.id.theme_opt_default,
-                R.id.theme_opt_charcoal,
-                R.id.theme_opt_emerald,
-                R.id.theme_opt_ocean,
-                R.id.theme_opt_sunset
-        };
-        String[] themeKeys = {"default", "charcoal", "emerald", "ocean", "sunset"};
-
-        for (int i = 0; i < optIds.length; i++) {
-            final String themeKey = themeKeys[i];
-            View opt = view.findViewById(optIds[i]);
-            if (opt != null) {
-                opt.setOnClickListener(v -> {
-                    ChatPreferencesHelper.saveChatTheme(this, themeKey);
-                    applyChatTheme(themeKey);
-                    sheet.dismiss();
-                    Toast.makeText(this, "Wallpaper theme updated", Toast.LENGTH_SHORT).show();
-                });
-            }
+        Intent intent = new Intent(this, com.zez.app.wallpaper.WallpaperPickerActivity.class);
+        String key = getWallpaperConversationKey();
+        if (key != null) {
+            intent.putExtra(com.zez.app.wallpaper.WallpaperPickerActivity.EXTRA_CONVERSATION_KEY, key);
         }
-
-        View optGallery = view.findViewById(R.id.theme_opt_gallery);
-        if (optGallery != null) {
-            optGallery.setOnClickListener(v -> {
-                sheet.dismiss();
-                if (pickWallpaperLauncher != null) {
-                    pickWallpaperLauncher.launch("image/*");
-                }
-            });
+        String title = (otherUserName != null && !otherUserName.trim().isEmpty()) ? otherUserName : otherUserPhone;
+        if (title != null && !title.trim().isEmpty()) {
+            intent.putExtra(com.zez.app.wallpaper.WallpaperPickerActivity.EXTRA_CONVERSATION_TITLE, title);
         }
-
-        // WhatsApp-style Wallpaper Dimming Slider
-        android.widget.SeekBar seekDim = view.findViewById(R.id.seek_wallpaper_dim);
-        TextView tvDimValue = view.findViewById(R.id.tv_wallpaper_dim_value);
-        float currentDim = ChatPreferencesHelper.getWallpaperDim(this);
-        int currentProgress = Math.round(currentDim * 100f);
-        if (seekDim != null) {
-            seekDim.setProgress(currentProgress);
-            if (tvDimValue != null) tvDimValue.setText(currentProgress + "%");
-            seekDim.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
-                @Override
-                public void onProgressChanged(android.widget.SeekBar seekBar, int progress, boolean fromUser) {
-                    if (tvDimValue != null) tvDimValue.setText(progress + "%");
-                    float alpha = progress / 100f;
-                    ChatPreferencesHelper.setWallpaperDim(ChatActivity.this, alpha);
-                    if (viewChatWallpaperDim != null) {
-                        viewChatWallpaperDim.setVisibility(alpha > 0.001f ? View.VISIBLE : View.GONE);
-                        viewChatWallpaperDim.setAlpha(alpha);
-                    }
-                }
-
-                @Override
-                public void onStartTrackingTouch(android.widget.SeekBar seekBar) {}
-
-                @Override
-                public void onStopTrackingTouch(android.widget.SeekBar seekBar) {}
-            });
+        if (wallpaperPickerLauncher != null) {
+            wallpaperPickerLauncher.launch(intent);
+        } else {
+            startActivity(intent);
         }
-
-        // Reset to Default Wallpaper button
-        View optResetDefault = view.findViewById(R.id.theme_opt_reset_default);
-        if (optResetDefault != null) {
-            optResetDefault.setOnClickListener(v -> {
-                ChatPreferencesHelper.saveChatTheme(this, "default");
-                ChatPreferencesHelper.setWallpaperDim(this, 0.0f);
-                if (ivChatWallpaper != null) ivChatWallpaper.setVisibility(View.GONE);
-                if (viewChatWallpaperDim != null) viewChatWallpaperDim.setVisibility(View.GONE);
-                if (seekDim != null) seekDim.setProgress(0);
-                if (tvDimValue != null) tvDimValue.setText("0%");
-                applyChatTheme("default");
-                sheet.dismiss();
-                Toast.makeText(this, "Reset to default wallpaper", Toast.LENGTH_SHORT).show();
-            });
-        }
-
-        sheet.show();
     }
 
     private void showContactInfoDialog() {
@@ -1019,11 +957,25 @@ public class ChatActivity extends AppCompatActivity {
         if (tvName != null) tvName.setText(name);
         if (tvPhone != null) {
             if (!phone.isEmpty() && !isSelfChat) {
-                tvPhone.setText(phone.startsWith("+") ? phone : "+91 " + phone);
+                final String formattedPhone = phone.startsWith("+") ? phone : "+91 " + phone;
+                tvPhone.setText(formattedPhone);
                 tvPhone.setVisibility(View.VISIBLE);
+                tvPhone.setOnClickListener(v -> {
+                    android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("Phone", formattedPhone));
+                        Toast.makeText(this, "Phone number copied", Toast.LENGTH_SHORT).show();
+                    }
+                });
             } else {
                 tvPhone.setVisibility(View.GONE);
             }
+        }
+
+        TextView tvAbout = view.findViewById(R.id.tv_profile_about);
+        if (tvAbout != null) {
+            String about = isSelfChat ? ChatPreferencesHelper.getStatusMessage(this) : "Hey there! I am using Quacky.";
+            tvAbout.setText(about != null && !about.trim().isEmpty() ? about : "Hey there! I am using Quacky.");
         }
 
         if (tvLastSeen != null) {
@@ -1036,61 +988,37 @@ public class ChatActivity extends AppCompatActivity {
             }
         }
 
+        if (isSelfChat) {
+            if (btnCall != null) btnCall.setVisibility(View.GONE);
+            if (btnVideo != null) btnVideo.setVisibility(View.GONE);
+        }
+
         String avatarToLoad = isSelfChat ? ChatPreferencesHelper.getUserAvatar(this) : otherUserAvatar;
         if (ivAvatar != null) {
+            com.zez.app.util.ContactAvatarHelper.bindAvatar(this, ivAvatar, tvInitials, avatarToLoad, name);
             if (avatarToLoad != null && !avatarToLoad.trim().isEmpty()) {
                 String fullUrl = ChatApiClient.getAbsoluteMediaUrl(this, avatarToLoad);
-                ivAvatar.setImageTintList(null);
-                ivAvatar.clearColorFilter();
-                ivAvatar.setPadding(0, 0, 0, 0);
-                Glide.with(this)
-                        .load(fullUrl)
-                        .circleCrop()
-                        .diskCacheStrategy(DiskCacheStrategy.ALL)
-                        .placeholder(R.drawable.bg_circle_glass)
-                        .error(R.drawable.ic_person)
-                        .into(ivAvatar);
-                if (tvInitials != null) tvInitials.setVisibility(View.GONE);
-
                 ivAvatar.setClickable(true);
                 ivAvatar.setFocusable(true);
-                if (isSelfChat) {
-                    ivAvatar.setOnClickListener(v -> {
-                        Intent viewerIntent = new Intent(this, ImageViewerActivity.class);
-                        viewerIntent.putExtra(ImageViewerActivity.EXTRA_URI, fullUrl);
-                        viewerIntent.putExtra(ImageViewerActivity.EXTRA_NAME, "You");
-                        viewerIntent.putExtra(ImageViewerActivity.EXTRA_IS_PROFILE_VIEW, true);
-                        viewerIntent.putExtra(ImageViewerActivity.EXTRA_CAN_EDIT, true);
-                        startActivity(viewerIntent);
-                    });
-                } else {
-                    ivAvatar.setOnClickListener(v -> {
-                        Intent viewerIntent = new Intent(this, ImageViewerActivity.class);
-                        viewerIntent.putExtra(ImageViewerActivity.EXTRA_URI, fullUrl);
-                        viewerIntent.putExtra(ImageViewerActivity.EXTRA_NAME, name);
-                        viewerIntent.putExtra(ImageViewerActivity.EXTRA_IS_PROFILE_VIEW, true);
-                        viewerIntent.putExtra(ImageViewerActivity.EXTRA_CAN_EDIT, false);
-                        startActivity(viewerIntent);
-                    });
-                }
+                ivAvatar.setOnClickListener(v -> {
+                    Intent viewerIntent = new Intent(this, ImageViewerActivity.class);
+                    viewerIntent.putExtra(ImageViewerActivity.EXTRA_URI, fullUrl);
+                    viewerIntent.putExtra(ImageViewerActivity.EXTRA_NAME, isSelfChat ? "You" : name);
+                    viewerIntent.putExtra(ImageViewerActivity.EXTRA_IS_PROFILE_VIEW, true);
+                    viewerIntent.putExtra(ImageViewerActivity.EXTRA_CAN_EDIT, isSelfChat);
+                    startActivity(viewerIntent);
+                });
+            } else if (isSelfChat) {
+                ivAvatar.setClickable(true);
+                ivAvatar.setFocusable(true);
+                ivAvatar.setOnClickListener(v -> {
+                    if (pickAvatarLauncher != null) {
+                        pickAvatarLauncher.launch("image/*");
+                        sheet.dismiss();
+                    }
+                });
             } else {
-                ivAvatar.clearColorFilter();
-                ivAvatar.setImageResource(R.drawable.ic_person);
-                ivAvatar.setImageTintList(ContextCompat.getColorStateList(this, R.color.theme_icon_tint));
-                int pad = (int) (20 * getResources().getDisplayMetrics().density);
-                ivAvatar.setPadding(pad, pad, pad, pad);
-                if (isSelfChat) {
-                    ivAvatar.setClickable(true);
-                    ivAvatar.setFocusable(true);
-                    ivAvatar.setOnClickListener(v -> {
-                        if (pickAvatarLauncher != null) {
-                            pickAvatarLauncher.launch("image/*");
-                            sheet.dismiss();
-                        }
-                    });
-                } else {
-                    ivAvatar.setOnClickListener(null);
-                }
+                ivAvatar.setOnClickListener(null);
             }
         }
 
@@ -1977,13 +1905,16 @@ public class ChatActivity extends AppCompatActivity {
 
     private void showChatOverflowMenu(View anchor) {
         PopupMenu popup = new PopupMenu(this, anchor);
-        popup.getMenu().add(0, 1, 0, "View contact");
-        popup.getMenu().add(0, 2, 1, "Search");
-        popup.getMenu().add(0, 3, 2, "Media, links, and docs");
-        popup.getMenu().add(0, 4, 3, "Mute notifications");
-        popup.getMenu().add(0, 5, 4, isSecretMode ? "Normal mode (Disable disappearing)" : "Secret mode (Disappearing messages)");
-        popup.getMenu().add(0, 6, 5, "Chat theme");
-        popup.getMenu().add(0, 7, 6, "Clear chat");
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            popup.setForceShowIcon(true);
+        }
+        popup.getMenu().add(0, 1, 0, "View contact").setIcon(R.drawable.ic_person);
+        popup.getMenu().add(0, 2, 1, "Search").setIcon(R.drawable.ic_search);
+        popup.getMenu().add(0, 3, 2, "Media, links, and docs").setIcon(R.drawable.ic_image);
+        popup.getMenu().add(0, 4, 3, "Mute notifications").setIcon(R.drawable.ic_notifications);
+        popup.getMenu().add(0, 5, 4, isSecretMode ? "Normal mode (Disable disappearing)" : "Secret mode (Disappearing messages)").setIcon(R.drawable.ic_incognito);
+        popup.getMenu().add(0, 6, 5, "Chat wallpaper").setIcon(R.drawable.ic_theme);
+        popup.getMenu().add(0, 7, 6, "Clear chat").setIcon(R.drawable.ic_delete);
 
         popup.setOnMenuItemClickListener(item -> {
             int id = item.getItemId();
@@ -2667,6 +2598,8 @@ public class ChatActivity extends AppCompatActivity {
         View btnPlayTtt = view.findViewById(R.id.btn_invite_tictactoe);
         View cardSl = view.findViewById(R.id.card_game_snakes_ladders);
         View btnPlaySl = view.findViewById(R.id.btn_invite_snakes_ladders);
+        View cardTc = view.findViewById(R.id.card_game_triangle_chain);
+        View btnPlayTc = view.findViewById(R.id.btn_invite_triangle_chain);
         View btnSlHistory = view.findViewById(R.id.btn_games_sl_history);
 
         if (btnClose != null) btnClose.setOnClickListener(v -> sheet.dismiss());
@@ -2683,6 +2616,13 @@ public class ChatActivity extends AppCompatActivity {
         };
         if (cardSl != null) cardSl.setOnClickListener(startSl);
         if (btnPlaySl != null) btnPlaySl.setOnClickListener(startSl);
+
+        View.OnClickListener startTc = v -> {
+            sheet.dismiss();
+            showTriangleChainBoardPicker();
+        };
+        if (cardTc != null) cardTc.setOnClickListener(startTc);
+        if (btnPlayTc != null) btnPlayTc.setOnClickListener(startTc);
 
         if (btnSlHistory != null) {
             btnSlHistory.setOnClickListener(v -> {
@@ -2737,9 +2677,132 @@ public class ChatActivity extends AppCompatActivity {
         if (msg == null || !msg.isGameInvite()) return;
         if (msg.isSnakesLaddersInvite()) {
             handleSnakesLaddersInviteOpen(msg);
+        } else if (msg.isTriangleChainInvite()) {
+            handleTriangleChainInviteOpen(msg);
         } else {
             openTicTacToeFromInvite(msg);
         }
+    }
+
+    private void showTriangleChainBoardPicker() {
+        if (currentUserId == null || otherUserId == null) {
+            Toast.makeText(this, "Unable to send Triangle Chain challenge in this chat", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] options = {
+                "Standard Board (61 Pegs · Recommended)",
+                "Compact Board (37 Pegs · Smaller Screens)"
+        };
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Choose Triangle Chain Board")
+                .setItems(options, (d, which) -> {
+                    String boardSize = (which == 1)
+                            ? com.zez.app.games.trianglechain.TriangleChainBoardConfig.BOARD_COMPACT_37
+                            : com.zez.app.games.trianglechain.TriangleChainBoardConfig.BOARD_STANDARD_61;
+                    startNewTriangleChainChallenge(boardSize);
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void startNewTriangleChainChallenge(String boardSize) {
+        String myName = ChatPreferencesHelper.getUserName(this);
+        if (myName == null || myName.trim().isEmpty()) myName = "Friend";
+        final String finalMyName = myName;
+
+        com.zez.app.games.trianglechain.TriangleChainApiClient.createInvitation(
+                this, currentUserId, otherUserId, conversationId, boardSize,
+                new com.zez.app.games.trianglechain.TriangleChainApiClient.ApiCallback<com.zez.app.games.trianglechain.TriangleChainModels.Invitation>() {
+                    @Override
+                    public void onSuccess(com.zez.app.games.trianglechain.TriangleChainModels.Invitation inv) {
+                        if (inv == null || inv.id == null) return;
+                        long expiresAtMs = System.currentTimeMillis() + 10 * 60 * 1000L;
+                        String cleanSender = finalMyName.replace("|", " ").replace("]", ")");
+                        String inviteMsg = "[game:triangle_chain|" + inv.id + "|" + currentUserId + "|" + cleanSender + "|" + expiresAtMs + "|" + boardSize + "]";
+                        sendFormattedMessage(inviteMsg);
+                        openTriangleChainActivity(null, inv.id, boardSize);
+                    }
+
+                    @Override
+                    public void onError(String message, int httpCode, String code) {
+                        Toast.makeText(ChatActivity.this, "Could not create challenge: " + message, Toast.LENGTH_LONG).show();
+                    }
+                });
+    }
+
+    private void openTriangleChainActivity(String gameId, String invitationId, String boardSize) {
+        Intent intent = new Intent(this, com.zez.app.games.trianglechain.TriangleChainActivity.class);
+        if (gameId != null) intent.putExtra(com.zez.app.games.trianglechain.TriangleChainActivity.EXTRA_GAME_ID, gameId);
+        if (invitationId != null) intent.putExtra(com.zez.app.games.trianglechain.TriangleChainActivity.EXTRA_INVITATION_ID, invitationId);
+        intent.putExtra(com.zez.app.games.trianglechain.TriangleChainActivity.EXTRA_MY_USER_ID, currentUserId);
+        intent.putExtra(com.zez.app.games.trianglechain.TriangleChainActivity.EXTRA_PEER_NAME, otherUserName);
+        intent.putExtra(com.zez.app.games.trianglechain.TriangleChainActivity.EXTRA_BOARD_SIZE, boardSize);
+        startActivity(intent);
+    }
+
+    private void handleTriangleChainInviteOpen(ChatMessage msg) {
+        String invId = msg.getGameId();
+        if (invId == null || invId.trim().isEmpty() || currentUserId == null) return;
+        String fallbackSize = msg.getTriangleChainBoardSize();
+
+        com.zez.app.games.trianglechain.TriangleChainApiClient.getInvitation(this, invId, currentUserId,
+                new com.zez.app.games.trianglechain.TriangleChainApiClient.ApiCallback<com.zez.app.games.trianglechain.TriangleChainModels.InvitationEventsResult>() {
+                    @Override
+                    public void onSuccess(com.zez.app.games.trianglechain.TriangleChainModels.InvitationEventsResult res) {
+                        if (res == null || res.invitation == null) return;
+                        String st = res.invitation.status;
+                        String size = res.invitation.boardSize != null ? res.invitation.boardSize : fallbackSize;
+                        if ("ACCEPTED".equals(st) && res.invitation.gameId != null) {
+                            openTriangleChainActivity(res.invitation.gameId, invId, size);
+                            return;
+                        }
+                        if ("DECLINED".equals(st)) {
+                            if (adapter != null) adapter.markGameInviteDeclined(invId);
+                            Toast.makeText(ChatActivity.this, "This invitation was declined.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        if ("EXPIRED".equals(st)) {
+                            Toast.makeText(ChatActivity.this, "This invitation has expired.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        boolean amISender = currentUserId.equals(res.invitation.senderId);
+                        if (amISender) {
+                            openTriangleChainActivity(null, invId, size);
+                        } else {
+                            String sizeLabel = "COMPACT_37".equals(size) ? "Compact 37-Peg" : "Standard 61-Peg";
+                            new androidx.appcompat.app.AlertDialog.Builder(ChatActivity.this)
+                                    .setTitle("Triangle Chain Invitation")
+                                    .setMessage(res.invitation.senderName + " invited you to play Triangle Chain (" + sizeLabel + ").")
+                                    .setPositiveButton("Accept", (d, w) -> acceptTriangleChainInvite(invId, size))
+                                    .setNegativeButton("Decline", (d, w) -> handleGameDeclineClick(msg))
+                                    .show();
+                        }
+                    }
+
+                    @Override
+                    public void onError(String message, int httpCode, String code) {
+                        Toast.makeText(ChatActivity.this, message, Toast.LENGTH_SHORT).show();
+                    }
+                });
+    }
+
+    private void acceptTriangleChainInvite(String invId, String boardSize) {
+        com.zez.app.games.trianglechain.TriangleChainApiClient.acceptInvitation(this, invId, currentUserId,
+                new com.zez.app.games.trianglechain.TriangleChainApiClient.ApiCallback<com.zez.app.games.trianglechain.TriangleChainModels.InvitationEventsResult>() {
+                    @Override
+                    public void onSuccess(com.zez.app.games.trianglechain.TriangleChainModels.InvitationEventsResult data) {
+                        if (data != null && data.session != null) {
+                            openTriangleChainActivity(data.session.id, invId, data.session.boardSize);
+                        } else if (data != null && data.invitation != null && data.invitation.gameId != null) {
+                            openTriangleChainActivity(data.invitation.gameId, invId, boardSize);
+                        }
+                    }
+
+                    @Override
+                    public void onError(String message, int httpCode, String code) {
+                        Toast.makeText(ChatActivity.this, message, Toast.LENGTH_LONG).show();
+                    }
+                });
     }
 
     private void handleSnakesLaddersInviteOpen(ChatMessage msg) {
@@ -2809,7 +2872,25 @@ public class ChatActivity extends AppCompatActivity {
     }
 
     private void handleGameDeclineClick(ChatMessage msg) {
-        if (msg == null || !msg.isSnakesLaddersInvite() || currentUserId == null) return;
+        if (msg == null || currentUserId == null) return;
+        if (msg.isTriangleChainInvite()) {
+            String invId = msg.getGameId();
+            com.zez.app.games.trianglechain.TriangleChainApiClient.declineInvitation(this, invId, currentUserId,
+                    new com.zez.app.games.trianglechain.TriangleChainApiClient.ApiCallback<com.zez.app.games.trianglechain.TriangleChainModels.Invitation>() {
+                        @Override
+                        public void onSuccess(com.zez.app.games.trianglechain.TriangleChainModels.Invitation data) {
+                            if (adapter != null) adapter.markGameInviteDeclined(invId);
+                            Toast.makeText(ChatActivity.this, "Invitation declined.", Toast.LENGTH_SHORT).show();
+                        }
+
+                        @Override
+                        public void onError(String message, int httpCode, String code) {
+                            Toast.makeText(ChatActivity.this, message, Toast.LENGTH_SHORT).show();
+                        }
+                    });
+            return;
+        }
+        if (!msg.isSnakesLaddersInvite()) return;
         String invId = msg.getGameId();
         com.zez.app.games.snakesladders.SnakesLaddersApiClient.declineInvitation(this, invId, currentUserId,
                 new com.zez.app.games.snakesladders.SnakesLaddersApiClient.ApiCallback<com.zez.app.games.snakesladders.SnakesLaddersModels.InvitationState>() {
@@ -3315,9 +3396,22 @@ public class ChatActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        applyEffectiveWallpaper();
         int accentColor = com.zez.app.util.PreferencesHelper.getAccentColorInt(this);
         if (btnSendContainer != null) {
             androidx.core.view.ViewCompat.setBackgroundTintList(btnSendContainer, android.content.res.ColorStateList.valueOf(accentColor));
+            btnSendContainer.setAlpha(0.75f);
+        }
+
+        if (recyclerView != null) {
+            recyclerView.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                if (bottom < oldBottom && adapter != null && adapter.getItemCount() > 0 && layoutManager != null) {
+                    int lastVisible = layoutManager.findLastVisibleItemPosition();
+                    if (lastVisible >= adapter.getItemCount() - 3) {
+                        recyclerView.post(() -> recyclerView.scrollToPosition(adapter.getItemCount() - 1));
+                    }
+                }
+            });
         }
         activeConversationId = conversationId;
         if (conversationId != null) {
@@ -3477,7 +3571,7 @@ public class ChatActivity extends AppCompatActivity {
         json.addProperty("callType", callType);
 
         RequestBody body = RequestBody.create(json.toString(), MediaType.parse("application/json; charset=utf-8"));
-        Request req = new Request.Builder().url(url).post(body).build();
+        Request req = ChatApiClient.authedBuilder(this, url).post(body).build();
 
         ChatApiClient.getOkHttpClient().newCall(req).enqueue(new Callback() {
             @Override

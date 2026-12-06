@@ -32,6 +32,17 @@ class SnakesLaddersService {
       throw new GameRuleError("USER_NOT_FOUND", "Both players must be authenticated users", 404);
     }
 
+    if (typeof this.repo.findActivePendingInvitation === "function") {
+      const existingPending = await this.repo.findActivePendingInvitation({
+        senderId,
+        receiverId,
+        conversationId,
+      });
+      if (existingPending) {
+        return existingPending;
+      }
+    }
+
     const row = await this.repo.createInvitation({ senderId, receiverId, conversationId });
     const invitation = {
       ...row,

@@ -10,6 +10,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.zez.app.util.ChatApiClient;
+import com.zez.app.util.PreferencesHelper;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -42,6 +43,18 @@ public final class SnakesLaddersApiClient {
 
     private static OkHttpClient client() {
         return ChatApiClient.getOkHttpClient();
+    }
+
+    private static Request.Builder authedBuilder(Context ctx, String url, String userId) {
+        Request.Builder builder = new Request.Builder().url(url);
+        if (userId != null) {
+            builder.header("X-User-Id", userId);
+        }
+        String token = PreferencesHelper.getDeviceToken(ctx);
+        if (token != null && !token.trim().isEmpty()) {
+            builder.header("Authorization", "Bearer " + token.trim());
+        }
+        return builder;
     }
 
     private static String optStr(JsonObject obj, String key, String defVal) {
@@ -223,9 +236,7 @@ public final class SnakesLaddersApiClient {
         if (conversationId != null && !conversationId.isEmpty()) {
             body.addProperty("conversationId", conversationId);
         }
-        Request req = new Request.Builder()
-                .url(baseUrl(ctx) + "/invitations")
-                .header("X-User-Id", senderId)
+        Request req = authedBuilder(ctx, baseUrl(ctx) + "/invitations", senderId)
                 .post(RequestBody.create(body.toString(), JSON))
                 .build();
         enqueueJsonCall(req, json -> parseInvitation(json.getAsJsonObject("invitation")), cb);
@@ -234,9 +245,7 @@ public final class SnakesLaddersApiClient {
     public static void getInvitation(Context ctx, String invitationId, String userId,
                                      ApiCallback<SnakesLaddersModels.InvitationResult> cb) {
         String url = baseUrl(ctx) + "/invitations/" + Uri.encode(invitationId) + "?userId=" + Uri.encode(userId);
-        Request req = new Request.Builder()
-                .url(url)
-                .header("X-User-Id", userId)
+        Request req = authedBuilder(ctx, url, userId)
                 .header("Cache-Control", "no-cache")
                 .get()
                 .build();
@@ -256,9 +265,7 @@ public final class SnakesLaddersApiClient {
                                         ApiCallback<SnakesLaddersModels.InvitationResult> cb) {
         JsonObject body = new JsonObject();
         body.addProperty("userId", userId);
-        Request req = new Request.Builder()
-                .url(baseUrl(ctx) + "/invitations/" + Uri.encode(invitationId) + "/accept")
-                .header("X-User-Id", userId)
+        Request req = authedBuilder(ctx, baseUrl(ctx) + "/invitations/" + Uri.encode(invitationId) + "/accept", userId)
                 .post(RequestBody.create(body.toString(), JSON))
                 .build();
         enqueueJsonCall(req, json -> {
@@ -278,9 +285,7 @@ public final class SnakesLaddersApiClient {
                                          ApiCallback<SnakesLaddersModels.InvitationState> cb) {
         JsonObject body = new JsonObject();
         body.addProperty("userId", userId);
-        Request req = new Request.Builder()
-                .url(baseUrl(ctx) + "/invitations/" + Uri.encode(invitationId) + "/decline")
-                .header("X-User-Id", userId)
+        Request req = authedBuilder(ctx, baseUrl(ctx) + "/invitations/" + Uri.encode(invitationId) + "/decline", userId)
                 .post(RequestBody.create(body.toString(), JSON))
                 .build();
         enqueueJsonCall(req, json -> parseInvitation(json.getAsJsonObject("invitation")), cb);
@@ -290,9 +295,7 @@ public final class SnakesLaddersApiClient {
             Context ctx, String invitationId, String userId) {
         if (ctx == null || invitationId == null || userId == null) return null;
         String url = baseUrl(ctx) + "/invitations/" + Uri.encode(invitationId) + "/events?userId=" + Uri.encode(userId);
-        Request req = new Request.Builder()
-                .url(url)
-                .header("X-User-Id", userId)
+        Request req = authedBuilder(ctx, url, userId)
                 .header("Cache-Control", "no-cache")
                 .get()
                 .build();
@@ -319,9 +322,7 @@ public final class SnakesLaddersApiClient {
     public static void getSession(Context ctx, String gameId, String userId,
                                   ApiCallback<SnakesLaddersModels.SessionState> cb) {
         String url = baseUrl(ctx) + "/" + Uri.encode(gameId) + "?userId=" + Uri.encode(userId);
-        Request req = new Request.Builder()
-                .url(url)
-                .header("X-User-Id", userId)
+        Request req = authedBuilder(ctx, url, userId)
                 .header("Cache-Control", "no-cache")
                 .get()
                 .build();
@@ -332,9 +333,7 @@ public final class SnakesLaddersApiClient {
             Context ctx, String gameId, String userId, int sinceVersion) {
         if (ctx == null || gameId == null || userId == null) return null;
         String url = baseUrl(ctx) + "/" + Uri.encode(gameId) + "/events?userId=" + Uri.encode(userId) + "&sinceVersion=" + sinceVersion;
-        Request req = new Request.Builder()
-                .url(url)
-                .header("X-User-Id", userId)
+        Request req = authedBuilder(ctx, url, userId)
                 .header("Cache-Control", "no-cache")
                 .get()
                 .build();
@@ -363,9 +362,7 @@ public final class SnakesLaddersApiClient {
         JsonObject body = new JsonObject();
         body.addProperty("userId", userId);
         body.addProperty("actionId", actionId);
-        Request req = new Request.Builder()
-                .url(baseUrl(ctx) + "/" + Uri.encode(gameId) + "/roll")
-                .header("X-User-Id", userId)
+        Request req = authedBuilder(ctx, baseUrl(ctx) + "/" + Uri.encode(gameId) + "/roll", userId)
                 .post(RequestBody.create(body.toString(), JSON))
                 .build();
         enqueueJsonCall(req, json -> {
@@ -385,9 +382,7 @@ public final class SnakesLaddersApiClient {
                                   ApiCallback<SnakesLaddersModels.SessionState> cb) {
         JsonObject body = new JsonObject();
         body.addProperty("userId", userId);
-        Request req = new Request.Builder()
-                .url(baseUrl(ctx) + "/" + Uri.encode(gameId) + "/resign")
-                .header("X-User-Id", userId)
+        Request req = authedBuilder(ctx, baseUrl(ctx) + "/" + Uri.encode(gameId) + "/resign", userId)
                 .post(RequestBody.create(body.toString(), JSON))
                 .build();
         enqueueJsonCall(req, json -> parseSession(json.getAsJsonObject("session")), cb);
@@ -397,9 +392,7 @@ public final class SnakesLaddersApiClient {
                                  ApiCallback<SnakesLaddersModels.SessionState> cb) {
         JsonObject body = new JsonObject();
         body.addProperty("userId", userId);
-        Request req = new Request.Builder()
-                .url(baseUrl(ctx) + "/" + Uri.encode(gameId) + "/reconnect")
-                .header("X-User-Id", userId)
+        Request req = authedBuilder(ctx, baseUrl(ctx) + "/" + Uri.encode(gameId) + "/reconnect", userId)
                 .post(RequestBody.create(body.toString(), JSON))
                 .build();
         enqueueJsonCall(req, json -> parseSession(json.getAsJsonObject("session")), cb);
@@ -409,9 +402,7 @@ public final class SnakesLaddersApiClient {
         if (ctx == null || gameId == null || userId == null) return;
         JsonObject body = new JsonObject();
         body.addProperty("userId", userId);
-        Request req = new Request.Builder()
-                .url(baseUrl(ctx) + "/" + Uri.encode(gameId) + "/disconnect")
-                .header("X-User-Id", userId)
+        Request req = authedBuilder(ctx, baseUrl(ctx) + "/" + Uri.encode(gameId) + "/disconnect", userId)
                 .post(RequestBody.create(body.toString(), JSON))
                 .build();
         client().newCall(req).enqueue(new Callback() {
@@ -422,9 +413,7 @@ public final class SnakesLaddersApiClient {
 
     public static void getHistory(Context ctx, String userId, ApiCallback<SnakesLaddersModels.HistoryResponse> cb) {
         String url = baseUrl(ctx) + "/history?userId=" + Uri.encode(userId);
-        Request req = new Request.Builder()
-                .url(url)
-                .header("X-User-Id", userId)
+        Request req = authedBuilder(ctx, url, userId)
                 .header("Cache-Control", "no-cache")
                 .get()
                 .build();

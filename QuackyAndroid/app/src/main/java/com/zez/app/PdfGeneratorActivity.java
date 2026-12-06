@@ -78,7 +78,13 @@ public class PdfGeneratorActivity extends AppCompatActivity {
     private ActivityResultLauncher<String> imagePickerLauncher;
 
     @Override
+    protected void attachBaseContext(android.content.Context newBase) {
+        super.attachBaseContext(com.zez.app.theme.ThemeManager.wrapContext(newBase));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
+        com.zez.app.theme.ThemeManager.applyTheme(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_pdf_generator);
 
@@ -283,7 +289,7 @@ public class PdfGeneratorActivity extends AppCompatActivity {
 
     private void shareFile(File file) {
         try {
-            Uri contentUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", file);
+            Uri contentUri = FileProvider.getUriForFile(this, getPackageName() + ".provider", file);
             Intent shareIntent = new Intent(Intent.ACTION_SEND);
             shareIntent.setType(isPdfMode ? "application/pdf" : "application/vnd.openxmlformats-officedocument.presentationml.presentation");
             shareIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
@@ -457,7 +463,7 @@ public class PdfGeneratorActivity extends AppCompatActivity {
 
             holder.itemView.setOnClickListener(v -> {
                 try {
-                    Uri uri = FileProvider.getUriForFile(PdfGeneratorActivity.this, getPackageName() + ".fileprovider", file);
+                    Uri uri = FileProvider.getUriForFile(PdfGeneratorActivity.this, getPackageName() + ".provider", file);
                     Intent intent = new Intent(Intent.ACTION_VIEW);
                     intent.setDataAndType(uri, isPpt ? "application/vnd.openxmlformats-officedocument.presentationml.presentation" : "application/pdf");
                     intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -469,7 +475,7 @@ public class PdfGeneratorActivity extends AppCompatActivity {
 
             holder.btnShare.setOnClickListener(v -> {
                 try {
-                    Uri uri = FileProvider.getUriForFile(PdfGeneratorActivity.this, getPackageName() + ".fileprovider", file);
+                    Uri uri = FileProvider.getUriForFile(PdfGeneratorActivity.this, getPackageName() + ".provider", file);
                     Intent shareIntent = new Intent(Intent.ACTION_SEND);
                     shareIntent.setType(isPpt ? "application/vnd.openxmlformats-officedocument.presentationml.presentation" : "application/pdf");
                     shareIntent.putExtra(Intent.EXTRA_STREAM, uri);

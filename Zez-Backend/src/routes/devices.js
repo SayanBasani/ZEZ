@@ -61,7 +61,7 @@ router.post("/register", async (req, res, next) => {
       [androidId, persistentId]
     );
 
-    // Cross-app & reinstall hardware match fallback (prevents duplicate cards when uninstalling/reinstalling or installing companion app)
+    // Cross-app & reinstall hardware match fallback (never merge two same-app devices with conflicting androidId)
     if (existing.rows.length === 0 && body.deviceModel && body.manufacturer) {
       const incomingPhone = body.primaryPhoneNumber || body.primary_phone_number || body.phoneNumber || body.phone || body.sim1PhoneNumber || null;
       existing = await client.query(
@@ -71,14 +71,26 @@ router.post("/register", async (req, res, next) => {
            AND LOWER(COALESCE(manufacturer, '')) = LOWER($2)
            AND COALESCE(os_version, '') = COALESCE($3, '')
            AND (
-             ($4::text IS NOT NULL AND (primary_phone_number = $4 OR sim1_phone_number = $4 OR sim2_phone_number = $4))
-             OR ($5::text IS NOT NULL AND COALESCE(device_details->'device'->>'board', '') = $5)
-             OR ($4::text IS NULL AND $5::text IS NULL)
+             (
+               $4::text IS NOT NULL
+               AND (primary_phone_number = $4 OR sim1_phone_number = $4 OR sim2_phone_number = $4)
+               AND (
+                 ($6::text IS NULL OR COALESCE(androidid, '') = '' OR androidid = $6)
+                 OR ($7::text IS NOT NULL AND NOT (COALESCE(device_details->'apps', '{}'::jsonb) ? $7))
+               )
+             )
+             OR (
+               ($6::text IS NULL OR COALESCE(androidid, '') = '' OR androidid = $6)
+               AND (
+                 ($5::text IS NOT NULL AND COALESCE(device_details->'device'->>'board', '') = $5)
+                 OR ($4::text IS NULL AND $5::text IS NULL)
+               )
+             )
            )
          ORDER BY last_seen_at DESC NULLS LAST
          LIMIT 1
          FOR UPDATE`,
-        [body.deviceModel, body.manufacturer, body.osVersion ?? null, incomingPhone, details?.device?.board ?? null]
+        [body.deviceModel, body.manufacturer, body.osVersion ?? null, incomingPhone, details?.device?.board ?? null, androidId, appKey]
       );
     }
 

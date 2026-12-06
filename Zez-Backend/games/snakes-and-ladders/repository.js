@@ -28,6 +28,7 @@ async function ensureTables(pool) {
     );
     CREATE INDEX IF NOT EXISTS idx_sl_inv_receiver ON public.sl_invitations(receiver_id, status, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_sl_inv_sender ON public.sl_invitations(sender_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_sl_inv_status_expires ON public.sl_invitations(status, expires_at);
 
     CREATE TABLE IF NOT EXISTS public.sl_sessions (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -49,6 +50,7 @@ async function ensureTables(pool) {
       finished_at TIMESTAMPTZ
     );
     CREATE INDEX IF NOT EXISTS idx_sl_sessions_players ON public.sl_sessions(player1_id, player2_id, updated_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_sl_sessions_status_updated ON public.sl_sessions(status, updated_at DESC);
 
     CREATE TABLE IF NOT EXISTS public.sl_player_states (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -64,6 +66,7 @@ async function ensureTables(pool) {
       UNIQUE (game_id, user_id)
     );
     CREATE INDEX IF NOT EXISTS idx_sl_player_states_game ON public.sl_player_states(game_id, seat_index);
+    CREATE INDEX IF NOT EXISTS idx_sl_player_states_online ON public.sl_player_states(connected_status, last_seen_at DESC) WHERE connected_status = 'ONLINE';
 
     CREATE TABLE IF NOT EXISTS public.sl_move_history (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -104,6 +107,36 @@ class SnakesLaddersRepository {
     const res = await client.query(
       "SELECT id, name, avatar_url FROM public.chat_users WHERE id = $1",
       [userId]
+    );
+    return res.rows[0] || null;
+  }
+
+  async findChatUserIdByDeviceId(deviceId, client = this.pool) {
+    if (!deviceId) return null;
+    const res = await client.query(
+      "SELECT id FROM public.chat_users WHERE device_id = $1 ORDER BY last_seen DESC LIMIT 1",
+      [deviceId]
+    );
+    return res.rows[0] ? res.rows[0].id : null;
+  }
+
+  async findActivePendingInvitation({ senderId, receiverId, conversationId = null }) {
+    await this.init();
+    const res = await this.pool.query(
+      `SELECT inv.*,
+              su.name AS sender_name, su.avatar_url AS sender_avatar,
+              ru.name AS receiver_name, ru.avatar_url AS receiver_avatar
+       FROM public.sl_invitations inv
+       JOIN public.chat_users su ON su.id = inv.sender_id
+       JOIN public.chat_users ru ON ru.id = inv.receiver_id
+       WHERE inv.sender_id = $1
+         AND inv.receiver_id = $2
+         AND ($3::uuid IS NULL OR inv.conversation_id = $3)
+         AND inv.status = $4
+         AND inv.expires_at > NOW()
+       ORDER BY inv.created_at DESC
+       LIMIT 1`,
+      [senderId, receiverId, conversationId, INVITATION_STATUS.PENDING]
     );
     return res.rows[0] || null;
   }

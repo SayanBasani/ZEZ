@@ -1,0 +1,92 @@
+name: Android Build & Controlled Release
+
+on:
+  pull_request:
+    paths:
+      - 'QuackyAndroid/**'
+      - 'Zez/**'
+  workflow_dispatch:
+    inputs:
+      build_release:
+        description: 'Build signed release APKs (requires ZEZ_KEYSTORE_* secrets)'
+        required: true
+        default: false
+        type: boolean
+
+jobs:
+  android-debug-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build and test QuackyAndroid (Debug)
+        working-directory: QuackyAndroid
+        run: ./gradlew assembleDebug testDebugUnitTest --no-daemon
+      - name: Verify QuackyAndroid Release Signing Guard
+        working-directory: QuackyAndroid
+        run: |
+          if ./gradlew assembleRelease --no-daemon; then
+            echo "ERROR: Release build succeeded without production signing credentials!"
+            exit 1
+          fi
+      - name: Build and test Zez (Debug)
+        working-directory: Zez
+        run: ./gradlew assembleDebug testDebugUnitTest --no-daemon
+      - name: Verify Zez Release Signing Guard
+        working-directory: Zez
+        run: |
+          if ./gradlew assembleRelease --no-daemon; then
+            echo "ERROR: Release build succeeded without production signing credentials!"
+            exit 1
+          fi
+
+  android-signed-release:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_release == true }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Decode production keystore from GitHub Secret
+        env:
+          ZEZ_KEYSTORE_BASE64: ${{ secrets.ZEZ_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ZEZ_KEYSTORE_BASE64" ]; then
+            echo "Missing secrets.ZEZ_KEYSTORE_BASE64"
+            exit 1
+          fi
+          echo "$ZEZ_KEYSTORE_BASE64" | base64 --decode > "${{ runner.temp }}/zez-release.jks"
+      - name: Build signed QuackyAndroid Release APK
+        working-directory: QuackyAndroid
+        env:
+          ZEZ_KEYSTORE_FILE: ${{ runner.temp }}/zez-release.jks
+          ZEZ_KEYSTORE_PASSWORD: ${{ secrets.ZEZ_KEYSTORE_PASSWORD }}
+          ZEZ_KEY_ALIAS: ${{ secrets.ZEZ_KEY_ALIAS }}
+          ZEZ_KEY_PASSWORD: ${{ secrets.ZEZ_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon
+      - name: Build signed Zez Release APK
+        working-directory: Zez
+        env:
+          ZEZ_KEYSTORE_FILE: ${{ runner.temp }}/zez-release.jks
+          ZEZ_KEYSTORE_PASSWORD: ${{ secrets.ZEZ_KEYSTORE_PASSWORD }}
+          ZEZ_KEY_ALIAS: ${{ secrets.ZEZ_KEY_ALIAS }}
+          ZEZ_KEY_PASSWORD: ${{ secrets.ZEZ_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon
+      - name: Remove temporary keystore
+        if: always()
+        run: rm -f "${{ runner.temp }}/zez-release.jks"
+      - name: Upload signed release APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: zez-signed-release-apks
+          retention-days: 7
+          path: |
+            QuackyAndroid/app/build/outputs/apk/release/*.apk
+            Zez/app/build/outputs/apk/release/*.apk

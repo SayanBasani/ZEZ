@@ -116,6 +116,7 @@ public class MainActivity extends AppCompatActivity {
     private android.widget.Spinner spinnerSettingTheme;
     private TextView tvSettingThemeCurrent;
     private TextView tvSettingFontCurrent;
+    private TextView tvSettingWallpaperCurrent;
     private TextView tvSettingAccentCurrent;
     private View swatchAccentBlue, swatchAccentEmerald, swatchAccentCrimson, swatchAccentPink, swatchAccentViolet, swatchAccentAmber, swatchAccentCyan;
     private ImageView swatchCheckBlue, swatchCheckEmerald, swatchCheckCrimson, swatchCheckPink, swatchCheckViolet, swatchCheckAmber, swatchCheckCyan;
@@ -155,9 +156,17 @@ public class MainActivity extends AppCompatActivity {
 
     // Font Page Views
     private ImageButton btnBackFont;
+    private TextView tvFontPreviewBadge;
     private TextView tvFontPreviewHeading;
     private TextView tvFontPreviewBody;
+    private TextView tvFontPreviewCaption;
+    private TextView tvFontPreviewNumbers;
+    private TextView tvFontPreviewContact;
+    private TextView tvFontPreviewChatMsg;
+    private TextView tvFontPreviewChatTime;
+    private com.google.android.material.textfield.TextInputLayout tilCustomFontSize;
     private com.google.android.material.textfield.TextInputEditText etCustomFontSize;
+    private TextView tvCustomFontHint;
     private com.google.android.material.button.MaterialButton btnResetFontDefault;
     private android.widget.RadioGroup rgFontScaleOptions;
     private android.widget.RadioButton rbFontSmall;
@@ -175,6 +184,8 @@ public class MainActivity extends AppCompatActivity {
     private android.widget.RadioButton rbFamilyCasual;
     private android.widget.RadioButton rbFamilyCursive;
     private android.widget.Button btnApplyFont;
+    private com.google.android.material.button.MaterialButton btnResetFontAll;
+    private boolean isSyncingFontControls = false;
 
     // Hardware Page Views
     private ImageButton btnBackHardware;
@@ -293,11 +304,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void attachBaseContext(android.content.Context newBase) {
-        float fontScale = PreferencesHelper.getFontScale(newBase);
-        android.content.res.Configuration config = newBase.getResources().getConfiguration();
-        config.fontScale = fontScale;
-        android.content.Context context = newBase.createConfigurationContext(config);
-        super.attachBaseContext(context);
+        super.attachBaseContext(com.zez.app.theme.ThemeManager.wrapContext(newBase));
     }
 
     @Override
@@ -343,6 +350,7 @@ public class MainActivity extends AppCompatActivity {
         spinnerSettingTheme = findViewById(R.id.spinner_setting_theme);
         tvSettingThemeCurrent = findViewById(R.id.tv_setting_theme_current);
         tvSettingFontCurrent = findViewById(R.id.tv_setting_font_current);
+        tvSettingWallpaperCurrent = findViewById(R.id.tv_setting_wallpaper_current);
         tvSettingAccentCurrent = findViewById(R.id.tv_setting_accent_current);
 
         swatchAccentBlue = findViewById(R.id.swatch_accent_blue);
@@ -399,7 +407,10 @@ public class MainActivity extends AppCompatActivity {
 
         // Font Page
         btnBackFont = findViewById(R.id.btn_back_font);
+        tvFontPreviewBadge = findViewById(R.id.tv_font_preview_badge);
+        tilCustomFontSize = findViewById(R.id.til_custom_font_size);
         etCustomFontSize = findViewById(R.id.et_custom_font_size);
+        tvCustomFontHint = findViewById(R.id.tv_custom_font_hint);
         btnResetFontDefault = findViewById(R.id.btn_reset_font_default);
         rgFontScaleOptions = findViewById(R.id.rg_font_scale_options);
         rbFontSmall = findViewById(R.id.rb_font_small);
@@ -421,8 +432,14 @@ public class MainActivity extends AppCompatActivity {
 
         tvFontPreviewHeading = findViewById(R.id.tv_font_preview_heading);
         tvFontPreviewBody = findViewById(R.id.tv_font_preview_body);
+        tvFontPreviewCaption = findViewById(R.id.tv_font_preview_caption);
+        tvFontPreviewNumbers = findViewById(R.id.tv_font_preview_numbers);
+        tvFontPreviewContact = findViewById(R.id.tv_font_preview_contact);
+        tvFontPreviewChatMsg = findViewById(R.id.tv_font_preview_chat_msg);
+        tvFontPreviewChatTime = findViewById(R.id.tv_font_preview_chat_time);
 
         btnApplyFont = findViewById(R.id.btn_apply_font);
+        btnResetFontAll = findViewById(R.id.btn_reset_font_all);
 
         btnBackFont.setOnClickListener(v -> closeSubPages());
         findViewById(R.id.row_setting_font).setOnClickListener(v -> openFontPage());
@@ -430,11 +447,63 @@ public class MainActivity extends AppCompatActivity {
 
         if (btnResetFontDefault != null) {
             btnResetFontDefault.setOnClickListener(v -> {
+                isSyncingFontControls = true;
+                if (tilCustomFontSize != null) tilCustomFontSize.setError(null);
                 if (etCustomFontSize != null) etCustomFontSize.setText("14");
                 if (rbFontDefault != null) rbFontDefault.setChecked(true);
-                PreferencesHelper.setFontScale(this, PreferencesHelper.FONT_SCALE_DEFAULT);
-                Toast.makeText(this, "Font size reset to default (14px)", Toast.LENGTH_SHORT).show();
-                recreate();
+                isSyncingFontControls = false;
+                updateFontPreview(PreferencesHelper.FONT_SCALE_DEFAULT, getSelectedFontFamilyFromRadio());
+                if (tvCustomFontHint != null) {
+                    tvCustomFontHint.setText("Reset base size to 14sp (100% scale). Tap Apply to save.");
+                }
+            });
+        }
+
+        if (btnResetFontAll != null) {
+            btnResetFontAll.setOnClickListener(v -> confirmResetTypographyDefaults());
+        }
+
+        if (etCustomFontSize != null) {
+            etCustomFontSize.addTextChangedListener(new android.text.TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+                @Override
+                public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+                @Override
+                public void afterTextChanged(android.text.Editable s) {
+                    if (isSyncingFontControls) return;
+                    String raw = s != null ? s.toString().trim() : "";
+                    if (raw.isEmpty()) {
+                        if (tilCustomFontSize != null) tilCustomFontSize.setError("Enter 10–28 sp");
+                        return;
+                    }
+                    try {
+                        float sp = Float.parseFloat(raw);
+                        if (sp < 10f || sp > 28f) {
+                            if (tilCustomFontSize != null) tilCustomFontSize.setError("Allowed range: 10–28 sp");
+                            return;
+                        }
+                        if (tilCustomFontSize != null) tilCustomFontSize.setError(null);
+                        float scale = sp / 14f;
+                        isSyncingFontControls = true;
+                        if (rgFontScaleOptions != null) {
+                            if (Math.abs(sp - 12f) < 0.25f && rbFontSmall != null) rbFontSmall.setChecked(true);
+                            else if (Math.abs(sp - 14f) < 0.25f && rbFontDefault != null) rbFontDefault.setChecked(true);
+                            else if (Math.abs(sp - 16f) < 0.25f && rbFontLarge != null) rbFontLarge.setChecked(true);
+                            else if (Math.abs(sp - 18f) < 0.25f && rbFontHuge != null) rbFontHuge.setChecked(true);
+                            else rgFontScaleOptions.clearCheck();
+                        }
+                        isSyncingFontControls = false;
+                        if (tvCustomFontHint != null) {
+                            tvCustomFontHint.setText(String.format(java.util.Locale.US, "Effective scale: %d%% (%.1fsp base)", Math.round(scale * 100f), sp));
+                        }
+                        updateFontPreview(scale, getSelectedFontFamilyFromRadio());
+                    } catch (NumberFormatException e) {
+                        if (tilCustomFontSize != null) tilCustomFontSize.setError("Invalid number");
+                    }
+                }
             });
         }
 
@@ -456,6 +525,13 @@ public class MainActivity extends AppCompatActivity {
 
         btnBackHardware.setOnClickListener(v -> closeSubPages());
         findViewById(R.id.row_setting_hardware).setOnClickListener(v -> openHardwarePage());
+        View rowSettingWallpaper = findViewById(R.id.row_setting_wallpaper);
+        if (rowSettingWallpaper != null) {
+            rowSettingWallpaper.setOnClickListener(v -> {
+                Intent intent = new Intent(MainActivity.this, com.zez.app.wallpaper.WallpaperPickerActivity.class);
+                startActivity(intent);
+            });
+        }
         View rowSettingTheme = findViewById(R.id.row_setting_theme);
         if (rowSettingTheme != null) {
             rowSettingTheme.setOnClickListener(v -> openAppearancePage());
@@ -1065,6 +1141,10 @@ public class MainActivity extends AppCompatActivity {
             com.zez.app.util.ActiveCallManager.getInstance().registerListener(activeCallBannerListener);
         }
 
+        if (tvSettingWallpaperCurrent != null) {
+            com.zez.app.wallpaper.ChatWallpaperModel globalWp = com.zez.app.wallpaper.ChatWallpaperManager.getGlobalWallpaper(this);
+            tvSettingWallpaperCurrent.setText(globalWp.getTitle());
+        }
         // Keep background alarm synchronization active and sync latest server alarm changes
         com.zez.app.util.AlarmHelper.schedulePeriodicAlarmSync(this);
         com.zez.app.util.AlarmHelper.syncWithBackend(this, () -> {
@@ -1501,7 +1581,7 @@ public class MainActivity extends AppCompatActivity {
         String userId = ChatPreferencesHelper.getUserId(this);
         if (userId == null) return;
         String url = ChatApiClient.getBaseUrl(this) + "/api/call/incoming?userId=" + userId;
-        okhttp3.Request req = new okhttp3.Request.Builder().url(url).build();
+        okhttp3.Request req = ChatApiClient.authedBuilder(this, url).build();
         ChatApiClient.getOkHttpClient().newCall(req).enqueue(new okhttp3.Callback() {
             @Override
             public void onFailure(okhttp3.Call call, java.io.IOException e) {}
@@ -1974,7 +2054,7 @@ public class MainActivity extends AppCompatActivity {
         json.addProperty("callType", callType);
 
         okhttp3.RequestBody body = okhttp3.RequestBody.create(json.toString(), okhttp3.MediaType.parse("application/json; charset=utf-8"));
-        okhttp3.Request req = new okhttp3.Request.Builder().url(url).post(body).build();
+        okhttp3.Request req = ChatApiClient.authedBuilder(this, url).post(body).build();
 
         ChatApiClient.getOkHttpClient().newCall(req).enqueue(new okhttp3.Callback() {
             @Override
@@ -2573,18 +2653,25 @@ public class MainActivity extends AppCompatActivity {
         tvTitle.setText("Typography & Font");
 
         float currentScale = PreferencesHelper.getFontScale(this);
+        isSyncingFontControls = true;
         if (Math.abs(currentScale - PreferencesHelper.FONT_SCALE_SMALL) < 0.05f) {
             rbFontSmall.setChecked(true);
         } else if (Math.abs(currentScale - PreferencesHelper.FONT_SCALE_LARGE) < 0.05f) {
             rbFontLarge.setChecked(true);
         } else if (Math.abs(currentScale - PreferencesHelper.FONT_SCALE_HUGE) < 0.05f) {
             rbFontHuge.setChecked(true);
-        } else {
+        } else if (Math.abs(currentScale - PreferencesHelper.FONT_SCALE_DEFAULT) < 0.05f) {
             rbFontDefault.setChecked(true);
+        } else if (rgFontScaleOptions != null) {
+            rgFontScaleOptions.clearCheck();
         }
 
+        if (tilCustomFontSize != null) tilCustomFontSize.setError(null);
         if (etCustomFontSize != null) {
             etCustomFontSize.setText(String.valueOf(Math.round(14f * currentScale)));
+        }
+        if (tvCustomFontHint != null) {
+            tvCustomFontHint.setText(String.format(java.util.Locale.US, "Effective scale: %d%% (%dsp base · range 10–28sp)", Math.round(currentScale * 100f), Math.round(14f * currentScale)));
         }
 
         String currentFamily = PreferencesHelper.getFontFamily(this);
@@ -2608,27 +2695,36 @@ public class MainActivity extends AppCompatActivity {
         } else {
             if (rbFamilySans != null) rbFamilySans.setChecked(true);
         }
+        isSyncingFontControls = false;
 
         updateFontPreview(currentScale, currentFamily);
 
         rgFontScaleOptions.setOnCheckedChangeListener((group, checkedId) -> {
+            if (isSyncingFontControls || checkedId == -1) return;
             float previewScale = PreferencesHelper.FONT_SCALE_DEFAULT;
             if (checkedId == R.id.rb_font_small) previewScale = PreferencesHelper.FONT_SCALE_SMALL;
             else if (checkedId == R.id.rb_font_large) previewScale = PreferencesHelper.FONT_SCALE_LARGE;
             else if (checkedId == R.id.rb_font_huge) previewScale = PreferencesHelper.FONT_SCALE_HUGE;
+            isSyncingFontControls = true;
+            if (tilCustomFontSize != null) tilCustomFontSize.setError(null);
             if (etCustomFontSize != null) {
                 etCustomFontSize.setText(String.valueOf(Math.round(14f * previewScale)));
+            }
+            isSyncingFontControls = false;
+            if (tvCustomFontHint != null) {
+                tvCustomFontHint.setText(String.format(java.util.Locale.US, "Effective scale: %d%% (%dsp base)", Math.round(previewScale * 100f), Math.round(14f * previewScale)));
             }
             updateFontPreview(previewScale, getSelectedFontFamilyFromRadio());
         });
 
         if (rgFontFamilyOptions != null) {
             rgFontFamilyOptions.setOnCheckedChangeListener((group, checkedId) -> {
+                if (isSyncingFontControls) return;
                 float scale = PreferencesHelper.getFontScale(this);
                 if (etCustomFontSize != null && etCustomFontSize.getText() != null) {
                     try {
                         float sp = Float.parseFloat(etCustomFontSize.getText().toString().trim());
-                        scale = sp / 14f;
+                        if (sp >= 10f && sp <= 28f) scale = sp / 14f;
                     } catch (Exception ignored) {}
                 }
                 updateFontPreview(scale, getSelectedFontFamilyFromRadio());
@@ -2637,19 +2733,20 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setupFontRadioLabels() {
-        setupFontRadio(rbFamilySans, "Roboto Sans (System Default)", "Aa Bb Gg 123 · Clean & balanced", android.graphics.Typeface.SANS_SERIF);
-        setupFontRadio(rbFamilyLight, "Light Sans", "Aa Bb Gg 123 · Thin & minimalist", android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL));
-        setupFontRadio(rbFamilyCondensed, "Modern Condensed", "Aa Bb Gg 123 · Compact & efficient", android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL));
-        setupFontRadio(rbFamilyMedium, "Medium Sans", "Aa Bb Gg 123 · High legibility weight", android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
-        setupFontRadio(rbFamilyBlack, "Black Headline", "Aa Bb Gg 123 · Ultra bold impact", android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.BOLD));
-        setupFontRadio(rbFamilySerif, "Editorial Serif", "Aa Bb Gg 123 · Elegant & literary", android.graphics.Typeface.SERIF);
-        setupFontRadio(rbFamilyMonospace, "Developer Monospace", "Aa Bb Gg 123 · Code & terminal", android.graphics.Typeface.MONOSPACE);
-        setupFontRadio(rbFamilyCasual, "Casual Handwritten", "Aa Bb Gg 123 · Friendly & relaxed", android.graphics.Typeface.create("casual", android.graphics.Typeface.NORMAL));
-        setupFontRadio(rbFamilyCursive, "Cursive Script", "Aa Bb Gg 123 · Expressive handwriting", android.graphics.Typeface.create("cursive", android.graphics.Typeface.NORMAL));
+        setupFontRadio(rbFamilySans, "Roboto Sans (System Default)", "Aa Bb Gg 123 · Clean & balanced", com.zez.app.theme.ThemeManager.getTypefaceForFamily(PreferencesHelper.FONT_FAMILY_SANS));
+        setupFontRadio(rbFamilyLight, "Light Sans", "Aa Bb Gg 123 · Thin & minimalist", com.zez.app.theme.ThemeManager.getTypefaceForFamily(PreferencesHelper.FONT_FAMILY_LIGHT));
+        setupFontRadio(rbFamilyCondensed, "Modern Condensed", "Aa Bb Gg 123 · Compact & efficient", com.zez.app.theme.ThemeManager.getTypefaceForFamily(PreferencesHelper.FONT_FAMILY_CONDENSED));
+        setupFontRadio(rbFamilyMedium, "Medium Sans", "Aa Bb Gg 123 · High legibility weight", com.zez.app.theme.ThemeManager.getTypefaceForFamily(PreferencesHelper.FONT_FAMILY_MEDIUM));
+        setupFontRadio(rbFamilyBlack, "Black Headline", "Aa Bb Gg 123 · Ultra bold impact", com.zez.app.theme.ThemeManager.getTypefaceForFamily(PreferencesHelper.FONT_FAMILY_BLACK));
+        setupFontRadio(rbFamilySerif, "Editorial Serif", "Aa Bb Gg 123 · Elegant & literary", com.zez.app.theme.ThemeManager.getTypefaceForFamily(PreferencesHelper.FONT_FAMILY_SERIF));
+        setupFontRadio(rbFamilyMonospace, "Developer Monospace", "Aa Bb Gg 123 · Code & terminal", com.zez.app.theme.ThemeManager.getTypefaceForFamily(PreferencesHelper.FONT_FAMILY_MONOSPACE));
+        setupFontRadio(rbFamilyCasual, "Casual Handwritten", "Aa Bb Gg 123 · Friendly & relaxed", com.zez.app.theme.ThemeManager.getTypefaceForFamily(PreferencesHelper.FONT_FAMILY_CASUAL));
+        setupFontRadio(rbFamilyCursive, "Cursive Script", "Aa Bb Gg 123 · Expressive handwriting", com.zez.app.theme.ThemeManager.getTypefaceForFamily(PreferencesHelper.FONT_FAMILY_CURSIVE));
     }
 
     private void setupFontRadio(android.widget.RadioButton rb, String title, String sample, android.graphics.Typeface sampleTf) {
         if (rb == null) return;
+        int sampleColor = com.google.android.material.color.MaterialColors.getColor(rb, R.attr.colorThemeTextSecondary, 0xFF64748B);
         android.text.SpannableStringBuilder ssb = new android.text.SpannableStringBuilder();
         int startTitle = ssb.length();
         ssb.append(title);
@@ -2660,7 +2757,7 @@ public class MainActivity extends AppCompatActivity {
         int startSample = ssb.length();
         ssb.append(sample);
         ssb.setSpan(new android.text.style.AbsoluteSizeSpan(13, true), startSample, ssb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        ssb.setSpan(new android.text.style.ForegroundColorSpan(android.graphics.Color.parseColor("#94A3B8")), startSample, ssb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        ssb.setSpan(new android.text.style.ForegroundColorSpan(sampleColor), startSample, ssb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         ssb.setSpan(new android.text.style.MetricAffectingSpan() {
             @Override
             public void updateDrawState(android.text.TextPaint tp) {
@@ -2690,37 +2787,33 @@ public class MainActivity extends AppCompatActivity {
         return PreferencesHelper.FONT_FAMILY_SANS;
     }
 
-    private void updateFontPreview(float scale, String family) {
-        android.graphics.Typeface tf = getTypefaceForFamily(family);
-        if (tvFontPreviewHeading != null) {
-            tvFontPreviewHeading.setTextSize(18f * scale);
-            tvFontPreviewHeading.setTypeface(tf, android.graphics.Typeface.BOLD);
-        }
-        if (tvFontPreviewBody != null) {
-            tvFontPreviewBody.setTextSize(14f * scale);
-            tvFontPreviewBody.setTypeface(tf, android.graphics.Typeface.NORMAL);
-        }
+    private void applyPreviewTextSpec(TextView tv, float baseSp, float scale, android.graphics.Typeface tf, int style) {
+        if (tv == null) return;
+        float px = android.util.TypedValue.applyDimension(
+                android.util.TypedValue.COMPLEX_UNIT_DIP,
+                baseSp * scale,
+                getResources().getDisplayMetrics()
+        );
+        tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px);
+        tv.setTypeface(tf, style);
     }
 
-    private android.graphics.Typeface getTypefaceForFamily(String family) {
-        if (PreferencesHelper.FONT_FAMILY_LIGHT.equals(family)) {
-            return android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL);
-        } else if (PreferencesHelper.FONT_FAMILY_CONDENSED.equals(family)) {
-            return android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL);
-        } else if (PreferencesHelper.FONT_FAMILY_MEDIUM.equals(family)) {
-            return android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL);
-        } else if (PreferencesHelper.FONT_FAMILY_BLACK.equals(family)) {
-            return android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.BOLD);
-        } else if (PreferencesHelper.FONT_FAMILY_SERIF.equals(family)) {
-            return android.graphics.Typeface.SERIF;
-        } else if (PreferencesHelper.FONT_FAMILY_MONOSPACE.equals(family)) {
-            return android.graphics.Typeface.MONOSPACE;
-        } else if (PreferencesHelper.FONT_FAMILY_CASUAL.equals(family)) {
-            return android.graphics.Typeface.create("casual", android.graphics.Typeface.NORMAL);
-        } else if (PreferencesHelper.FONT_FAMILY_CURSIVE.equals(family)) {
-            return android.graphics.Typeface.create("cursive", android.graphics.Typeface.NORMAL);
+    private void updateFontPreview(float scale, String family) {
+        android.graphics.Typeface tf = com.zez.app.theme.ThemeManager.getTypefaceForFamily(family);
+        applyPreviewTextSpec(tvFontPreviewHeading, 18f, scale, tf, android.graphics.Typeface.BOLD);
+        applyPreviewTextSpec(tvFontPreviewBody, 14f, scale, tf, android.graphics.Typeface.NORMAL);
+        applyPreviewTextSpec(tvFontPreviewCaption, 12f, scale, tf, android.graphics.Typeface.NORMAL);
+        applyPreviewTextSpec(tvFontPreviewNumbers, 13f, scale, tf, android.graphics.Typeface.NORMAL);
+        applyPreviewTextSpec(tvFontPreviewContact, 13f, scale, tf, android.graphics.Typeface.BOLD);
+        applyPreviewTextSpec(tvFontPreviewChatMsg, 14f, scale, tf, android.graphics.Typeface.NORMAL);
+        applyPreviewTextSpec(tvFontPreviewChatTime, 11f, scale, tf, android.graphics.Typeface.NORMAL);
+
+        if (tvFontPreviewBadge != null) {
+            int sp = Math.round(14f * scale);
+            int pct = Math.round(scale * 100f);
+            tvFontPreviewBadge.setText(getFontFamilyDisplayName(family) + " · " + sp + "sp (" + pct + "%)");
+            tvFontPreviewBadge.setTypeface(tf, android.graphics.Typeface.BOLD);
         }
-        return android.graphics.Typeface.SANS_SERIF;
     }
 
     private String getFontFamilyDisplayName(String family) {
@@ -2739,13 +2832,24 @@ public class MainActivity extends AppCompatActivity {
         float selectedScale = PreferencesHelper.FONT_SCALE_DEFAULT;
         if (etCustomFontSize != null && etCustomFontSize.getText() != null) {
             String valStr = etCustomFontSize.getText().toString().trim();
-            if (!valStr.isEmpty()) {
-                try {
-                    float sp = Float.parseFloat(valStr);
-                    if (sp < 8f) sp = 8f;
-                    if (sp > 32f) sp = 32f;
-                    selectedScale = sp / 14f;
-                } catch (Exception ignored) {}
+            if (valStr.isEmpty()) {
+                if (tilCustomFontSize != null) tilCustomFontSize.setError("Enter 10–28 sp");
+                etCustomFontSize.requestFocus();
+                return;
+            }
+            try {
+                float sp = Float.parseFloat(valStr);
+                if (sp < 10f || sp > 28f) {
+                    if (tilCustomFontSize != null) tilCustomFontSize.setError("Allowed range: 10–28 sp");
+                    etCustomFontSize.requestFocus();
+                    return;
+                }
+                if (tilCustomFontSize != null) tilCustomFontSize.setError(null);
+                selectedScale = sp / 14f;
+            } catch (NumberFormatException e) {
+                if (tilCustomFontSize != null) tilCustomFontSize.setError("Invalid number");
+                etCustomFontSize.requestFocus();
+                return;
             }
         } else {
             int checkedId = rgFontScaleOptions.getCheckedRadioButtonId();
@@ -2755,11 +2859,49 @@ public class MainActivity extends AppCompatActivity {
         }
 
         String selectedFamily = getSelectedFontFamilyFromRadio();
+        float currentScale = PreferencesHelper.getFontScale(this);
+        String currentFamily = PreferencesHelper.getFontFamily(this);
+
+        if (Math.abs(selectedScale - currentScale) < 0.005f && selectedFamily.equals(currentFamily)) {
+            Toast.makeText(this, "No typography changes to apply", Toast.LENGTH_SHORT).show();
+            closeSubPages();
+            return;
+        }
 
         PreferencesHelper.setFontScale(this, selectedScale);
         PreferencesHelper.setFontFamily(this, selectedFamily);
         Toast.makeText(this, "Typography & font updated!", Toast.LENGTH_SHORT).show();
         recreate();
+    }
+
+    private void confirmResetTypographyDefaults() {
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle("Reset Typography to Defaults?")
+                .setMessage("This will restore Roboto Sans and 14sp (100%) text size without changing your theme or color palette.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Reset", (dialog, which) -> {
+                    float currentScale = PreferencesHelper.getFontScale(this);
+                    String currentFamily = PreferencesHelper.getFontFamily(this);
+                    boolean needsRestart = Math.abs(currentScale - PreferencesHelper.FONT_SCALE_DEFAULT) >= 0.005f
+                            || !PreferencesHelper.FONT_FAMILY_SANS.equals(currentFamily);
+
+                    PreferencesHelper.setFontScale(this, PreferencesHelper.FONT_SCALE_DEFAULT);
+                    PreferencesHelper.setFontFamily(this, PreferencesHelper.FONT_FAMILY_SANS);
+
+                    isSyncingFontControls = true;
+                    if (tilCustomFontSize != null) tilCustomFontSize.setError(null);
+                    if (etCustomFontSize != null) etCustomFontSize.setText("14");
+                    if (rbFontDefault != null) rbFontDefault.setChecked(true);
+                    if (rbFamilySans != null) rbFamilySans.setChecked(true);
+                    isSyncingFontControls = false;
+
+                    updateFontPreview(PreferencesHelper.FONT_SCALE_DEFAULT, PreferencesHelper.FONT_FAMILY_SANS);
+                    Toast.makeText(this, "Typography reset to system defaults", Toast.LENGTH_SHORT).show();
+                    if (needsRestart) {
+                        recreate();
+                    }
+                })
+                .show();
     }
 
     private void initAppearanceViews() {
@@ -2942,137 +3084,27 @@ public class MainActivity extends AppCompatActivity {
             isNight = com.zez.app.theme.ThemeManager.isDarkMode(this);
         }
 
-        int primaryColor;
-        int surfaceColor;
-        int surfaceVariantColor;
-        int textPrimaryColor;
-        int textSecondaryColor;
-        int textMutedColor;
-        int borderColor;
+        com.zez.app.theme.ThemeManager.PaletteTokens tokens =
+                com.zez.app.theme.ThemeManager.getPaletteTokens(this, stagedPalette, isNight, stagedDynamicColor);
 
-        if (isNight) {
-            textPrimaryColor = Color.parseColor("#F1F5F9");
-            textSecondaryColor = Color.parseColor("#94A3B8");
-            textMutedColor = Color.parseColor("#64748B");
-            borderColor = Color.parseColor("#2E333A");
+        int primaryColor = tokens.primary;
+        int surfaceColor = tokens.surface;
+        int surfaceVariantColor = tokens.surfaceVariant;
+        int textPrimaryColor = tokens.textPrimary;
+        int textSecondaryColor = tokens.textSecondary;
+        int textMutedColor = tokens.textMuted;
+        int borderColor = tokens.border;
 
-            switch (stagedPalette) {
-                case PreferencesHelper.PALETTE_ARCTIC:
-                    primaryColor = Color.parseColor("#38BDF8");
-                    surfaceColor = Color.parseColor("#111D2D");
-                    surfaceVariantColor = Color.parseColor("#18283D");
-                    borderColor = Color.parseColor("#233852");
-                    break;
-                case PreferencesHelper.PALETTE_MIDNIGHT:
-                    primaryColor = Color.parseColor("#818CF8");
-                    surfaceColor = Color.parseColor("#111726");
-                    surfaceVariantColor = Color.parseColor("#192237");
-                    borderColor = Color.parseColor("#24304D");
-                    break;
-                case PreferencesHelper.PALETTE_AMOLED:
-                    primaryColor = Color.parseColor("#00E5FF");
-                    surfaceColor = Color.parseColor("#0C0C0E");
-                    surfaceVariantColor = Color.parseColor("#161619");
-                    borderColor = Color.parseColor("#222227");
-                    textPrimaryColor = Color.parseColor("#FFFFFF");
-                    break;
-                case PreferencesHelper.PALETTE_OCEAN:
-                    primaryColor = Color.parseColor("#38BDF8");
-                    surfaceColor = Color.parseColor("#0F2236");
-                    surfaceVariantColor = Color.parseColor("#162E48");
-                    borderColor = Color.parseColor("#1E3F61");
-                    break;
-                case PreferencesHelper.PALETTE_SAGE:
-                    primaryColor = Color.parseColor("#34D399");
-                    surfaceColor = Color.parseColor("#13221C");
-                    surfaceVariantColor = Color.parseColor("#1B2F27");
-                    borderColor = Color.parseColor("#274136");
-                    break;
-                case PreferencesHelper.PALETTE_SUNSET:
-                    primaryColor = Color.parseColor("#FB7185");
-                    surfaceColor = Color.parseColor("#25181C");
-                    surfaceVariantColor = Color.parseColor("#332127");
-                    borderColor = Color.parseColor("#462E36");
-                    break;
-                case PreferencesHelper.PALETTE_ROSE:
-                    primaryColor = Color.parseColor("#F43F5E");
-                    surfaceColor = Color.parseColor("#23151C");
-                    surfaceVariantColor = Color.parseColor("#311F28");
-                    borderColor = Color.parseColor("#452C3A");
-                    break;
-                case PreferencesHelper.PALETTE_GRAPHITE:
-                default:
-                    primaryColor = Color.parseColor("#3B82F6");
-                    surfaceColor = Color.parseColor("#1A1D21");
-                    surfaceVariantColor = Color.parseColor("#22262B");
-                    borderColor = Color.parseColor("#2E333A");
-                    break;
-            }
-        } else {
-            textPrimaryColor = Color.parseColor("#0F172A");
-            textSecondaryColor = Color.parseColor("#475569");
-            textMutedColor = Color.parseColor("#94A3B8");
-            borderColor = Color.parseColor("#E2E8F0");
-
-            switch (stagedPalette) {
-                case PreferencesHelper.PALETTE_ARCTIC:
-                    primaryColor = Color.parseColor("#0284C7");
-                    surfaceColor = Color.parseColor("#FFFFFF");
-                    surfaceVariantColor = Color.parseColor("#E6EDF5");
-                    borderColor = Color.parseColor("#D5E1ED");
-                    break;
-                case PreferencesHelper.PALETTE_MIDNIGHT:
-                    primaryColor = Color.parseColor("#4F46E5");
-                    surfaceColor = Color.parseColor("#FFFFFF");
-                    surfaceVariantColor = Color.parseColor("#E8EAF4");
-                    borderColor = Color.parseColor("#D8DBEC");
-                    break;
-                case PreferencesHelper.PALETTE_AMOLED:
-                    primaryColor = Color.parseColor("#0891B2");
-                    surfaceColor = Color.parseColor("#FFFFFF");
-                    surfaceVariantColor = Color.parseColor("#F4F4F5");
-                    borderColor = Color.parseColor("#E4E4E7");
-                    break;
-                case PreferencesHelper.PALETTE_OCEAN:
-                    primaryColor = Color.parseColor("#0284C7");
-                    surfaceColor = Color.parseColor("#FFFFFF");
-                    surfaceVariantColor = Color.parseColor("#DBEAFE");
-                    borderColor = Color.parseColor("#BFDBFE");
-                    break;
-                case PreferencesHelper.PALETTE_SAGE:
-                    primaryColor = Color.parseColor("#059669");
-                    surfaceColor = Color.parseColor("#FFFFFF");
-                    surfaceVariantColor = Color.parseColor("#E6EDE6");
-                    borderColor = Color.parseColor("#D2DFD2");
-                    break;
-                case PreferencesHelper.PALETTE_SUNSET:
-                    primaryColor = Color.parseColor("#EA580C");
-                    surfaceColor = Color.parseColor("#FFFFFF");
-                    surfaceVariantColor = Color.parseColor("#FFEDD5");
-                    borderColor = Color.parseColor("#FED7AA");
-                    break;
-                case PreferencesHelper.PALETTE_ROSE:
-                    primaryColor = Color.parseColor("#E11D48");
-                    surfaceColor = Color.parseColor("#FFFFFF");
-                    surfaceVariantColor = Color.parseColor("#FFE4E6");
-                    borderColor = Color.parseColor("#FECDD3");
-                    break;
-                case PreferencesHelper.PALETTE_GRAPHITE:
-                default:
-                    primaryColor = Color.parseColor("#2563EB");
-                    surfaceColor = Color.parseColor("#FFFFFF");
-                    surfaceVariantColor = Color.parseColor("#F1F3F5");
-                    borderColor = Color.parseColor("#E2E8F0");
-                    break;
-            }
+        if (previewContainer != null) {
+            previewContainer.setBackgroundColor(tokens.background);
         }
-
         if (previewTopBar != null) previewTopBar.setBackgroundColor(surfaceVariantColor);
         View previewBodySurface = findViewById(R.id.preview_body_surface);
         if (previewBodySurface != null) previewBodySurface.setBackgroundColor(surfaceColor);
         if (previewAppTitle != null) {
             previewAppTitle.setTextColor(textPrimaryColor);
-            previewAppTitle.setText("TWING · " + getPaletteDisplayName(stagedPalette));
+            previewAppTitle.setText("Quacky · " + getPaletteDisplayName(stagedPalette)
+                    + (stagedDynamicColor ? " (Dynamic)" : ""));
         }
         if (previewTextTitle != null) {
             previewTextTitle.setTextColor(textPrimaryColor);
@@ -3082,8 +3114,27 @@ public class MainActivity extends AppCompatActivity {
             previewTextSubtitle.setTextColor(textSecondaryColor);
             previewTextSubtitle.setText(getPaletteDescription(stagedPalette));
         }
+        View previewIncomingBubble = findViewById(R.id.preview_bubble_incoming);
+        TextView previewIncomingText = findViewById(R.id.preview_bubble_incoming_text);
+        View previewOutgoingBubble = findViewById(R.id.preview_bubble_outgoing);
+        TextView previewOutgoingText = findViewById(R.id.preview_bubble_outgoing_text);
+        if (previewIncomingBubble != null) {
+            previewIncomingBubble.setBackgroundTintList(ColorStateList.valueOf(tokens.messageIncoming));
+        }
+        if (previewIncomingText != null) {
+            previewIncomingText.setTextColor(textPrimaryColor);
+        }
+        if (previewOutgoingBubble != null) {
+            previewOutgoingBubble.setBackgroundTintList(ColorStateList.valueOf(tokens.messageOutgoing));
+        }
+        if (previewOutgoingText != null) {
+            previewOutgoingText.setTextColor(tokens.onPrimary);
+        }
         if (previewBadgePrimary != null) {
             previewBadgePrimary.setBackgroundTintList(ColorStateList.valueOf(primaryColor));
+        }
+        if (previewBadgeStatus != null) {
+            previewBadgeStatus.setBackgroundTintList(ColorStateList.valueOf(tokens.success));
         }
         if (previewBtnPrimary != null) {
             previewBtnPrimary.setBackgroundTintList(ColorStateList.valueOf(primaryColor));
@@ -3152,6 +3203,14 @@ public class MainActivity extends AppCompatActivity {
 
     private void applyAppearanceChanges() {
         boolean modeChanged = (stagedThemeMode != PreferencesHelper.getThemeMode(this));
+        boolean paletteChanged = !stagedPalette.equals(PreferencesHelper.getThemePalette(this));
+        boolean dynamicChanged = (stagedDynamicColor != PreferencesHelper.isDynamicColorEnabled(this));
+
+        if (!modeChanged && !paletteChanged && !dynamicChanged) {
+            Toast.makeText(this, "Appearance is already up to date", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
         PreferencesHelper.setThemeMode(this, stagedThemeMode);
         PreferencesHelper.setThemePalette(this, stagedPalette);
         PreferencesHelper.setDynamicColorEnabled(this, stagedDynamicColor);
@@ -3164,10 +3223,18 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void resetAppearanceToDefault() {
-        stagedThemeMode = PreferencesHelper.THEME_SYSTEM;
-        stagedPalette = PreferencesHelper.PALETTE_GRAPHITE;
-        stagedDynamicColor = false;
-        applyAppearanceChanges();
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle("Reset Appearance?")
+                .setMessage("Restore System appearance mode, Graphite palette, and turn off Dynamic Colors.")
+                .setPositiveButton("Reset", (dialog, which) -> {
+                    stagedThemeMode = PreferencesHelper.THEME_SYSTEM;
+                    stagedPalette = PreferencesHelper.PALETTE_GRAPHITE;
+                    stagedDynamicColor = false;
+                    if (switchDynamicColors != null) switchDynamicColors.setChecked(false);
+                    applyAppearanceChanges();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private void openHardwarePage() {
@@ -3294,7 +3361,10 @@ public class MainActivity extends AppCompatActivity {
         com.zez.app.util.HardwareInfoHelper.RamInfo ram = com.zez.app.util.HardwareInfoHelper.getRamInfo(this);
         tvSettingHardwareSummary.setText("Storage " + storage.usedPercent + "% used · RAM " + ram.usedPercent + "% used");
 
-        // Current Backend Server URL
+        if (tvSettingWallpaperCurrent != null) {
+            com.zez.app.wallpaper.ChatWallpaperModel globalWp = com.zez.app.wallpaper.ChatWallpaperManager.getGlobalWallpaper(this);
+            tvSettingWallpaperCurrent.setText(globalWp.getTitle());
+        }
         String activeApiUrl = PreferencesHelper.getApiUrl(this);
         if (etSettingBackendUrl != null && (etSettingBackendUrl.getText() == null || etSettingBackendUrl.getText().toString().isEmpty() || !etSettingBackendUrl.hasFocus())) {
             etSettingBackendUrl.setText(activeApiUrl);
@@ -3436,11 +3506,25 @@ public class MainActivity extends AppCompatActivity {
         if (tvName != null) tvName.setText(name);
         if (tvPhone != null) {
             if (!phone.isEmpty() && !isSelfChat) {
-                tvPhone.setText(phone.startsWith("+") ? phone : "+91 " + phone);
+                final String formattedPhone = phone.startsWith("+") ? phone : "+91 " + phone;
+                tvPhone.setText(formattedPhone);
                 tvPhone.setVisibility(View.VISIBLE);
+                tvPhone.setOnClickListener(v -> {
+                    android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("Phone", formattedPhone));
+                        Toast.makeText(this, "Phone number copied", Toast.LENGTH_SHORT).show();
+                    }
+                });
             } else {
                 tvPhone.setVisibility(View.GONE);
             }
+        }
+
+        TextView tvAbout = view.findViewById(R.id.tv_profile_about);
+        if (tvAbout != null) {
+            String about = isSelfChat ? ChatPreferencesHelper.getStatusMessage(this) : "Hey there! I am using Quacky.";
+            tvAbout.setText(about != null && !about.trim().isEmpty() ? about : "Hey there! I am using Quacky.");
         }
 
         if (tvLastSeen != null) {
@@ -3451,65 +3535,41 @@ public class MainActivity extends AppCompatActivity {
             }
         }
 
+        if (isSelfChat) {
+            if (btnCall != null) btnCall.setVisibility(View.GONE);
+            if (btnVideo != null) btnVideo.setVisibility(View.GONE);
+        }
+
         String avatarToLoad = conv.getOtherUserAvatar();
         if (isSelfChat && (avatarToLoad == null || avatarToLoad.trim().isEmpty())) {
             avatarToLoad = ChatPreferencesHelper.getUserAvatar(this);
         }
 
         if (ivAvatar != null) {
+            com.zez.app.util.ContactAvatarHelper.bindAvatar(this, ivAvatar, tvInitials, avatarToLoad, name);
             if (avatarToLoad != null && !avatarToLoad.trim().isEmpty()) {
                 String fullUrl = ChatApiClient.getAbsoluteMediaUrl(this, avatarToLoad);
-                ivAvatar.setImageTintList(null);
-                ivAvatar.setPadding(0, 0, 0, 0);
-                Glide.with(this)
-                        .load(fullUrl)
-                        .circleCrop()
-                        .placeholder(R.drawable.ic_person)
-                        .error(R.drawable.ic_person)
-                        .into(ivAvatar);
-                if (tvInitials != null) tvInitials.setVisibility(View.GONE);
-
-                if (isSelfChat) {
-                    ivAvatar.setClickable(true);
-                    ivAvatar.setFocusable(true);
-                    ivAvatar.setOnClickListener(v -> {
-                        Intent viewerIntent = new Intent(this, ImageViewerActivity.class);
-                        viewerIntent.putExtra(ImageViewerActivity.EXTRA_URI, fullUrl);
-                        viewerIntent.putExtra(ImageViewerActivity.EXTRA_NAME, "You");
-                        viewerIntent.putExtra(ImageViewerActivity.EXTRA_IS_PROFILE_VIEW, true);
-                        viewerIntent.putExtra(ImageViewerActivity.EXTRA_CAN_EDIT, true);
-                        startActivity(viewerIntent);
-                    });
-                } else {
-                    final String viewerUrl = fullUrl;
-                    ivAvatar.setClickable(true);
-                    ivAvatar.setFocusable(true);
-                    ivAvatar.setOnClickListener(v -> {
-                        Intent viewerIntent = new Intent(this, ImageViewerActivity.class);
-                        viewerIntent.putExtra(ImageViewerActivity.EXTRA_URI, viewerUrl);
-                        viewerIntent.putExtra(ImageViewerActivity.EXTRA_NAME, name);
-                        viewerIntent.putExtra(ImageViewerActivity.EXTRA_IS_PROFILE_VIEW, true);
-                        viewerIntent.putExtra(ImageViewerActivity.EXTRA_CAN_EDIT, false);
-                        startActivity(viewerIntent);
-                    });
-                }
+                ivAvatar.setClickable(true);
+                ivAvatar.setFocusable(true);
+                ivAvatar.setOnClickListener(v -> {
+                    Intent viewerIntent = new Intent(this, ImageViewerActivity.class);
+                    viewerIntent.putExtra(ImageViewerActivity.EXTRA_URI, fullUrl);
+                    viewerIntent.putExtra(ImageViewerActivity.EXTRA_NAME, isSelfChat ? "You" : name);
+                    viewerIntent.putExtra(ImageViewerActivity.EXTRA_IS_PROFILE_VIEW, true);
+                    viewerIntent.putExtra(ImageViewerActivity.EXTRA_CAN_EDIT, isSelfChat);
+                    startActivity(viewerIntent);
+                });
+            } else if (isSelfChat) {
+                ivAvatar.setClickable(true);
+                ivAvatar.setFocusable(true);
+                ivAvatar.setOnClickListener(v -> {
+                    if (avatarPickerLauncher != null) {
+                        avatarPickerLauncher.launch("image/*");
+                        sheet.dismiss();
+                    }
+                });
             } else {
-                ivAvatar.setImageResource(R.drawable.ic_person);
-                ivAvatar.setImageTintList(ContextCompat.getColorStateList(this, R.color.theme_icon_tint));
-                int pad = (int) (20 * getResources().getDisplayMetrics().density);
-                ivAvatar.setPadding(pad, pad, pad, pad);
-                if (isSelfChat) {
-                    ivAvatar.setClickable(true);
-                    ivAvatar.setFocusable(true);
-                    ivAvatar.setOnClickListener(v -> {
-                        if (avatarPickerLauncher != null) {
-                            avatarPickerLauncher.launch("image/*");
-                            sheet.dismiss();
-                        }
-                    });
-                } else {
-                    ivAvatar.setOnClickListener(null);
-                }
+                ivAvatar.setOnClickListener(null);
             }
         }
 
@@ -3531,7 +3591,7 @@ public class MainActivity extends AppCompatActivity {
         if (btnVideo != null) {
             btnVideo.setOnClickListener(v -> {
                 sheet.dismiss();
-                Toast.makeText(this, "Starting encrypted video call...", Toast.LENGTH_SHORT).show();
+                openChatConversation(conv);
             });
         }
 

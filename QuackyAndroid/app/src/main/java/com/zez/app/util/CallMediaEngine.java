@@ -221,7 +221,7 @@ public class CallMediaEngine {
             json.addProperty("senderId", userId);
             json.addProperty("frameBase64", Base64.encodeToString(jpegBytes, Base64.NO_WRAP));
             RequestBody body = RequestBody.create(json.toString(), MediaType.parse("application/json; charset=utf-8"));
-            Request req = new Request.Builder().url(url).post(body).build();
+            Request req = ChatApiClient.authedBuilder(appContext, url).post(body).build();
             mediaHttpClient.newCall(req).enqueue(new Callback() {
                 @Override public void onFailure(Call call, IOException e) { updateQualityTier(TIER_LOW, 800); }
                 @Override public void onResponse(Call call, Response response) {
@@ -251,7 +251,7 @@ public class CallMediaEngine {
                 : (baseUrl.startsWith("http://") ? "ws://" + baseUrl.substring(7) : "ws://" + baseUrl);
         String url = wsBase + "/ws/call?callId=" + Uri.encode(callId) + "&userId=" + Uri.encode(userId);
 
-        Request req = new Request.Builder().url(url).build();
+        Request req = ChatApiClient.authedBuilder(appContext, url).build();
         webSocket = wsHttpClient.newWebSocket(req, new WebSocketListener() {
             @Override
             public void onOpen(@NonNull WebSocket ws, @NonNull Response response) {
@@ -489,7 +489,7 @@ public class CallMediaEngine {
             json.addProperty("senderId", userId);
             json.addProperty("chunkBase64", Base64.encodeToString(adpcmPayload, Base64.NO_WRAP));
             RequestBody body = RequestBody.create(json.toString(), MediaType.parse("application/json; charset=utf-8"));
-            Request req = new Request.Builder().url(url).post(body).build();
+            Request req = ChatApiClient.authedBuilder(appContext, url).post(body).build();
             mediaHttpClient.newCall(req).enqueue(new Callback() {
                 @Override public void onFailure(Call call, IOException e) {}
                 @Override public void onResponse(Call call, Response response) {
@@ -509,7 +509,7 @@ public class CallMediaEngine {
                     }
                     String url = ChatApiClient.getBaseUrl(appContext) + "/api/call/audio?callId="
                             + Uri.encode(callId) + "&senderId=" + Uri.encode(peerId) + "&afterSeq=" + httpAudioPollSeq;
-                    Request req = new Request.Builder().url(url).get().build();
+                    Request req = ChatApiClient.authedBuilder(appContext, url).get().build();
                     try (Response resp = mediaHttpClient.newCall(req).execute()) {
                         if (resp.isSuccessful() && resp.body() != null) {
                             JsonObject json = JsonParser.parseString(resp.body().string()).getAsJsonObject();

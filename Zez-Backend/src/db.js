@@ -1,11 +1,25 @@
 require("dotenv").config();
 const crypto = require("node:crypto");
 
-const connectionString = process.env.DATABASE_URL;
+const rawConnectionString = process.env.DATABASE_URL;
 
-if (!connectionString) {
+if (!rawConnectionString) {
   throw new Error("DATABASE_URL is not configured. Check your .env file.");
 }
+
+// Enforce strict TLS certificate verification (sslmode=verify-full) when sslmode=require/prefer/verify-ca
+const connectionString = (() => {
+  try {
+    const parsed = new URL(rawConnectionString);
+    const mode = (parsed.searchParams.get("sslmode") || "").toLowerCase();
+    if (!mode || mode === "prefer" || mode === "require" || mode === "verify-ca") {
+      parsed.searchParams.set("sslmode", "verify-full");
+    }
+    return parsed.toString();
+  } catch {
+    return rawConnectionString;
+  }
+})();
 
 const isCfWorker = Boolean(
   globalThis.__CF_WORKER__ ||
@@ -173,6 +187,8 @@ async function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS idx_chat_messages_conv ON public.chat_messages(conversation_id, created_at ASC);
     CREATE INDEX IF NOT EXISTS idx_chat_messages_recv ON public.chat_messages(receiver_id, status);
     CREATE INDEX IF NOT EXISTS idx_chat_users_phone ON public.chat_users(phone_number);
+    ALTER TABLE public.chat_users ADD COLUMN IF NOT EXISTS device_id UUID;
+    CREATE INDEX IF NOT EXISTS idx_chat_users_device ON public.chat_users(device_id);
 
     ALTER TABLE public.chat_messages ADD COLUMN IF NOT EXISTS media_type VARCHAR(32);
     ALTER TABLE public.chat_messages ADD COLUMN IF NOT EXISTS file_name VARCHAR(255);
@@ -358,6 +374,8 @@ async function initializeDatabase() {
       updated_at TIMESTAMPTZ DEFAULT NOW()
     );
     CREATE INDEX IF NOT EXISTS idx_chat_games_players ON public.chat_games(host_id, guest_id, updated_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_chat_games_status_updated ON public.chat_games(status, updated_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_chat_games_conv ON public.chat_games(conversation_id, updated_at DESC);
   `);
 
   // Seed default admin if table is empty

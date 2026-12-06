@@ -141,8 +141,7 @@ public class IncomingCallActivity extends AppCompatActivity {
         JsonObject body = new JsonObject();
         body.addProperty("callId", callId);
         if (userId != null) body.addProperty("userId", userId);
-        Request req = new Request.Builder()
-                .url(url)
+        Request req = ChatApiClient.authedBuilder(this, url)
                 .post(RequestBody.create(body.toString(), MediaType.parse("application/json; charset=utf-8")))
                 .build();
         httpClient.newCall(req).enqueue(new Callback() {
@@ -196,7 +195,7 @@ public class IncomingCallActivity extends AppCompatActivity {
         public void run() {
             if (isFinished || isFinishing()) return;
             String url = ChatApiClient.getBaseUrl(IncomingCallActivity.this) + "/api/call/status?callId=" + callId;
-            Request req = new Request.Builder().url(url).build();
+            Request req = ChatApiClient.authedBuilder(IncomingCallActivity.this, url).build();
             httpClient.newCall(req).enqueue(new Callback() {
                 @Override
                 public void onFailure(Call call, IOException e) {
@@ -247,7 +246,7 @@ public class IncomingCallActivity extends AppCompatActivity {
         json.addProperty("action", "accept");
 
         RequestBody body = RequestBody.create(json.toString(), MediaType.parse("application/json; charset=utf-8"));
-        Request req = new Request.Builder().url(url).post(body).build();
+        Request req = ChatApiClient.authedBuilder(this, url).post(body).build();
         httpClient.newCall(req).enqueue(new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
@@ -289,7 +288,7 @@ public class IncomingCallActivity extends AppCompatActivity {
         json.addProperty("action", "reject");
 
         RequestBody body = RequestBody.create(json.toString(), MediaType.parse("application/json; charset=utf-8"));
-        Request req = new Request.Builder().url(url).post(body).build();
+        Request req = ChatApiClient.authedBuilder(this, url).post(body).build();
         httpClient.newCall(req).enqueue(new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {

@@ -4,16 +4,18 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:gravity="center"
-    android:paddingVertical="8dp">
+    android:paddingVertical="10dp">
 
     <TextView
         android:id="@+id/tv_chat_date_header"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:background="@drawable/bg_bottom_sheet"
-        android:paddingHorizontal="12dp"
-        android:paddingVertical="4dp"
+        android:background="@drawable/bg_date_pill"
+        android:elevation="1dp"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="5dp"
         android:text="Today"
+        android:textColor="?attr/colorThemeTextSecondary"
         android:textSize="11sp"
-        android:textColor="?attr/colorThemeTextMuted" />
+        android:textStyle="bold" />
 </LinearLayout>

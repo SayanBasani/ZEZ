@@ -85,6 +85,11 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
     private ToneGenerator toneGenerator;
 
     @Override
+    protected void attachBaseContext(android.content.Context newBase) {
+        super.attachBaseContext(ThemeManager.wrapContext(newBase));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         ThemeManager.applyTheme(this);
         super.onCreate(savedInstanceState);
@@ -265,6 +270,7 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
                         String st = ev.invitation.status;
                         if ("ACCEPTED".equals(st) && ev.invitation.gameId != null) {
                             gameId = ev.invitation.gameId;
+                            syncThread = null;
                             if (ev.session != null) {
                                 mainHandler.post(() -> {
                                     applySessionSnapshot(ev.session, false);
@@ -282,6 +288,8 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
                                 tvSubstatus.setText("Return to chat to send another game challenge.");
                             });
                             return;
+                        } else if (ev.timeout && !ev.changed) {
+                            Thread.sleep(1200);
                         }
                     } else {
                         Thread.sleep(1500);
@@ -329,15 +337,21 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
                             SnakesLaddersApiClient.listenSessionEventsSync(getApplicationContext(), gameId, myUserId, currentVersion);
                     if (!isSyncActive) break;
                     if (ev != null && ev.session != null) {
+                        final boolean hasStateUpdate = ev.changed || ev.session.stateVersion != currentVersion;
                         mainHandler.post(() -> {
                             tvConnStatus.setText("Live");
                             tvConnStatus.setTextColor(Color.parseColor("#10B981"));
-                            boolean shouldAnimate = ev.changed && ev.session.lastMove != null
-                                    && (lastHandledActionId == null || !lastHandledActionId.equals(ev.session.lastMove.actionId));
-                            applySessionSnapshot(ev.session, shouldAnimate);
+                            if (hasStateUpdate) {
+                                boolean shouldAnimate = ev.changed && ev.session.lastMove != null
+                                        && (lastHandledActionId == null || !lastHandledActionId.equals(ev.session.lastMove.actionId));
+                                applySessionSnapshot(ev.session, shouldAnimate);
+                            }
                         });
-                        if ("FINISHED".equals(ev.session.status) || "ABANDONED".equals(ev.session.status)) {
+                        if ("FINISHED".equals(ev.session.status) || "ABANDONED".equals(ev.session.status) || "EXPIRED".equals(ev.session.status)) {
                             break;
+                        }
+                        if (ev.timeout && !ev.changed) {
+                            Thread.sleep(1200);
                         }
                     } else {
                         mainHandler.post(() -> {
@@ -513,19 +527,7 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
     }
 
     private void highlightCard(LinearLayout card, boolean active, int strokeColor) {
-        GradientDrawable gd = new GradientDrawable();
-        float d = getResources().getDisplayMetrics().density;
-        gd.setCornerRadius(12 * d);
-        gd.setColor(ThemeManager.resolveThemeColor(this, R.attr.colorThemeCardBg));
-        gd.setStroke((int) ((active ? 2.5f : 1f) * d),
-                active ? strokeColor : ThemeManager.resolveThemeColor(this, R.attr.colorThemeBorder));
-        card.setBackground(gd);
-        card.animate()
-                .scaleX(active ? 1.03f : 0.98f)
-                .scaleY(active ? 1.03f : 0.98f)
-                .alpha(active ? 1f : 0.8f)
-                .setDuration(180)
-                .start();
+        com.zez.app.games.GameUiHelper.stylePlayerCard(card, active, strokeColor);
     }
 
     private void updateControlsAndBanner(SnakesLaddersModels.SessionState session) {
@@ -677,6 +679,11 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
     @Override
     protected void onStop() {
         super.onStop();
+        isSyncActive = false;
+        if (syncThread != null) {
+            syncThread.interrupt();
+            syncThread = null;
+        }
         if (gameId != null && currentSession != null && "ACTIVE".equals(currentSession.status)) {
             SnakesLaddersApiClient.notifyDisconnectBestEffort(getApplicationContext(), gameId, myUserId);
         }
@@ -687,6 +694,8 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
         super.onRestart();
         if (gameId != null) {
             loadAndReconnectSession(gameId);
+        } else if (invitationId != null) {
+            startInvitationWaitLoop();
         }
     }
 

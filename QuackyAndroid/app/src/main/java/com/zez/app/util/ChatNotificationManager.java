@@ -128,7 +128,7 @@ public class ChatNotificationManager {
                 .pingInterval(20, TimeUnit.SECONDS)
                 .build();
 
-        okhttp3.Request req = new okhttp3.Request.Builder().url(wsUrl).build();
+        okhttp3.Request req = ChatApiClient.authedBuilder(appContext, wsUrl).build();
         notifyWebSocket = wsClient.newWebSocket(req, new okhttp3.WebSocketListener() {
             @Override
             public void onMessage(okhttp3.WebSocket webSocket, String text) {
@@ -263,7 +263,7 @@ public class ChatNotificationManager {
         if (userId == null) return;
         try {
             String url = ChatApiClient.getBaseUrl(ctx) + "/api/call/incoming?userId=" + android.net.Uri.encode(userId);
-            okhttp3.Request req = new okhttp3.Request.Builder().url(url).get().build();
+            okhttp3.Request req = ChatApiClient.authedBuilder(ctx, url).get().build();
             try (okhttp3.Response resp = ChatApiClient.getOkHttpClient().newCall(req).execute()) {
                 if (resp.isSuccessful() && resp.body() != null) {
                     com.google.gson.JsonObject json = com.google.gson.JsonParser.parseString(resp.body().string()).getAsJsonObject();
@@ -345,8 +345,7 @@ public class ChatNotificationManager {
             com.google.gson.JsonObject body = new com.google.gson.JsonObject();
             body.addProperty("callId", callId);
             if (userId != null) body.addProperty("userId", userId);
-            okhttp3.Request req = new okhttp3.Request.Builder()
-                    .url(url)
+            okhttp3.Request req = ChatApiClient.authedBuilder(ctx, url)
                     .post(okhttp3.RequestBody.create(body.toString(), okhttp3.MediaType.parse("application/json; charset=utf-8")))
                     .build();
             ChatApiClient.getOkHttpClient().newCall(req).enqueue(new okhttp3.Callback() {

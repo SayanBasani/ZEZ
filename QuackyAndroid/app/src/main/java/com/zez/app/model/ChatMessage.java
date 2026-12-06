@@ -238,6 +238,16 @@ public class ChatMessage implements Serializable {
         return isGameInvite() && "snakes_and_ladders".equals(getGameType());
     }
 
+    public boolean isTriangleChainInvite() {
+        return isGameInvite() && "triangle_chain".equals(getGameType());
+    }
+
+    public String getTriangleChainBoardSize() {
+        if (!isGameInvite()) return "STANDARD_61";
+        String[] p = splitTagParts("[game:");
+        return p.length > 5 && "COMPACT_37".equals(p[5].trim()) ? "COMPACT_37" : "STANDARD_61";
+    }
+
     public long getGameExpiresAtMillis() {
         if (!isGameInvite()) return 0L;
         String[] p = splitTagParts("[game:");

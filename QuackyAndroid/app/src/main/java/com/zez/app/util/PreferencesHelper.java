@@ -108,11 +108,18 @@ public class PreferencesHelper {
     }
 
     public static String getDeviceToken(Context context) {
-        return getPrefs(context).getString(KEY_DEVICE_TOKEN, null);
+        return SecureTokenStore.readToken(getPrefs(context), KEY_DEVICE_TOKEN);
     }
 
     public static void setDeviceToken(Context context, String token) {
-        getPrefs(context).edit().putString(KEY_DEVICE_TOKEN, token).apply();
+        SecureTokenStore.saveToken(getPrefs(context), KEY_DEVICE_TOKEN, token);
+    }
+
+    public static void clearAuthSession(Context context) {
+        getPrefs(context).edit()
+                .remove(KEY_DEVICE_TOKEN)
+                .remove(KEY_DEVICE_ID)
+                .apply();
     }
 
     public static String getApiUrl(Context context) {

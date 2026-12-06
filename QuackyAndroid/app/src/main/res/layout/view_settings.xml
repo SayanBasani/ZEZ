@@ -405,6 +405,64 @@
                     android:layout_height="1dp"
                     android:background="?attr/colorThemeBorder" />
 
+                <!-- 2b. Chat Wallpaper (Navigates to Global Chat Wallpaper Picker) -->
+                <LinearLayout
+                    android:id="@+id/row_setting_wallpaper"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:padding="16dp"
+                    android:background="?attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true">
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:src="@drawable/ic_image"
+                        app:tint="?attr/colorThemeIconTint"
+                        android:layout_marginEnd="14dp" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Chat Wallpaper"
+                            android:textSize="15sp"
+                            android:singleLine="true"
+                            android:ellipsize="end"
+                            android:textStyle="bold"
+                            android:textColor="?attr/colorThemeTextPrimary" />
+
+                        <TextView
+                            android:id="@+id/tv_setting_wallpaper_current"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Theme Default"
+                            android:textSize="12sp"
+                            android:singleLine="true"
+                            android:ellipsize="end"
+                            android:textColor="?attr/colorThemeTextSecondary" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:src="@drawable/ic_chevron_right"
+                        app:tint="?attr/colorThemeIconTint" />
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="?attr/colorThemeBorder" />
+
                 <!-- 3. Storage and Hardware (Navigates to Hardware & Realtime Graph Sub-Page) -->
                 <LinearLayout
                     android:id="@+id/row_setting_hardware"

@@ -18,8 +18,22 @@ function getYtdl() {
   return ytdlInstance;
 }
 
-// In-memory cache for resolved track stream URLs (valid for 30 minutes)
+// In-memory cache for resolved track stream URLs (valid for 30 minutes, bounded to 200 entries)
 const streamCache = new Map();
+const MAX_STREAM_CACHE = 200;
+const VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+
+function isValidVideoId(id) {
+  return typeof id === 'string' && VIDEO_ID_RE.test(id.trim());
+}
+
+function setStreamCache(videoId, data) {
+  if (streamCache.size >= MAX_STREAM_CACHE) {
+    const oldestKey = streamCache.keys().next().value;
+    if (oldestKey !== undefined) streamCache.delete(oldestKey);
+  }
+  streamCache.set(videoId, { timestamp: Date.now(), data });
+}
 
 async function resolveViaInnerTube(videoId) {
   const resp = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
@@ -122,7 +136,7 @@ async function resolveAudioTrack(videoId) {
     contentLength: bestAudio.contentLength
   };
 
-  streamCache.set(videoId, { timestamp: Date.now(), data });
+  setStreamCache(videoId, data);
   return data;
 }
 
@@ -181,8 +195,8 @@ async function proxyUpstreamAudio(upstreamUrl, req, res, fallbackMimeType) {
  */
 router.get('/resolve', async (req, res) => {
   const videoId = req.query.videoId || req.query.id;
-  if (!videoId) {
-    return res.status(400).json({ success: false, error: 'Missing videoId parameter' });
+  if (!isValidVideoId(videoId)) {
+    return res.status(400).json({ success: false, error: 'Invalid or missing videoId parameter' });
   }
 
   try {
@@ -200,7 +214,7 @@ router.get('/resolve', async (req, res) => {
  */
 router.get('/stream', async (req, res) => {
   const videoId = req.query.videoId || req.query.id;
-  if (!videoId) return res.status(400).send('Missing videoId');
+  if (!isValidVideoId(videoId)) return res.status(400).send('Invalid or missing videoId');
 
   try {
     const data = await resolveAudioTrack(videoId);
@@ -220,8 +234,8 @@ router.get('/download', async (req, res) => {
   let customTitle = req.query.title || 'track';
   customTitle = customTitle.replace(/[\\/:*?"<>|]/g, '_').trim();
 
-  if (!videoId) {
-    return res.status(400).send('Missing videoId');
+  if (!isValidVideoId(videoId)) {
+    return res.status(400).send('Invalid or missing videoId');
   }
 
   try {

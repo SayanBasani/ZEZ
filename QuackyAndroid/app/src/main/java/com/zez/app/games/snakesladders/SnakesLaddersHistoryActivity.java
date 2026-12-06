@@ -35,6 +35,11 @@ public class SnakesLaddersHistoryActivity extends AppCompatActivity {
     private HistoryAdapter adapter;
 
     @Override
+    protected void attachBaseContext(android.content.Context newBase) {
+        super.attachBaseContext(ThemeManager.wrapContext(newBase));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         ThemeManager.applyTheme(this);
         super.onCreate(savedInstanceState);

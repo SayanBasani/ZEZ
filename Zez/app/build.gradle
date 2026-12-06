@@ -18,18 +18,45 @@ android {
 
     signingConfigs {
         release {
-            storeFile file("${System.getProperty('user.home')}/.android/debug.keystore")
-            storePassword "android"
-            keyAlias "androiddebugkey"
-            keyPassword "android"
+            def ksPropsFile = rootProject.file("keystore.properties")
+            def ksProps = new Properties()
+            if (ksPropsFile.exists()) {
+                ksPropsFile.withInputStream { ksProps.load(it) }
+            }
+            def storePath = ksProps.getProperty("storeFile") ?: System.getenv("ZEZ_KEYSTORE_FILE")
+            if (storePath) {
+                storeFile file(storePath)
+                storePassword(ksProps.getProperty("storePassword") ?: System.getenv("ZEZ_KEYSTORE_PASSWORD") ?: "")
+                keyAlias(ksProps.getProperty("keyAlias") ?: System.getenv("ZEZ_KEY_ALIAS") ?: "")
+                keyPassword(ksProps.getProperty("keyPassword") ?: System.getenv("ZEZ_KEY_PASSWORD") ?: "")
+            } else {
+                // Local-only fallback; blocked for release tasks unless -PallowDebugReleaseSigning=true
+                storeFile file("${System.getProperty('user.home')}/.android/debug.keystore")
+                storePassword "android"
+                keyAlias "androiddebugkey"
+                keyPassword "android"
+                gradle.taskGraph.whenReady { graph ->
+                    boolean hasReleaseTask = graph.allTasks.any { it.name.toLowerCase().contains("release") }
+                    if (hasReleaseTask && !project.hasProperty("allowDebugReleaseSigning")) {
+                        throw new GradleException(
+                            "Production release signing credentials are missing. Provide keystore.properties or ZEZ_KEYSTORE_FILE/PASSWORD/ALIAS env vars (or pass -PallowDebugReleaseSigning=true for local non-production verification)."
+                        )
+                    }
+                }
+            }
             v1SigningEnabled true
             v2SigningEnabled true
         }
     }
 
     buildTypes {
+        debug {
+            manifestPlaceholders = [usesCleartextTraffic: "true"]
+        }
         release {
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
+            manifestPlaceholders = [usesCleartextTraffic: "false"]
             signingConfig signingConfigs.release
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

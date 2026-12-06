@@ -70,14 +70,15 @@ public class TicTacToeActivity extends AppCompatActivity {
     private final String[] lastRenderedBoard = new String[]{"", "", "", "", "", "", "", "", ""};
 
     @Override
+    protected void attachBaseContext(android.content.Context newBase) {
+        super.attachBaseContext(com.zez.app.theme.ThemeManager.wrapContext(newBase));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
+        com.zez.app.theme.ThemeManager.applyTheme(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_tic_tac_toe);
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            getWindow().setStatusBarColor(Color.parseColor("#0B1120"));
-            getWindow().setNavigationBarColor(Color.parseColor("#0B1120"));
-        }
 
         myUserId = ChatPreferencesHelper.getUserId(this);
         myName = ChatPreferencesHelper.getUserName(this);
@@ -280,6 +281,9 @@ public class TicTacToeActivity extends AppCompatActivity {
                         if ("ended".equalsIgnoreCase(ev.game.status)) {
                             break;
                         }
+                        if (ev.timeout && !ev.changed) {
+                            Thread.sleep(1200);
+                        }
                     } else if (ev == null) {
                         Thread.sleep(1500);
                     }
@@ -447,29 +451,22 @@ public class TicTacToeActivity extends AppCompatActivity {
     }
 
     private void stylePlayerCard(LinearLayout card, boolean highlighted, int activeStrokeColor) {
-        GradientDrawable gd = new GradientDrawable();
-        gd.setColor(highlighted ? Color.parseColor("#1E293B") : Color.parseColor("#131B2A"));
-        gd.setCornerRadius(18 * getResources().getDisplayMetrics().density);
-        int strokePx = (int) ((highlighted ? 2.8f : 1.2f) * getResources().getDisplayMetrics().density);
-        gd.setStroke(strokePx, highlighted ? activeStrokeColor : Color.parseColor("#263248"));
-        card.setBackground(gd);
-        card.animate()
-                .scaleX(highlighted ? 1.04f : 0.98f)
-                .scaleY(highlighted ? 1.04f : 0.98f)
-                .alpha(highlighted ? 1f : 0.78f)
-                .setDuration(180)
-                .start();
+        com.zez.app.games.GameUiHelper.stylePlayerCard(card, highlighted, activeStrokeColor);
     }
 
     private void styleBoardCell(TextView cell, boolean isWinning, boolean enabled) {
+        float density = getResources().getDisplayMetrics().density;
+        int surface = com.google.android.material.color.MaterialColors.getColor(cell, R.attr.colorThemeSurface, 0xFF161D2E);
+        int border = com.google.android.material.color.MaterialColors.getColor(cell, R.attr.colorThemeBorder, 0xFF2E364D);
         GradientDrawable gd = new GradientDrawable();
-        gd.setCornerRadius(16 * getResources().getDisplayMetrics().density);
+        gd.setCornerRadius(16 * density);
         if (isWinning) {
-            gd.setColor(Color.parseColor("#1E3A2F"));
-            gd.setStroke((int) (2.5f * getResources().getDisplayMetrics().density), Color.parseColor("#10B981"));
+            gd.setColor(Color.parseColor("#2210B981"));
+            gd.setStroke((int) (2.5f * density), Color.parseColor("#10B981"));
+            com.zez.app.games.GameUiHelper.pulseWin(cell);
         } else {
-            gd.setColor(Color.parseColor("#161D2E"));
-            gd.setStroke((int) (1.5f * getResources().getDisplayMetrics().density), Color.parseColor("#2E364D"));
+            gd.setColor(surface);
+            gd.setStroke((int) (1.2f * density), border);
         }
         cell.setBackground(gd);
         cell.setEnabled(enabled);
@@ -521,6 +518,40 @@ public class TicTacToeActivity extends AppCompatActivity {
         if (g == null) return "Tic Tac Toe match ended";
         return "Tic Tac Toe Final Score: " + g.hostName + " " + g.hostScore + " - " + g.guestScore + " " + g.guestName
                 + " (" + g.drawsCount + " Draws)";
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        isSyncActive = false;
+        if (syncThread != null) {
+            syncThread.interrupt();
+            syncThread = null;
+        }
+    }
+
+    @Override
+    protected void onRestart() {
+        super.onRestart();
+        if (gameId != null && currentGame != null && !"ended".equalsIgnoreCase(currentGame.status)) {
+            ChatApiClient.getGame(this, gameId, new ChatApiClient.ChatCallback<ChatApiClient.GameState>() {
+                @Override
+                public void onSuccess(ChatApiClient.GameState data) {
+                    if (data != null) {
+                        currentVersion = Math.max(currentVersion, data.version);
+                        applyGameState(data);
+                    }
+                    if (data == null || !"ended".equalsIgnoreCase(data.status)) {
+                        startLiveSyncLoop();
+                    }
+                }
+
+                @Override
+                public void onError(String errorMessage) {
+                    startLiveSyncLoop();
+                }
+            });
+        }
     }
 
     @Override

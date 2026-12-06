@@ -15,9 +15,18 @@
         android:layout_width="36dp"
         android:layout_height="4dp"
         android:layout_gravity="center_horizontal"
-        android:layout_marginBottom="24dp"
+        android:layout_marginBottom="14dp"
         android:background="@drawable/bg_pill_badge"
         android:backgroundTint="?attr/colorThemeBorder" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="14dp"
+        android:text="Share"
+        android:textColor="?attr/colorThemeTextPrimary"
+        android:textSize="16sp"
+        android:textStyle="bold" />
 
     <GridLayout
         android:layout_width="match_parent"

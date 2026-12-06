@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
 import android.content.res.Configuration;
+import android.graphics.Typeface;
 
 import androidx.appcompat.app.AppCompatDelegate;
 
@@ -21,10 +22,6 @@ public final class ThemeManager {
     public static void init(Application application) {
         int mode = PreferencesHelper.getThemeMode(application);
         AppCompatDelegate.setDefaultNightMode(mode);
-
-        if (PreferencesHelper.isDynamicColorEnabled(application) && DynamicColors.isDynamicColorAvailable()) {
-            DynamicColors.applyToActivitiesIfAvailable(application);
-        }
     }
 
     /**
@@ -60,6 +57,7 @@ public final class ThemeManager {
             if (!isFullscreen) {
                 int surface = resolveThemeColor(activity, R.attr.colorThemeSurface);
                 activity.getWindow().setStatusBarColor(surface);
+                activity.getWindow().setNavigationBarColor(surface);
 
                 boolean isDark = isDarkMode(activity);
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
@@ -67,8 +65,14 @@ public final class ThemeManager {
                     int flags = decor.getSystemUiVisibility();
                     if (isDark) {
                         flags &= ~android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                            flags &= ~android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                        }
                     } else {
                         flags |= android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                            flags |= android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                        }
                     }
                     decor.setSystemUiVisibility(flags);
                 }
@@ -79,14 +83,59 @@ public final class ThemeManager {
     /**
      * Returns the style overlay for the user's selected font family.
      */
+    /**
+     * Wraps an Activity's base context with the user's persisted global font scale.
+     */
+    public static Context wrapContext(Context newBase) {
+        float fontScale = PreferencesHelper.getFontScale(newBase);
+        Configuration config = new Configuration(newBase.getResources().getConfiguration());
+        if (Math.abs(config.fontScale - fontScale) < 0.001f) {
+            return newBase;
+        }
+        config.fontScale = fontScale;
+        return newBase.createConfigurationContext(config);
+    }
+
+    /**
+     * Resolves a Typeface for one of the 9 supported system font family identifiers.
+     */
+    public static Typeface getTypefaceForFamily(String family) {
+        if (family == null) return Typeface.SANS_SERIF;
+        switch (family) {
+            case PreferencesHelper.FONT_FAMILY_LIGHT:
+                return Typeface.create("sans-serif-light", Typeface.NORMAL);
+            case PreferencesHelper.FONT_FAMILY_CONDENSED:
+                return Typeface.create("sans-serif-condensed", Typeface.NORMAL);
+            case PreferencesHelper.FONT_FAMILY_MEDIUM:
+                return Typeface.create("sans-serif-medium", Typeface.NORMAL);
+            case PreferencesHelper.FONT_FAMILY_BLACK:
+                return Typeface.create("sans-serif-black", Typeface.NORMAL);
+            case PreferencesHelper.FONT_FAMILY_SERIF:
+                return Typeface.SERIF;
+            case PreferencesHelper.FONT_FAMILY_MONOSPACE:
+                return Typeface.MONOSPACE;
+            case PreferencesHelper.FONT_FAMILY_CASUAL:
+                return Typeface.create("casual", Typeface.NORMAL);
+            case PreferencesHelper.FONT_FAMILY_CURSIVE:
+                return Typeface.create("cursive", Typeface.NORMAL);
+            case PreferencesHelper.FONT_FAMILY_SANS:
+            default:
+                return Typeface.SANS_SERIF;
+        }
+    }
+
     public static int getFontOverlayResId(Context context) {
         String family = PreferencesHelper.getFontFamily(context);
         if (family == null) return R.style.ThemeOverlay_Zez_Font_Sans;
         switch (family) {
+            case PreferencesHelper.FONT_FAMILY_LIGHT:
+                return R.style.ThemeOverlay_Zez_Font_Light;
             case PreferencesHelper.FONT_FAMILY_CONDENSED:
                 return R.style.ThemeOverlay_Zez_Font_Condensed;
             case PreferencesHelper.FONT_FAMILY_MEDIUM:
                 return R.style.ThemeOverlay_Zez_Font_Medium;
+            case PreferencesHelper.FONT_FAMILY_BLACK:
+                return R.style.ThemeOverlay_Zez_Font_Black;
             case PreferencesHelper.FONT_FAMILY_SERIF:
                 return R.style.ThemeOverlay_Zez_Font_Serif;
             case PreferencesHelper.FONT_FAMILY_MONOSPACE:
@@ -208,5 +257,169 @@ public final class ThemeManager {
      */
     public static boolean isDynamicColorSupported() {
         return DynamicColors.isDynamicColorAvailable();
+    }
+
+    /**
+     * Centralized semantic color tokens for any palette + light/dark mode (+ optional Material You).
+     */
+    public static final class PaletteTokens {
+        public final int background;
+        public final int surface;
+        public final int surfaceVariant;
+        public final int border;
+        public final int primary;
+        public final int onPrimary;
+        public final int accent;
+        public final int textPrimary;
+        public final int textSecondary;
+        public final int textMuted;
+        public final int messageOutgoing;
+        public final int messageIncoming;
+        public final int success;
+
+        PaletteTokens(int background, int surface, int surfaceVariant, int border,
+                      int primary, int onPrimary, int accent,
+                      int textPrimary, int textSecondary, int textMuted,
+                      int messageOutgoing, int messageIncoming, int success) {
+            this.background = background;
+            this.surface = surface;
+            this.surfaceVariant = surfaceVariant;
+            this.border = border;
+            this.primary = primary;
+            this.onPrimary = onPrimary;
+            this.accent = accent;
+            this.textPrimary = textPrimary;
+            this.textSecondary = textSecondary;
+            this.textMuted = textMuted;
+            this.messageOutgoing = messageOutgoing;
+            this.messageIncoming = messageIncoming;
+            this.success = success;
+        }
+    }
+
+    public static PaletteTokens getPaletteTokens(Context baseContext, String palette, boolean isNight, boolean useDynamic) {
+        Configuration cfg = new Configuration(baseContext.getResources().getConfiguration());
+        cfg.uiMode = (cfg.uiMode & ~Configuration.UI_MODE_NIGHT_MASK)
+                | (isNight ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO);
+        Context modeCtx = baseContext.createConfigurationContext(cfg);
+
+        int bgRes, surfRes, varRes, bdrRes, priRes, accRes, tpRes, tsRes, tmRes;
+        String key = palette != null ? palette : PreferencesHelper.PALETTE_GRAPHITE;
+        if (isNight) {
+            switch (key) {
+                case PreferencesHelper.PALETTE_ARCTIC:
+                    bgRes = R.color.arctic_dark_bg; surfRes = R.color.arctic_dark_surface; varRes = R.color.arctic_dark_surface_variant;
+                    bdrRes = R.color.arctic_dark_border; priRes = R.color.arctic_dark_primary; accRes = R.color.arctic_dark_accent;
+                    tpRes = R.color.arctic_dark_text_primary; tsRes = R.color.arctic_dark_text_secondary; tmRes = R.color.arctic_dark_text_muted;
+                    break;
+                case PreferencesHelper.PALETTE_MIDNIGHT:
+                    bgRes = R.color.midnight_dark_bg; surfRes = R.color.midnight_dark_surface; varRes = R.color.midnight_dark_surface_variant;
+                    bdrRes = R.color.midnight_dark_border; priRes = R.color.midnight_dark_primary; accRes = R.color.midnight_dark_accent;
+                    tpRes = R.color.midnight_dark_text_primary; tsRes = R.color.midnight_dark_text_secondary; tmRes = R.color.midnight_dark_text_muted;
+                    break;
+                case PreferencesHelper.PALETTE_AMOLED:
+                    bgRes = R.color.amoled_dark_bg; surfRes = R.color.amoled_dark_surface; varRes = R.color.amoled_dark_surface_variant;
+                    bdrRes = R.color.amoled_dark_border; priRes = R.color.amoled_dark_primary; accRes = R.color.amoled_dark_accent;
+                    tpRes = R.color.amoled_dark_text_primary; tsRes = R.color.amoled_dark_text_secondary; tmRes = R.color.amoled_dark_text_muted;
+                    break;
+                case PreferencesHelper.PALETTE_OCEAN:
+                    bgRes = R.color.ocean_dark_bg; surfRes = R.color.ocean_dark_surface; varRes = R.color.ocean_dark_surface_variant;
+                    bdrRes = R.color.ocean_dark_border; priRes = R.color.ocean_dark_primary; accRes = R.color.ocean_dark_accent;
+                    tpRes = R.color.ocean_dark_text_primary; tsRes = R.color.ocean_dark_text_secondary; tmRes = R.color.ocean_dark_text_muted;
+                    break;
+                case PreferencesHelper.PALETTE_SAGE:
+                    bgRes = R.color.sage_dark_bg; surfRes = R.color.sage_dark_surface; varRes = R.color.sage_dark_surface_variant;
+                    bdrRes = R.color.sage_dark_border; priRes = R.color.sage_dark_primary; accRes = R.color.sage_dark_accent;
+                    tpRes = R.color.sage_dark_text_primary; tsRes = R.color.sage_dark_text_secondary; tmRes = R.color.sage_dark_text_muted;
+                    break;
+                case PreferencesHelper.PALETTE_SUNSET:
+                    bgRes = R.color.sunset_dark_bg; surfRes = R.color.sunset_dark_surface; varRes = R.color.sunset_dark_surface_variant;
+                    bdrRes = R.color.sunset_dark_border; priRes = R.color.sunset_dark_primary; accRes = R.color.sunset_dark_accent;
+                    tpRes = R.color.sunset_dark_text_primary; tsRes = R.color.sunset_dark_text_secondary; tmRes = R.color.sunset_dark_text_muted;
+                    break;
+                case PreferencesHelper.PALETTE_ROSE:
+                    bgRes = R.color.rose_dark_bg; surfRes = R.color.rose_dark_surface; varRes = R.color.rose_dark_surface_variant;
+                    bdrRes = R.color.rose_dark_border; priRes = R.color.rose_dark_primary; accRes = R.color.rose_dark_accent;
+                    tpRes = R.color.rose_dark_text_primary; tsRes = R.color.rose_dark_text_secondary; tmRes = R.color.rose_dark_text_muted;
+                    break;
+                case PreferencesHelper.PALETTE_GRAPHITE:
+                default:
+                    bgRes = R.color.graphite_dark_bg; surfRes = R.color.graphite_dark_surface; varRes = R.color.graphite_dark_surface_variant;
+                    bdrRes = R.color.graphite_dark_border; priRes = R.color.graphite_dark_primary; accRes = R.color.graphite_dark_accent;
+                    tpRes = R.color.graphite_dark_text_primary; tsRes = R.color.graphite_dark_text_secondary; tmRes = R.color.graphite_dark_text_muted;
+                    break;
+            }
+        } else {
+            switch (key) {
+                case PreferencesHelper.PALETTE_ARCTIC:
+                    bgRes = R.color.arctic_light_bg; surfRes = R.color.arctic_light_surface; varRes = R.color.arctic_light_surface_variant;
+                    bdrRes = R.color.arctic_light_border; priRes = R.color.arctic_light_primary; accRes = R.color.arctic_light_accent;
+                    tpRes = R.color.arctic_light_text_primary; tsRes = R.color.arctic_light_text_secondary; tmRes = R.color.arctic_light_text_muted;
+                    break;
+                case PreferencesHelper.PALETTE_MIDNIGHT:
+                    bgRes = R.color.midnight_light_bg; surfRes = R.color.midnight_light_surface; varRes = R.color.midnight_light_surface_variant;
+                    bdrRes = R.color.midnight_light_border; priRes = R.color.midnight_light_primary; accRes = R.color.midnight_light_accent;
+                    tpRes = R.color.midnight_light_text_primary; tsRes = R.color.midnight_light_text_secondary; tmRes = R.color.midnight_light_text_muted;
+                    break;
+                case PreferencesHelper.PALETTE_AMOLED:
+                    bgRes = R.color.amoled_light_bg; surfRes = R.color.amoled_light_surface; varRes = R.color.amoled_light_surface_variant;
+                    bdrRes = R.color.amoled_light_border; priRes = R.color.amoled_light_primary; accRes = R.color.amoled_light_accent;
+                    tpRes = R.color.amoled_light_text_primary; tsRes = R.color.amoled_light_text_secondary; tmRes = R.color.amoled_light_text_muted;
+                    break;
+                case PreferencesHelper.PALETTE_OCEAN:
+                    bgRes = R.color.ocean_light_bg; surfRes = R.color.ocean_light_surface; varRes = R.color.ocean_light_surface_variant;
+                    bdrRes = R.color.ocean_light_border; priRes = R.color.ocean_light_primary; accRes = R.color.ocean_light_accent;
+                    tpRes = R.color.ocean_light_text_primary; tsRes = R.color.ocean_light_text_secondary; tmRes = R.color.ocean_light_text_muted;
+                    break;
+                case PreferencesHelper.PALETTE_SAGE:
+                    bgRes = R.color.sage_light_bg; surfRes = R.color.sage_light_surface; varRes = R.color.sage_light_surface_variant;
+                    bdrRes = R.color.sage_light_border; priRes = R.color.sage_light_primary; accRes = R.color.sage_light_accent;
+                    tpRes = R.color.sage_light_text_primary; tsRes = R.color.sage_light_text_secondary; tmRes = R.color.sage_light_text_muted;
+                    break;
+                case PreferencesHelper.PALETTE_SUNSET:
+                    bgRes = R.color.sunset_light_bg; surfRes = R.color.sunset_light_surface; varRes = R.color.sunset_light_surface_variant;
+                    bdrRes = R.color.sunset_light_border; priRes = R.color.sunset_light_primary; accRes = R.color.sunset_light_accent;
+                    tpRes = R.color.sunset_light_text_primary; tsRes = R.color.sunset_light_text_secondary; tmRes = R.color.sunset_light_text_muted;
+                    break;
+                case PreferencesHelper.PALETTE_ROSE:
+                    bgRes = R.color.rose_light_bg; surfRes = R.color.rose_light_surface; varRes = R.color.rose_light_surface_variant;
+                    bdrRes = R.color.rose_light_border; priRes = R.color.rose_light_primary; accRes = R.color.rose_light_accent;
+                    tpRes = R.color.rose_light_text_primary; tsRes = R.color.rose_light_text_secondary; tmRes = R.color.rose_light_text_muted;
+                    break;
+                case PreferencesHelper.PALETTE_GRAPHITE:
+                default:
+                    bgRes = R.color.graphite_light_bg; surfRes = R.color.graphite_light_surface; varRes = R.color.graphite_light_surface_variant;
+                    bdrRes = R.color.graphite_light_border; priRes = R.color.graphite_light_primary; accRes = R.color.graphite_light_accent;
+                    tpRes = R.color.graphite_light_text_primary; tsRes = R.color.graphite_light_text_secondary; tmRes = R.color.graphite_light_text_muted;
+                    break;
+            }
+        }
+
+        int bg = androidx.core.content.ContextCompat.getColor(modeCtx, bgRes);
+        int surf = androidx.core.content.ContextCompat.getColor(modeCtx, surfRes);
+        int var = androidx.core.content.ContextCompat.getColor(modeCtx, varRes);
+        int bdr = androidx.core.content.ContextCompat.getColor(modeCtx, bdrRes);
+        int pri = androidx.core.content.ContextCompat.getColor(modeCtx, priRes);
+        int acc = androidx.core.content.ContextCompat.getColor(modeCtx, accRes);
+        int tp = androidx.core.content.ContextCompat.getColor(modeCtx, tpRes);
+        int ts = androidx.core.content.ContextCompat.getColor(modeCtx, tsRes);
+        int tm = androidx.core.content.ContextCompat.getColor(modeCtx, tmRes);
+        int success = androidx.core.content.ContextCompat.getColor(modeCtx, R.color.theme_success);
+
+        if (useDynamic && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            try {
+                pri = androidx.core.content.ContextCompat.getColor(modeCtx,
+                        isNight ? android.R.color.system_accent1_200 : android.R.color.system_accent1_600);
+                acc = androidx.core.content.ContextCompat.getColor(modeCtx,
+                        isNight ? android.R.color.system_accent2_200 : android.R.color.system_accent2_500);
+            } catch (Exception ignored) {}
+        }
+
+        return new PaletteTokens(
+                bg, surf, var, bdr,
+                pri, android.graphics.Color.WHITE, acc,
+                tp, ts, tm,
+                pri, var, success
+        );
     }
 }

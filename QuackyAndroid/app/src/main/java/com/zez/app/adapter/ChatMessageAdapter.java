@@ -39,6 +39,8 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
         public boolean isHeader;
         public String headerDate;
         public ChatMessage message;
+        public boolean groupedWithPrev;
+        public boolean groupedWithNext;
 
         public static ChatRowItem header(String date) {
             ChatRowItem item = new ChatRowItem();
@@ -299,6 +301,7 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
                 rowItems.add(ChatRowItem.message(m));
             }
         }
+        recomputeGrouping();
         notifyDataSetChanged();
     }
 
@@ -311,8 +314,42 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
             rowItems.add(ChatRowItem.header(day));
         }
         rowItems.add(ChatRowItem.message(message));
+        recomputeGrouping();
         int addedCount = rowItems.size() - startIndex;
         notifyItemRangeInserted(startIndex, addedCount);
+        if (startIndex > 0) {
+            notifyItemChanged(startIndex - 1);
+        }
+    }
+
+    private void recomputeGrouping() {
+        for (int i = 0; i < rowItems.size(); i++) {
+            ChatRowItem cur = rowItems.get(i);
+            if (cur.isHeader || cur.message == null) {
+                cur.groupedWithPrev = false;
+                cur.groupedWithNext = false;
+                continue;
+            }
+            boolean curOut = cur.message.getSenderId() != null && cur.message.getSenderId().equals(currentUserId);
+            boolean prevSame = false;
+            if (i > 0) {
+                ChatRowItem prev = rowItems.get(i - 1);
+                if (!prev.isHeader && prev.message != null) {
+                    boolean prevOut = prev.message.getSenderId() != null && prev.message.getSenderId().equals(currentUserId);
+                    prevSame = (curOut == prevOut);
+                }
+            }
+            boolean nextSame = false;
+            if (i + 1 < rowItems.size()) {
+                ChatRowItem next = rowItems.get(i + 1);
+                if (!next.isHeader && next.message != null) {
+                    boolean nextOut = next.message.getSenderId() != null && next.message.getSenderId().equals(currentUserId);
+                    nextSame = (curOut == nextOut);
+                }
+            }
+            cur.groupedWithPrev = prevSame;
+            cur.groupedWithNext = nextSame;
+        }
     }
 
     public int prependMessages(List<ChatMessage> olderMessages) {
@@ -479,12 +516,33 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
             holder.itemView.setOnClickListener(null);
         } else if (holder instanceof OutgoingViewHolder) {
             OutgoingViewHolder vh = (OutgoingViewHolder) holder;
+            applyBubbleGrouping(vh.itemView, vh.layoutBubble, true, item.groupedWithPrev, item.groupedWithNext);
             vh.bind(item.message, this, isoFormat, timeFormat);
             bindSelectionAndClicks(holder, item);
         } else if (holder instanceof IncomingViewHolder) {
             IncomingViewHolder vh = (IncomingViewHolder) holder;
+            applyBubbleGrouping(vh.itemView, vh.layoutBubble, false, item.groupedWithPrev, item.groupedWithNext);
             vh.bind(item.message, this, isoFormat, timeFormat);
             bindSelectionAndClicks(holder, item);
+        }
+    }
+
+    private void applyBubbleGrouping(View itemView, View bubble, boolean isOutgoing,
+                                     boolean groupedWithPrev, boolean groupedWithNext) {
+        float density = itemView.getResources().getDisplayMetrics().density;
+        int sidePad = Math.round(14f * density);
+        int topPad = Math.round((groupedWithPrev ? 1.5f : 5f) * density);
+        int bottomPad = Math.round((groupedWithNext ? 1.5f : 5f) * density);
+        itemView.setPadding(sidePad, topPad, sidePad, bottomPad);
+
+        if (bubble != null) {
+            int bgRes;
+            if (isOutgoing) {
+                bgRes = groupedWithNext ? R.drawable.bg_bubble_outgoing_grouped : R.drawable.bg_bubble_outgoing;
+            } else {
+                bgRes = groupedWithNext ? R.drawable.bg_bubble_incoming_grouped : R.drawable.bg_bubble_incoming;
+            }
+            bubble.setBackgroundResource(bgRes);
         }
     }
 
@@ -727,6 +785,16 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
                         tvGameSubtitle.setText(declined ? "Challenge declined" : (expired ? "Challenge expired" : "Invited by: " + msg.getGameHostName()));
                     }
                     if (tvGameCta != null) tvGameCta.setText(declined ? "Declined" : (expired ? "Expired" : "Open"));
+                } else if (msg.isTriangleChainInvite()) {
+                    String sizeLabel = "COMPACT_37".equals(msg.getTriangleChainBoardSize()) ? "37 Pegs" : "61 Pegs";
+                    if (tvGameTitle != null) tvGameTitle.setText("Triangle Chain (" + sizeLabel + ")");
+                    long exp = msg.getGameExpiresAtMillis();
+                    boolean expired = exp > 0 && System.currentTimeMillis() > exp;
+                    boolean declined = declinedGameInviteIds.contains(msg.getGameId());
+                    if (tvGameSubtitle != null) {
+                        tvGameSubtitle.setText(declined ? "Challenge declined" : (expired ? "Challenge expired" : "Invited by: " + msg.getGameHostName()));
+                    }
+                    if (tvGameCta != null) tvGameCta.setText(declined ? "Declined" : (expired ? "Expired" : "Open"));
                 } else {
                     if (tvGameTitle != null) tvGameTitle.setText("Tic Tac Toe");
                     if (tvGameSubtitle != null) tvGameSubtitle.setText("Tap Open to play together");
@@ -950,6 +1018,26 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
                 tvText.setVisibility(View.GONE);
                 if (msg.isSnakesLaddersInvite()) {
                     if (tvGameTitle != null) tvGameTitle.setText("Snakes & Ladders Challenge");
+                    long exp = msg.getGameExpiresAtMillis();
+                    boolean expired = exp > 0 && System.currentTimeMillis() > exp;
+                    boolean declined = declinedGameInviteIds.contains(msg.getGameId());
+                    if (tvGameSubtitle != null) {
+                        tvGameSubtitle.setText(declined ? "Invitation declined" : (expired ? "Invitation expired" : "Invited by: " + msg.getGameHostName()));
+                    }
+                    if (tvGameDecline != null) {
+                        tvGameDecline.setVisibility((expired || declined) ? View.GONE : View.VISIBLE);
+                        tvGameDecline.setOnClickListener(v -> {
+                            if (adapter.gameDeclineClickListener != null) {
+                                adapter.gameDeclineClickListener.onGameDeclineClick(msg);
+                            }
+                        });
+                    }
+                    if (tvGameCta != null) {
+                        tvGameCta.setText(declined ? "Declined" : (expired ? "Expired" : "Accept Game"));
+                    }
+                } else if (msg.isTriangleChainInvite()) {
+                    String sizeLabel = "COMPACT_37".equals(msg.getTriangleChainBoardSize()) ? "37 Pegs" : "61 Pegs";
+                    if (tvGameTitle != null) tvGameTitle.setText("Triangle Chain (" + sizeLabel + ")");
                     long exp = msg.getGameExpiresAtMillis();
                     boolean expired = exp > 0 && System.currentTimeMillis() > exp;
                     boolean declined = declinedGameInviteIds.contains(msg.getGameId());

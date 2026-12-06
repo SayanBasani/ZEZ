@@ -4,8 +4,33 @@ const path = require("node:path");
 const fs = require("node:fs");
 const { pool } = require("../db");
 const b2Storage = require("../services/b2StorageService");
+const { adminAuth } = require("../middleware/adminAuth");
+const { deviceAuth } = require("../middleware/deviceAuth");
 
 const router = express.Router();
+
+function sanitizeDownloadFilename(name) {
+  return path.basename(String(name || "file")).replace(/[\r\n"\\;]/g, "_").trim() || "file";
+}
+
+const ACTIVE_INLINE_BLOCKED_EXTS = new Set([".html", ".htm", ".svg", ".xml", ".xhtml", ".js", ".mjs"]);
+
+function isActiveWebExtension(objectKey) {
+  return ACTIVE_INLINE_BLOCKED_EXTS.has(path.extname(String(objectKey || "")).toLowerCase());
+}
+
+function requireDeviceOrAdminAuth(req, res, next) {
+  const authHeader = req.get("authorization") || "";
+  const match = authHeader.match(/^Bearer\s+(\S+)$/i);
+  if (!match) {
+    return res.status(401).json({ success: false, error: "Authentication required." });
+  }
+  // Try admin JWT first (3 dot-separated parts), otherwise deviceAuth
+  if (match[1].split(".").length === 3) {
+    return adminAuth(req, res, next);
+  }
+  return deviceAuth(req, res, next);
+}
 
 const isCfWorker = Boolean(globalThis.__CF_WORKER__);
 const storageBaseDir = typeof __dirname !== "undefined" ? __dirname : (process.cwd ? process.cwd() : ".");
@@ -69,17 +94,19 @@ router.get("/file/*key", async (req, res) => {
     const cachedFilePath = path.join(STORAGE_CACHE_DIR, objectKey);
 
     const isApk = objectKey.endsWith('.apk');
+    const forceAttachment = isApk || req.query.download === "true" || isActiveWebExtension(objectKey);
 
     // 1. Instant Cache Hit: Serve directly from local disk (<5ms) when running on Node host
     if (!isCfWorker && fs.existsSync(cachedFilePath)) {
       try {
         const st = fs.statSync(cachedFilePath);
         if (st.size > 0) {
-          let dlName = req.query.name || req.query.filename || path.basename(objectKey);
+          let dlName = sanitizeDownloadFilename(req.query.name || req.query.filename || path.basename(objectKey));
           const headers = {
-            "Cache-Control": "public, max-age=86400, immutable"
+            "Cache-Control": "public, max-age=86400, immutable",
+            "X-Content-Type-Options": "nosniff"
           };
-          if (isApk || req.query.download === "true") {
+          if (forceAttachment) {
             headers["Content-Disposition"] = `attachment; filename="${dlName}"`;
             headers["Content-Type"] = isApk ? "application/vnd.android.package-archive" : "application/octet-stream";
           }
@@ -102,16 +129,17 @@ router.get("/file/*key", async (req, res) => {
         return res.status(404).end();
       }
       const headHeaders = {
-        "Content-Type": isApk ? "application/vnd.android.package-archive" : (meta.contentType || "application/octet-stream"),
+        "Content-Type": isApk ? "application/vnd.android.package-archive" : (isActiveWebExtension(objectKey) ? "application/octet-stream" : (meta.contentType || "application/octet-stream")),
         "Accept-Ranges": "bytes",
-        "Cache-Control": "public, max-age=86400, immutable"
+        "Cache-Control": "public, max-age=86400, immutable",
+        "X-Content-Type-Options": "nosniff"
       };
-      if (isApk || req.query.download === "true") {
+      if (forceAttachment) {
         let dlName = path.basename(objectKey);
         if (meta.metadata?.originalname) {
           try { dlName = path.basename(decodeURIComponent(meta.metadata.originalname)); } catch {}
         }
-        headHeaders["Content-Disposition"] = `attachment; filename="${dlName}"`;
+        headHeaders["Content-Disposition"] = `attachment; filename="${sanitizeDownloadFilename(dlName)}"`;
       }
       if (meta.contentLength !== undefined) headHeaders["Content-Length"] = meta.contentLength;
       if (meta.etag) headHeaders["ETag"] = meta.etag;
@@ -134,17 +162,18 @@ router.get("/file/*key", async (req, res) => {
     }
 
     const headers = {
-      "Content-Type": isApk ? "application/vnd.android.package-archive" : b2Res.contentType,
+      "Content-Type": isApk ? "application/vnd.android.package-archive" : (isActiveWebExtension(objectKey) ? "application/octet-stream" : b2Res.contentType),
       "Accept-Ranges": "bytes",
-      "Cache-Control": "public, max-age=86400, immutable"
+      "Cache-Control": "public, max-age=86400, immutable",
+      "X-Content-Type-Options": "nosniff"
     };
 
-    if (isApk || req.query.download === "true") {
+    if (forceAttachment) {
       let dlName = path.basename(objectKey);
       if (b2Res.metadata?.originalname) {
         try { dlName = path.basename(decodeURIComponent(b2Res.metadata.originalname)); } catch {}
       }
-      headers["Content-Disposition"] = `attachment; filename="${dlName}"`;
+      headers["Content-Disposition"] = `attachment; filename="${sanitizeDownloadFilename(dlName)}"`;
     }
 
     if (b2Res.contentLength !== undefined) {
@@ -229,7 +258,7 @@ router.get("/file/*key", async (req, res) => {
  * POST /api/storage/upload
  * Backend-mediated upload endpoint to Backblaze B2.
  */
-router.post("/upload", memoryUpload.single("file"), async (req, res) => {
+router.post("/upload", requireDeviceOrAdminAuth, memoryUpload.single("file"), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: "No file uploaded." });
@@ -299,7 +328,7 @@ router.post("/upload", memoryUpload.single("file"), async (req, res) => {
  * POST /api/storage/presigned-upload
  * Generates a presigned PUT URL for direct client-to-B2 uploads.
  */
-router.post("/presigned-upload", async (req, res) => {
+router.post("/presigned-upload", requireDeviceOrAdminAuth, async (req, res) => {
   try {
     const { fileName, mimeType, fileSize, category = "uploads", userId = null } = req.body;
 
@@ -355,7 +384,7 @@ router.post("/presigned-upload", async (req, res) => {
  * POST /api/storage/confirm-upload
  * Verifies that a client successfully uploaded a file via presigned URL and updates status to completed.
  */
-router.post("/confirm-upload", async (req, res) => {
+router.post("/confirm-upload", requireDeviceOrAdminAuth, async (req, res) => {
   try {
     const { objectKey, fileId } = req.body;
     if (!objectKey) {
@@ -414,7 +443,7 @@ router.post("/confirm-upload", async (req, res) => {
  * POST /api/storage/presigned-download
  * Generates a temporary presigned download URL for direct client download.
  */
-router.post("/presigned-download", async (req, res) => {
+router.post("/presigned-download", requireDeviceOrAdminAuth, async (req, res) => {
   try {
     const { objectKey, downloadFilename, expiresInSeconds = 3600 } = req.body;
     if (!objectKey) {
@@ -440,7 +469,7 @@ router.post("/presigned-download", async (req, res) => {
  * DELETE /api/storage/file/*key
  * Deletes a file from Backblaze B2 and updates the database.
  */
-router.delete("/file/*key", async (req, res) => {
+router.delete("/file/*key", adminAuth, async (req, res) => {
   try {
     const rawKey = extractObjectKey(req.params);
     if (!rawKey) {

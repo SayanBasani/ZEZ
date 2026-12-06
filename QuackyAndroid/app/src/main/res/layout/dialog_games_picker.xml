@@ -3,32 +3,42 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:background="@drawable/bg_bottom_sheet"
     android:orientation="vertical"
     android:paddingHorizontal="20dp"
     android:paddingTop="12dp"
-    android:paddingBottom="28dp"
-    android:background="@drawable/bg_bottom_sheet">
+    android:paddingBottom="24dp">
 
     <View
         android:layout_width="40dp"
         android:layout_height="4dp"
         android:layout_gravity="center_horizontal"
-        android:layout_marginBottom="16dp"
+        android:layout_marginBottom="14dp"
         android:background="?attr/colorThemeBorder" />
 
+    <!-- Header -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
+        android:layout_marginBottom="16dp"
         android:gravity="center_vertical"
-        android:layout_marginBottom="14dp">
+        android:orientation="horizontal">
 
-        <ImageView
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:src="@drawable/ic_games"
-            app:tint="#10B981"
-            android:layout_marginEnd="10dp" />
+        <FrameLayout
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginEnd="12dp"
+            android:background="@drawable/bg_circle_glass"
+            android:backgroundTint="?attr/colorThemePrimary">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="center"
+                android:contentDescription="Games"
+                android:src="@drawable/ic_games"
+                app:tint="?attr/colorThemeOnPrimary" />
+        </FrameLayout>
 
         <LinearLayout
             android:layout_width="0dp"
@@ -40,198 +50,362 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Play Together"
+                android:textColor="?attr/colorThemeTextPrimary"
                 android:textSize="18sp"
-                android:textStyle="bold"
-                android:textColor="?attr/colorThemeTextPrimary" />
+                android:textStyle="bold" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Two-player live games inside your chat"
-                android:textSize="12sp"
-                android:textColor="?attr/colorThemeTextSecondary" />
+                android:text="Real-time 2-player games inside your chat"
+                android:textColor="?attr/colorThemeTextSecondary"
+                android:textSize="12sp" />
         </LinearLayout>
 
         <ImageButton
             android:id="@+id/btn_games_close"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
             android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Close"
             android:src="@drawable/ic_close"
-            app:tint="?attr/colorThemeTextPrimary"
-            android:contentDescription="Close" />
+            app:tint="?attr/colorThemeTextPrimary" />
     </LinearLayout>
 
     <!-- Tic Tac Toe Card -->
-    <LinearLayout
+    <com.google.android.material.card.MaterialCardView
         android:id="@+id/card_game_tictactoe"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:padding="16dp"
-        android:background="@drawable/bg_game_invite_card"
         android:clickable="true"
-        android:focusable="true">
-
-        <!-- Mini 3x3 Preview Emblem -->
-        <LinearLayout
-            android:layout_width="56dp"
-            android:layout_height="56dp"
-            android:background="@drawable/bg_attach_circle_games"
-            android:gravity="center"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="X O"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:textColor="@android:color/white" />
-        </LinearLayout>
+        android:focusable="true"
+        app:cardBackgroundColor="?attr/colorThemeSurface"
+        app:cardCornerRadius="16dp"
+        app:cardElevation="0dp"
+        app:strokeColor="?attr/colorThemeBorder"
+        app:strokeWidth="1dp">
 
         <LinearLayout
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="14dp"
-            android:layout_marginEnd="10dp"
-            android:orientation="vertical">
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="14dp">
+
+            <LinearLayout
+                android:layout_width="54dp"
+                android:layout_height="54dp"
+                android:background="@drawable/bg_attach_circle_games"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="X O"
+                    android:textColor="@android:color/white"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:layout_marginEnd="10dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Tic Tac Toe"
+                        android:textColor="?attr/colorThemeTextPrimary"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/bg_pill_badge"
+                        android:backgroundTint="#1810B981"
+                        android:paddingHorizontal="7dp"
+                        android:paddingVertical="2dp"
+                        android:text="2P LIVE"
+                        android:textColor="#10B981"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="Classic 3×3 live arena with scoreboard &amp; instant rematch"
+                    android:textColor="?attr/colorThemeTextSecondary"
+                    android:textSize="12sp" />
+            </LinearLayout>
 
             <TextView
+                android:id="@+id/btn_invite_tictactoe"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Tic Tac Toe"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:textColor="?attr/colorThemeTextPrimary" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
-                android:text="Classic 3×3 live arena with round scoreboard &amp; instant rematch"
-                android:textSize="12sp"
-                android:textColor="?attr/colorThemeTextSecondary" />
+                android:background="@drawable/bg_pill_badge"
+                android:backgroundTint="#10B981"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="10dp"
+                android:text="Play"
+                android:textColor="@android:color/white"
+                android:textSize="13sp"
+                android:textStyle="bold" />
         </LinearLayout>
-
-        <TextView
-            android:id="@+id/btn_invite_tictactoe"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:paddingHorizontal="16dp"
-            android:paddingVertical="10dp"
-            android:background="@drawable/bg_pill_badge"
-            android:backgroundTint="#10B981"
-            android:text="Play"
-            android:textSize="13sp"
-            android:textStyle="bold"
-            android:textColor="@android:color/white" />
-    </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
 
     <!-- Snakes & Ladders Card -->
-    <LinearLayout
+    <com.google.android.material.card.MaterialCardView
         android:id="@+id/card_game_snakes_ladders"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:padding="16dp"
-        android:background="@drawable/bg_game_invite_card"
         android:clickable="true"
-        android:focusable="true">
+        android:focusable="true"
+        app:cardBackgroundColor="?attr/colorThemeSurface"
+        app:cardCornerRadius="16dp"
+        app:cardElevation="0dp"
+        app:strokeColor="?attr/colorThemeBorder"
+        app:strokeWidth="1dp">
 
         <LinearLayout
-            android:layout_width="56dp"
-            android:layout_height="56dp"
-            android:background="@drawable/bg_attach_circle_games"
-            android:backgroundTint="#2563EB"
-            android:gravity="center"
-            android:orientation="vertical">
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="14dp">
+
+            <LinearLayout
+                android:layout_width="54dp"
+                android:layout_height="54dp"
+                android:background="@drawable/bg_attach_circle_games"
+                android:backgroundTint="?attr/colorThemePrimary"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🎲"
+                    android:textSize="22sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:layout_marginEnd="10dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Snakes &amp; Ladders"
+                        android:textColor="?attr/colorThemeTextPrimary"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/bg_pill_badge"
+                        android:backgroundTint="#182563EB"
+                        android:paddingHorizontal="7dp"
+                        android:paddingVertical="2dp"
+                        android:text="2P LIVE"
+                        android:textColor="?attr/colorThemePrimary"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="10×10 board with ladders, snakes &amp; live dice rolls"
+                    android:textColor="?attr/colorThemeTextSecondary"
+                    android:textSize="12sp" />
+            </LinearLayout>
 
             <TextView
+                android:id="@+id/btn_invite_snakes_ladders"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="🎲"
-                android:textSize="22sp" />
+                android:background="@drawable/bg_pill_badge"
+                android:backgroundTint="?attr/colorThemePrimary"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="10dp"
+                android:text="Play"
+                android:textColor="?attr/colorThemeOnPrimary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
         </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Triangle Chain Card -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/card_game_triangle_chain"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:clickable="true"
+        android:focusable="true"
+        app:cardBackgroundColor="?attr/colorThemeSurface"
+        app:cardCornerRadius="16dp"
+        app:cardElevation="0dp"
+        app:strokeColor="?attr/colorThemeBorder"
+        app:strokeWidth="1dp">
 
         <LinearLayout
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="14dp"
-            android:layout_marginEnd="10dp"
-            android:orientation="vertical">
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="14dp">
+
+            <LinearLayout
+                android:layout_width="54dp"
+                android:layout_height="54dp"
+                android:background="@drawable/bg_attach_circle_games"
+                android:backgroundTint="#8B5CF6"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🔺"
+                    android:textSize="22sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:layout_marginEnd="10dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Triangle Chain"
+                        android:textColor="?attr/colorThemeTextPrimary"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/bg_pill_badge"
+                        android:backgroundTint="#188B5CF6"
+                        android:paddingHorizontal="7dp"
+                        android:paddingVertical="2dp"
+                        android:text="2P LIVE"
+                        android:textColor="#8B5CF6"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="Stretch 4-peg bands &amp; claim 21 triangles first"
+                    android:textColor="?attr/colorThemeTextSecondary"
+                    android:textSize="12sp" />
+            </LinearLayout>
 
             <TextView
+                android:id="@+id/btn_invite_triangle_chain"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Snakes &amp; Ladders"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:textColor="?attr/colorThemeTextPrimary" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
-                android:text="Classic 10×10 board with ladders, snakes &amp; live dice rolls"
-                android:textSize="12sp"
-                android:textColor="?attr/colorThemeTextSecondary" />
+                android:background="@drawable/bg_pill_badge"
+                android:backgroundTint="#8B5CF6"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="10dp"
+                android:text="Play"
+                android:textColor="@android:color/white"
+                android:textSize="13sp"
+                android:textStyle="bold" />
         </LinearLayout>
-
-        <TextView
-            android:id="@+id/btn_invite_snakes_ladders"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:paddingHorizontal="16dp"
-            android:paddingVertical="10dp"
-            android:background="@drawable/bg_pill_badge"
-            android:backgroundTint="#2563EB"
-            android:text="Play"
-            android:textSize="13sp"
-            android:textStyle="bold"
-            android:textColor="@android:color/white" />
-    </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
 
     <!-- Game History & Stats Shortcut -->
-    <LinearLayout
+    <com.google.android.material.card.MaterialCardView
         android:id="@+id/btn_games_sl_history"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:paddingHorizontal="14dp"
-        android:paddingVertical="11dp"
-        android:background="@drawable/bg_search_input"
         android:clickable="true"
-        android:focusable="true">
+        android:focusable="true"
+        app:cardBackgroundColor="?attr/colorThemeBackground"
+        app:cardCornerRadius="14dp"
+        app:cardElevation="0dp"
+        app:strokeColor="?attr/colorThemeBorder"
+        app:strokeWidth="1dp">
 
-        <ImageView
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:src="@drawable/ic_history"
-            app:tint="?attr/colorThemePrimary" />
-
-        <TextView
-            android:layout_width="0dp"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="10dp"
-            android:text="Snakes &amp; Ladders History &amp; Stats"
-            android:textSize="13sp"
-            android:textStyle="bold"
-            android:textColor="?attr/colorThemeTextPrimary" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="12dp">
 
-        <ImageView
-            android:layout_width="18dp"
-            android:layout_height="18dp"
-            android:src="@drawable/ic_chevron_right"
-            app:tint="?attr/colorThemeTextSecondary" />
-    </LinearLayout>
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:contentDescription="History"
+                android:src="@drawable/ic_history"
+                app:tint="?attr/colorThemePrimary" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:text="Snakes &amp; Ladders History &amp; Stats"
+                android:textColor="?attr/colorThemeTextPrimary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <ImageView
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:contentDescription="Open"
+                android:src="@drawable/ic_chevron_right"
+                app:tint="?attr/colorThemeTextSecondary" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
 
 </LinearLayout>

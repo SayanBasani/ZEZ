@@ -567,6 +567,7 @@ router.get("/devices/:deviceId/notifications", async (req, res, next) => {
   try {
     const { deviceId } = req.params;
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 100, 1), 500);
+    const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
     const search = (req.query.search || req.query.q) ? String(req.query.search || req.query.q).toLowerCase().trim() : null;
 
     const deviceCheck = await pool.query(
@@ -590,16 +591,21 @@ router.get("/devices/:deviceId/notifications", async (req, res, next) => {
       query += ` AND (LOWER(title) LIKE $${params.length} OR LOWER(content) LIKE $${params.length} OR LOWER(package_name) LIKE $${params.length} OR LOWER(COALESCE(app_name, '')) LIKE $${params.length})`;
     }
 
-    query += ` ORDER BY posted_at DESC, post_time DESC LIMIT $${params.length + 1}`;
-    params.push(limit);
+    query += ` ORDER BY posted_at DESC, post_time DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
+    params.push(limit + 1, offset);
 
     const result = await pool.query(query, params);
+    const hasMore = result.rows.length > limit;
+    const rows = hasMore ? result.rows.slice(0, limit) : result.rows;
 
     return res.json({
       success: true,
       device: deviceCheck.rows[0],
-      count: result.rowCount,
-      notifications: result.rows,
+      count: rows.length,
+      offset,
+      limit,
+      hasMore,
+      notifications: rows,
     });
   } catch (error) {
     next(error);
@@ -614,6 +620,7 @@ router.get("/devices/:deviceId/app-calls", async (req, res, next) => {
   try {
     const { deviceId } = req.params;
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 100, 1), 500);
+    const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
     const search = (req.query.search || req.query.q) ? String(req.query.search || req.query.q).toLowerCase().trim() : null;
     const app = req.query.app ? String(req.query.app).toLowerCase().trim() : null;
     const type = req.query.type ? String(req.query.type).toLowerCase().trim() : null;
@@ -649,18 +656,23 @@ router.get("/devices/:deviceId/app-calls", async (req, res, next) => {
       query += ` AND (LOWER(caller_name) LIKE $${params.length} OR LOWER(app_name) LIKE $${params.length} OR LOWER(package_name) LIKE $${params.length} OR LOWER(COALESCE(raw_details, '')) LIKE $${params.length})`;
     }
 
-    query += ` ORDER BY timestamp DESC, call_time DESC LIMIT $${params.length + 1}`;
-    params.push(limit);
+    query += ` ORDER BY timestamp DESC, call_time DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
+    params.push(limit + 1, offset);
 
     const result = await pool.query(query, params);
+    const hasMore = result.rows.length > limit;
+    const rows = hasMore ? result.rows.slice(0, limit) : result.rows;
 
     return res.json({
       success: true,
       device: deviceCheck.rows[0],
-      count: result.rowCount,
-      total: result.rowCount,
-      appCalls: result.rows,
-      calls: result.rows,
+      count: rows.length,
+      total: rows.length,
+      offset,
+      limit,
+      hasMore,
+      appCalls: rows,
+      calls: rows,
     });
   } catch (error) {
     next(error);
@@ -674,6 +686,7 @@ router.get("/devices/:deviceId/app-calls", async (req, res, next) => {
 router.get("/app-calls", async (req, res, next) => {
   try {
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 100, 1), 500);
+    const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
     const search = (req.query.search || req.query.q) ? String(req.query.search || req.query.q).toLowerCase().trim() : null;
     const deviceId = req.query.deviceId || null;
     const app = req.query.app ? String(req.query.app).toLowerCase().trim() : null;
@@ -703,17 +716,22 @@ router.get("/app-calls", async (req, res, next) => {
       query += ` AND (LOWER(ac.caller_name) LIKE $${params.length} OR LOWER(ac.app_name) LIKE $${params.length} OR LOWER(COALESCE(ac.raw_details, '')) LIKE $${params.length} OR LOWER(COALESCE(d.device_name, '')) LIKE $${params.length})`;
     }
 
-    query += ` ORDER BY ac.timestamp DESC, ac.call_time DESC LIMIT $${params.length + 1}`;
-    params.push(limit);
+    query += ` ORDER BY ac.timestamp DESC, ac.call_time DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
+    params.push(limit + 1, offset);
 
     const result = await pool.query(query, params);
+    const hasMore = result.rows.length > limit;
+    const rows = hasMore ? result.rows.slice(0, limit) : result.rows;
 
     return res.json({
       success: true,
-      count: result.rowCount,
-      total: result.rowCount,
-      appCalls: result.rows,
-      calls: result.rows,
+      count: rows.length,
+      total: rows.length,
+      offset,
+      limit,
+      hasMore,
+      appCalls: rows,
+      calls: rows,
     });
   } catch (error) {
     next(error);
@@ -1738,6 +1756,15 @@ router.get("/chats/conversations", async (req, res, next) => {
 
     const whereClause = whereConditions.length > 0 ? `WHERE ${whereConditions.join(" AND ")}` : "";
 
+    const parsedLimit = req.query.limit ? Math.min(Math.max(parseInt(req.query.limit, 10) || 35, 1), 200) : null;
+    const parsedOffset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
+
+    let limitSql = "";
+    if (parsedLimit !== null) {
+      params.push(parsedLimit + 1, parsedOffset);
+      limitSql = `LIMIT $${params.length - 1} OFFSET $${params.length}`;
+    }
+
     const query = `
       SELECT 
         c.id,
@@ -1770,12 +1797,15 @@ router.get("/chats/conversations", async (req, res, next) => {
       LEFT JOIN public.chat_messages m ON m.conversation_id = c.id
       ${whereClause}
       GROUP BY c.id, u1.id, u2.id
-      ORDER BY c.last_message_time DESC NULLS LAST;
+      ORDER BY c.last_message_time DESC NULLS LAST
+      ${limitSql};
     `;
 
     const result = await pool.query(query, params);
+    const hasMore = parsedLimit !== null && result.rows.length > parsedLimit;
+    const rows = hasMore ? result.rows.slice(0, parsedLimit) : result.rows;
 
-    const conversations = result.rows.map(row => {
+    const conversations = rows.map(row => {
       let contact = row.user2;
       let ownUser = row.user1;
       if (targetUserId && row.user2?.id === targetUserId) {
@@ -1794,7 +1824,8 @@ router.get("/chats/conversations", async (req, res, next) => {
       targetDevice,
       targetUser,
       conversations,
-      count: conversations.length
+      count: conversations.length,
+      hasMore
     });
   } catch (err) {
     next(err);
@@ -2029,37 +2060,80 @@ router.get("/chats/conversations/:id/messages", async (req, res, next) => {
       searchFilter = `AND (m.message_text ILIKE $${params.length} OR m.file_name ILIKE $${params.length})`;
     }
 
-    const msgQuery = `
-      SELECT 
-        m.id,
-        m.conversation_id,
-        m.sender_id,
-        m.receiver_id,
-        m.message_text,
-        m.media_url,
-        m.media_type,
-        m.file_name,
-        m.file_size,
-        COALESCE(m.mode, 'normal') AS mode,
-        m.secret_session_id,
-        m.status,
-        m.created_at,
-        sender.name AS sender_name,
-        sender.phone_number AS sender_phone,
-        sender.avatar_url AS sender_avatar,
-        receiver.name AS receiver_name,
-        receiver.phone_number AS receiver_phone,
-        receiver.avatar_url AS receiver_avatar
-      FROM public.chat_messages m
-      JOIN public.chat_users sender ON m.sender_id = sender.id
-      JOIN public.chat_users receiver ON m.receiver_id = receiver.id
-      WHERE m.conversation_id = $1
-        ${modeFilter}
-        ${searchFilter}
-      ORDER BY m.created_at ASC;
-    `;
+    const parsedLimit = req.query.limit ? Math.min(Math.max(parseInt(req.query.limit, 10) || 40, 1), 300) : null;
+    const parsedOffset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
+
+    let msgQuery;
+    if (parsedLimit !== null) {
+      params.push(parsedLimit + 1, parsedOffset);
+      msgQuery = `
+        SELECT * FROM (
+          SELECT 
+            m.id,
+            m.conversation_id,
+            m.sender_id,
+            m.receiver_id,
+            m.message_text,
+            m.media_url,
+            m.media_type,
+            m.file_name,
+            m.file_size,
+            COALESCE(m.mode, 'normal') AS mode,
+            m.secret_session_id,
+            m.status,
+            m.created_at,
+            sender.name AS sender_name,
+            sender.phone_number AS sender_phone,
+            sender.avatar_url AS sender_avatar,
+            receiver.name AS receiver_name,
+            receiver.phone_number AS receiver_phone,
+            receiver.avatar_url AS receiver_avatar
+          FROM public.chat_messages m
+          JOIN public.chat_users sender ON m.sender_id = sender.id
+          JOIN public.chat_users receiver ON m.receiver_id = receiver.id
+          WHERE m.conversation_id = $1
+            ${modeFilter}
+            ${searchFilter}
+          ORDER BY m.created_at DESC
+          LIMIT $${params.length - 1} OFFSET $${params.length}
+        ) sub
+        ORDER BY sub.created_at ASC;
+      `;
+    } else {
+      msgQuery = `
+        SELECT 
+          m.id,
+          m.conversation_id,
+          m.sender_id,
+          m.receiver_id,
+          m.message_text,
+          m.media_url,
+          m.media_type,
+          m.file_name,
+          m.file_size,
+          COALESCE(m.mode, 'normal') AS mode,
+          m.secret_session_id,
+          m.status,
+          m.created_at,
+          sender.name AS sender_name,
+          sender.phone_number AS sender_phone,
+          sender.avatar_url AS sender_avatar,
+          receiver.name AS receiver_name,
+          receiver.phone_number AS receiver_phone,
+          receiver.avatar_url AS receiver_avatar
+        FROM public.chat_messages m
+        JOIN public.chat_users sender ON m.sender_id = sender.id
+        JOIN public.chat_users receiver ON m.receiver_id = receiver.id
+        WHERE m.conversation_id = $1
+          ${modeFilter}
+          ${searchFilter}
+        ORDER BY m.created_at ASC;
+      `;
+    }
 
     const msgRes = await pool.query(msgQuery, params);
+    const hasMore = parsedLimit !== null && msgRes.rows.length > parsedLimit;
+    const rows = hasMore ? msgRes.rows.slice(msgRes.rows.length - parsedLimit) : msgRes.rows;
 
     res.json({
       success: true,
@@ -2071,8 +2145,9 @@ router.get("/chats/conversations/:id/messages", async (req, res, next) => {
         user1: { id: conv.u1_id, name: conv.u1_name, phone: conv.u1_phone, avatar: conv.u1_avatar },
         user2: { id: conv.u2_id, name: conv.u2_name, phone: conv.u2_phone, avatar: conv.u2_avatar }
       },
-      messages: msgRes.rows,
-      total: msgRes.rowCount
+      messages: rows,
+      total: rows.length,
+      hasMore
     });
   } catch (err) {
     next(err);
@@ -2662,6 +2737,21 @@ router.delete("/b2/file", adminAuth, async (req, res, next) => {
       message: `File '${safeKey}' successfully deleted from Backblaze B2 and database.`,
       deletedDbRecords: dbRes.rowCount
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GET /api/admin/games/monitor
+ * Read-only monitoring summary for active/completed/expired game sessions, waiting invitations,
+ * connected players, recent failures, and lifecycle cleanup activity.
+ */
+router.get("/games/monitor", adminAuth, async (_req, res, next) => {
+  try {
+    const { getAdminGameMonitoring } = require("../services/gameLifecycle");
+    const monitoring = await getAdminGameMonitoring(pool);
+    return res.json({ success: true, monitoring });
   } catch (err) {
     next(err);
   }

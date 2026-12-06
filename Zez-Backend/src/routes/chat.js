@@ -6,6 +6,8 @@ const { pool } = require("../db");
 const b2Storage = require("../services/b2StorageService");
 const { saveToStorageCache } = require("./storage");
 const chatEventEmitter = require("../services/realtimeEvents");
+const { deviceAuth } = require("../middleware/deviceAuth");
+const { mapChatGameLifecycle, recordGameFailure } = require("../services/gameLifecycle");
 
 const router = express.Router();
 
@@ -56,7 +58,7 @@ const typingUsers = new Map();
 
 // Periodic purge of expired typing states (every 10s on long-lived Node host)
 if (!isCfWorker) {
-  setInterval(() => {
+  const typingCleanupTimer = setInterval(() => {
     const now = Date.now();
     for (const [key, expiry] of typingUsers.entries()) {
       if (expiry <= now) {
@@ -64,6 +66,7 @@ if (!isCfWorker) {
       }
     }
   }, 10000);
+  if (typeof typingCleanupTimer.unref === "function") typingCleanupTimer.unref();
 }
 
 function normalizePhone(raw) {
@@ -78,6 +81,45 @@ function normalizePhone(raw) {
     digits = digits.substring(1);
   }
   return digits;
+}
+
+// Enforce verified device authentication and prevent caller-supplied userId impersonation
+function requireChatUserAuth(req, res, next) {
+  return deviceAuth(req, res, async (authErr) => {
+    if (authErr) return next(authErr);
+    try {
+      const userRes = await pool.query(
+        "SELECT id FROM public.chat_users WHERE device_id = $1 ORDER BY last_seen DESC LIMIT 1",
+        [req.deviceId]
+      );
+      const resolvedUserId = userRes.rows[0] ? userRes.rows[0].id : null;
+      if (!resolvedUserId) {
+        return res.status(401).json({
+          success: false,
+          code: "CHAT_PROFILE_NOT_LINKED",
+          error: "Register your chat profile with device authentication first."
+        });
+      }
+      const claimedIds = [
+        req.header("X-User-Id"),
+        req.body && (req.body.userId || req.body.senderId),
+        req.query && req.query.userId
+      ].filter(Boolean);
+      for (const claimed of claimedIds) {
+        if (String(claimed) !== String(resolvedUserId)) {
+          return res.status(403).json({
+            success: false,
+            code: "FORBIDDEN",
+            error: "Authenticated user identity mismatch."
+          });
+        }
+      }
+      req.authenticatedChatUserId = resolvedUserId;
+      return next();
+    } catch (err) {
+      return next(err);
+    }
+  });
 }
 
 // 1. Register or update chat user
@@ -98,6 +140,22 @@ router.post("/register", async (req, res) => {
     const avatar = rawAvatar || null;
     const status = rawStatus || "Hey there! I am using Zez.";
 
+    // Optional trusted device link when Bearer device token is supplied
+    let linkedDeviceId = null;
+    const authHdr = req.get("authorization") || "";
+    const authMatch = authHdr.match(/^Bearer\s+(\S+)$/i);
+    if (authMatch) {
+      const tokenHash = require("node:crypto").createHash("sha256").update(authMatch[1]).digest("hex");
+      const devRes = await pool.query(
+        `SELECT id FROM public.devices
+         WHERE (token_hash = $1 OR device_details->'app_tokens'->>'quacky' = $1 OR device_details->'app_tokens'->>'zez' = $1)
+           AND registration_status = 'active'
+         LIMIT 1`,
+        [tokenHash]
+      );
+      if (devRes.rows.length > 0) linkedDeviceId = devRes.rows[0].id;
+    }
+
     // Check if user already exists by exact phone or matching last 10 digits (to merge +91 vs 10-digit)
     const existing = await pool.query(
       `SELECT id FROM public.chat_users 
@@ -116,24 +174,26 @@ router.post("/register", async (req, res) => {
             name = $2,
             avatar_url = COALESCE($3, avatar_url),
             status_message = COALESCE($4, status_message),
+            device_id = COALESCE($6, device_id),
             last_seen = NOW()
         WHERE id = $5
         RETURNING id, phone_number, name, avatar_url, status_message, last_seen, created_at;
       `;
-      params = [cleanPhone, displayName, avatar, status, existing.rows[0].id];
+      params = [cleanPhone, displayName, avatar, status, existing.rows[0].id, linkedDeviceId];
     } else {
       query = `
-        INSERT INTO public.chat_users (phone_number, name, avatar_url, status_message, last_seen)
-        VALUES ($1, $2, $3, $4, NOW())
+        INSERT INTO public.chat_users (phone_number, name, avatar_url, status_message, device_id, last_seen)
+        VALUES ($1, $2, $3, $4, $5, NOW())
         ON CONFLICT (phone_number) 
         DO UPDATE SET 
           name = EXCLUDED.name,
           avatar_url = COALESCE(EXCLUDED.avatar_url, chat_users.avatar_url),
           status_message = COALESCE(EXCLUDED.status_message, chat_users.status_message),
+          device_id = COALESCE(EXCLUDED.device_id, chat_users.device_id),
           last_seen = NOW()
         RETURNING id, phone_number, name, avatar_url, status_message, last_seen, created_at;
       `;
-      params = [cleanPhone, displayName, avatar, status];
+      params = [cleanPhone, displayName, avatar, status, linkedDeviceId];
     }
 
     const result = await pool.query(query, params);
@@ -144,9 +204,9 @@ router.post("/register", async (req, res) => {
   }
 });
 
-// 2. Get user profile
+// 2. Get user profile (authenticated)
 // GET /api/chat/profile/:idOrPhone
-router.get("/profile/:idOrPhone", async (req, res) => {
+router.get("/profile/:idOrPhone", deviceAuth, async (req, res) => {
   try {
     const { idOrPhone } = req.params;
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idOrPhone);
@@ -169,11 +229,18 @@ router.get("/profile/:idOrPhone", async (req, res) => {
 
 // 3. Update user profile
 // POST /api/chat/profile
-router.post("/profile", async (req, res) => {
+router.post("/profile", deviceAuth, async (req, res) => {
   try {
     const { id, name, avatar_url, status_message } = req.body;
     if (!id) {
       return res.status(400).json({ error: "User id is required." });
+    }
+    const ownerCheck = await pool.query("SELECT device_id FROM public.chat_users WHERE id = $1", [id]);
+    if (ownerCheck.rows.length === 0) {
+      return res.status(404).json({ error: "User not found." });
+    }
+    if (ownerCheck.rows[0].device_id && ownerCheck.rows[0].device_id !== req.deviceId) {
+      return res.status(403).json({ success: false, error: "Not authorized to update this profile." });
     }
 
     const updates = [];
@@ -220,11 +287,18 @@ router.post("/profile", async (req, res) => {
 
 // 3c. Delete Chat User Account & Associated Data (Google Play Policy Compliance)
 // POST /api/chat/account/delete or /api/chat/delete-account
-router.post(["/account/delete", "/delete-account"], async (req, res) => {
+router.post(["/account/delete", "/delete-account"], deviceAuth, async (req, res) => {
   try {
     const userId = req.body.userId || req.body.id;
     if (!userId) {
       return res.status(400).json({ error: "User id is required to delete account." });
+    }
+    const ownerCheck = await pool.query("SELECT device_id FROM public.chat_users WHERE id = $1", [userId]);
+    if (ownerCheck.rows.length === 0) {
+      return res.json({ success: true, deleted: false, message: "Chat account not found." });
+    }
+    if (ownerCheck.rows[0].device_id && ownerCheck.rows[0].device_id !== req.deviceId) {
+      return res.status(403).json({ success: false, error: "Not authorized to delete this chat account." });
     }
 
     const result = await pool.query(
@@ -243,12 +317,73 @@ router.post(["/account/delete", "/delete-account"], async (req, res) => {
   }
 });
 
+const BLOCKED_UPLOAD_EXTENSIONS = new Set([
+  ".html", ".htm", ".xhtml", ".svg", ".js", ".mjs", ".cjs", ".jsx", ".ts",
+  ".exe", ".dll", ".bat", ".cmd", ".sh", ".ps1", ".vbs", ".jar", ".msi", ".php"
+]);
+
+function readFileHeaderBytes(file, len = 12) {
+  if (file.buffer && Buffer.isBuffer(file.buffer)) {
+    return file.buffer.subarray(0, len);
+  }
+  if (file.path && fs.existsSync(file.path)) {
+    const fd = fs.openSync(file.path, "r");
+    try {
+      const buf = Buffer.alloc(len);
+      const bytesRead = fs.readSync(fd, buf, 0, len, 0);
+      return buf.subarray(0, bytesRead);
+    } finally {
+      fs.closeSync(fd);
+    }
+  }
+  return Buffer.alloc(0);
+}
+
+function hasValidImageMagicBytes(buf) {
+  if (!buf || buf.length < 4) return false;
+  // JPEG: FF D8 FF
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return true;
+  // PNG: 89 50 4E 47
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return true;
+  // GIF: 47 49 46 38
+  if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x38) return true;
+  // WebP: RIFF....WEBP
+  if (buf.length >= 12 && buf.subarray(0, 4).toString("ascii") === "RIFF" && buf.subarray(8, 12).toString("ascii") === "WEBP") return true;
+  return false;
+}
+
+function validateChatUpload(file, { imagesOnly = false } = {}) {
+  if (!file) return { ok: false, error: "No file uploaded." };
+  const safeName = path.basename(String(file.originalname || "file")).replace(/[\r\n\x00-\x1f"]/g, "_");
+  const ext = path.extname(safeName).toLowerCase();
+  if (BLOCKED_UPLOAD_EXTENSIONS.has(ext)) {
+    return { ok: false, error: `File extension '${ext}' is not permitted.` };
+  }
+  const mime = String(file.mimetype || "").toLowerCase();
+  if (mime.includes("svg") || mime.includes("html") || mime.includes("javascript")) {
+    return { ok: false, error: `MIME type '${mime}' is not permitted.` };
+  }
+  if (imagesOnly || mime.startsWith("image/")) {
+    const hdr = readFileHeaderBytes(file, 12);
+    if (!hasValidImageMagicBytes(hdr)) {
+      return { ok: false, error: "Uploaded image failed file signature validation." };
+    }
+  }
+  file.originalname = safeName;
+  return { ok: true, safeName };
+}
+
 // 3b. Upload Chat Media (Images, Videos, Files, Audio) - Backblaze B2 Object Storage
 // POST /api/chat/upload
-router.post("/upload", uploadMedia.single("file"), async (req, res) => {
+router.post("/upload", deviceAuth, uploadMedia.single("file"), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: "No file uploaded." });
+    }
+    const validation = validateChatUpload(req.file, { imagesOnly: false });
+    if (!validation.ok) {
+      if (!isCfWorker && req.file.path) { try { fs.unlinkSync(req.file.path); } catch (_) {} }
+      return res.status(400).json({ success: false, error: validation.error });
     }
 
     const mime = req.file.mimetype || "";
@@ -327,10 +462,15 @@ router.post("/upload", uploadMedia.single("file"), async (req, res) => {
 
 // 3c. Upload Chat User Profile Picture - Backblaze B2 Object Storage
 // POST /api/chat/upload-avatar
-router.post("/upload-avatar", uploadAvatar.single("avatar"), async (req, res) => {
+router.post("/upload-avatar", requireChatUserAuth, uploadAvatar.single("avatar"), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: "No avatar image provided." });
+    }
+    const validation = validateChatUpload(req.file, { imagesOnly: true });
+    if (!validation.ok) {
+      if (!isCfWorker && req.file.path) { try { fs.unlinkSync(req.file.path); } catch (_) {} }
+      return res.status(400).json({ success: false, error: validation.error });
     }
 
     const { userId } = req.body;
@@ -405,7 +545,7 @@ router.post("/upload-avatar", uploadAvatar.single("avatar"), async (req, res) =>
 
 // 3d. Direct Contact lookup or placeholder creation
 // POST /api/chat/direct-contact
-router.post("/direct-contact", async (req, res) => {
+router.post("/direct-contact", deviceAuth, async (req, res) => {
   try {
     const { phone_number, name } = req.body;
     if (!phone_number) {
@@ -446,7 +586,7 @@ router.post("/direct-contact", async (req, res) => {
 
 // 4. Match / Sync Contacts
 // POST /api/chat/sync-contacts
-router.post("/sync-contacts", async (req, res) => {
+router.post("/sync-contacts", requireChatUserAuth, async (req, res) => {
   try {
     const { phone_numbers, current_user_id } = req.body;
     if (!Array.isArray(phone_numbers)) {
@@ -535,7 +675,7 @@ async function getOrCreateConversation(userA, userB) {
 
 // 4b. Get conversation mode
 // GET /api/chat/conversation/:id/mode
-router.get(["/conversation/:id/mode", "/conversations/:id/mode"], async (req, res) => {
+router.get(["/conversation/:id/mode", "/conversations/:id/mode"], requireChatUserAuth, async (req, res) => {
   try {
     const convId = req.params.id;
     const result = await pool.query(
@@ -562,7 +702,7 @@ router.get(["/conversation/:id/mode", "/conversations/:id/mode"], async (req, re
 
 // 4c. Set / Toggle conversation mode (Normal <-> Secret Mode)
 // POST /api/chat/conversation/:id/mode
-router.post(["/conversation/:id/mode", "/conversations/:id/mode"], async (req, res) => {
+router.post(["/conversation/:id/mode", "/conversations/:id/mode"], requireChatUserAuth, async (req, res) => {
   try {
     const convId = req.params.id;
     const { isSecretMode, userId } = req.body;
@@ -616,7 +756,7 @@ router.post(["/conversation/:id/mode", "/conversations/:id/mode"], async (req, r
 
 // 5. Get conversations for user
 // GET /api/chat/conversations?userId=...
-router.get("/conversations", async (req, res) => {
+router.get("/conversations", requireChatUserAuth, async (req, res) => {
   try {
     const { userId } = req.query;
     if (!userId) {
@@ -680,7 +820,7 @@ router.get("/conversations", async (req, res) => {
 
 // 6. Get messages for conversation
 // GET /api/chat/messages?conversationId=...&userId=...&limit=50&before=...&mode=normal|secret&secretSessionId=...
-router.get("/messages", async (req, res) => {
+router.get("/messages", requireChatUserAuth, async (req, res) => {
   try {
     const { conversationId, userId, otherUserId, limit = 50, before, mode = "normal", secretSessionId } = req.query;
 
@@ -826,7 +966,7 @@ router.get("/messages", async (req, res) => {
 
 // 7. Send message
 // POST /api/chat/messages/send or /api/chat/messages
-router.post(["/messages/send", "/messages"], async (req, res) => {
+router.post(["/messages/send", "/messages"], requireChatUserAuth, async (req, res) => {
   try {
     const sender_id = req.body.sender_id || req.body.senderId;
     const receiver_id = req.body.receiver_id || req.body.receiverId;
@@ -933,7 +1073,7 @@ router.post(["/messages/send", "/messages"], async (req, res) => {
  * - Marks fetched 'sent' messages as 'delivered' so it NEVER returns the same backlog in a spin loop
  * - Otherwise holds connection open up to 25s for sub-second push wake-up.
  */
-router.get("/live-updates", async (req, res) => {
+router.get("/live-updates", requireChatUserAuth, async (req, res) => {
   try {
     const { userId, since } = req.query;
     if (!userId) {
@@ -1070,7 +1210,7 @@ router.get("/live-updates", async (req, res) => {
 // 7b. Update typing indicator status
 // POST /api/chat/typing
 // Body: { conversationId, userId, isTyping }
-router.post("/typing", (req, res) => {
+router.post("/typing", requireChatUserAuth, (req, res) => {
   try {
     const { conversationId, userId, isTyping } = req.body;
     if (!conversationId || !userId) {
@@ -1091,7 +1231,7 @@ router.post("/typing", (req, res) => {
 
 // 8. Poll for new messages / status updates
 // GET /api/chat/poll?userId=...&since=...&conversationId=...
-router.get("/poll", async (req, res) => {
+router.get("/poll", requireChatUserAuth, async (req, res) => {
   try {
     const { userId, since, conversationId } = req.query;
     if (!userId) {
@@ -1262,7 +1402,7 @@ router.get("/poll", async (req, res) => {
 
 // 9. Update message status (e.g. when user opens a chat screen)
 // POST /api/chat/messages/status
-router.post("/messages/status", async (req, res) => {
+router.post("/messages/status", requireChatUserAuth, async (req, res) => {
   try {
     const { conversation_id, receiver_id, status = "read" } = req.body;
     if (!conversation_id || !receiver_id) {
@@ -1285,7 +1425,7 @@ router.post("/messages/status", async (req, res) => {
 
 // 10. React with emoji to a message
 // POST /api/chat/messages/:id/react
-router.post("/messages/:id/react", async (req, res) => {
+router.post("/messages/:id/react", requireChatUserAuth, async (req, res) => {
   try {
     const messageId = req.params.id;
     const { reaction, userId } = req.body;
@@ -1312,7 +1452,7 @@ router.post("/messages/:id/react", async (req, res) => {
 
 // 11. Delete message (Delete for me / Delete for everyone)
 // POST /api/chat/messages/:id/delete
-router.post("/messages/:id/delete", async (req, res) => {
+router.post("/messages/:id/delete", requireChatUserAuth, async (req, res) => {
   try {
     const messageId = req.params.id;
     const { userId, type } = req.body; // type: "for_everyone" or "for_me"
@@ -1325,6 +1465,9 @@ router.post("/messages/:id/delete", async (req, res) => {
       return res.status(404).json({ error: "Message not found." });
     }
     const msg = checkRes.rows[0];
+    if (msg.sender_id !== userId && msg.receiver_id !== userId) {
+      return res.status(403).json({ error: "Access denied. You are not a participant in this message." });
+    }
 
     if (type === "for_everyone") {
       // Only sender can delete for everyone
@@ -1361,7 +1504,7 @@ router.post("/messages/:id/delete", async (req, res) => {
 
 // 12. Delete / hide conversation(s) for user
 // POST /api/chat/conversations/delete
-router.post(["/conversations/delete", "/conversations/batch-delete"], async (req, res) => {
+router.post(["/conversations/delete", "/conversations/batch-delete"], requireChatUserAuth, async (req, res) => {
   try {
     const { userId, conversationIds, conversationId } = req.body;
     if (!userId) {
@@ -1376,14 +1519,15 @@ router.post(["/conversations/delete", "/conversations/batch-delete"], async (req
       return res.status(400).json({ error: "conversationIds array or conversationId required." });
     }
 
-    // 1. Mark conversations as deleted for this user
+    // 1. Mark conversations as deleted for this user (only where user is a participant)
     await pool.query(
       `UPDATE public.chat_conversations
        SET deleted_for_users = CASE 
          WHEN COALESCE(deleted_for_users, '[]'::jsonb) ? $1::text THEN deleted_for_users
          ELSE COALESCE(deleted_for_users, '[]'::jsonb) || jsonb_build_array($1::text)
        END
-       WHERE id = ANY($2::uuid[])`,
+       WHERE id = ANY($2::uuid[])
+         AND (user1_id = $1 OR user2_id = $1)`,
       [userId, ids]
     );
 
@@ -1407,7 +1551,7 @@ router.post(["/conversations/delete", "/conversations/batch-delete"], async (req
 
 // 13. Clear conversation messages for user
 // POST /api/chat/conversations/:id/clear
-router.post(["/conversations/:id/clear", "/conversation/:id/clear"], async (req, res) => {
+router.post(["/conversations/:id/clear", "/conversation/:id/clear"], requireChatUserAuth, async (req, res) => {
   try {
     const conversationId = req.params.id;
     const { userId } = req.body;
@@ -1487,6 +1631,7 @@ function serializeGame(row) {
     winningLine: Array.isArray(winLine) ? winLine : null,
     isDraw: !!row.is_draw,
     status: row.status,
+    lifecycleState: mapChatGameLifecycle(row),
     hostScore: Number(row.host_score || 0),
     guestScore: Number(row.guest_score || 0),
     drawsCount: Number(row.draws_count || 0),
@@ -1499,12 +1644,15 @@ function serializeGame(row) {
 }
 
 // POST /api/chat/game/create
-router.post("/game/create", async (req, res) => {
+router.post("/game/create", requireChatUserAuth, async (req, res) => {
   try {
     const { gameId: rawGameId, conversationId, hostId, guestId, hostName, guestName, gameType = "tictactoe" } = req.body || {};
     const gameId = normalizeGameUuid(rawGameId);
     if (!gameId || !hostId || !guestId) {
       return res.status(400).json({ success: false, error: "gameId, hostId, and guestId are required." });
+    }
+    if (String(hostId) !== String(req.authenticatedChatUserId)) {
+      return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Cannot create a game for another host." });
     }
 
     let convId = conversationId || null;
@@ -1556,7 +1704,7 @@ router.post("/game/create", async (req, res) => {
 });
 
 // POST /api/chat/game/:gameId/join
-router.post("/game/:gameId/join", async (req, res) => {
+router.post("/game/:gameId/join", requireChatUserAuth, async (req, res) => {
   try {
     const gameId = normalizeGameUuid(req.params.gameId);
     const { userId } = req.body || {};
@@ -1569,6 +1717,9 @@ router.post("/game/:gameId/join", async (req, res) => {
     const row = existingRes.rows[0];
     if (row.host_id !== userId && row.guest_id !== userId) {
       return res.status(403).json({ success: false, error: "Not a participant in this game." });
+    }
+    if (row.status === "ended" || row.status === "expired") {
+      return res.status(409).json({ success: false, error: "Game session has ended.", game: serializeGame(row) });
     }
 
     let updatedRow = row;
@@ -1596,7 +1747,7 @@ router.post("/game/:gameId/join", async (req, res) => {
 });
 
 // GET /api/chat/game/:gameId
-router.get("/game/:gameId", async (req, res) => {
+router.get("/game/:gameId", requireChatUserAuth, async (req, res) => {
   try {
     res.set("Cache-Control", "no-store, no-cache, must-revalidate");
     const gameId = normalizeGameUuid(req.params.gameId);
@@ -1605,7 +1756,11 @@ router.get("/game/:gameId", async (req, res) => {
     if (result.rows.length === 0) {
       return res.status(404).json({ success: false, error: "Game not found." });
     }
-    return res.json({ success: true, game: serializeGame(result.rows[0]) });
+    const row = result.rows[0];
+    if (String(row.host_id) !== String(req.authenticatedChatUserId) && String(row.guest_id) !== String(req.authenticatedChatUserId)) {
+      return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Not a participant in this game." });
+    }
+    return res.json({ success: true, game: serializeGame(row) });
   } catch (err) {
     console.error("Error in GET /api/chat/game/:gameId:", err);
     return res.status(500).json({ success: false, error: "Failed to load game state." });
@@ -1613,7 +1768,7 @@ router.get("/game/:gameId", async (req, res) => {
 });
 
 // GET /api/chat/game/:gameId/events?sinceVersion=...
-router.get("/game/:gameId/events", async (req, res) => {
+router.get("/game/:gameId/events", requireChatUserAuth, async (req, res) => {
   try {
     res.set("Cache-Control", "no-store, no-cache, must-revalidate");
     const gameId = normalizeGameUuid(req.params.gameId);
@@ -1624,7 +1779,11 @@ router.get("/game/:gameId/events", async (req, res) => {
     if (result.rows.length === 0) {
       return res.status(404).json({ success: false, error: "Game not found." });
     }
-    const current = serializeGame(result.rows[0]);
+    const row = result.rows[0];
+    if (String(row.host_id) !== String(req.authenticatedChatUserId) && String(row.guest_id) !== String(req.authenticatedChatUserId)) {
+      return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Not a participant in this game." });
+    }
+    const current = serializeGame(row);
     if (current.version > sinceVersion || current.status === "ended") {
       return res.json({ success: true, changed: true, game: current });
     }
@@ -1664,7 +1823,7 @@ router.get("/game/:gameId/events", async (req, res) => {
 });
 
 // POST /api/chat/game/:gameId/move
-router.post("/game/:gameId/move", async (req, res) => {
+router.post("/game/:gameId/move", requireChatUserAuth, async (req, res) => {
   try {
     const gameId = normalizeGameUuid(req.params.gameId);
     const { userId, cellIndex } = req.body || {};
@@ -1680,7 +1839,10 @@ router.post("/game/:gameId/move", async (req, res) => {
     }
 
     const row = resGame.rows[0];
-    if (row.status === "ended" || row.status === "won" || row.status === "draw") {
+    if (String(row.host_id) !== String(req.authenticatedChatUserId) && String(row.guest_id) !== String(req.authenticatedChatUserId)) {
+      return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Not a participant in this game." });
+    }
+    if (row.status === "ended" || row.status === "won" || row.status === "draw" || row.status === "expired") {
       return res.status(409).json({ success: false, error: "Round already finished.", game: serializeGame(row) });
     }
 
@@ -1748,6 +1910,8 @@ router.post("/game/:gameId/move", async (req, res) => {
            version = version + 1,
            updated_at = NOW()
        WHERE id = $1
+         AND version = $11
+         AND status IN ('waiting', 'playing')
        RETURNING *`,
       [
         gameId,
@@ -1759,21 +1923,32 @@ router.post("/game/:gameId/move", async (req, res) => {
         newStatus,
         hostScore,
         guestScore,
-        drawsCount
+        drawsCount,
+        Number(row.version || 1)
       ]
     );
+
+    if (upd.rows.length === 0) {
+      const latest = await pool.query("SELECT * FROM public.chat_games WHERE id = $1", [gameId]);
+      return res.status(409).json({
+        success: false,
+        error: "Concurrent move detected; state refreshed.",
+        game: latest.rows[0] ? serializeGame(latest.rows[0]) : null
+      });
+    }
 
     const game = serializeGame(upd.rows[0]);
     chatEventEmitter.emit(`game:${gameId}`, game);
     return res.json({ success: true, game });
   } catch (err) {
+    recordGameFailure("tictactoe", "move", err);
     console.error("Error in POST /api/chat/game/:gameId/move:", err);
     return res.status(500).json({ success: false, error: "Failed to make move." });
   }
 });
 
 // POST /api/chat/game/:gameId/rematch
-router.post("/game/:gameId/rematch", async (req, res) => {
+router.post("/game/:gameId/rematch", requireChatUserAuth, async (req, res) => {
   try {
     const gameId = normalizeGameUuid(req.params.gameId);
     const { userId } = req.body || {};
@@ -1784,8 +1959,14 @@ router.post("/game/:gameId/rematch", async (req, res) => {
       return res.status(404).json({ success: false, error: "Game not found." });
     }
     const row = resGame.rows[0];
-    if (userId && row.host_id !== userId && row.guest_id !== userId) {
-      return res.status(403).json({ success: false, error: "Not authorized." });
+    if (String(row.host_id) !== String(req.authenticatedChatUserId) && String(row.guest_id) !== String(req.authenticatedChatUserId)) {
+      return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Not authorized." });
+    }
+    if (row.status === "ended" || row.status === "expired") {
+      return res.status(409).json({ success: false, error: "Game session has already ended.", game: serializeGame(row) });
+    }
+    if (row.status === "playing") {
+      return res.json({ success: true, game: serializeGame(row), idempotent: true });
     }
 
     const nextRound = Number(row.round_number || 1) + 1;
@@ -1804,25 +1985,49 @@ router.post("/game/:gameId/rematch", async (req, res) => {
            version = version + 1,
            updated_at = NOW()
        WHERE id = $1
+         AND version = $5
+         AND status IN ('won', 'draw')
        RETURNING *`,
-      [gameId, JSON.stringify(["","","","","","","","",""]), nextStarter, nextRound]
+      [gameId, JSON.stringify(["","","","","","","","",""]), nextStarter, nextRound, Number(row.version || 1)]
     );
+
+    if (upd.rows.length === 0) {
+      const latest = await pool.query("SELECT * FROM public.chat_games WHERE id = $1", [gameId]);
+      return res.json({
+        success: true,
+        game: latest.rows[0] ? serializeGame(latest.rows[0]) : serializeGame(row),
+        idempotent: true
+      });
+    }
 
     const game = serializeGame(upd.rows[0]);
     chatEventEmitter.emit(`game:${gameId}`, game);
     return res.json({ success: true, game });
   } catch (err) {
+    recordGameFailure("tictactoe", "rematch", err);
     console.error("Error in POST /api/chat/game/:gameId/rematch:", err);
     return res.status(500).json({ success: false, error: "Failed to start next round." });
   }
 });
 
 // POST /api/chat/game/:gameId/end
-router.post("/game/:gameId/end", async (req, res) => {
+router.post("/game/:gameId/end", requireChatUserAuth, async (req, res) => {
   try {
     const gameId = normalizeGameUuid(req.params.gameId);
     const { userId } = req.body || {};
     if (!gameId) return res.status(400).json({ success: false, error: "Invalid gameId." });
+
+    const existingRes = await pool.query("SELECT * FROM public.chat_games WHERE id = $1", [gameId]);
+    if (existingRes.rows.length === 0) {
+      return res.status(404).json({ success: false, error: "Game not found." });
+    }
+    const existingRow = existingRes.rows[0];
+    if (String(existingRow.host_id) !== String(req.authenticatedChatUserId) && String(existingRow.guest_id) !== String(req.authenticatedChatUserId)) {
+      return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Not a participant in this game." });
+    }
+    if (existingRow.status === "ended") {
+      return res.json({ success: true, game: serializeGame(existingRow), idempotent: true });
+    }
 
     const upd = await pool.query(
       `UPDATE public.chat_games
@@ -1830,19 +2035,19 @@ router.post("/game/:gameId/end", async (req, res) => {
            ended_by = $2,
            version = version + 1,
            updated_at = NOW()
-       WHERE id = $1
+       WHERE id = $1 AND status <> 'ended'
        RETURNING *`,
-      [gameId, userId || null]
+      [gameId, req.authenticatedChatUserId || userId || null]
     );
 
-    if (upd.rows.length === 0) {
-      return res.status(404).json({ success: false, error: "Game not found." });
+    const finalRow = upd.rows[0] || (await pool.query("SELECT * FROM public.chat_games WHERE id = $1", [gameId])).rows[0];
+    const game = serializeGame(finalRow);
+    if (upd.rows.length > 0) {
+      chatEventEmitter.emit(`game:${gameId}`, game);
     }
-
-    const game = serializeGame(upd.rows[0]);
-    chatEventEmitter.emit(`game:${gameId}`, game);
     return res.json({ success: true, game });
   } catch (err) {
+    recordGameFailure("tictactoe", "end", err);
     console.error("Error in POST /api/chat/game/:gameId/end:", err);
     return res.status(500).json({ success: false, error: "Failed to end game." });
   }

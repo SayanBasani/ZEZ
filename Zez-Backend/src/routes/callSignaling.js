@@ -1,9 +1,83 @@
 const express = require("express");
 const { pool } = require("../db");
+const { deviceAuth } = require("../middleware/deviceAuth");
 const realtimeEvents = require("../services/realtimeEvents");
 const { notifyCallEnded } = require("../services/callRelayWs");
 
 const router = express.Router();
+
+const callParticipantsCache = new Map();
+const MAX_PARTICIPANTS_CACHE = 500;
+const MAX_MEDIA_CACHE = 500;
+
+function cacheCallParticipants(callId, callerId, calleeId) {
+  const key = String(callId);
+  if (callParticipantsCache.size >= MAX_PARTICIPANTS_CACHE) {
+    const oldest = callParticipantsCache.keys().next().value;
+    if (oldest !== undefined) callParticipantsCache.delete(oldest);
+  }
+  callParticipantsCache.set(key, { callerId: String(callerId), calleeId: String(calleeId) });
+}
+
+async function getCallParticipants(callId) {
+  const key = String(callId);
+  const cached = callParticipantsCache.get(key);
+  if (cached) return cached;
+  const res = await pool.query("SELECT caller_id, callee_id FROM public.active_calls WHERE id = $1", [callId]);
+  if (res.rowCount === 0) return null;
+  const entry = { callerId: String(res.rows[0].caller_id), calleeId: String(res.rows[0].callee_id) };
+  cacheCallParticipants(key, entry.callerId, entry.calleeId);
+  return entry;
+}
+
+async function verifyCallParticipant(callId, userId) {
+  const participants = await getCallParticipants(callId);
+  if (!participants) return { found: false, authorized: false, participants: null };
+  const uid = String(userId);
+  const authorized = participants.callerId === uid || participants.calleeId === uid;
+  return { found: true, authorized, participants };
+}
+
+function requireCallUserAuth(req, res, next) {
+  return deviceAuth(req, res, async (authErr) => {
+    if (authErr) return next(authErr);
+    try {
+      const userRes = await pool.query(
+        "SELECT id FROM public.chat_users WHERE device_id = $1 ORDER BY last_seen DESC LIMIT 1",
+        [req.deviceId]
+      );
+      const resolvedUserId = userRes.rows[0] ? String(userRes.rows[0].id) : null;
+      if (!resolvedUserId) {
+        return res.status(401).json({
+          success: false,
+          code: "CHAT_PROFILE_NOT_LINKED",
+          error: "Register your chat profile with device authentication first."
+        });
+      }
+      const isPeerLookup = req.method === "GET" && (req.path === "/frame" || req.path === "/audio");
+      const claimedIds = [
+        req.header("X-User-Id"),
+        req.body && (req.body.userId || req.body.callerId || (req.path !== "/frame" && req.path !== "/audio" ? req.body.senderId : null)),
+        !isPeerLookup && req.query ? req.query.userId : null
+      ].filter(Boolean);
+      for (const claimed of claimedIds) {
+        if (String(claimed) !== resolvedUserId) {
+          return res.status(403).json({
+            success: false,
+            code: "FORBIDDEN",
+            error: "Authenticated user identity mismatch."
+          });
+        }
+      }
+      req.authenticatedUserId = resolvedUserId;
+      return next();
+    } catch (err) {
+      return next(err);
+    }
+  });
+}
+
+router.use(requireCallUserAuth);
 
 /**
  * POST /api/call/initiate
@@ -11,12 +85,17 @@ const router = express.Router();
  */
 router.post("/initiate", async (req, res, next) => {
   try {
-    const { callerId, calleeId, callType = "audio" } = req.body || {};
-    if (!callerId || !calleeId) {
-      return res.status(400).json({ success: false, error: "callerId and calleeId are required." });
+    const callerId = req.authenticatedUserId;
+    const { calleeId, callType = "audio" } = req.body || {};
+    if (!calleeId) {
+      return res.status(400).json({ success: false, error: "calleeId is required." });
+    }
+    const cleanCallType = String(callType || "audio").toLowerCase();
+    if (cleanCallType !== "audio" && cleanCallType !== "video") {
+      return res.status(400).json({ success: false, error: "callType must be audio or video." });
     }
 
-    if (callerId === calleeId) {
+    if (callerId === String(calleeId)) {
       return res.status(400).json({ success: false, error: "Cannot call yourself." });
     }
 
@@ -57,10 +136,11 @@ router.post("/initiate", async (req, res, next) => {
        (caller_id, callee_id, call_type, status, caller_name, caller_avatar, caller_phone, started_at)
        VALUES ($1, $2, $3, 'calling', $4, $5, $6, NOW())
        RETURNING *`,
-      [callerId, calleeId, callType, caller.name, caller.avatar_url, caller.phone_number]
+      [callerId, calleeId, cleanCallType, caller.name, caller.avatar_url, caller.phone_number]
     );
 
     const call = insertRes.rows[0];
+    cacheCallParticipants(call.id, call.caller_id, call.callee_id);
     const callPayload = {
       id: call.id,
       callType: call.call_type,
@@ -93,10 +173,7 @@ router.post("/initiate", async (req, res, next) => {
  */
 router.get("/incoming", async (req, res, next) => {
   try {
-    const userId = req.query.userId;
-    if (!userId) {
-      return res.status(400).json({ success: false, error: "userId query param required." });
-    }
+    const userId = req.authenticatedUserId;
 
     // Expire stale calling/ringing calls
     await pool.query(
@@ -210,25 +287,25 @@ async function logCallToChat(call, finalStatus, durationSeconds) {
  */
 router.post("/ringing", async (req, res, next) => {
   try {
-    const { callId, userId } = req.body || {};
+    const userId = req.authenticatedUserId;
+    const { callId } = req.body || {};
     if (!callId) {
       return res.status(400).json({ success: false, error: "callId is required." });
     }
-    const updateRes = userId
-      ? await pool.query(
-          `UPDATE public.active_calls
-           SET status = 'ringing'
-           WHERE id = $1 AND callee_id = $2 AND status = 'calling'
-           RETURNING *`,
-          [callId, userId]
-        )
-      : await pool.query(
-          `UPDATE public.active_calls
-           SET status = 'ringing'
-           WHERE id = $1 AND status = 'calling'
-           RETURNING *`,
-          [callId]
-        );
+    const check = await verifyCallParticipant(callId, userId);
+    if (!check.found) {
+      return res.status(404).json({ success: false, error: "Call not found." });
+    }
+    if (check.participants.calleeId !== userId) {
+      return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Only the callee can acknowledge ringing." });
+    }
+    const updateRes = await pool.query(
+      `UPDATE public.active_calls
+       SET status = 'ringing'
+       WHERE id = $1 AND callee_id = $2 AND status = 'calling'
+       RETURNING *`,
+      [callId, userId]
+    );
     if (updateRes.rowCount > 0) {
       const call = updateRes.rows[0];
       realtimeEvents.emit(`call_status:${call.caller_id}`, { callId: call.id, status: "ringing" });
@@ -250,9 +327,21 @@ router.post("/ringing", async (req, res, next) => {
  */
 router.post("/respond", async (req, res, next) => {
   try {
-    const { callId, userId, action } = req.body || {};
+    const userId = req.authenticatedUserId;
+    const { callId, action } = req.body || {};
     if (!callId || !action) {
       return res.status(400).json({ success: false, error: "callId and action are required." });
+    }
+    if (action !== "accept" && action !== "reject" && action !== "busy") {
+      return res.status(400).json({ success: false, error: "Invalid call response action." });
+    }
+
+    const check = await verifyCallParticipant(callId, userId);
+    if (!check.found) {
+      return res.status(404).json({ success: false, error: "Call not found or already ended." });
+    }
+    if (check.participants.calleeId !== userId) {
+      return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Only the callee can respond to this call." });
     }
 
     let newStatus = "rejected";
@@ -267,12 +356,12 @@ router.post("/respond", async (req, res, next) => {
     const query = isConnected
       ? `UPDATE public.active_calls 
          SET status = 'connected', connected_at = NOW() 
-         WHERE id = $1 AND status IN ('calling', 'ringing') RETURNING *`
+         WHERE id = $1 AND callee_id = $2 AND status IN ('calling', 'ringing') RETURNING *`
       : `UPDATE public.active_calls 
          SET status = $2, ended_at = NOW() 
-         WHERE id = $1 AND status IN ('calling', 'ringing') RETURNING *`;
+         WHERE id = $1 AND callee_id = $3 AND status IN ('calling', 'ringing') RETURNING *`;
 
-    const values = isConnected ? [callId] : [callId, newStatus];
+    const values = isConnected ? [callId, userId] : [callId, newStatus, userId];
     const updateRes = await pool.query(query, values);
 
     if (updateRes.rowCount === 0) {
@@ -307,9 +396,24 @@ router.post("/respond", async (req, res, next) => {
  */
 router.post("/signal", async (req, res, next) => {
   try {
-    const { callId, senderId, targetId, signalType, payload } = req.body || {};
-    if (!callId || !senderId || !targetId || !signalType) {
-      return res.status(400).json({ success: false, error: "callId, senderId, targetId, signalType required." });
+    const senderId = req.authenticatedUserId;
+    const { callId, senderId: claimedSenderId, targetId, signalType, payload } = req.body || {};
+    if (!callId || !targetId || !signalType) {
+      return res.status(400).json({ success: false, error: "callId, targetId, signalType required." });
+    }
+    if (claimedSenderId && String(claimedSenderId) !== senderId) {
+      return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Authenticated user identity mismatch." });
+    }
+    const check = await verifyCallParticipant(callId, senderId);
+    if (!check.found) {
+      return res.status(404).json({ success: false, error: "Call not found." });
+    }
+    if (!check.authorized) {
+      return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Not a participant in this call." });
+    }
+    const expectedPeer = check.participants.callerId === senderId ? check.participants.calleeId : check.participants.callerId;
+    if (String(targetId) !== expectedPeer) {
+      return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Invalid signal target for this call." });
     }
 
     await pool.query(
@@ -330,9 +434,17 @@ router.post("/signal", async (req, res, next) => {
  */
 router.get("/signals", async (req, res, next) => {
   try {
-    const { callId, userId } = req.query || {};
-    if (!callId || !userId) {
-      return res.status(400).json({ success: false, error: "callId and userId query params required." });
+    const userId = req.authenticatedUserId;
+    const { callId } = req.query || {};
+    if (!callId) {
+      return res.status(400).json({ success: false, error: "callId query param required." });
+    }
+    const check = await verifyCallParticipant(callId, userId);
+    if (!check.found) {
+      return res.status(404).json({ success: false, error: "Call not found." });
+    }
+    if (!check.authorized) {
+      return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Not a participant in this call." });
     }
 
     const signalsRes = await pool.query(
@@ -368,9 +480,18 @@ router.get("/signals", async (req, res, next) => {
  */
 router.post("/end", async (req, res, next) => {
   try {
-    const { callId, userId, reason = "normal" } = req.body || {};
+    const userId = req.authenticatedUserId;
+    const { callId, reason = "normal" } = req.body || {};
     if (!callId) {
       return res.status(400).json({ success: false, error: "callId is required." });
+    }
+
+    const check = await verifyCallParticipant(callId, userId);
+    if (!check.found) {
+      return res.status(404).json({ success: false, error: "Call not found." });
+    }
+    if (!check.authorized) {
+      return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Only call participants can end this call." });
     }
 
     const updateRes = await pool.query(
@@ -378,9 +499,9 @@ router.post("/end", async (req, res, next) => {
        SET status = 'ended', 
            ended_at = NOW(),
            duration_seconds = GREATEST(0, EXTRACT(EPOCH FROM (NOW() - COALESCE(connected_at, NOW())))::int)
-       WHERE id = $1 AND status IN ('ringing', 'connected')
+       WHERE id = $1 AND (caller_id = $2 OR callee_id = $2) AND status IN ('calling', 'ringing', 'connected')
        RETURNING *`,
-      [callId]
+      [callId, userId]
     );
 
     if (updateRes.rowCount === 0) {
@@ -415,10 +536,7 @@ router.post("/end", async (req, res, next) => {
  */
 router.get("/history", async (req, res, next) => {
   try {
-    const userId = req.query.userId;
-    if (!userId) {
-      return res.status(400).json({ success: false, error: "userId query param required." });
-    }
+    const userId = req.authenticatedUserId;
 
     const query = `
       SELECT c.id, c.call_type, c.status, c.caller_id, c.callee_id,
@@ -476,6 +594,7 @@ router.get("/history", async (req, res, next) => {
  */
 router.get("/status", async (req, res, next) => {
   try {
+    const userId = req.authenticatedUserId;
     const callId = req.query.callId;
     if (!callId) {
       return res.status(400).json({ success: false, error: "callId is required." });
@@ -487,6 +606,9 @@ router.get("/status", async (req, res, next) => {
     }
 
     const call = result.rows[0];
+    if (String(call.caller_id) !== userId && String(call.callee_id) !== userId) {
+      return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Not a participant in this call." });
+    }
     res.json({
       success: true,
       status: call.status,
@@ -519,82 +641,136 @@ function clearCallCaches(callId) {
  * POST /api/call/frame
  * Send video camera frame (JPEG Base64) to peer
  */
-router.post("/frame", (req, res) => {
-  const { callId, senderId, frameBase64 } = req.body || {};
-  if (!callId || !senderId || !frameBase64) {
-    return res.status(400).json({ success: false, error: "callId, senderId, and frameBase64 required." });
+router.post("/frame", async (req, res, next) => {
+  try {
+    const senderId = req.authenticatedUserId;
+    const { callId, senderId: claimedSenderId, frameBase64 } = req.body || {};
+    if (!callId || !frameBase64) {
+      return res.status(400).json({ success: false, error: "callId and frameBase64 required." });
+    }
+    if (claimedSenderId && String(claimedSenderId) !== senderId) {
+      return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Authenticated user identity mismatch." });
+    }
+    if (typeof frameBase64 !== "string" || frameBase64.length > 2 * 1024 * 1024) {
+      return res.status(413).json({ success: false, error: "Frame payload exceeds maximum size." });
+    }
+    const check = await verifyCallParticipant(callId, senderId);
+    if (!check.found) return res.status(404).json({ success: false, error: "Call not found." });
+    if (!check.authorized) return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Not a participant in this call." });
+
+    if (callMediaCache.size >= MAX_MEDIA_CACHE) {
+      const oldest = callMediaCache.keys().next().value;
+      if (oldest !== undefined) callMediaCache.delete(oldest);
+    }
+    const key = `${callId}_${senderId}`;
+    callMediaCache.set(key, {
+      frame: frameBase64,
+      time: Date.now()
+    });
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
   }
-  const key = `${callId}_${senderId}`;
-  callMediaCache.set(key, {
-    frame: frameBase64,
-    time: Date.now()
-  });
-  res.json({ success: true });
 });
 
 /**
  * GET /api/call/frame?callId=...&senderId=...
  * Fetch latest video frame sent by peer
  */
-router.get("/frame", (req, res) => {
-  const { callId, senderId } = req.query || {};
-  if (!callId || !senderId) {
-    return res.status(400).json({ success: false, error: "callId and senderId required." });
+router.get("/frame", async (req, res, next) => {
+  try {
+    const { callId, senderId } = req.query || {};
+    if (!callId || !senderId) {
+      return res.status(400).json({ success: false, error: "callId and senderId required." });
+    }
+    const check = await verifyCallParticipant(callId, req.authenticatedUserId);
+    if (!check.found) return res.status(404).json({ success: false, error: "Call not found." });
+    if (!check.authorized) return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Not a participant in this call." });
+
+    const key = `${callId}_${senderId}`;
+    const item = callMediaCache.get(key);
+    if (!item || (Date.now() - item.time > 8000)) {
+      return res.json({ success: true, hasFrame: false });
+    }
+    res.json({ success: true, hasFrame: true, frame: item.frame, timestamp: item.time });
+  } catch (err) {
+    next(err);
   }
-  const key = `${callId}_${senderId}`;
-  const item = callMediaCache.get(key);
-  if (!item || (Date.now() - item.time > 8000)) {
-    return res.json({ success: true, hasFrame: false });
-  }
-  res.json({ success: true, hasFrame: true, frame: item.frame, timestamp: item.time });
 });
 
 /**
  * POST /api/call/audio
  * Fallback HTTP audio relay ring buffer (when WebSocket /ws/call is unavailable)
  */
-router.post("/audio", (req, res) => {
-  const { callId, senderId, chunkBase64 } = req.body || {};
-  if (!callId || !senderId || !chunkBase64) {
-    return res.status(400).json({ success: false, error: "callId, senderId, and chunkBase64 required." });
+router.post("/audio", async (req, res, next) => {
+  try {
+    const senderId = req.authenticatedUserId;
+    const { callId, senderId: claimedSenderId, chunkBase64 } = req.body || {};
+    if (!callId || !chunkBase64) {
+      return res.status(400).json({ success: false, error: "callId and chunkBase64 required." });
+    }
+    if (claimedSenderId && String(claimedSenderId) !== senderId) {
+      return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Authenticated user identity mismatch." });
+    }
+    if (typeof chunkBase64 !== "string" || chunkBase64.length > 256 * 1024) {
+      return res.status(413).json({ success: false, error: "Audio chunk exceeds maximum size." });
+    }
+    const check = await verifyCallParticipant(callId, senderId);
+    if (!check.found) return res.status(404).json({ success: false, error: "Call not found." });
+    if (!check.authorized) return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Not a participant in this call." });
+
+    const key = `${callId}_${senderId}`;
+    let entry = callAudioCache.get(key);
+    if (!entry) {
+      if (callAudioCache.size >= MAX_MEDIA_CACHE) {
+        const oldest = callAudioCache.keys().next().value;
+        if (oldest !== undefined) callAudioCache.delete(oldest);
+      }
+      entry = { seq: 0, items: [] };
+      callAudioCache.set(key, entry);
+    }
+    entry.seq += 1;
+    entry.items.push({ seq: entry.seq, data: chunkBase64, time: Date.now() });
+    if (entry.items.length > 16) {
+      entry.items.splice(0, entry.items.length - 16);
+    }
+    res.json({ success: true, seq: entry.seq });
+  } catch (err) {
+    next(err);
   }
-  const key = `${callId}_${senderId}`;
-  let entry = callAudioCache.get(key);
-  if (!entry) {
-    entry = { seq: 0, items: [] };
-    callAudioCache.set(key, entry);
-  }
-  entry.seq += 1;
-  entry.items.push({ seq: entry.seq, data: chunkBase64, time: Date.now() });
-  if (entry.items.length > 16) {
-    entry.items.splice(0, entry.items.length - 16);
-  }
-  res.json({ success: true, seq: entry.seq });
 });
 
 /**
  * GET /api/call/audio?callId=...&senderId=...&afterSeq=...
  * Fetch recent fallback audio chunks sent by peer
  */
-router.get("/audio", (req, res) => {
-  const { callId, senderId, afterSeq } = req.query || {};
-  if (!callId || !senderId) {
-    return res.status(400).json({ success: false, error: "callId and senderId required." });
+router.get("/audio", async (req, res, next) => {
+  try {
+    const { callId, senderId, afterSeq } = req.query || {};
+    if (!callId || !senderId) {
+      return res.status(400).json({ success: false, error: "callId and senderId required." });
+    }
+    const check = await verifyCallParticipant(callId, req.authenticatedUserId);
+    if (!check.found) return res.status(404).json({ success: false, error: "Call not found." });
+    if (!check.authorized) return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Not a participant in this call." });
+
+    const after = Number(afterSeq || 0);
+    const key = `${callId}_${senderId}`;
+    const entry = callAudioCache.get(key);
+    if (!entry || entry.items.length === 0) {
+      return res.json({ success: true, lastSeq: after, chunks: [] });
+    }
+    const now = Date.now();
+    const valid = entry.items.filter(x => x.seq > after && (now - x.time <= 3000));
+    const lastSeq = valid.length > 0 ? valid[valid.length - 1].seq : entry.seq;
+    res.json({
+      success: true,
+      lastSeq,
+      chunks: valid.map(x => x.data)
+    });
+  } catch (err) {
+    next(err);
   }
-  const after = Number(afterSeq || 0);
-  const key = `${callId}_${senderId}`;
-  const entry = callAudioCache.get(key);
-  if (!entry || entry.items.length === 0) {
-    return res.json({ success: true, lastSeq: after, chunks: [] });
-  }
-  const now = Date.now();
-  const valid = entry.items.filter(x => x.seq > after && (now - x.time <= 3000));
-  const lastSeq = valid.length > 0 ? valid[valid.length - 1].seq : entry.seq;
-  res.json({
-    success: true,
-    lastSeq,
-    chunks: valid.map(x => x.data)
-  });
 });
 
 module.exports = router;

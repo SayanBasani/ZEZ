@@ -1,5 +1,6 @@
 const crypto = require("node:crypto");
 const { URL } = require("node:url");
+const { pool } = require("../db");
 const realtimeEvents = require("./realtimeEvents");
 
 const WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
@@ -11,10 +12,109 @@ const PKT_PING = 0x03;
 const PKT_PONG = 0x04;
 const PKT_CTRL = 0x05;
 
+const VALID_CALL_PKT_TYPES = new Set([PKT_AUDIO, PKT_VIDEO, PKT_PING, PKT_CTRL]);
+const MAX_CALL_FRAME_BYTES = 1024 * 1024; // 1 MB
+const MAX_NOTIFY_FRAME_BYTES = 16 * 1024; // 16 KB
+const MAX_NOTIFY_CONNS_PER_USER = 5;
+const WS_UPGRADE_WINDOW_MS = 60 * 1000;
+const WS_MAX_UPGRADES_PER_WINDOW = 30;
+const MAX_CALL_PKTS_PER_SEC = 200;
+const WS_IDLE_TIMEOUT_MS = 60 * 1000;
+
+function isWsOriginAllowed(origin) {
+  if (!origin) return true; // Native Android OkHttp clients omit Origin
+  if (origin === "https://zez-backend.sayanbasani1.workers.dev") return true;
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
+  const extra = (process.env.CORS_ALLOWED_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean);
+  return extra.includes(origin);
+}
+
 // Active call rooms: callId -> Map<userId, WebSocketClient>
 const callRooms = new Map();
 // Active notification subscribers: userId -> Set<WebSocketClient>
 const notifySubscribers = new Map();
+// Upgrade rate-limit tracker: ip -> { count, resetAt }
+const wsUpgradeRateMap = new Map();
+
+function rejectUpgrade(socket, statusCode, reason) {
+  try {
+    if (!socket.destroyed && socket.writable) {
+      socket.write(
+        `HTTP/1.1 ${statusCode} ${reason}\r\nConnection: close\r\nContent-Type: text/plain\r\n\r\n${reason}`
+      );
+    }
+  } catch {}
+  try {
+    socket.destroy();
+  } catch {}
+}
+
+function checkUpgradeRateLimit(ip) {
+  const key = String(ip || "unknown");
+  const now = Date.now();
+  let entry = wsUpgradeRateMap.get(key);
+  if (!entry || entry.resetAt <= now) {
+    if (wsUpgradeRateMap.size >= 5000) {
+      wsUpgradeRateMap.clear();
+    }
+    entry = { count: 0, resetAt: now + WS_UPGRADE_WINDOW_MS };
+    wsUpgradeRateMap.set(key, entry);
+  }
+  entry.count += 1;
+  return entry.count <= WS_MAX_UPGRADES_PER_WINDOW;
+}
+
+async function defaultAuthenticateUpgrade(req) {
+  const authorization = (req.headers && req.headers.authorization) || "";
+  const match = String(authorization).match(/^Bearer\s+(\S+)$/i);
+  if (!match) return { ok: false, status: 401, reason: "Unauthorized" };
+
+  const tokenHash = crypto.createHash("sha256").update(match[1]).digest("hex");
+  const devRes = await pool.query(
+    `SELECT id
+     FROM public.devices
+     WHERE (
+       token_hash = $1
+       OR device_details->'app_tokens'->>'quacky' = $1
+       OR device_details->'app_tokens'->>'zez' = $1
+     )
+       AND registration_status = 'active'
+     LIMIT 1`,
+    [tokenHash]
+  );
+  if (devRes.rowCount !== 1) {
+    return { ok: false, status: 401, reason: "Unauthorized" };
+  }
+  const deviceId = devRes.rows[0].id;
+  const userRes = await pool.query(
+    "SELECT id FROM public.chat_users WHERE device_id = $1 ORDER BY last_seen DESC LIMIT 1",
+    [deviceId]
+  );
+  if (userRes.rowCount !== 1) {
+    return { ok: false, status: 401, reason: "Unauthorized" };
+  }
+  return { ok: true, deviceId, userId: String(userRes.rows[0].id) };
+}
+
+async function defaultAuthorizeCallParticipant(callId, userId) {
+  const res = await pool.query(
+    `SELECT caller_id, callee_id, status
+     FROM public.active_calls
+     WHERE id = $1
+     LIMIT 1`,
+    [callId]
+  );
+  if (res.rowCount !== 1) return { ok: false, status: 404, reason: "Not Found" };
+  const row = res.rows[0];
+  const uid = String(userId);
+  if (String(row.caller_id) !== uid && String(row.callee_id) !== uid) {
+    return { ok: false, status: 403, reason: "Forbidden" };
+  }
+  if (row.status === "ended" || row.status === "rejected" || row.status === "missed" || row.status === "busy") {
+    return { ok: false, status: 403, reason: "Forbidden" };
+  }
+  return { ok: true };
+}
 
 function encodeWsFrame(opcode, payloadBuf) {
   const payload = Buffer.isBuffer(payloadBuf) ? payloadBuf : Buffer.from(payloadBuf || "");
@@ -38,7 +138,7 @@ function encodeWsFrame(opcode, payloadBuf) {
   return Buffer.concat([header, payload]);
 }
 
-function createWsClient(socket) {
+function createWsClient(socket, maxFrameBytes = MAX_CALL_FRAME_BYTES) {
   let closed = false;
   let recvBuffer = Buffer.alloc(0);
   let fragmentedOpcode = 0;
@@ -90,6 +190,7 @@ function createWsClient(socket) {
     writableLength() {
       return socket.writableLength || 0;
     },
+    lastActivityAt: Date.now(),
     onMessage: null,
     onClose: null,
   };
@@ -109,14 +210,20 @@ function createWsClient(socket) {
       return;
     }
     if (opcode === 0x0a) {
+      client.lastActivityAt = Date.now();
       return;
     }
+    client.lastActivityAt = Date.now();
     if (typeof client.onMessage === "function") {
       client.onMessage(opcode, payload);
     }
   }
 
   socket.on("data", (chunk) => {
+    if (recvBuffer.length + chunk.length > maxFrameBytes + 4096) {
+      client.close();
+      return;
+    }
     recvBuffer = Buffer.concat([recvBuffer, chunk]);
     while (recvBuffer.length >= 2) {
       const b0 = recvBuffer[0];
@@ -134,7 +241,7 @@ function createWsClient(socket) {
       } else if (payloadLen === 127) {
         if (recvBuffer.length < 10) return;
         const bigLen = recvBuffer.readBigUInt64BE(2);
-        if (bigLen > 4n * 1024n * 1024n) {
+        if (bigLen > BigInt(maxFrameBytes)) {
           client.close();
           return;
         }
@@ -142,7 +249,7 @@ function createWsClient(socket) {
         offset = 10;
       }
 
-      if (payloadLen > 4 * 1024 * 1024) {
+      if (payloadLen > maxFrameBytes) {
         client.close();
         return;
       }
@@ -200,7 +307,7 @@ function createWsClient(socket) {
   return client;
 }
 
-function acceptUpgrade(req, socket) {
+function acceptUpgrade(req, socket, maxFrameBytes = MAX_CALL_FRAME_BYTES) {
   const key = req.headers["sec-websocket-key"];
   if (!key) return null;
   const accept = crypto
@@ -217,12 +324,12 @@ function acceptUpgrade(req, socket) {
       "\r\n",
     ].join("\r\n")
   );
-  return createWsClient(socket);
+  return createWsClient(socket, maxFrameBytes);
 }
 
-function handleCallSocket(urlObj, client) {
+function handleCallSocket(urlObj, client, authenticatedUserId) {
   const callId = urlObj.searchParams.get("callId");
-  const userId = urlObj.searchParams.get("userId");
+  const userId = authenticatedUserId;
   if (!callId || !userId) {
     client.close();
     return;
@@ -237,15 +344,46 @@ function handleCallSocket(urlObj, client) {
   if (prev && prev !== client) {
     prev.close();
   }
+  if (!prev && room.size >= 2) {
+    client.close();
+    return;
+  }
   room.set(userId, client);
 
   const pingInterval = setInterval(() => {
-    if (!client.isClosed()) client.sendPing();
+    if (client.isClosed()) return;
+    if (Date.now() - client.lastActivityAt > WS_IDLE_TIMEOUT_MS) {
+      client.close();
+      return;
+    }
+    client.sendPing();
   }, 15000);
+  if (typeof pingInterval.unref === "function") pingInterval.unref();
+
+  let pktWindowStart = Date.now();
+  let pktCount = 0;
 
   client.onMessage = (opcode, payload) => {
-    if (opcode !== 0x02 || !payload || payload.length < 1) return;
+    if (opcode !== 0x02 || !payload || payload.length < 1) {
+      client.close();
+      return;
+    }
+    const now = Date.now();
+    if (now - pktWindowStart >= 1000) {
+      pktWindowStart = now;
+      pktCount = 0;
+    }
+    pktCount += 1;
+    if (pktCount > MAX_CALL_PKTS_PER_SEC) {
+      client.close();
+      return;
+    }
+
     const pktType = payload[0];
+    if (!VALID_CALL_PKT_TYPES.has(pktType)) {
+      client.close();
+      return;
+    }
 
     if (pktType === PKT_PING) {
       // Echo back Pong immediately with original client timestamp
@@ -281,8 +419,8 @@ function handleCallSocket(urlObj, client) {
   };
 }
 
-function handleNotifySocket(urlObj, client) {
-  const userId = urlObj.searchParams.get("userId");
+function handleNotifySocket(urlObj, client, authenticatedUserId) {
+  const userId = authenticatedUserId;
   if (!userId) {
     client.close();
     return;
@@ -292,6 +430,13 @@ function handleNotifySocket(urlObj, client) {
   if (!subs) {
     subs = new Set();
     notifySubscribers.set(userId, subs);
+  }
+  if (subs.size >= MAX_NOTIFY_CONNS_PER_USER) {
+    const oldest = subs.values().next().value;
+    if (oldest) {
+      subs.delete(oldest);
+      oldest.close();
+    }
   }
   subs.add(client);
 
@@ -310,16 +455,33 @@ function handleNotifySocket(urlObj, client) {
   realtimeEvents.on(`call_ended:${userId}`, onCallEndedEvent);
 
   const pingInterval = setInterval(() => {
-    if (!client.isClosed()) {
-      client.sendPing();
+    if (client.isClosed()) return;
+    if (Date.now() - client.lastActivityAt > WS_IDLE_TIMEOUT_MS) {
+      client.close();
+      return;
     }
+    client.sendPing();
   }, 20000);
+  if (typeof pingInterval.unref === "function") pingInterval.unref();
 
-  client.onMessage = (_opcode, payload) => {
+  client.onMessage = (opcode, payload) => {
+    if (opcode !== 0x01 || !payload || payload.length > 256) {
+      client.close();
+      return;
+    }
     try {
-      const txt = payload.toString("utf8");
-      if (txt === "ping") client.sendText("pong");
-    } catch {}
+      const txt = payload.toString("utf8").trim();
+      if (txt === "ping") {
+        client.sendText("pong");
+        return;
+      }
+      const parsed = JSON.parse(txt);
+      if (parsed && parsed.type === "ping") {
+        client.sendText(JSON.stringify({ type: "pong" }));
+      }
+    } catch {
+      client.close();
+    }
   };
 
   client.onClose = () => {
@@ -349,33 +511,104 @@ function notifyCallEnded(callId, status = "ended") {
   }
 }
 
-function attachRealtimeWebSockets(server) {
+function attachRealtimeWebSockets(server, options = {}) {
   if (!server || server._quackyWsAttached) return;
   server._quackyWsAttached = true;
 
-  server.on("upgrade", (req, socket) => {
+  const authenticateUpgrade = typeof options.authenticateUpgrade === "function"
+    ? options.authenticateUpgrade
+    : defaultAuthenticateUpgrade;
+  const authorizeCallParticipant = typeof options.authorizeCallParticipant === "function"
+    ? options.authorizeCallParticipant
+    : defaultAuthorizeCallParticipant;
+
+  server.on("upgrade", async (req, socket) => {
     try {
+      const clientIp = (req.headers["x-forwarded-for"] || "").split(",")[0].trim() || (req.socket && req.socket.remoteAddress) || "unknown";
+      if (!checkUpgradeRateLimit(clientIp)) {
+        rejectUpgrade(socket, 429, "Too Many Requests");
+        return;
+      }
+
+      if (!isWsOriginAllowed(req.headers && req.headers.origin)) {
+        rejectUpgrade(socket, 403, "Forbidden");
+        return;
+      }
+
       const urlObj = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+      if (urlObj.pathname !== "/ws/call" && urlObj.pathname !== "/ws/notify") {
+        rejectUpgrade(socket, 404, "Not Found");
+        return;
+      }
+
+      const authRes = await authenticateUpgrade(req);
+      if (!authRes || !authRes.ok || !authRes.userId) {
+        rejectUpgrade(socket, (authRes && authRes.status) || 401, (authRes && authRes.reason) || "Unauthorized");
+        return;
+      }
+
+      const claimedUserId = urlObj.searchParams.get("userId");
+      if (claimedUserId && String(claimedUserId) !== String(authRes.userId)) {
+        rejectUpgrade(socket, 403, "Forbidden");
+        return;
+      }
+
       if (urlObj.pathname === "/ws/call") {
-        const client = acceptUpgrade(req, socket);
-        if (client) handleCallSocket(urlObj, client);
-        else socket.destroy();
-      } else if (urlObj.pathname === "/ws/notify") {
-        const client = acceptUpgrade(req, socket);
-        if (client) handleNotifySocket(urlObj, client);
+        const callId = urlObj.searchParams.get("callId");
+        if (!callId) {
+          rejectUpgrade(socket, 400, "Bad Request");
+          return;
+        }
+        const callAuth = await authorizeCallParticipant(callId, authRes.userId);
+        if (!callAuth || !callAuth.ok) {
+          rejectUpgrade(socket, (callAuth && callAuth.status) || 403, (callAuth && callAuth.reason) || "Forbidden");
+          return;
+        }
+        if (socket.destroyed) return;
+        const client = acceptUpgrade(req, socket, MAX_CALL_FRAME_BYTES);
+        if (client) handleCallSocket(urlObj, client, authRes.userId);
         else socket.destroy();
       } else {
-        socket.destroy();
+        if (socket.destroyed) return;
+        const client = acceptUpgrade(req, socket, MAX_NOTIFY_FRAME_BYTES);
+        if (client) handleNotifySocket(urlObj, client, authRes.userId);
+        else socket.destroy();
       }
     } catch {
-      try {
-        socket.destroy();
-      } catch {}
+      rejectUpgrade(socket, 500, "Internal Server Error");
     }
   });
 }
 
+function closeRealtimeWebSockets() {
+  for (const room of callRooms.values()) {
+    for (const client of room.values()) {
+      try {
+        if (!client.isClosed()) client.close();
+      } catch (_) {}
+    }
+    room.clear();
+  }
+  callRooms.clear();
+
+  for (const set of notifySubscribers.values()) {
+    for (const client of set) {
+      try {
+        if (!client.isClosed()) client.close();
+      } catch (_) {}
+    }
+    set.clear();
+  }
+  notifySubscribers.clear();
+}
+
 module.exports = {
   attachRealtimeWebSockets,
+  closeRealtimeWebSockets,
   notifyCallEnded,
+  _internals: {
+    wsUpgradeRateMap,
+    callRooms,
+    notifySubscribers,
+  },
 };

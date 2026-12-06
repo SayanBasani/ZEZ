@@ -110,7 +110,7 @@ function sanitizePrototypePollution(req, res, next) {
 
 // Clean up memory maps every 10 minutes on persistent Node servers
 if (!globalThis.__CF_WORKER__) {
-  setInterval(() => {
+  const cleanupTimer = setInterval(() => {
     const now = Date.now();
     for (const [ip, entry] of loginAttempts.entries()) {
       if (entry.blockedUntil < now && now - entry.firstAttempt > LOGIN_WINDOW_MS) {
@@ -123,6 +123,7 @@ if (!globalThis.__CF_WORKER__) {
       }
     }
   }, 10 * 60 * 1000);
+  if (typeof cleanupTimer.unref === 'function') cleanupTimer.unref();
 }
 
 module.exports = {

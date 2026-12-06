@@ -58,6 +58,11 @@ public class ManageStorageActivity extends AppCompatActivity {
     private boolean sortByLargest = true;
 
     @Override
+    protected void attachBaseContext(android.content.Context newBase) {
+        super.attachBaseContext(com.zez.app.theme.ThemeManager.wrapContext(newBase));
+    }
+
+    @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         com.zez.app.theme.ThemeManager.applyTheme(this);
         super.onCreate(savedInstanceState);

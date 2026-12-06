@@ -209,6 +209,10 @@ router.get("/admin/timeline", adminAuth, async (req, res, next) => {
       where += ` AND dl.device_id = $${params.length}`;
     }
 
+    const parsedLimit = req.query.limit ? Math.min(Math.max(parseInt(req.query.limit, 10) || 40, 1), 2000) : 2000;
+    const parsedOffset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
+    params.push(parsedLimit + 1, parsedOffset);
+
     const pointsRes = await pool.query(
       `SELECT dl.id, dl.device_id, d.device_name, d.manufacturer, d.device_model AS model,
               dl.latitude, dl.longitude, dl.accuracy, dl.altitude, dl.speed,
@@ -217,9 +221,13 @@ router.get("/admin/timeline", adminAuth, async (req, res, next) => {
        JOIN public.devices d ON d.id = dl.device_id
        WHERE ${where}
        ORDER BY dl.recorded_at ASC
-       LIMIT 2000`,
+       LIMIT $${params.length - 1} OFFSET $${params.length}`,
       params
     );
+    const hasMorePoints = pointsRes.rows.length > parsedLimit;
+    if (hasMorePoints) {
+      pointsRes.rows = pointsRes.rows.slice(0, parsedLimit);
+    }
 
     const devicesRes = await pool.query(
       `SELECT d.id, d.device_name, d.custom_name, d.device_model AS model, d.manufacturer, d.androidid AS hardware_id,

@@ -106,7 +106,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:layout_marginStart="8dp"
-                        android:text="TWING · Live Preview"
+                        android:text="Quacky · Live Preview"
                         android:textSize="13sp"
                         android:textStyle="bold"
                         android:textColor="?attr/colorThemeTextPrimary" />
@@ -194,6 +194,53 @@
                             android:backgroundTint="?attr/colorThemeSurfaceVariant"
                             android:paddingHorizontal="8dp"
                             android:paddingVertical="3dp" />
+                    </LinearLayout>
+
+                    <!-- Mock Chat Bubbles (Incoming + Outgoing) -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:layout_marginBottom="12dp">
+
+                        <LinearLayout
+                            android:id="@+id/preview_bubble_incoming"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="start"
+                            android:background="@drawable/bg_pill_badge"
+                            android:backgroundTint="?attr/colorThemeMessageIncoming"
+                            android:paddingHorizontal="12dp"
+                            android:paddingVertical="7dp"
+                            android:layout_marginBottom="6dp">
+
+                            <TextView
+                                android:id="@+id/preview_bubble_incoming_text"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Hey! How does this palette look?"
+                                android:textSize="12sp"
+                                android:textColor="?attr/colorThemeTextPrimary" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/preview_bubble_outgoing"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="end"
+                            android:background="@drawable/bg_pill_badge"
+                            android:backgroundTint="?attr/colorThemeMessageOutgoing"
+                            android:paddingHorizontal="12dp"
+                            android:paddingVertical="7dp">
+
+                            <TextView
+                                android:id="@+id/preview_bubble_outgoing_text"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Super crisp and readable ✓✓"
+                                android:textSize="12sp"
+                                android:textColor="@android:color/white" />
+                        </LinearLayout>
                     </LinearLayout>
 
                     <!-- Mock Input Field -->

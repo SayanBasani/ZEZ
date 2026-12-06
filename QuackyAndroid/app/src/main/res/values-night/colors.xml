@@ -17,7 +17,13 @@
     <color name="theme_text_primary">#F1F5F9</color>
     <color name="theme_text_secondary">#94A3B8</color>
     <color name="theme_text_muted">#64748B</color>
+    <color name="theme_text_disabled">#475569</color>
     <color name="theme_icon_tint">#F1F5F9</color>
+    <color name="theme_on_primary">#FFFFFF</color>
+    <color name="theme_success">#22C55E</color>
+    <color name="theme_warning">#F59E0B</color>
+    <color name="theme_error">#EF4444</color>
+    <color name="theme_wallpaper_overlay">#40000000</color>
 
     <!-- Legacy compatibility tokens mapped to dark in night mode -->
     <color name="background_light">#121417</color>

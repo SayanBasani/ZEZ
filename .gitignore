@@ -40,6 +40,8 @@ yarn-error.log*
 *.pem
 *.jks
 *.keystore
+keystore.properties
+**/keystore.properties
 *credentials*.json
 *secret*.json
 

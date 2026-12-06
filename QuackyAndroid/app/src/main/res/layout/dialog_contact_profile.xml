@@ -10,35 +10,47 @@
     <!-- Top Action Bar -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="wrap_content"
+        android:minHeight="60dp"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingHorizontal="16dp"
+        android:paddingHorizontal="8dp"
+        android:paddingVertical="6dp"
         android:background="?attr/colorThemeSurface">
 
         <ImageButton
             android:id="@+id/btn_profile_back"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_arrow_back"
             app:tint="?attr/colorThemeIconTint"
             android:contentDescription="Back" />
 
-        <View
+        <TextView
             android:layout_width="0dp"
-            android:layout_height="1dp"
-            android:layout_weight="1" />
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="6dp"
+            android:text="Contact info"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:textColor="?attr/colorThemeTextPrimary" />
 
         <ImageButton
             android:id="@+id/btn_profile_more"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_more_vert"
             app:tint="?attr/colorThemeIconTint"
             android:contentDescription="More options" />
     </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="?attr/colorThemeBorder" />
 
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
@@ -62,15 +74,16 @@
                 android:background="?attr/colorThemeSurface">
 
                 <FrameLayout
-                    android:layout_width="110dp"
-                    android:layout_height="110dp"
-                    android:layout_marginBottom="16dp">
+                    android:layout_width="112dp"
+                    android:layout_height="112dp"
+                    android:layout_marginBottom="14dp">
 
                     <ImageView
                         android:id="@+id/iv_profile_avatar"
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
                         android:background="@drawable/bg_circle_glass"
+                        android:clipToOutline="true"
                         android:scaleType="centerCrop"
                         android:src="@drawable/ic_person"
                         android:padding="0dp" />
@@ -90,6 +103,10 @@
                     android:id="@+id/tv_profile_name"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:paddingHorizontal="20dp"
+                    android:gravity="center"
+                    android:maxLines="2"
+                    android:ellipsize="end"
                     android:text="Contact Name"
                     android:textSize="22sp"
                     android:textStyle="bold"
@@ -100,26 +117,32 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
+                    android:paddingHorizontal="16dp"
+                    android:paddingVertical="3dp"
+                    android:background="?attr/selectableItemBackground"
                     android:text="+91 97351 54080"
                     android:textSize="14sp"
-                    android:textColor="?attr/colorThemeTextSecondary" />
+                    android:textColor="?attr/colorThemePrimary" />
 
                 <TextView
                     android:id="@+id/tv_profile_last_seen"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
+                    android:paddingHorizontal="20dp"
+                    android:gravity="center"
                     android:text="last seen today at 7:01 AM"
                     android:textSize="13sp"
                     android:textColor="?attr/colorThemeTextMuted" />
 
-                <!-- Action Buttons: Voice, Video, Pay, Search -->
+                <!-- Action Buttons: Voice, Video, Search -->
                 <LinearLayout
+                    android:id="@+id/layout_profile_actions"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
                     android:gravity="center"
-                    android:layout_marginTop="22dp"
+                    android:layout_marginTop="18dp"
                     android:paddingHorizontal="16dp">
 
                     <!-- Voice Call -->
@@ -228,15 +251,55 @@
 
             </LinearLayout>
 
+            <!-- About & Phone Card -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_profile_about"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="14dp"
+                android:layout_marginTop="12dp"
+                app:cardBackgroundColor="?attr/colorThemeSurface"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/colorThemeBorder"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:letterSpacing="0.05"
+                        android:text="ABOUT"
+                        android:textColor="?attr/colorThemeTextMuted"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tv_profile_about"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Hey there! I am using Quacky."
+                        android:textColor="?attr/colorThemeTextPrimary"
+                        android:textSize="14sp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
             <!-- Media, links and docs Section -->
             <LinearLayout
                 android:id="@+id/layout_profile_media_section"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
+                android:layout_marginHorizontal="14dp"
                 android:layout_marginTop="12dp"
                 android:paddingVertical="14dp"
-                android:background="?attr/colorThemeSurface">
+                android:background="@drawable/bg_date_pill">
 
                 <LinearLayout
                     android:id="@+id/btn_profile_view_all_media"

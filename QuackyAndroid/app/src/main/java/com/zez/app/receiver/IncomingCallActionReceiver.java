@@ -53,8 +53,7 @@ public class IncomingCallActionReceiver extends BroadcastReceiver {
             body.addProperty("callId", callId);
             if (userId != null) body.addProperty("userId", userId);
             body.addProperty("action", "reject");
-            Request req = new Request.Builder()
-                    .url(url)
+            Request req = ChatApiClient.authedBuilder(context, url)
                     .post(RequestBody.create(body.toString(), MediaType.parse("application/json; charset=utf-8")))
                     .build();
             http.newCall(req).enqueue(new Callback() {
@@ -71,8 +70,7 @@ public class IncomingCallActionReceiver extends BroadcastReceiver {
             body.addProperty("callId", callId);
             if (userId != null) body.addProperty("userId", userId);
             body.addProperty("action", "accept");
-            Request req = new Request.Builder()
-                    .url(url)
+            Request req = ChatApiClient.authedBuilder(context, url)
                     .post(RequestBody.create(body.toString(), MediaType.parse("application/json; charset=utf-8")))
                     .build();
             http.newCall(req).enqueue(new Callback() {

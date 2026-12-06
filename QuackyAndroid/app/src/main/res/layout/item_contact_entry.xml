@@ -76,8 +76,8 @@
         android:text="Invite"
         android:textSize="12sp"
         android:textAllCaps="false"
-        app:strokeColor="@color/primary"
-        android:textColor="@color/primary"
+        app:strokeColor="?attr/colorThemePrimary"
+        android:textColor="?attr/colorThemePrimary"
         android:visibility="gone"
         app:cornerRadius="18dp" />
 

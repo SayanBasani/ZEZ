@@ -24,8 +24,18 @@
         <item name="colorThemeTextMuted">@color/theme_text_muted</item>
         <item name="colorThemeIconTint">@color/theme_icon_tint</item>
         <item name="colorThemePrimary">@color/primary</item>
+        <item name="colorThemeOnPrimary">@color/theme_on_primary</item>
+        <item name="colorThemeSecondary">@color/accent</item>
         <item name="colorThemeAccent">@color/accent</item>
         <item name="colorThemeBadge">@color/primary</item>
+        <item name="colorThemeSurfaceElevated">@color/theme_surface_variant</item>
+        <item name="colorThemeTextDisabled">@color/theme_text_disabled</item>
+        <item name="colorThemeSuccess">@color/theme_success</item>
+        <item name="colorThemeWarning">@color/theme_warning</item>
+        <item name="colorThemeError">@color/theme_error</item>
+        <item name="colorThemeMessageOutgoing">@color/primary</item>
+        <item name="colorThemeMessageIncoming">@color/theme_surface_variant</item>
+        <item name="colorThemeWallpaperOverlay">@color/theme_wallpaper_overlay</item>
     </style>
 
     <!-- PALETTE 1: Graphite (Dark) -->

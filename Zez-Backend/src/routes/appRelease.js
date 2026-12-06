@@ -562,6 +562,9 @@ router.get("/releases", adminAuth, async (req, res, next) => {
       }
     }
 
+    const parsedLimit = req.query.limit ? Math.min(Math.max(parseInt(req.query.limit, 10) || 30, 1), 200) : null;
+    const parsedOffset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
+
     const params = [];
     let sql = `
       SELECT id, app_id, version_name, version_code, release_notes, file_name, file_size,
@@ -574,12 +577,19 @@ router.get("/releases", adminAuth, async (req, res, next) => {
       sql += ` WHERE app_id = $1 `;
     }
     sql += ` ORDER BY version_code DESC, id DESC`;
+    if (parsedLimit !== null) {
+      params.push(parsedLimit + 1, parsedOffset);
+      sql += ` LIMIT $${params.length - 1} OFFSET $${params.length}`;
+    }
 
     const result = await pool.query(sql, params);
+    const hasMore = parsedLimit !== null && result.rows.length > parsedLimit;
+    const rows = hasMore ? result.rows.slice(0, parsedLimit) : result.rows;
     res.json({
       success: true,
       appId: appFilter || "all",
-      releases: result.rows,
+      releases: rows,
+      hasMore,
     });
   } catch (err) {
     next(err);

@@ -74,6 +74,15 @@ public class ChatApiClient {
         return base;
     }
 
+    public static Request.Builder authedBuilder(Context context, String url) {
+        Request.Builder builder = new Request.Builder().url(url);
+        String token = PreferencesHelper.getDeviceToken(context);
+        if (token != null && !token.trim().isEmpty()) {
+            builder.addHeader("Authorization", "Bearer " + token.trim());
+        }
+        return builder;
+    }
+
     public static String getAbsoluteMediaUrl(Context context, String relativeOrAbsoluteUrl) {
         if (relativeOrAbsoluteUrl == null || relativeOrAbsoluteUrl.trim().isEmpty()) return null;
         String trimmed = relativeOrAbsoluteUrl.trim();
@@ -99,10 +108,14 @@ public class ChatApiClient {
         if (avatar != null) body.addProperty("avatar_url", avatar);
         if (status != null) body.addProperty("status_message", status);
 
-        Request request = new Request.Builder()
+        Request.Builder reqBuilder = new Request.Builder()
                 .url(url)
-                .post(RequestBody.create(body.toString(), JSON))
-                .build();
+                .post(RequestBody.create(body.toString(), JSON));
+        String token = PreferencesHelper.getDeviceToken(context);
+        if (token != null && !token.trim().isEmpty()) {
+            reqBuilder.addHeader("Authorization", "Bearer " + token);
+        }
+        Request request = reqBuilder.build();
 
         client.newCall(request).enqueue(new Callback() {
             @Override
@@ -144,10 +157,14 @@ public class ChatApiClient {
         JsonObject body = new JsonObject();
         body.addProperty("userId", userId);
 
-        Request request = new Request.Builder()
+        Request.Builder reqBuilder = new Request.Builder()
                 .url(url)
-                .post(RequestBody.create(body.toString(), JSON))
-                .build();
+                .post(RequestBody.create(body.toString(), JSON));
+        String token = PreferencesHelper.getDeviceToken(context);
+        if (token != null && !token.trim().isEmpty()) {
+            reqBuilder.addHeader("Authorization", "Bearer " + token);
+        }
+        Request request = reqBuilder.build();
 
         client.newCall(request).enqueue(new Callback() {
             @Override
@@ -182,8 +199,7 @@ public class ChatApiClient {
             return;
         }
         String url = getBaseUrl(context) + "/api/chat/profile/" + Uri.encode(idOrPhone.trim());
-        Request request = new Request.Builder()
-                .url(url)
+        Request request = authedBuilder(context, url)
                 .get()
                 .build();
 
@@ -242,8 +258,7 @@ public class ChatApiClient {
                         .build();
 
                 String url = getBaseUrl(context) + "/api/chat/upload";
-                Request request = new Request.Builder()
-                        .url(url)
+                Request request = authedBuilder(context, url)
                         .post(multipartBody)
                         .build();
 
@@ -309,8 +324,7 @@ public class ChatApiClient {
                 }
 
                 String url = getBaseUrl(context) + "/api/chat/upload-avatar";
-                Request request = new Request.Builder()
-                        .url(url)
+                Request request = authedBuilder(context, url)
                         .post(builder.build())
                         .build();
 
@@ -351,10 +365,14 @@ public class ChatApiClient {
         body.addProperty("phone_number", phone);
         if (name != null) body.addProperty("name", name);
 
-        Request request = new Request.Builder()
+        Request.Builder reqBuilder = new Request.Builder()
                 .url(url)
-                .post(RequestBody.create(body.toString(), JSON))
-                .build();
+                .post(RequestBody.create(body.toString(), JSON));
+        String token = PreferencesHelper.getDeviceToken(context);
+        if (token != null && !token.trim().isEmpty()) {
+            reqBuilder.addHeader("Authorization", "Bearer " + token);
+        }
+        Request request = reqBuilder.build();
 
         client.newCall(request).enqueue(new Callback() {
             @Override
@@ -386,44 +404,53 @@ public class ChatApiClient {
 
     // 1. Register or update chat profile
     public static void registerUser(Context context, String phone, String name, String avatar, String status, ChatCallback<ChatUser> callback) {
-        String url = getBaseUrl(context) + "/api/chat/register";
-        JsonObject body = new JsonObject();
-        body.addProperty("phone_number", phone);
-        body.addProperty("name", name);
-        if (avatar != null) body.addProperty("avatar_url", avatar);
-        if (status != null) body.addProperty("status_message", status);
+        new Thread(() -> {
+            String token = PreferencesHelper.getDeviceToken(context);
+            if (token == null || token.trim().isEmpty()) {
+                ApiClient.registerDeviceSync(context);
+                token = PreferencesHelper.getDeviceToken(context);
+            }
+            String url = getBaseUrl(context) + "/api/chat/register";
+            JsonObject body = new JsonObject();
+            body.addProperty("phone_number", phone);
+            body.addProperty("name", name);
+            if (avatar != null) body.addProperty("avatar_url", avatar);
+            if (status != null) body.addProperty("status_message", status);
 
-        Request request = new Request.Builder()
-                .url(url)
-                .post(RequestBody.create(body.toString(), JSON))
-                .build();
-
-        client.newCall(request).enqueue(new Callback() {
-            @Override
-            public void onFailure(Call call, IOException e) {
-                postError(callback, "Network error: " + e.getMessage());
+            Request.Builder reqBuilder = new Request.Builder()
+                    .url(url)
+                    .post(RequestBody.create(body.toString(), JSON));
+            if (token != null && !token.trim().isEmpty()) {
+                reqBuilder.addHeader("Authorization", "Bearer " + token);
             }
 
-            @Override
-            public void onResponse(Call call, Response response) throws IOException {
-                if (!response.isSuccessful() || response.body() == null) {
-                    postError(callback, "Registration failed with HTTP " + response.code());
-                    return;
+            client.newCall(reqBuilder.build()).enqueue(new Callback() {
+                @Override
+                public void onFailure(Call call, IOException e) {
+                    postError(callback, "Network error: " + e.getMessage());
                 }
-                try {
-                    String str = response.body().string();
-                    JsonObject json = JsonParser.parseString(str).getAsJsonObject();
-                    if (json.has("success") && json.get("success").getAsBoolean() && json.has("user")) {
-                        ChatUser user = gson.fromJson(json.get("user"), ChatUser.class);
-                        postSuccess(callback, user);
-                    } else {
-                        postError(callback, json.has("error") ? json.get("error").getAsString() : "Registration failed.");
+
+                @Override
+                public void onResponse(Call call, Response response) throws IOException {
+                    if (!response.isSuccessful() || response.body() == null) {
+                        postError(callback, "Registration failed with HTTP " + response.code());
+                        return;
                     }
-                } catch (Exception e) {
-                    postError(callback, "Error parsing response: " + e.getMessage());
+                    try {
+                        String str = response.body().string();
+                        JsonObject json = JsonParser.parseString(str).getAsJsonObject();
+                        if (json.has("success") && json.get("success").getAsBoolean() && json.has("user")) {
+                            ChatUser user = gson.fromJson(json.get("user"), ChatUser.class);
+                            postSuccess(callback, user);
+                        } else {
+                            postError(callback, json.has("error") ? json.get("error").getAsString() : "Registration failed.");
+                        }
+                    } catch (Exception e) {
+                        postError(callback, "Error parsing response: " + e.getMessage());
+                    }
                 }
-            }
-        });
+            });
+        }).start();
     }
 
     // 2. Sync Contacts
@@ -443,10 +470,14 @@ public class ChatApiClient {
         }
         body.add("phone_numbers", phonesArr);
 
-        Request request = new Request.Builder()
+        Request.Builder reqBuilder = new Request.Builder()
                 .url(url)
-                .post(RequestBody.create(body.toString(), JSON))
-                .build();
+                .post(RequestBody.create(body.toString(), JSON));
+        String token = PreferencesHelper.getDeviceToken(context);
+        if (token != null && !token.trim().isEmpty()) {
+            reqBuilder.addHeader("Authorization", "Bearer " + token);
+        }
+        Request request = reqBuilder.build();
 
         client.newCall(request).enqueue(new Callback() {
             @Override
@@ -487,7 +518,7 @@ public class ChatApiClient {
     // 3. Get Conversations for User
     public static void getConversations(Context context, String userId, ChatCallback<List<ChatConversation>> callback) {
         String url = getBaseUrl(context) + "/api/chat/conversations?userId=" + userId;
-        Request request = new Request.Builder().url(url).get().build();
+        Request request = authedBuilder(context, url).get().build();
 
         client.newCall(request).enqueue(new Callback() {
             @Override
@@ -533,7 +564,7 @@ public class ChatApiClient {
     public static List<ChatConversation> getConversationsSync(Context context, String userId) {
         if (context == null || userId == null) return new ArrayList<>();
         String url = getBaseUrl(context) + "/api/chat/conversations?userId=" + Uri.encode(userId);
-        Request request = new Request.Builder().url(url).get().build();
+        Request request = authedBuilder(context, url).get().build();
         try (Response response = client.newCall(request).execute()) {
             if (!response.isSuccessful() || response.body() == null) {
                 return new ArrayList<>();
@@ -610,7 +641,7 @@ public class ChatApiClient {
         if (sinceTimestamp != null && !sinceTimestamp.trim().isEmpty()) {
             sb.append("&since=").append(Uri.encode(sinceTimestamp.trim()));
         }
-        Request request = new Request.Builder().url(sb.toString()).get().build();
+        Request request = authedBuilder(context, sb.toString()).get().build();
         OkHttpClient longPollClient = client.newBuilder()
                 .readTimeout(35, TimeUnit.SECONDS)
                 .connectTimeout(15, TimeUnit.SECONDS)
@@ -661,10 +692,14 @@ public class ChatApiClient {
         body.addProperty("isSecretMode", isSecretMode);
         if (userId != null) body.addProperty("userId", userId);
 
-        Request request = new Request.Builder()
+        Request.Builder reqBuilder = new Request.Builder()
                 .url(url)
-                .post(RequestBody.create(body.toString(), JSON))
-                .build();
+                .post(RequestBody.create(body.toString(), JSON));
+        String token = PreferencesHelper.getDeviceToken(context);
+        if (token != null && !token.trim().isEmpty()) {
+            reqBuilder.addHeader("Authorization", "Bearer " + token);
+        }
+        Request request = reqBuilder.build();
 
         client.newCall(request).enqueue(new Callback() {
             @Override
@@ -717,7 +752,7 @@ public class ChatApiClient {
         if (secretSessionId != null) sb.append("secretSessionId=").append(secretSessionId).append("&");
         sb.append("limit=").append(limit);
 
-        Request request = new Request.Builder().url(sb.toString()).get().build();
+        Request request = authedBuilder(context, sb.toString()).get().build();
         client.newCall(request).enqueue(new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
@@ -799,10 +834,14 @@ public class ChatApiClient {
         if (mode != null) body.addProperty("mode", mode);
         if (secretSessionId != null) body.addProperty("secret_session_id", secretSessionId);
 
-        Request request = new Request.Builder()
+        Request.Builder reqBuilder = new Request.Builder()
                 .url(url)
-                .post(RequestBody.create(body.toString(), JSON))
-                .build();
+                .post(RequestBody.create(body.toString(), JSON));
+        String token = PreferencesHelper.getDeviceToken(context);
+        if (token != null && !token.trim().isEmpty()) {
+            reqBuilder.addHeader("Authorization", "Bearer " + token);
+        }
+        Request request = reqBuilder.build();
 
         client.newCall(request).enqueue(new Callback() {
             @Override
@@ -843,10 +882,14 @@ public class ChatApiClient {
         body.addProperty("receiver_id", currentUserId);
         body.addProperty("status", "read");
 
-        Request request = new Request.Builder()
+        Request.Builder reqBuilder = new Request.Builder()
                 .url(url)
-                .post(RequestBody.create(body.toString(), JSON))
-                .build();
+                .post(RequestBody.create(body.toString(), JSON));
+        String token = PreferencesHelper.getDeviceToken(context);
+        if (token != null && !token.trim().isEmpty()) {
+            reqBuilder.addHeader("Authorization", "Bearer " + token);
+        }
+        Request request = reqBuilder.build();
         client.newCall(request).enqueue(new Callback() {
             @Override public void onFailure(Call call, IOException e) {}
             @Override public void onResponse(Call call, Response response) throws IOException { response.close(); }
@@ -882,7 +925,7 @@ public class ChatApiClient {
         if (sinceTimestamp != null && !sinceTimestamp.isEmpty()) sb.append("&since=").append(Uri.encode(sinceTimestamp));
         if (conversationId != null && !conversationId.isEmpty()) sb.append("&conversationId=").append(Uri.encode(conversationId));
 
-        Request request = new Request.Builder().url(sb.toString()).get().build();
+        Request request = authedBuilder(context, sb.toString()).get().build();
         client.newCall(request).enqueue(new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
@@ -967,10 +1010,14 @@ public class ChatApiClient {
         body.addProperty("userId", userId);
         body.addProperty("isTyping", isTyping);
 
-        Request request = new Request.Builder()
+        Request.Builder reqBuilder = new Request.Builder()
                 .url(url)
-                .post(RequestBody.create(body.toString(), JSON))
-                .build();
+                .post(RequestBody.create(body.toString(), JSON));
+        String token = PreferencesHelper.getDeviceToken(context);
+        if (token != null && !token.trim().isEmpty()) {
+            reqBuilder.addHeader("Authorization", "Bearer " + token);
+        }
+        Request request = reqBuilder.build();
 
         client.newCall(request).enqueue(new Callback() {
             @Override
@@ -996,10 +1043,14 @@ public class ChatApiClient {
         body.addProperty("reaction", reaction);
         body.addProperty("userId", userId);
 
-        Request request = new Request.Builder()
+        Request.Builder reqBuilder = new Request.Builder()
                 .url(url)
-                .post(RequestBody.create(body.toString(), JSON))
-                .build();
+                .post(RequestBody.create(body.toString(), JSON));
+        String token = PreferencesHelper.getDeviceToken(context);
+        if (token != null && !token.trim().isEmpty()) {
+            reqBuilder.addHeader("Authorization", "Bearer " + token);
+        }
+        Request request = reqBuilder.build();
 
         client.newCall(request).enqueue(new Callback() {
             @Override
@@ -1025,10 +1076,14 @@ public class ChatApiClient {
         body.addProperty("userId", userId);
         body.addProperty("type", type);
 
-        Request request = new Request.Builder()
+        Request.Builder reqBuilder = new Request.Builder()
                 .url(url)
-                .post(RequestBody.create(body.toString(), JSON))
-                .build();
+                .post(RequestBody.create(body.toString(), JSON));
+        String token = PreferencesHelper.getDeviceToken(context);
+        if (token != null && !token.trim().isEmpty()) {
+            reqBuilder.addHeader("Authorization", "Bearer " + token);
+        }
+        Request request = reqBuilder.build();
 
         client.newCall(request).enqueue(new Callback() {
             @Override
@@ -1049,7 +1104,7 @@ public class ChatApiClient {
 
     public static void getCallHistory(Context context, String userId, ChatCallback<List<com.zez.app.model.AppCallItem>> callback) {
         String url = getBaseUrl(context) + "/api/call/history?userId=" + Uri.encode(userId);
-        Request request = new Request.Builder().url(url).build();
+        Request request = authedBuilder(context, url).build();
         client.newCall(request).enqueue(new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
@@ -1113,10 +1168,14 @@ public class ChatApiClient {
         }
         body.add("conversationIds", arr);
 
-        Request request = new Request.Builder()
+        Request.Builder reqBuilder = new Request.Builder()
                 .url(url)
-                .post(RequestBody.create(body.toString(), JSON))
-                .build();
+                .post(RequestBody.create(body.toString(), JSON));
+        String token = PreferencesHelper.getDeviceToken(context);
+        if (token != null && !token.trim().isEmpty()) {
+            reqBuilder.addHeader("Authorization", "Bearer " + token);
+        }
+        Request request = reqBuilder.build();
 
         client.newCall(request).enqueue(new Callback() {
             @Override
@@ -1145,10 +1204,14 @@ public class ChatApiClient {
         JsonObject body = new JsonObject();
         body.addProperty("userId", userId);
 
-        Request request = new Request.Builder()
+        Request.Builder reqBuilder = new Request.Builder()
                 .url(url)
-                .post(RequestBody.create(body.toString(), JSON))
-                .build();
+                .post(RequestBody.create(body.toString(), JSON));
+        String token = PreferencesHelper.getDeviceToken(context);
+        if (token != null && !token.trim().isEmpty()) {
+            reqBuilder.addHeader("Authorization", "Bearer " + token);
+        }
+        Request request = reqBuilder.build();
 
         client.newCall(request).enqueue(new Callback() {
             @Override
@@ -1284,10 +1347,14 @@ public class ChatApiClient {
         body.addProperty("guestName", guestName != null ? guestName : "Player O");
         body.addProperty("gameType", "tictactoe");
 
-        Request request = new Request.Builder()
+        Request.Builder reqBuilder = new Request.Builder()
                 .url(url)
-                .post(RequestBody.create(body.toString(), JSON))
-                .build();
+                .post(RequestBody.create(body.toString(), JSON));
+        String token = PreferencesHelper.getDeviceToken(context);
+        if (token != null && !token.trim().isEmpty()) {
+            reqBuilder.addHeader("Authorization", "Bearer " + token);
+        }
+        Request request = reqBuilder.build();
         executeGameCall(request, callback);
     }
 
@@ -1295,23 +1362,27 @@ public class ChatApiClient {
         String url = getBaseUrl(context) + "/api/chat/game/" + Uri.encode(gameId) + "/join";
         JsonObject body = new JsonObject();
         body.addProperty("userId", userId);
-        Request request = new Request.Builder()
+        Request.Builder reqBuilder = new Request.Builder()
                 .url(url)
-                .post(RequestBody.create(body.toString(), JSON))
-                .build();
+                .post(RequestBody.create(body.toString(), JSON));
+        String token = PreferencesHelper.getDeviceToken(context);
+        if (token != null && !token.trim().isEmpty()) {
+            reqBuilder.addHeader("Authorization", "Bearer " + token);
+        }
+        Request request = reqBuilder.build();
         executeGameCall(request, callback);
     }
 
     public static void getGame(Context context, String gameId, ChatCallback<GameState> callback) {
         String url = getBaseUrl(context) + "/api/chat/game/" + Uri.encode(gameId);
-        Request request = new Request.Builder().url(url).header("Cache-Control", "no-cache").get().build();
+        Request request = authedBuilder(context, url).header("Cache-Control", "no-cache").get().build();
         executeGameCall(request, callback);
     }
 
     public static GameEventsResult listenGameEventsSync(Context context, String gameId, int sinceVersion) {
         if (context == null || gameId == null) return null;
         String url = getBaseUrl(context) + "/api/chat/game/" + Uri.encode(gameId) + "/events?sinceVersion=" + sinceVersion;
-        Request request = new Request.Builder().url(url).header("Cache-Control", "no-cache").get().build();
+        Request request = authedBuilder(context, url).header("Cache-Control", "no-cache").get().build();
         OkHttpClient gamePollClient = client.newBuilder()
                 .readTimeout(25, TimeUnit.SECONDS)
                 .connectTimeout(12, TimeUnit.SECONDS)
@@ -1337,10 +1408,14 @@ public class ChatApiClient {
         JsonObject body = new JsonObject();
         body.addProperty("userId", userId);
         body.addProperty("cellIndex", cellIndex);
-        Request request = new Request.Builder()
+        Request.Builder reqBuilder = new Request.Builder()
                 .url(url)
-                .post(RequestBody.create(body.toString(), JSON))
-                .build();
+                .post(RequestBody.create(body.toString(), JSON));
+        String token = PreferencesHelper.getDeviceToken(context);
+        if (token != null && !token.trim().isEmpty()) {
+            reqBuilder.addHeader("Authorization", "Bearer " + token);
+        }
+        Request request = reqBuilder.build();
         executeGameCall(request, callback);
     }
 
@@ -1348,10 +1423,14 @@ public class ChatApiClient {
         String url = getBaseUrl(context) + "/api/chat/game/" + Uri.encode(gameId) + "/rematch";
         JsonObject body = new JsonObject();
         if (userId != null) body.addProperty("userId", userId);
-        Request request = new Request.Builder()
+        Request.Builder reqBuilder = new Request.Builder()
                 .url(url)
-                .post(RequestBody.create(body.toString(), JSON))
-                .build();
+                .post(RequestBody.create(body.toString(), JSON));
+        String token = PreferencesHelper.getDeviceToken(context);
+        if (token != null && !token.trim().isEmpty()) {
+            reqBuilder.addHeader("Authorization", "Bearer " + token);
+        }
+        Request request = reqBuilder.build();
         executeGameCall(request, callback);
     }
 
@@ -1359,10 +1438,14 @@ public class ChatApiClient {
         String url = getBaseUrl(context) + "/api/chat/game/" + Uri.encode(gameId) + "/end";
         JsonObject body = new JsonObject();
         if (userId != null) body.addProperty("userId", userId);
-        Request request = new Request.Builder()
+        Request.Builder reqBuilder = new Request.Builder()
                 .url(url)
-                .post(RequestBody.create(body.toString(), JSON))
-                .build();
+                .post(RequestBody.create(body.toString(), JSON));
+        String token = PreferencesHelper.getDeviceToken(context);
+        if (token != null && !token.trim().isEmpty()) {
+            reqBuilder.addHeader("Authorization", "Bearer " + token);
+        }
+        Request request = reqBuilder.build();
         executeGameCall(request, callback);
     }
 

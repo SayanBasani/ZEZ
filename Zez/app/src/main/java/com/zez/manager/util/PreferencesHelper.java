@@ -135,15 +135,18 @@ public class PreferencesHelper {
     }
 
     public static String getDeviceToken(Context context) {
-        return getPrefs(context).getString(KEY_DEVICE_TOKEN, null);
+        return SecureTokenStore.readToken(getPrefs(context), KEY_DEVICE_TOKEN);
     }
 
     public static void setDeviceToken(Context context, String token) {
-        if (token == null) {
-            getPrefs(context).edit().remove(KEY_DEVICE_TOKEN).apply();
-        } else {
-            getPrefs(context).edit().putString(KEY_DEVICE_TOKEN, token).apply();
-        }
+        SecureTokenStore.saveToken(getPrefs(context), KEY_DEVICE_TOKEN, token);
+    }
+
+    public static void clearAuthSession(Context context) {
+        getPrefs(context).edit()
+                .remove(KEY_DEVICE_TOKEN)
+                .remove(KEY_DEVICE_ID)
+                .apply();
     }
 
     public static void setLastSync(Context context, long ts, int count) {

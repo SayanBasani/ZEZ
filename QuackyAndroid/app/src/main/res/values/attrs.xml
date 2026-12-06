@@ -15,6 +15,16 @@
     <attr name="colorThemeTextMuted" format="color" />
     <attr name="colorThemeIconTint" format="color" />
     <attr name="colorThemePrimary" format="color" />
+    <attr name="colorThemeOnPrimary" format="color" />
+    <attr name="colorThemeSecondary" format="color" />
     <attr name="colorThemeAccent" format="color" />
     <attr name="colorThemeBadge" format="color" />
+    <attr name="colorThemeSurfaceElevated" format="color" />
+    <attr name="colorThemeTextDisabled" format="color" />
+    <attr name="colorThemeSuccess" format="color" />
+    <attr name="colorThemeWarning" format="color" />
+    <attr name="colorThemeError" format="color" />
+    <attr name="colorThemeMessageOutgoing" format="color" />
+    <attr name="colorThemeMessageIncoming" format="color" />
+    <attr name="colorThemeWallpaperOverlay" format="color" />
 </resources>

@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
-const { initializeDatabase, closeDatabase } = require('./db');
+const { initializeDatabase, closeDatabase, pool } = require('./db');
+const { startLifecycleCleanupScheduler, stopLifecycleCleanupScheduler } = require('./services/gameLifecycle');
 require("dotenv").config();
 const { globalApiRateLimiter, securityHeaders, sanitizePrototypePollution } = require('./middleware/security');
 const deviceRouter = require('./routes/devices');
@@ -19,8 +20,10 @@ function getMusicRouter() {
   return musicRouter;
 }
 const snakesLaddersModule = require("../games/snakes-and-ladders");
+const triangleChainModule = require("../games/triangle-chain");
 const locationRouter = require("./routes/location");
-const { attachRealtimeWebSockets } = require("./services/callRelayWs");
+const { attachRealtimeWebSockets, closeRealtimeWebSockets } = require("./services/callRelayWs");
+const { redactSensitiveText, validateRuntimeConfig } = require("./config/runtimeConfig");
 const path = require('path');
 const fs = require('fs');
 
@@ -30,29 +33,95 @@ const host = '0.0.0.0';
 app.disable('x-powered-by');
 app.use(securityHeaders);
 app.use(globalApiRateLimiter);
-app.use(cors());
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://zez-backend.sayanbasani1.workers.dev',
+];
+const envAllowedOrigins = (process.env.CORS_ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+const allowedOrigins = new Set([...DEFAULT_ALLOWED_ORIGINS, ...envAllowedOrigins]);
+
+function isOriginAllowed(origin) {
+  if (!origin) return true; // Native Android OkHttp / same-origin / server-to-server requests
+  if (allowedOrigins.has(origin)) return true;
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
+  return false;
+}
+
+app.use(cors({
+  origin(origin, callback) {
+    if (isOriginAllowed(origin)) {
+      return callback(null, true);
+    }
+    const err = new Error('Origin not allowed by CORS policy.');
+    err.statusCode = 403;
+    err.code = 'CORS_FORBIDDEN';
+    return callback(err);
+  },
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-User-Id', 'Cache-Control'],
+  credentials: true,
+  maxAge: 86400,
+}));
 app.use(express.json({ limit: '10mb' }));
 app.use(sanitizePrototypePollution);
 
 app.use((req, res, next) => {
   const timestamp = new Date().toISOString();
-  console.log(`[${timestamp}] ${req.method} ${req.originalUrl}`);
+  // Log path only (omit query strings to prevent accidental token/PII leakage)
+  console.log(`[${timestamp}] ${req.method} ${req.path}`);
   next();
 });
 
-app.get('/health', async (_req, res) => {
-  try {
-    await require('./db').pool.query('SELECT 1');
-    res.json({ success: true, service: 'zez-backend', status: 'ok' });
-  } catch (error) {
-    console.error('Health check failed:', error.message);
-    res.status(503).json({
+let isShuttingDown = false;
+
+app.get('/health', (_req, res) => {
+  if (isShuttingDown) {
+    return res.status(503).json({
       success: false,
       service: 'zez-backend',
-      status: 'unavailable'
+      status: 'shutting_down'
     });
   }
+  return res.json({
+    success: true,
+    service: 'zez-backend',
+    status: 'ok',
+    uptimeSeconds: Math.floor(process.uptime())
+  });
 });
+
+async function handleReadinessCheck(_req, res) {
+  if (isShuttingDown) {
+    return res.status(503).json({
+      success: false,
+      service: 'zez-backend',
+      status: 'shutting_down',
+      database: 'closing'
+    });
+  }
+  try {
+    await require('./db').pool.query('SELECT 1');
+    return res.json({
+      success: true,
+      service: 'zez-backend',
+      status: 'ready',
+      database: 'connected'
+    });
+  } catch (error) {
+    console.error('Readiness check failed:', redactSensitiveText(error));
+    return res.status(503).json({
+      success: false,
+      service: 'zez-backend',
+      status: 'not_ready',
+      database: 'unavailable'
+    });
+  }
+}
+
+app.get('/ready', handleReadinessCheck);
+app.get('/health/ready', handleReadinessCheck);
 
 app.post('/api/ping', async (req, res) => {
   const { source, event, timestamp, appId, appName, appVersion, androidId, persistentId } = req.body || {};
@@ -179,6 +248,7 @@ app.use("/api/storage", storageRouter);
 app.use("/api/call", callSignalingRouter);
 app.use("/api/music", (req, res, next) => getMusicRouter()(req, res, next));
 app.use("/api/games/snakes-and-ladders", snakesLaddersModule.router);
+app.use("/api/games/triangle-chain", triangleChainModule.router);
 app.use("/api/location", locationRouter);
 
 app.use((error, _req, res, _next) => {
@@ -198,40 +268,63 @@ app.use((error, _req, res, _next) => {
     });
   }
 
-  console.error('Unhandled request error:', error);
-  const msg = error && typeof error.message === 'string' ? error.message : 'Unexpected server error.';
-  return res.status(error.statusCode || 500).json({
+  console.error('Unhandled request error:', redactSensitiveText(error));
+  const statusCode = error && Number.isInteger(error.statusCode) ? error.statusCode : 500;
+  const isClientError = statusCode >= 400 && statusCode < 500;
+  const msg = isClientError && error && typeof error.message === 'string'
+    ? error.message
+    : 'Unexpected server error.';
+  return res.status(statusCode).json({
     success: false,
     error: msg,
-    code: error.code || 'INTERNAL_ERROR'
+    code: (error && error.code) || 'INTERNAL_ERROR'
   });
 });
 
 async function startServer() {
+  const cfgCheck = validateRuntimeConfig(process.env);
+  for (const warnMsg of cfgCheck.warnings) {
+    console.warn(`[Config Warning] ${warnMsg}`);
+  }
+  if (!cfgCheck.ok) {
+    throw new Error(`Invalid runtime configuration: ${cfgCheck.errors.join(' ')}`);
+  }
+
   await initializeDatabase();
   await require("../games/snakes-and-ladders").initializeSnakesLaddersSchema();
+  await require("../games/triangle-chain").initializeTriangleChainSchema();
 
   const server = app.listen(port, host, () => {
     console.log(`Zez API listening on port ${port}`);
     console.log('Server started at http://localhost:' + port);
     console.log('GET  /health');
+    console.log('GET  /ready');
     console.log('POST /api/ping');
     console.log('POST /api/devices/register');
     console.log('POST /api/calls/sync');
   });
 
   attachRealtimeWebSockets(server);
+  startLifecycleCleanupScheduler(pool);
 
-  let shuttingDown = false;
   const shutdown = () => {
-    if (shuttingDown) return;
-    shuttingDown = true;
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+    stopLifecycleCleanupScheduler();
+    closeRealtimeWebSockets();
+    const forceTimer = setTimeout(() => {
+      console.error('Graceful shutdown timed out; forcing exit.');
+      process.exit(1);
+    }, 10000);
+    if (typeof forceTimer.unref === 'function') forceTimer.unref();
+
     server.close(async () => {
+      clearTimeout(forceTimer);
       try {
         await closeDatabase();
         process.exit(0);
       } catch (error) {
-        console.error('Error while closing database:', error);
+        console.error('Error while closing database:', redactSensitiveText(error));
         process.exit(1);
       }
     });
@@ -241,11 +334,11 @@ async function startServer() {
   process.on('SIGINT', shutdown);
 }
 
-process.on('unhandledRejection', (reason, promise) => {
-  console.error('[Unhandled Rejection]', reason);
+process.on('unhandledRejection', (reason) => {
+  console.error('[Unhandled Rejection]', redactSensitiveText(reason));
 });
 process.on('uncaughtException', (err) => {
-  console.error('[Uncaught Exception]', err.message || err);
+  console.error('[Uncaught Exception]', redactSensitiveText(err));
 });
 
 if (require.main === module) {

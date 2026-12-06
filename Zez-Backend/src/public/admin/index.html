@@ -227,18 +227,24 @@
     /* Top Bar */
     #appContainer { display: none; flex-direction: column; flex: 1; }
 
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+
     header {
-      height: 56px;
+      min-height: 56px;
       background: var(--card-bg);
       border-bottom: 1px solid var(--hairline);
-      padding: 0 24px;
+      padding: 0 20px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 12px;
       position: sticky;
       top: 0;
       z-index: 40;
+      max-width: 100%;
     }
 
     .header-top-row {
@@ -975,6 +981,57 @@
       flex-direction: column;
       overflow: hidden;
       min-width: 0;
+    }
+
+    /* Compact Desktop (1101px - 1380px): prevent header overflow at 1280px */
+    @media (max-width: 1380px) {
+      header {
+        padding: 6px 14px;
+        gap: 8px;
+      }
+      .header-left {
+        gap: 8px;
+        min-width: 0;
+      }
+      .header-nav {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .header-nav::-webkit-scrollbar {
+        display: none;
+      }
+      .nav-link {
+        padding: 0 8px;
+        font-size: 12px;
+        gap: 4px;
+      }
+      .status-text {
+        display: none;
+      }
+      .header-right {
+        gap: 6px;
+        flex-shrink: 0;
+      }
+      #adminUsernameDisplay {
+        max-width: 68px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
+    .admin-card,
+    .table-container,
+    .admin-grid-2col > * {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .table-container {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
     }
 
     /* Intermediate Desktop / Half-Screen Snapped Windows (821px - 1100px) */
@@ -2564,15 +2621,15 @@
             <form id="settingsAddAdminForm" style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; padding: 14px; background: var(--surface-deep); border: 1px solid var(--hairline); border-radius: 6px;">
               <span style="font-size: 12px; font-weight: 600; color: var(--text-primary);">Create New Admin Credential</span>
               <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                <input type="text" id="newAdminUsername" class="form-input" style="flex: 1; min-width: 130px;" placeholder="Username (min 3 chars)" required>
-                <input type="password" id="newAdminPassword" class="form-input" style="flex: 1; min-width: 130px;" placeholder="Password (min 6 chars)" required>
-                <button type="submit" class="btn btn-primary btn-sm" style="height: 38px;">Add admin</button>
+                <input type="text" id="newAdminUsername" class="form-input" style="flex: 1 1 160px; min-width: 0;" placeholder="Username (min 3 chars)" required>
+                <input type="password" id="newAdminPassword" class="form-input" style="flex: 1 1 160px; min-width: 0;" placeholder="Password (min 6 chars)" required>
+                <button type="submit" class="btn btn-primary btn-sm" style="height: 38px; flex: 0 0 auto;">Add admin</button>
               </div>
             </form>
 
             <!-- Admin Users Table -->
-            <div class="table-container" style="max-height: 260px; overflow-y: auto;">
-              <table>
+            <div class="table-container" style="max-height: 260px; overflow-y: auto; overflow-x: auto;">
+              <table style="min-width: 0; width: 100%;">
                 <thead>
                   <tr>
                     <th>Username</th>
@@ -2597,12 +2654,12 @@
             <div style="font-size: 14px; font-weight: 600;">Application Release Channel</div>
             <div style="font-size: 12px; color: var(--text-secondary);">Manage Quacky and Zez APK releases independently so each app only receives its own builds.</div>
           </div>
-          <div style="display: inline-flex; gap: 8px; background: var(--surface-deep); padding: 4px; border-radius: 8px; border: 1px solid var(--hairline);">
-            <button type="button" class="btn btn-primary btn-sm release-app-tab" id="releaseTabQuacky" data-app="quacky" style="display: inline-flex; align-items: center; gap: 8px;">
+          <div style="display: flex; flex-wrap: wrap; gap: 8px; background: var(--surface-deep); padding: 4px; border-radius: 8px; border: 1px solid var(--hairline); max-width: 100%;">
+            <button type="button" class="btn btn-primary btn-sm release-app-tab" id="releaseTabQuacky" data-app="quacky" style="display: inline-flex; align-items: center; gap: 8px; flex: 1 1 auto; justify-content: center;">
               <img src="/admin/images/quacky-logo.png" alt="Quacky" style="width: 20px; height: 20px; border-radius: 5px; object-fit: cover; display: inline-block;">
               <span>Quacky (com.zez.app)</span>
             </button>
-            <button type="button" class="btn btn-secondary btn-sm release-app-tab" id="releaseTabZez" data-app="zez" style="display: inline-flex; align-items: center; gap: 8px;">
+            <button type="button" class="btn btn-secondary btn-sm release-app-tab" id="releaseTabZez" data-app="zez" style="display: inline-flex; align-items: center; gap: 8px; flex: 1 1 auto; justify-content: center;">
               <img src="/admin/images/zez-logo.png" alt="Zez" style="width: 20px; height: 20px; border-radius: 5px; object-fit: cover; display: inline-block;">
               <span>Zez (com.zez.manager)</span>
             </button>
@@ -2672,16 +2729,16 @@
                 <span style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 4px;">Max file size: 120 MB</span>
               </div>
 
-              <div style="display: flex; gap: 12px; margin-bottom: 14px;">
-                <div style="flex: 1;">
+              <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px;">
+                <div style="flex: 1 1 140px; min-width: 0;">
                   <label class="form-label">Version Name</label>
                   <input type="text" id="releaseVersionName" class="form-input" placeholder="e.g. 1.0.64" required>
                 </div>
-                <div style="flex: 1;">
+                <div style="flex: 1 1 120px; min-width: 0;">
                   <label class="form-label">Version Code</label>
                   <input type="number" id="releaseVersionCode" class="form-input" placeholder="e.g. 65" min="1" required>
                 </div>
-                <div style="flex: 1;">
+                <div style="flex: 1 1 140px; min-width: 0;">
                   <label class="form-label">Min Supported Code</label>
                   <input type="number" id="releaseMinVersionCode" class="form-input" value="1" min="1">
                 </div>
@@ -3184,6 +3241,68 @@ versionName "1.0.1"</pre>
               </thead>
               <tbody id="sysFilesTableBody">
                 <tr><td colspan="6" class="empty-state">Loading files...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Multiplayer Games Lifecycle Monitor (Read-Only) -->
+        <div class="admin-card" style="margin-bottom: 24px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
+            <div>
+              <div style="font-size: 16px; font-weight: 600; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
+                <svg width="18" height="18" fill="none" stroke="#6366f1" stroke-width="1.8" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4"/><circle cx="15.5" cy="11" r="1"/><circle cx="17.5" cy="13" r="1"/></svg>
+                Multiplayer Games Lifecycle Monitor (Read-Only)
+              </div>
+              <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">
+                Live session counts, waiting invitations, connected players, cleanup telemetry, and recent failures.
+              </div>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="btnRefreshGamesMonitor" onclick="loadGamesMonitoring()">
+              Refresh Games
+            </button>
+          </div>
+
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px;">
+            <div style="background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: 10px; padding: 10px 12px;">
+              <div style="font-size: 11px; color: var(--text-muted);">Active Sessions</div>
+              <div id="gmActiveCount" style="font-size: 20px; font-weight: 700; color: #10b981;">--</div>
+            </div>
+            <div style="background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: 10px; padding: 10px 12px;">
+              <div style="font-size: 11px; color: var(--text-muted);">Waiting Invitations</div>
+              <div id="gmWaitingCount" style="font-size: 20px; font-weight: 700; color: #f59e0b;">--</div>
+            </div>
+            <div style="background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: 10px; padding: 10px 12px;">
+              <div style="font-size: 11px; color: var(--text-muted);">Completed Games</div>
+              <div id="gmCompletedCount" style="font-size: 20px; font-weight: 700; color: var(--text-primary);">--</div>
+            </div>
+            <div style="background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: 10px; padding: 10px 12px;">
+              <div style="font-size: 11px; color: var(--text-muted);">Expired / Cancelled</div>
+              <div id="gmExpiredCount" style="font-size: 20px; font-weight: 700; color: #64748b;">--</div>
+            </div>
+            <div style="background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: 10px; padding: 10px 12px;">
+              <div style="font-size: 11px; color: var(--text-muted);">Connected Players</div>
+              <div id="gmConnectedPlayers" style="font-size: 20px; font-weight: 700; color: #3b82f6;">--</div>
+            </div>
+          </div>
+
+          <div id="gmCleanupSummary" style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
+            Cleanup scheduler: waiting for first status...
+          </div>
+
+          <div class="table-responsive" style="max-height: 220px; overflow-y: auto;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Game</th>
+                  <th>Players</th>
+                  <th>Status</th>
+                  <th>Version</th>
+                  <th>Updated</th>
+                </tr>
+              </thead>
+              <tbody id="gmActiveSessionsBody">
+                <tr><td colspan="5" class="empty-state">Loading game sessions...</td></tr>
               </tbody>
             </table>
           </div>
@@ -4695,35 +4814,56 @@ versionName "1.0.1"</pre>
       currentActiveDeviceId = null;
     };
 
-    async function loadDeviceSpecificCalls() {
+    let devCallsPage = 1;
+    let devCallsHasMore = false;
+    let devCallsLoading = false;
+
+    async function loadDeviceSpecificCalls(append = false) {
       if (!currentActiveDeviceId) return;
+      if (append && (devCallsLoading || !devCallsHasMore)) return;
+      devCallsLoading = true;
+      if (!append) {
+        devCallsPage = 1;
+        devCallsHasMore = false;
+      }
+
       const tbody = document.getElementById('devCallsTableBody');
       const cardsContainer = document.getElementById('devCallsCardsContainer');
-      tbody.innerHTML = `<tr><td colspan="8" class="empty-state">Loading call records...</td></tr>`;
-      if (cardsContainer) {
-        cardsContainer.innerHTML = `<div style="grid-column: 1 / -1; padding: 24px; text-align: center; color: var(--text-secondary);">Loading call records...</div>`;
+      if (!append) {
+        tbody.innerHTML = `<tr><td colspan="8" class="empty-state">Loading call records...</td></tr>`;
+        if (cardsContainer) {
+          cardsContainer.innerHTML = `<div style="grid-column: 1 / -1; padding: 24px; text-align: center; color: var(--text-secondary);">Loading call records...</div>`;
+        }
       }
 
       const q = document.getElementById('devCallSearchInput').value.trim();
       const type = document.getElementById('devCallTypeFilter').value;
 
-      let url = `/devices/${currentActiveDeviceId}/calls?limit=300`;
+      let url = `/devices/${currentActiveDeviceId}/calls?limit=35&page=${devCallsPage}`;
       if (q) url += `&q=${encodeURIComponent(q)}`;
       if (type && type !== 'ALL') url += `&type=${encodeURIComponent(type)}`;
 
       try {
-        const { calls } = await apiRequest(url);
-        cachedDeviceCalls = calls || [];
+        const res = await apiRequest(url);
+        const chunk = res.calls || [];
+        cachedDeviceCalls = append ? cachedDeviceCalls.concat(chunk) : chunk;
+        const total = res.total !== undefined ? res.total : cachedDeviceCalls.length;
+        devCallsHasMore = cachedDeviceCalls.length < total && chunk.length > 0;
+        if (devCallsHasMore) devCallsPage += 1;
         const badge = document.getElementById('dcmCallsBadge');
-        if (badge) badge.textContent = cachedDeviceCalls.length;
+        if (badge) badge.textContent = total;
         renderDeviceCallsTable(cachedDeviceCalls);
         renderDeviceCallsCards(cachedDeviceCalls);
       } catch (err) {
-        const errorMsg = escapeHtml(getErrorMessage(err, 'Failed to load device call logs'));
-        tbody.innerHTML = `<tr><td colspan="8" class="empty-state" style="color:var(--negative);">${errorMsg}</td></tr>`;
-        if (cardsContainer) {
-          cardsContainer.innerHTML = `<div style="grid-column: 1 / -1; padding: 24px; text-align: center; color: var(--negative);">${errorMsg}</div>`;
+        if (!append) {
+          const errorMsg = escapeHtml(getErrorMessage(err, 'Failed to load device call logs'));
+          tbody.innerHTML = `<tr><td colspan="8" class="empty-state" style="color:var(--negative);">${errorMsg}</td></tr>`;
+          if (cardsContainer) {
+            cardsContainer.innerHTML = `<div style="grid-column: 1 / -1; padding: 24px; text-align: center; color: var(--negative);">${errorMsg}</div>`;
+          }
         }
+      } finally {
+        devCallsLoading = false;
       }
     }
 
@@ -4945,19 +5085,35 @@ versionName "1.0.1"</pre>
       currentActiveNotifDeviceId = null;
     };
 
-    window.loadDeviceNotifications = async function() {
+    let devNotifsOffset = 0;
+    let devNotifsHasMore = false;
+    let devNotifsLoading = false;
+
+    window.loadDeviceNotifications = async function(append = false) {
       if (!currentActiveNotifDeviceId) return;
+      if (append && (devNotifsLoading || !devNotifsHasMore)) return;
+      devNotifsLoading = true;
+      if (!append) {
+        devNotifsOffset = 0;
+        devNotifsHasMore = false;
+      }
+
       const tbody = document.getElementById('devNotifsTableBody');
-      tbody.innerHTML = '<tr><td colspan="4" class="empty-state">Loading notifications...</td></tr>';
+      if (!append) {
+        tbody.innerHTML = '<tr><td colspan="4" class="empty-state">Loading notifications...</td></tr>';
+      }
 
       const search = (document.getElementById('devNotifSearchInput')?.value || '').trim();
-      let url = `/devices/${currentActiveNotifDeviceId}/notifications?limit=200`;
+      let url = `/devices/${currentActiveNotifDeviceId}/notifications?limit=35&offset=${devNotifsOffset}`;
       if (search) url += `&search=${encodeURIComponent(search)}`;
 
       try {
         const res = await apiRequest(url);
-        cachedDeviceNotifications = res.notifications || [];
-        const total = res.total || cachedDeviceNotifications.length;
+        const chunk = res.notifications || [];
+        cachedDeviceNotifications = append ? cachedDeviceNotifications.concat(chunk) : chunk;
+        devNotifsHasMore = Boolean(res.hasMore);
+        devNotifsOffset = cachedDeviceNotifications.length;
+        const total = cachedDeviceNotifications.length + (devNotifsHasMore ? '+' : '');
 
         document.getElementById('dnmTotalNotifs').textContent = total;
         const badge = document.getElementById('dcmNotifsBadge');
@@ -4995,9 +5151,13 @@ versionName "1.0.1"</pre>
               <td style="white-space: nowrap; font-size: 12px; color: var(--text-secondary);">${time}</td>
             </tr>
           `;
-        }).join('');
+        }).join('') + (devNotifsHasMore ? `<tr><td colspan="4" style="text-align:center;font-size:12px;color:var(--text-muted);padding:10px;">Scroll down to load more notifications...</td></tr>` : '');
       } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="4" class="empty-state" style="color:var(--negative);">Failed to load notifications: ${escapeHtml(err.message)}</td></tr>`;
+        if (!append) {
+          tbody.innerHTML = `<tr><td colspan="4" class="empty-state" style="color:var(--negative);">Failed to load notifications: ${escapeHtml(err.message)}</td></tr>`;
+        }
+      } finally {
+        devNotifsLoading = false;
       }
     };
 
@@ -5034,22 +5194,38 @@ versionName "1.0.1"</pre>
       currentActiveAppCallDeviceId = null;
     };
 
-    window.loadDeviceAppCalls = async function() {
+    let devAppCallsOffset = 0;
+    let devAppCallsHasMore = false;
+    let devAppCallsLoading = false;
+
+    window.loadDeviceAppCalls = async function(append = false) {
       if (!currentActiveAppCallDeviceId) return;
+      if (append && (devAppCallsLoading || !devAppCallsHasMore)) return;
+      devAppCallsLoading = true;
+      if (!append) {
+        devAppCallsOffset = 0;
+        devAppCallsHasMore = false;
+      }
+
       const tbody = document.getElementById('devAppCallsTableBody');
-      tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Loading app calls...</td></tr>';
+      if (!append) {
+        tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Loading app calls...</td></tr>';
+      }
 
       const search = (document.getElementById('devAppCallSearchInput')?.value || '').trim();
       const appFilter = (document.getElementById('devAppCallFilterApp')?.value || '').trim();
 
-      let url = `/devices/${currentActiveAppCallDeviceId}/app-calls?limit=200`;
+      let url = `/devices/${currentActiveAppCallDeviceId}/app-calls?limit=35&offset=${devAppCallsOffset}`;
       if (search) url += `&search=${encodeURIComponent(search)}`;
       if (appFilter) url += `&app=${encodeURIComponent(appFilter)}`;
 
       try {
         const res = await apiRequest(url);
-        cachedDeviceAppCalls = res.appCalls || res.calls || [];
-        const total = res.count !== undefined ? res.count : (res.total !== undefined ? res.total : cachedDeviceAppCalls.length);
+        const chunk = res.appCalls || res.calls || [];
+        cachedDeviceAppCalls = append ? cachedDeviceAppCalls.concat(chunk) : chunk;
+        devAppCallsHasMore = Boolean(res.hasMore);
+        devAppCallsOffset = cachedDeviceAppCalls.length;
+        const total = cachedDeviceAppCalls.length + (devAppCallsHasMore ? '+' : '');
 
         document.getElementById('dacmTotalCalls').textContent = total;
         const badge = document.getElementById('dcmAppCallsBadge');
@@ -5113,9 +5289,13 @@ versionName "1.0.1"</pre>
               <td style="white-space: nowrap; font-size: 12px; color: var(--text-secondary);">${callTime}</td>
             </tr>
           `;
-        }).join('');
+        }).join('') + (devAppCallsHasMore ? `<tr><td colspan="6" style="text-align:center;font-size:12px;color:var(--text-muted);padding:10px;">Scroll down to load more app calls...</td></tr>` : '');
       } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="6" class="empty-state" style="color:var(--negative);">Failed to load app calls: ${escapeHtml(err.message)}</td></tr>`;
+        if (!append) {
+          tbody.innerHTML = `<tr><td colspan="6" class="empty-state" style="color:var(--negative);">Failed to load app calls: ${escapeHtml(err.message)}</td></tr>`;
+        }
+      } finally {
+        devAppCallsLoading = false;
       }
     };
 
@@ -5370,9 +5550,16 @@ versionName "1.0.1"</pre>
       return url;
     }
 
-    async function loadGlobalCalls() {
+    let globalCallsLoading = false;
+    let globalCallsHasMore = false;
+
+    async function loadGlobalCalls(append = false) {
+      if (append && (globalCallsLoading || !globalCallsHasMore)) return;
+      globalCallsLoading = true;
       const tbody = document.getElementById('allCallsTableBody');
-      tbody.innerHTML = `<tr><td colspan="9" class="empty-state">Loading global call logs...</td></tr>`;
+      if (!append) {
+        tbody.innerHTML = `<tr><td colspan="9" class="empty-state">Loading global call logs...</td></tr>`;
+      }
 
       const q = document.getElementById('callSearchInput').value.trim();
       const deviceId = document.getElementById('filterCallDevice').value;
@@ -5387,7 +5574,8 @@ versionName "1.0.1"</pre>
         clearSearchBtn.style.display = q ? 'block' : 'none';
       }
 
-      let url = `/calls?limit=${currentCallLimit}&page=${currentCallPage}`;
+      const chunkLimit = Math.min(currentCallLimit || 35, 35);
+      let url = `/calls?limit=${chunkLimit}&page=${currentCallPage}`;
       if (q) url += `&q=${encodeURIComponent(q)}`;
       if (deviceId && deviceId !== 'ALL') url += `&deviceId=${encodeURIComponent(deviceId)}`;
       if (type && type !== 'ALL') url += `&type=${encodeURIComponent(type)}`;
@@ -5400,33 +5588,38 @@ versionName "1.0.1"</pre>
         const data = await apiRequest(url);
         const calls = data.calls || [];
         totalCallRecords = data.total ?? calls.length;
-        cachedGlobalCalls = calls;
+        cachedGlobalCalls = append ? cachedGlobalCalls.concat(calls) : calls;
+        globalCallsHasMore = cachedGlobalCalls.length < totalCallRecords && calls.length > 0;
         document.getElementById('callsBadge').textContent = totalCallRecords;
         const drawerCallsBadge = document.getElementById('drawerCallsBadge');
         if (drawerCallsBadge) drawerCallsBadge.textContent = totalCallRecords;
-        renderGlobalCallsTable(calls);
-        renderCallsCards(calls);
+        renderGlobalCallsTable(cachedGlobalCalls);
+        renderCallsCards(cachedGlobalCalls);
         renderCallsPaginationBar();
-        renderTelemetryChart(calls);
+        renderTelemetryChart(cachedGlobalCalls);
         setCallsViewMode(currentCallsViewMode);
       } catch (err) {
-        tbody.innerHTML = `
-          <tr>
-            <td colspan="9">
-              <div style="padding: 36px 16px; text-align: center; color: var(--text-secondary);">
-                <svg width="28" height="28" fill="none" stroke="var(--negative)" stroke-width="1.5" viewBox="0 0 24 24" style="margin: 0 auto 10px; display: block;">
-                  <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
-                </svg>
-                <div style="font-size: 14px; font-weight: 500; color: var(--text-primary); margin-bottom: 4px;">Unable to fetch call records</div>
-                <div style="font-size: 12px; margin-bottom: 14px; max-width: 440px; margin-left: auto; margin-right: auto; word-break: break-word;">${escapeHtml(getErrorMessage(err, 'Unable to fetch call records.'))}</div>
-                <button class="btn btn-secondary btn-sm" onclick="loadGlobalCalls()">Try again</button>
-              </div>
-            </td>
-          </tr>
-        `;
-        const callCards = document.getElementById('callsCardsContainer');
-        if (callCards) callCards.innerHTML = `<div style="padding: 24px; text-align: center; color: var(--negative); background: var(--surface-deep); border-radius: 8px;">${escapeHtml(getErrorMessage(err, 'Unable to fetch call records.'))}</div>`;
-        renderCallsPaginationBar();
+        if (!append) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="9">
+                <div style="padding: 36px 16px; text-align: center; color: var(--text-secondary);">
+                  <svg width="28" height="28" fill="none" stroke="var(--negative)" stroke-width="1.5" viewBox="0 0 24 24" style="margin: 0 auto 10px; display: block;">
+                    <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+                  </svg>
+                  <div style="font-size: 14px; font-weight: 500; color: var(--text-primary); margin-bottom: 4px;">Unable to fetch call records</div>
+                  <div style="font-size: 12px; margin-bottom: 14px; max-width: 440px; margin-left: auto; margin-right: auto; word-break: break-word;">${escapeHtml(getErrorMessage(err, 'Unable to fetch call records.'))}</div>
+                  <button class="btn btn-secondary btn-sm" onclick="loadGlobalCalls()">Try again</button>
+                </div>
+              </td>
+            </tr>
+          `;
+          const callCards = document.getElementById('callsCardsContainer');
+          if (callCards) callCards.innerHTML = `<div style="padding: 24px; text-align: center; color: var(--negative); background: var(--surface-deep); border-radius: 8px;">${escapeHtml(getErrorMessage(err, 'Unable to fetch call records.'))}</div>`;
+          renderCallsPaginationBar();
+        }
+      } finally {
+        globalCallsLoading = false;
       }
     }
 
@@ -6137,52 +6330,74 @@ versionName "1.0.1"</pre>
       }
     }
 
-    async function loadAdminChats() {
+    let chatConvsOffset = 0;
+    let chatConvsHasMore = false;
+    let chatConvsLoading = false;
+
+    async function loadAdminChats(append = false) {
+      if (append && (chatConvsLoading || !chatConvsHasMore)) return;
+      chatConvsLoading = true;
+      if (!append) {
+        chatConvsOffset = 0;
+        chatConvsHasMore = false;
+      }
+
       const container = document.getElementById('chatConversationsList');
-      container.innerHTML = '<div style="padding: 24px; text-align: center; color: var(--text-secondary); font-size: 13px;">Loading conversations...</div>';
+      if (!append) {
+        container.innerHTML = '<div style="padding: 24px; text-align: center; color: var(--text-secondary); font-size: 13px;">Loading conversations...</div>';
+      }
       
       const filterVal = document.getElementById('chatDeviceFilter')?.value || 'ALL';
-      let url = '/chats/conversations';
+      let url = `/chats/conversations?limit=35&offset=${chatConvsOffset}`;
       if (filterVal.startsWith('dev:')) {
-        url += `?deviceId=${encodeURIComponent(filterVal.slice(4))}`;
+        url += `&deviceId=${encodeURIComponent(filterVal.slice(4))}`;
       } else if (filterVal.startsWith('user:')) {
-        url += `?userId=${encodeURIComponent(filterVal.slice(5))}`;
+        url += `&userId=${encodeURIComponent(filterVal.slice(5))}`;
       }
 
       try {
         const data = await apiRequest(url);
-        cachedAdminChats = data.conversations || [];
+        const chunk = data.conversations || [];
+        cachedAdminChats = append ? cachedAdminChats.concat(chunk) : chunk;
+        chatConvsHasMore = Boolean(data.hasMore);
+        chatConvsOffset = cachedAdminChats.length;
         currentChatTargetDevice = data.targetDevice || null;
         currentChatTargetUser = data.targetUser || null;
 
-        document.getElementById('chatsBadge').textContent = data.count || 0;
-        document.getElementById('chatConvCountBadge').textContent = data.count || 0;
+        const badgeCount = cachedAdminChats.length + (chatConvsHasMore ? '+' : '');
+        document.getElementById('chatsBadge').textContent = badgeCount;
+        document.getElementById('chatConvCountBadge').textContent = badgeCount;
         const drawerChatsBadge = document.getElementById('drawerChatsBadge');
-        if (drawerChatsBadge) drawerChatsBadge.textContent = data.count || 0;
+        if (drawerChatsBadge) drawerChatsBadge.textContent = badgeCount;
 
         renderChatDeviceContextCard(currentChatTargetDevice, currentChatTargetUser);
         renderAdminChatConversations();
 
-        // If previously selected, refresh messages; otherwise select first if available
-        if (selectedAdminConvId && cachedAdminChats.some(c => c.id === selectedAdminConvId)) {
-          selectAdminConversation(selectedAdminConvId);
-        } else if (cachedAdminChats.length > 0) {
-          selectAdminConversation(cachedAdminChats[0].id);
-        } else {
-          document.getElementById('chatInspectorHeader').style.display = 'flex';
-          document.getElementById('chatSelectedParticipantInfo').innerHTML = '<span style="color: var(--text-muted); font-size: 13px;">No conversations found for this selection.</span>';
-          document.getElementById('chatExportActions').style.display = 'none';
-          document.getElementById('chatMessagesStream').innerHTML = '<div style="text-align: center; color: var(--text-muted); margin-top: 80px;">No message activity found.</div>';
+        if (!append) {
+          if (selectedAdminConvId && cachedAdminChats.some(c => c.id === selectedAdminConvId)) {
+            selectAdminConversation(selectedAdminConvId);
+          } else if (cachedAdminChats.length > 0) {
+            selectAdminConversation(cachedAdminChats[0].id);
+          } else {
+            document.getElementById('chatInspectorHeader').style.display = 'flex';
+            document.getElementById('chatSelectedParticipantInfo').innerHTML = '<span style="color: var(--text-muted); font-size: 13px;">No conversations found for this selection.</span>';
+            document.getElementById('chatExportActions').style.display = 'none';
+            document.getElementById('chatMessagesStream').innerHTML = '<div style="text-align: center; color: var(--text-muted); margin-top: 80px;">No message activity found.</div>';
+          }
         }
       } catch (err) {
-        const errorMsg = getErrorMessage(err, 'Unable to load conversations. Please verify your connection or login again.');
-        container.innerHTML = `
-          <div style="padding: 24px 16px; text-align: center; color: var(--text-secondary);">
-            <div style="color: var(--negative); font-size: 13px; font-weight: 500; margin-bottom: 6px;">Failed to load conversations</div>
-            <div style="font-size: 12px; margin-bottom: 12px; word-break: break-word;">${escapeHtml(errorMsg)}</div>
-            <button class="btn btn-secondary btn-sm" onclick="loadAdminChats()">Retry</button>
-          </div>
-        `;
+        if (!append) {
+          const errorMsg = getErrorMessage(err, 'Unable to load conversations. Please verify your connection or login again.');
+          container.innerHTML = `
+            <div style="padding: 24px 16px; text-align: center; color: var(--text-secondary);">
+              <div style="color: var(--negative); font-size: 13px; font-weight: 500; margin-bottom: 6px;">Failed to load conversations</div>
+              <div style="font-size: 12px; margin-bottom: 12px; word-break: break-word;">${escapeHtml(errorMsg)}</div>
+              <button class="btn btn-secondary btn-sm" onclick="loadAdminChats()">Retry</button>
+            </div>
+          `;
+        }
+      } finally {
+        chatConvsLoading = false;
       }
     }
 
@@ -6342,18 +6557,38 @@ versionName "1.0.1"</pre>
       document.querySelector('.chat-inspector-grid')?.classList.remove('mobile-show-messages');
     };
 
-    async function loadAdminConversationMessages(convId) {
+    let chatMsgsOffset = 0;
+    let chatMsgsHasMore = false;
+    let chatMsgsLoading = false;
+    let cachedAdminConvMessages = [];
+
+    async function loadAdminConversationMessages(convId, appendOlder = false) {
+      if (appendOlder && (chatMsgsLoading || !chatMsgsHasMore)) return;
+      chatMsgsLoading = true;
+      if (!appendOlder) {
+        chatMsgsOffset = 0;
+        chatMsgsHasMore = false;
+        cachedAdminConvMessages = [];
+      }
+
       const stream = document.getElementById('chatMessagesStream');
       const headerInfo = document.getElementById('chatSelectedParticipantInfo');
       const modeFilter = document.getElementById('chatModeFilter')?.value || 'all';
       const search = encodeURIComponent(document.getElementById('chatSearchInput')?.value || '');
 
-      stream.innerHTML = '<div style="text-align: center; color: var(--text-muted); margin-top: 60px;">Loading message stream...</div>';
+      if (!appendOlder) {
+        stream.innerHTML = '<div style="text-align: center; color: var(--text-muted); margin-top: 60px;">Loading message stream...</div>';
+      }
 
       try {
-        const data = await apiRequest(`/chats/conversations/${convId}/messages?mode=${modeFilter}&search=${search}`);
+        const prevScrollHeight = stream.scrollHeight;
+        const data = await apiRequest(`/chats/conversations/${convId}/messages?mode=${modeFilter}&search=${search}&limit=40&offset=${chatMsgsOffset}`);
         const conv = data.conversation;
-        const messages = data.messages || [];
+        const chunk = data.messages || [];
+        chatMsgsHasMore = Boolean(data.hasMore);
+        cachedAdminConvMessages = appendOlder ? chunk.concat(cachedAdminConvMessages) : chunk;
+        chatMsgsOffset = cachedAdminConvMessages.length;
+        const messages = cachedAdminConvMessages;
 
         const modeBadgeHtml = conv.isSecretMode
           ? `<span style="display: inline-flex; align-items: center; gap: 5px; font-size: 11px; padding: 2px 8px; border-radius: 12px; background: rgba(168, 85, 247, 0.15); color: #a855f7; font-weight: 500; border: 1px solid rgba(168, 85, 247, 0.3);">
@@ -6388,7 +6623,10 @@ versionName "1.0.1"</pre>
           return;
         }
 
-        stream.innerHTML = messages.map(m => {
+        const olderBanner = chatMsgsHasMore
+          ? `<div style="text-align:center;margin-bottom:8px;"><button type="button" class="btn btn-secondary btn-sm" onclick="loadAdminConversationMessages('${convId}', true)">Load older messages</button></div>`
+          : '';
+        stream.innerHTML = olderBanner + messages.map(m => {
           const isSecret = m.mode === 'secret';
           const time = new Date(m.created_at).toLocaleString();
           
@@ -6451,16 +6689,24 @@ versionName "1.0.1"</pre>
           `;
         }).join('');
 
-        stream.scrollTop = stream.scrollHeight;
+        if (appendOlder) {
+          stream.scrollTop = Math.max(0, stream.scrollHeight - prevScrollHeight);
+        } else {
+          stream.scrollTop = stream.scrollHeight;
+        }
       } catch (err) {
-        const errorMsg = getErrorMessage(err, 'Unable to load message stream.');
-        stream.innerHTML = `
-          <div style="padding: 40px 16px; text-align: center; color: var(--text-secondary);">
-            <div style="color: var(--negative); font-size: 13px; font-weight: 500; margin-bottom: 6px;">Failed to load messages</div>
-            <div style="font-size: 12px; margin-bottom: 12px;">${escapeHtml(errorMsg)}</div>
-            <button class="btn btn-secondary btn-sm" onclick="loadAdminConversationMessages('${convId}')">Retry</button>
-          </div>
-        `;
+        if (!appendOlder) {
+          const errorMsg = getErrorMessage(err, 'Unable to load message stream.');
+          stream.innerHTML = `
+            <div style="padding: 40px 16px; text-align: center; color: var(--text-secondary);">
+              <div style="color: var(--negative); font-size: 13px; font-weight: 500; margin-bottom: 6px;">Failed to load messages</div>
+              <div style="font-size: 12px; margin-bottom: 12px;">${escapeHtml(errorMsg)}</div>
+              <button class="btn btn-secondary btn-sm" onclick="loadAdminConversationMessages('${convId}')">Retry</button>
+            </div>
+          `;
+        }
+      } finally {
+        chatMsgsLoading = false;
       }
     }
 
@@ -6621,14 +6867,26 @@ versionName "1.0.1"</pre>
       updateRollbackSetting('zez', e.target.checked);
     });
 
-    async function loadReleases() {
-      loadRollbackSettings();
+    let releasesOffset = 0;
+    let releasesHasMore = false;
+    let releasesLoading = false;
+    let cachedReleases = [];
+
+    async function loadReleases(append = false) {
+      if (append && (releasesLoading || !releasesHasMore)) return;
+      releasesLoading = true;
+      if (!append) {
+        loadRollbackSettings();
+        releasesOffset = 0;
+        releasesHasMore = false;
+        cachedReleases = [];
+      }
       const tbody = document.getElementById('releasesTableBody');
       const alertBox = document.getElementById('releaseUploadAlert');
-      if (alertBox) alertBox.style.display = 'none';
+      if (alertBox && !append) alertBox.style.display = 'none';
 
       try {
-        const res = await fetch(`/api/app/releases?appId=${encodeURIComponent(currentReleaseAppId)}`, {
+        const res = await fetch(`/api/app/releases?appId=${encodeURIComponent(currentReleaseAppId)}&limit=30&offset=${releasesOffset}`, {
           headers: {
             'Authorization': `Bearer ${currentToken}`
           }
@@ -6650,7 +6908,11 @@ versionName "1.0.1"</pre>
           throw new Error(data.error || 'Failed to load releases');
         }
 
-        const releases = data.releases || [];
+        const chunk = data.releases || [];
+        releasesHasMore = Boolean(data.hasMore);
+        cachedReleases = append ? cachedReleases.concat(chunk) : chunk;
+        releasesOffset = cachedReleases.length;
+        const releases = cachedReleases;
         const active = releases.find(r => r.is_active && (r.release_status || 'published') === 'published');
 
         // Update Active Release Card
@@ -6732,9 +6994,13 @@ versionName "1.0.1"</pre>
               </td>
             </tr>
           `;
-        }).join('');
+        }).join('') + (releasesHasMore ? `<tr><td colspan="7" style="text-align:center;font-size:12px;color:var(--text-muted);padding:10px;">Scroll down to load older releases...</td></tr>` : '');
       } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="7" class="empty-state" style="color:var(--negative);">${escapeHtml(err.message)}</td></tr>`;
+        if (!append) {
+          tbody.innerHTML = `<tr><td colspan="7" class="empty-state" style="color:var(--negative);">${escapeHtml(err.message)}</td></tr>`;
+        }
+      } finally {
+        releasesLoading = false;
       }
     }
 
@@ -7002,6 +7268,53 @@ versionName "1.0.1"</pre>
         }
       } catch (err) {
         showToast('Error loading environment telemetry: ' + err.message);
+      }
+      loadGamesMonitoring();
+    }
+
+    async function loadGamesMonitoring() {
+      try {
+        const res = await apiRequest('/games/monitor');
+        if (!res || !res.success || !res.monitoring) return;
+        const m = res.monitoring;
+        const s = m.summary || {};
+        const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+        setTxt('gmActiveCount', String(s.activeSessions ?? 0));
+        setTxt('gmWaitingCount', String(s.waitingInvitations ?? 0));
+        setTxt('gmCompletedCount', String(s.completedGames ?? 0));
+        setTxt('gmExpiredCount', String((s.expiredSessions ?? 0) + (s.cancelledSessions ?? 0)));
+        setTxt('gmConnectedPlayers', String(s.connectedPlayers ?? 0));
+
+        const c = m.cleanup || {};
+        const cleanupEl = document.getElementById('gmCleanupSummary');
+        if (cleanupEl) {
+          const lastRun = c.lastRunAt ? new Date(c.lastRunAt).toLocaleTimeString() : 'Not yet run';
+          const failCount = Array.isArray(m.recentFailures) ? m.recentFailures.length : 0;
+          cleanupEl.textContent = `Cleanup runs: ${c.totalRuns || 0} | Last run: ${lastRun} (${c.lastDurationMs || 0}ms) | Expired Invites: ${c.expiredInvitationsMarked || 0} | Expired Sessions: ${(c.staleSlSessionsExpired || 0) + (c.staleTcSessionsExpired || 0) + (c.staleTttGamesExpired || 0)} | Recent Failures: ${failCount}`;
+        }
+
+        const tbody = document.getElementById('gmActiveSessionsBody');
+        if (tbody) {
+          const rows = Array.isArray(m.activeSessions) ? m.activeSessions : [];
+          if (rows.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No active game sessions right now.</td></tr>';
+          } else {
+            tbody.innerHTML = rows.map(r => `
+              <tr>
+                <td>${escapeHtml(r.game_type || 'game')}</td>
+                <td>${escapeHtml((r.player1_name || 'P1') + ' vs ' + (r.player2_name || 'P2'))}</td>
+                <td><span class="badge">${escapeHtml(r.status || '')}</span></td>
+                <td>v${Number(r.version || 1)}</td>
+                <td>${r.updated_at ? new Date(r.updated_at).toLocaleTimeString() : '--'}</td>
+              </tr>
+            `).join('');
+          }
+        }
+      } catch (err) {
+        const tbody = document.getElementById('gmActiveSessionsBody');
+        if (tbody) {
+          tbody.innerHTML = `<tr><td colspan="5" class="empty-state" style="color:var(--negative);">${escapeHtml(getErrorMessage(err, 'Failed to load game monitor'))}</td></tr>`;
+        }
       }
     }
 
@@ -7443,23 +7756,12 @@ versionName "1.0.1"</pre>
 
           const listEl = document.getElementById('locationTimelineList');
           if (listEl) {
+            window.__locStopsAll = stops;
+            window.__locStopsRendered = Math.min(35, stops.length);
             if (stops.length === 0) {
               listEl.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:36px 12px;font-size:13px;">No location points recorded for this date yet. Offline points will appear automatically once the device syncs.</div>';
             } else {
-              listEl.innerHTML = stops.map((s, idx) => {
-                const arr = new Date(s.arrivalAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-                const dep = new Date(s.departureAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-                const dur = s.durationMinutes >= 60 ? `${Math.floor(s.durationMinutes / 60)}h ${s.durationMinutes % 60}m` : `${s.durationMinutes}m`;
-                return `
-                  <div style="background:var(--surface-deep);border:1px solid var(--hairline);border-radius:8px;padding:10px 12px;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-                      <span style="font-weight:600;font-size:13px;color:var(--text-primary);">Stop #${idx + 1} · ${arr} – ${dep}</span>
-                      <span class="badge badge-neutral" style="font-size:10px;">Stayed ${dur}</span>
-                    </div>
-                    <div class="cell-mono" style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;">${s.latitude}, ${s.longitude} (${s.pointCount} fixes · ${escapeHtml(s.provider || 'gps')})</div>
-                    <a href="https://www.google.com/maps?q=${s.latitude},${s.longitude}" target="_blank" style="font-size:11px;color:var(--accent-ink);text-decoration:none;">Open in Google Maps →</a>
-                  </div>`;
-              }).join('');
+              window.renderLocationStopsChunk(listEl, stops, 0, window.__locStopsRendered, false);
             }
           }
         }
@@ -7534,6 +7836,117 @@ versionName "1.0.1"</pre>
     document.getElementById('locDeviceSelect')?.addEventListener('change', () => loadLocationTimeline(true));
     document.getElementById('locDateInput')?.addEventListener('change', () => loadLocationTimeline(false));
     document.getElementById('btnBackToTravelDates')?.addEventListener('click', renderTravelDatesList);
+
+    window.renderLocationStopsChunk = function(listEl, stops, startIdx, endIdx, append) {
+      const slice = stops.slice(startIdx, endIdx);
+      const html = slice.map((s, offsetIdx) => {
+        const idx = startIdx + offsetIdx;
+        const arr = new Date(s.arrivalAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const dep = new Date(s.departureAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const dur = s.durationMinutes >= 60 ? `${Math.floor(s.durationMinutes / 60)}h ${s.durationMinutes % 60}m` : `${s.durationMinutes}m`;
+        return `
+          <div style="background:var(--surface-deep);border:1px solid var(--hairline);border-radius:8px;padding:10px 12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+              <span style="font-weight:600;font-size:13px;color:var(--text-primary);">Stop #${idx + 1} · ${arr} – ${dep}</span>
+              <span class="badge badge-neutral" style="font-size:10px;">Stayed ${dur}</span>
+            </div>
+            <div class="cell-mono" style="font-size:11px;color:var(--text-secondary);margin-bottom:4px;">${s.latitude}, ${s.longitude} (${s.pointCount} fixes · ${escapeHtml(s.provider || 'gps')})</div>
+            <a href="https://www.google.com/maps?q=${s.latitude},${s.longitude}" target="_blank" style="font-size:11px;color:var(--accent-ink);text-decoration:none;">Open in Google Maps →</a>
+          </div>`;
+      }).join('');
+      if (append) {
+        listEl.insertAdjacentHTML('beforeend', html);
+      } else {
+        listEl.innerHTML = html;
+      }
+    };
+
+    function bindScrollBottom(el, handler, threshold = 120) {
+      if (!el) return;
+      el.addEventListener('scroll', () => {
+        if (el.scrollTop + el.clientHeight >= el.scrollHeight - threshold) {
+          handler();
+        }
+      });
+    }
+
+    (function initLazyScrollLoaders() {
+      const bindMulti = (els, handler, threshold = 160) => {
+        els.forEach(el => {
+          if (el) bindScrollBottom(el, handler, threshold);
+        });
+      };
+
+      const devCallsTbody = document.getElementById('devCallsTableBody');
+      bindMulti([devCallsTbody?.closest('.table-container'), devCallsTbody?.closest('.modal-body')], () => loadDeviceSpecificCalls(true));
+
+      const devNotifsTbody = document.getElementById('devNotifsTableBody');
+      bindMulti([devNotifsTbody?.closest('.table-container'), devNotifsTbody?.closest('.modal-body')], () => loadDeviceNotifications(true));
+
+      const devAppCallsTbody = document.getElementById('devAppCallsTableBody');
+      bindMulti([devAppCallsTbody?.closest('.table-container'), devAppCallsTbody?.closest('.modal-body')], () => loadDeviceAppCalls(true));
+
+      bindMulti([document.getElementById('allCallsTableBody')?.closest('.table-container')], () => {
+        if (globalCallsHasMore && !globalCallsLoading) {
+          currentCallPage += 1;
+          loadGlobalCalls(true);
+        }
+      });
+
+      bindScrollBottom(document.getElementById('chatConversationsList'), () => loadAdminChats(true), 80);
+      bindMulti([document.getElementById('releasesTableBody')?.closest('.table-container')], () => loadReleases(true));
+
+      const locList = document.getElementById('locationTimelineList');
+      bindScrollBottom(locList, () => {
+        const all = window.__locStopsAll || [];
+        const rendered = window.__locStopsRendered || 0;
+        if (rendered < all.length && locList) {
+          const nextEnd = Math.min(rendered + 35, all.length);
+          window.renderLocationStopsChunk(locList, all, rendered, nextEnd, true);
+          window.__locStopsRendered = nextEnd;
+        }
+      }, 100);
+
+      const chatStream = document.getElementById('chatMessagesStream');
+      if (chatStream) {
+        chatStream.addEventListener('scroll', () => {
+          if (chatStream.scrollTop <= 40 && selectedAdminConvId && chatMsgsHasMore && !chatMsgsLoading) {
+            loadAdminConversationMessages(selectedAdminConvId, true);
+          }
+        });
+      }
+
+      if ('IntersectionObserver' in window) {
+        const callsPagBar = document.getElementById('callsPaginationBar');
+        if (callsPagBar) {
+          const obs = new IntersectionObserver((entries) => {
+            if (entries.some(e => e.isIntersecting)) {
+              const secCalls = document.getElementById('sectionAllCalls');
+              if (secCalls && secCalls.style.display !== 'none' && globalCallsHasMore && !globalCallsLoading) {
+                currentCallPage += 1;
+                loadGlobalCalls(true);
+              }
+            }
+          }, { rootMargin: '240px' });
+          obs.observe(callsPagBar);
+        }
+      }
+
+      window.addEventListener('scroll', () => {
+        const scrollBottom = window.innerHeight + window.scrollY;
+        const docHeight = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+        if (scrollBottom < docHeight - 280) return;
+        const secCalls = document.getElementById('sectionAllCalls');
+        if (secCalls && secCalls.style.display !== 'none' && globalCallsHasMore && !globalCallsLoading) {
+          currentCallPage += 1;
+          loadGlobalCalls(true);
+        }
+        const secRel = document.getElementById('sectionReleases');
+        if (secRel && secRel.style.display !== 'none' && releasesHasMore && !releasesLoading) {
+          loadReleases(true);
+        }
+      });
+    })();
 
     window.addEventListener('DOMContentLoaded', async () => {
       if (currentToken) {

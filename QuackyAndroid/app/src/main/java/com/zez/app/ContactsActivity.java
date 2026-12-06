@@ -60,6 +60,11 @@ public class ContactsActivity extends AppCompatActivity implements ContactsAdapt
     private final List<ChatContactItem> allNotRegistered = new ArrayList<>();
 
     @Override
+    protected void attachBaseContext(android.content.Context newBase) {
+        super.attachBaseContext(com.zez.app.theme.ThemeManager.wrapContext(newBase));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         com.zez.app.theme.ThemeManager.applyTheme(this);
         super.onCreate(savedInstanceState);

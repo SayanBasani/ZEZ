@@ -100,8 +100,6 @@ function adminAuth(req, res, next) {
   const match = authHeader.match(/^Bearer\s+(\S+)$/i);
   if (match) {
     token = match[1];
-  } else if (req.query && req.query.token) {
-    token = String(req.query.token);
   }
 
   if (!token) {
