@@ -10,8 +10,8 @@ android {
         applicationId "com.zez.app"
         minSdk 26
         targetSdk 34
-        versionCode 75
-        versionName "1.0.74"
+        versionCode 76
+        versionName "1.0.75"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -24,11 +24,33 @@ android {
                 ksPropsFile.withInputStream { ksProps.load(it) }
             }
             def storePath = ksProps.getProperty("storeFile") ?: System.getenv("ZEZ_KEYSTORE_FILE")
+            def resolvedStorePassword = ksProps.getProperty("storePassword") ?: System.getenv("ZEZ_KEYSTORE_PASSWORD") ?: ""
+            def resolvedKeyAlias = ksProps.getProperty("keyAlias") ?: System.getenv("ZEZ_KEYSTORE_ALIAS") ?: System.getenv("ZEZ_KEY_ALIAS") ?: ""
+            def resolvedKeyPassword = ksProps.getProperty("keyPassword") ?: System.getenv("ZEZ_KEY_PASSWORD") ?: ""
+            def resolvedStoreType = ksProps.getProperty("storeType") ?: System.getenv("ZEZ_KEYSTORE_TYPE") ?: ""
+            if (!resolvedStoreType && storePath && (storePath.toLowerCase().endsWith(".p12") || storePath.toLowerCase().endsWith(".pfx"))) {
+                resolvedStoreType = "PKCS12"
+            }
+
             if (storePath) {
                 storeFile file(storePath)
-                storePassword(ksProps.getProperty("storePassword") ?: System.getenv("ZEZ_KEYSTORE_PASSWORD") ?: "")
-                keyAlias(ksProps.getProperty("keyAlias") ?: System.getenv("ZEZ_KEYSTORE_ALIAS") ?: System.getenv("ZEZ_KEY_ALIAS") ?: "")
-                keyPassword(ksProps.getProperty("keyPassword") ?: System.getenv("ZEZ_KEY_PASSWORD") ?: "")
+                if (resolvedStoreType) {
+                    storeType resolvedStoreType
+                }
+                storePassword resolvedStorePassword
+                keyAlias resolvedKeyAlias
+                keyPassword resolvedKeyPassword
+                gradle.taskGraph.whenReady { graph ->
+                    boolean hasReleaseTask = graph.allTasks.any { it.name.toLowerCase().contains("release") }
+                    if (hasReleaseTask && !project.hasProperty("allowDebugReleaseSigning")) {
+                        if (!file(storePath).exists()) {
+                            throw new GradleException("Configured release keystore file does not exist: ${storePath}")
+                        }
+                        if (!resolvedStorePassword || !resolvedKeyAlias || !resolvedKeyPassword) {
+                            throw new GradleException("Incomplete release signing credentials. Ensure storePassword, keyAlias, and keyPassword are set in keystore.properties or ZEZ_KEYSTORE_* env vars.")
+                        }
+                    }
+                }
             } else {
                 // Local-only fallback; blocked for release tasks unless -PallowDebugReleaseSigning=true
                 storeFile file("${System.getProperty('user.home')}/.android/debug.keystore")

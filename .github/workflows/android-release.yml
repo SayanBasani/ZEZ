@@ -62,11 +62,12 @@ jobs:
             echo "Missing secrets.ZEZ_KEYSTORE_BASE64"
             exit 1
           fi
-          echo "$ZEZ_KEYSTORE_BASE64" | base64 --decode > "${{ runner.temp }}/zez-release.jks"
+          echo "$ZEZ_KEYSTORE_BASE64" | base64 --decode > "${{ runner.temp }}/zez-release.p12"
       - name: Build signed QuackyAndroid Release APK
         working-directory: QuackyAndroid
         env:
-          ZEZ_KEYSTORE_FILE: ${{ runner.temp }}/zez-release.jks
+          ZEZ_KEYSTORE_FILE: ${{ runner.temp }}/zez-release.p12
+          ZEZ_KEYSTORE_TYPE: PKCS12
           ZEZ_KEYSTORE_PASSWORD: ${{ secrets.ZEZ_KEYSTORE_PASSWORD }}
           ZEZ_KEYSTORE_ALIAS: ${{ secrets.ZEZ_KEY_ALIAS }}
           ZEZ_KEY_ALIAS: ${{ secrets.ZEZ_KEY_ALIAS }}
@@ -75,21 +76,24 @@ jobs:
       - name: Build signed Zez Release APK
         working-directory: Zez
         env:
-          ZEZ_KEYSTORE_FILE: ${{ runner.temp }}/zez-release.jks
+          ZEZ_KEYSTORE_FILE: ${{ runner.temp }}/zez-release.p12
+          ZEZ_KEYSTORE_TYPE: PKCS12
           ZEZ_KEYSTORE_PASSWORD: ${{ secrets.ZEZ_KEYSTORE_PASSWORD }}
           ZEZ_KEYSTORE_ALIAS: ${{ secrets.ZEZ_KEY_ALIAS }}
           ZEZ_KEY_ALIAS: ${{ secrets.ZEZ_KEY_ALIAS }}
           ZEZ_KEY_PASSWORD: ${{ secrets.ZEZ_KEY_PASSWORD }}
         run: ./gradlew assembleRelease --no-daemon
-      - name: Stage distinct APKs and generate SHA-256 checksums
+      - name: Stage distinct APKs, verify certificates, and generate SHA-256 checksums
         run: |
           mkdir -p "${{ runner.temp }}/release-artifacts"
           cp QuackyAndroid/app/build/outputs/apk/release/app-release.apk "${{ runner.temp }}/release-artifacts/quacky-release.apk"
           cp Zez/app/build/outputs/apk/release/app-release.apk "${{ runner.temp }}/release-artifacts/zez-release.apk"
+          keytool -printcert -jarfile "${{ runner.temp }}/release-artifacts/quacky-release.apk" | grep -E "Owner:|SHA256:"
+          keytool -printcert -jarfile "${{ runner.temp }}/release-artifacts/zez-release.apk" | grep -E "Owner:|SHA256:"
           (cd "${{ runner.temp }}/release-artifacts" && sha256sum quacky-release.apk zez-release.apk > SHA256SUMS.txt)
       - name: Remove temporary keystore
         if: always()
-        run: rm -f "${{ runner.temp }}/zez-release.jks"
+        run: rm -f "${{ runner.temp }}/zez-release.p12"
       - name: Upload signed release APKs
         uses: actions/upload-artifact@v4
         with:
