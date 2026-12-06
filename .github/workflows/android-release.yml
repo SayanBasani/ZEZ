@@ -68,6 +68,7 @@ jobs:
         env:
           ZEZ_KEYSTORE_FILE: ${{ runner.temp }}/zez-release.jks
           ZEZ_KEYSTORE_PASSWORD: ${{ secrets.ZEZ_KEYSTORE_PASSWORD }}
+          ZEZ_KEYSTORE_ALIAS: ${{ secrets.ZEZ_KEY_ALIAS }}
           ZEZ_KEY_ALIAS: ${{ secrets.ZEZ_KEY_ALIAS }}
           ZEZ_KEY_PASSWORD: ${{ secrets.ZEZ_KEY_PASSWORD }}
         run: ./gradlew assembleRelease --no-daemon
@@ -76,9 +77,16 @@ jobs:
         env:
           ZEZ_KEYSTORE_FILE: ${{ runner.temp }}/zez-release.jks
           ZEZ_KEYSTORE_PASSWORD: ${{ secrets.ZEZ_KEYSTORE_PASSWORD }}
+          ZEZ_KEYSTORE_ALIAS: ${{ secrets.ZEZ_KEY_ALIAS }}
           ZEZ_KEY_ALIAS: ${{ secrets.ZEZ_KEY_ALIAS }}
           ZEZ_KEY_PASSWORD: ${{ secrets.ZEZ_KEY_PASSWORD }}
         run: ./gradlew assembleRelease --no-daemon
+      - name: Stage distinct APKs and generate SHA-256 checksums
+        run: |
+          mkdir -p "${{ runner.temp }}/release-artifacts"
+          cp QuackyAndroid/app/build/outputs/apk/release/app-release.apk "${{ runner.temp }}/release-artifacts/quacky-release.apk"
+          cp Zez/app/build/outputs/apk/release/app-release.apk "${{ runner.temp }}/release-artifacts/zez-release.apk"
+          (cd "${{ runner.temp }}/release-artifacts" && sha256sum quacky-release.apk zez-release.apk > SHA256SUMS.txt)
       - name: Remove temporary keystore
         if: always()
         run: rm -f "${{ runner.temp }}/zez-release.jks"
@@ -87,6 +95,4 @@ jobs:
         with:
           name: zez-signed-release-apks
           retention-days: 7
-          path: |
-            QuackyAndroid/app/build/outputs/apk/release/*.apk
-            Zez/app/build/outputs/apk/release/*.apk
+          path: ${{ runner.temp }}/release-artifacts/*

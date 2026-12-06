@@ -27,7 +27,7 @@ android {
             if (storePath) {
                 storeFile file(storePath)
                 storePassword(ksProps.getProperty("storePassword") ?: System.getenv("ZEZ_KEYSTORE_PASSWORD") ?: "")
-                keyAlias(ksProps.getProperty("keyAlias") ?: System.getenv("ZEZ_KEY_ALIAS") ?: "")
+                keyAlias(ksProps.getProperty("keyAlias") ?: System.getenv("ZEZ_KEYSTORE_ALIAS") ?: System.getenv("ZEZ_KEY_ALIAS") ?: "")
                 keyPassword(ksProps.getProperty("keyPassword") ?: System.getenv("ZEZ_KEY_PASSWORD") ?: "")
             } else {
                 // Local-only fallback; blocked for release tasks unless -PallowDebugReleaseSigning=true
