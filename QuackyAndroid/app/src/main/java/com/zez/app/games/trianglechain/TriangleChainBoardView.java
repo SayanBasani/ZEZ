@@ -222,6 +222,15 @@ public class TriangleChainBoardView extends View {
         }
     }
 
+    public void setBoardSize(@Nullable String boardSize) {
+        TriangleChainBoardConfig.Topology nextTopo = TriangleChainBoardConfig.getTopology(boardSize);
+        if (nextTopo != topology) {
+            topology = nextTopo;
+            recomputePegCoordinates(getWidth(), getHeight());
+            invalidate();
+        }
+    }
+
     public void setSessionState(TriangleChainModels.SessionState state) {
         this.sessionState = state;
         if (state != null) {

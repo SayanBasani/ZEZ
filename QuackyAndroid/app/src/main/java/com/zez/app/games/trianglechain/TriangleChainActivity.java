@@ -146,6 +146,7 @@ public class TriangleChainActivity extends AppCompatActivity {
         }
 
         tvBoardBadge.setText(TriangleChainBoardConfig.BOARD_COMPACT_37.equals(initialBoardSize) ? "37 PEGS" : "61 PEGS");
+        boardView.setBoardSize(initialBoardSize);
         styleDarkPlayerCard(cardP1, false, TriangleChainBoardView.COLOR_P1_CYAN);
         styleDarkPlayerCard(cardP2, false, TriangleChainBoardView.COLOR_P2_CORAL);
     }
