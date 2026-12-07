@@ -21,8 +21,9 @@
 
 ## 2. Emulator IDs and Installation Results
 
-- **`emulator-5556`:** **PASS** — Confirmed `com.zez.app` was manually uninstalled prior to Phase 2; installed freshly built `app-debug.apk` (`Performing Streamed Install -> Success`) and launched `MainActivity` without crash.
-- **`emulator-5554`:** **PASS** — Confirmed `com.zez.app` was manually uninstalled prior to Phase 2; installed freshly built `app-debug.apk` (`Performing Streamed Install -> Success`) and launched `MainActivity` without crash.
+- **`emulator-5556` (Android Emulator):** **PASS** — Installed latest UI-2G `app-debug.apk` (`Dev A`, `******0001`).
+- **`emulator-5554` (Android Emulator):** **PASS (install only)** — Installed latest `app-debug.apk` (`DevB`, `******0002`); closed prior to physical-device test due to cloned-AVD `ANDROID_ID` collision.
+- **`10BE5P093A000F9` (Physical Mobile `V2338`):** **PASS (pre-installed)** — Used existing `com.zez.app` (`versionCode=77`, `versionName=1.0.76`, UI-2B build) logged in as `Sayan Basani` without modifying or touching any other app.
 
 ---
 
@@ -41,13 +42,13 @@
 
 ---
 
-## 4. Two-Account Session & Cross-Emulator Sync Investigation
+## 4. Two-Device Session & Live Cross-Device Sync
 
-- **Status:** **BLOCKED** (Cloned Emulator `device_id` Collision)
-- **Observed Evidence:**
-  - Although `emulator-5556` and `emulator-5554` have different `persistent_uuid` values (`6fdb9245-feed-453f-8c71-edddc8133b42` vs `f8d6bb3b-d2a4-4ccf-98a5-fd7a42e4fec6`), `/api/devices/register` assigned **both** emulators the same `device_id` (`1fd44125-cafe-455c-8ef7-716ba94233e0`) because both cloned AVD emulators share the same app-scoped `ANDROID_ID` in Android's SSAID store.
-  - Because `Zez-Backend` rotates the `device_token` per `device_id` on registration, whichever emulator registers most recently holds the active token while the other emulator receives `HTTP 401` (`Invalid or revoked device token` / `W AlarmHelper: Alarm sync failed: HTTP 401`).
-  - Consequently, `ping` sent from `emulator-5554` at `11:32 PM` and `pong` sent from `emulator-5556` at `11:32 PM` stayed local on each emulator and did not deliver across emulators, and `emulator-5554` could not receive or accept `emulator-5556`'s live Triangle Chain invitation.
+- **Two-Emulator (`emulator-5556` + `emulator-5554`) Status:** **BLOCKED** (Cloned Emulator `device_id` Collision)
+  - Both cloned AVD emulators share the same app-scoped `ANDROID_ID` in Android's SSAID store, causing `/api/devices/register` to assign both the same `device_id` (`1fd44125-cafe-455c-8ef7-716ba94233e0`) and trigger `Authenticated user identity mismatch` / `HTTP 401` when both run together.
+- **Emulator + Physical Mobile (`emulator-5556` `Dev A` + `10BE5P093A000F9` `Sayan Basani`) Status:** **PASS**
+  - Verified live chat messaging (`hi` at `12:01 AM`), live **Triangle Chain (`61 PEGS`)** invitation send/accept, 4 alternating moves, live triangle claim (`1 / 21`, `20 left`, `#1` / `#2` rank swap), and resign/victory flow.
+  - Verified live **Snakes & Ladders** invitation send/accept, dice roll (`6`), and cross-device position sync (`RED · Pos 6`).
 
 ---
 
@@ -55,17 +56,14 @@
 
 | Test Case | Status | Notes |
 |---|---|---|
-| Initial board rendering (`61 PEGS`) on `emulator-5556` | **PASS** | Renders `Waiting for opponent`, `61 PEGS` pill, `Player 1` / `Player 2` cards, token trays, and 61-peg hex board. |
-| Live two-emulator Triangle Chain session join (`Dev A` + `DevB`) | **BLOCKED** | Blocked by cloned-emulator `device_id` token rotation (`HTTP 401` on second emulator). |
-| Player A / Player B alternating band placement & sync | **NOT TESTED** | Dependent on two-emulator session join. |
-| Valid destination peg highlighting & drag preview | **NOT TESTED** | Interactive turn requires opponent acceptance (`ACTIVE` session). |
-| Invalid move rejection | **NOT TESTED** | Dependent on active two-emulator session. |
-| Triangle claiming (`+1`, `DUO`, `TRIO`, `TRIANGO`) | **NOT TESTED (live)** | Verified in `TriangleChainFeedbackEngineTest` (`4/4` unit tests); not exercised live. |
-| Score, remaining-token, & rank badge updates | **NOT TESTED (live)** | Verified in unit tests; live match blocked. |
-| Disconnection / reconnection | **NOT TESTED** | Dependent on active two-emulator session. |
-| Victory / Result overlay & Rematch | **NOT TESTED** | Dependent on active two-emulator session. |
-| Back to Chat (`Exit` button) | **PASS** | Verified returning cleanly from `TriangleChainActivity` to `ChatActivity` on `emulator-5556`. |
-| Snakes & Ladders (`Accept Game` -> `SnakesLaddersActivity`) | **PASS (launch & render)** | Verified opening existing `Snakes & Ladders` session on `emulator-5556` (`DevB` vs `Dev A (You)`, `Winner: DevB · Ended by resignation`, captured in `extra_snakes_and_ladders.png`); live two-emulator dice sync **BLOCKED** by same `device_id` collision. |
+| Initial board rendering (`61 PEGS`) on `emulator-5556` & `10BE5P093A000F9` | **PASS** | Both devices rendered `61 PEGS` and `Live` status (`03_initial_board_player_a.png`, `04_initial_board_player_b.png`). |
+| Live two-device Triangle Chain session join (`Dev A` + `Sayan Basani`) | **PASS** | `10BE5P093A000F9` sent invite; `emulator-5556` accepted and entered the same `Live` match. |
+| Alternating band placement & cross-device sync | **PASS** | Verified Coral Red (`Dev A`) & Cyan (`Sayan Basani`) bands syncing across both devices (`05_player_a_move.png`, `06_player_b_synced_board.png`, `09_midgame_board.png`). |
+| Valid destination peg highlighting | **PASS** | Verified pulsing cyan halos + rings + center dots on 6 valid 3-step target pegs (`extra_valid_targets_highlighted.png`). |
+| Triangle claiming (`+1`), score, remaining-token, & rank badges | **PASS** | Verified `Sayan Basani` claiming 1 triangle (`1 / 21`, `20 left`, `#1` vs `#2` rank swap, 3D Cyan wedge token & depleted tray in `07_triangle_claim.png`, `extra_mobile_claimed.png`). |
+| `DUO` (`+2`), `TRIO` (`+3`), `TRIANGO` (21-point win) & Rematch | **NOT TESTED (live)** | Verified in `TriangleChainFeedbackEngineTest` (`4/4` unit tests); short 4-move live match did not reach `+2`/`+3`/`21`. |
+| Resign / Victory state & Back to Chat | **PASS** | `emulator-5556` resigned cleanly to chat; `10BE5P093A000F9` updated to `You Won! — Match ended by resignation.` (`10_victory_overlay.png`) and returned via `Back to Chat`. |
+| Snakes & Ladders live two-device gameplay (`Dev A` + `Sayan Basani`) | **PASS** | Verified invite/accept, `ROLL DICE` (`6`), and cross-device sync (`RED · Pos 6` in `extra_snakes_live_emu.png`, `extra_snakes_live_mob.png`). |
 | Ludo | **NOT TESTED (NOT PRESENT)** | `Play Together` Games sheet in `QuackyAndroid` contains `Tic Tac Toe`, `Snakes & Ladders`, and `Triangle Chain` only; there is no `Ludo` game module in the app. |
 
 ---
@@ -100,12 +98,19 @@
 ## 9. Screenshots and Evidence Paths
 
 Saved under `QuackyAndroid/phase-ui-2g-evidence/`:
-- `QuackyAndroid/phase-ui-2g-evidence/01_player_a_game_lobby.png` (Account A lobby / initial `Invalid or revoked device token` observation)
-- `QuackyAndroid/phase-ui-2g-evidence/02_player_b_game_lobby.png` (Account B chat & game cards)
-- `QuackyAndroid/phase-ui-2g-evidence/03_initial_board_player_a.png` (Corrected Phase UI-2G Triangle Chain board with 3D beveled hex, Y-sockets, and top-left / bottom-right 21-token triangular racks)
-- `QuackyAndroid/phase-ui-2g-evidence/extra_snakes_and_ladders.png` (`Snakes & Ladders` launch & board rendering verification on `emulator-5556`)
-
-Not captured (due to `BLOCKED` live two-emulator session join): `04_initial_board_player_b.png`, `05_player_a_move.png`, `06_player_b_synced_board.png`, `07_triangle_claim.png`, `08_duo_or_trio_feedback.png`, `09_midgame_board.png`, `10_victory_overlay.png`, `11_rematch_or_result_screen.png`, and gameplay video recording.
+- `01_player_a_game_lobby.png` (Mobile `Sayan Basani` chat with Triangle Chain invite)
+- `02_player_b_game_lobby.png` (Emulator `Dev A` chat with incoming `Accept Game` card)
+- `03_initial_board_player_a.png` (Mobile initial Triangle Chain board)
+- `04_initial_board_player_b.png` (Emulator initial Triangle Chain board, UI-2G)
+- `extra_valid_targets_highlighted.png` (Emulator pulsing cyan destination halos)
+- `05_player_a_move.png` (Emulator Move 1 Coral Red band)
+- `06_player_b_synced_board.png` (Mobile synced board)
+- `09_midgame_board.png` (Emulator synced after Mobile's Move 2)
+- `07_triangle_claim.png` (Emulator synced after Mobile claimed 1 triangle: 3D Cyan wedge token, `1 / 21`, `20 left`, `#1`/`#2` rank swap, depleted top-left tray)
+- `extra_mobile_claimed.png` (Mobile `1 / 21` claimed view)
+- `10_victory_overlay.png` (Mobile resign victory state: `You Won! — Match ended by resignation.`)
+- `extra_snakes_live_emu.png` & `extra_snakes_live_mob.png` (Live two-device Snakes & Ladders roll `6` -> `RED · Pos 6` synced)
+- `extra_snakes_and_ladders.png` (Earlier Snakes & Ladders result view)
 
 ---
 

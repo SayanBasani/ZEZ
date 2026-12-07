@@ -70,16 +70,16 @@ public class TriangleChainBoardView extends View {
     private final Paint hexInnerBoardPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint hexRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    private final Paint triShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint triTokenShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint p1TriTokenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint p2TriTokenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint triHighlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint triTokenHighlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private final Paint p1GlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint p2GlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint p1BandPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint p2BandPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint bandCoreHighlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint bandInnerHollowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private final Paint previewValidGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint previewValidPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -96,8 +96,8 @@ public class TriangleChainBoardView extends View {
     private final Path hexPathInner = new Path();
     private final Path triPath = new Path();
 
-    private static final float COS_30 = 0.8660254f;
-    private static final float SIN_30 = 0.5f;
+    private static final float COS_60 = 0.5f;
+    private static final float SIN_60 = 0.8660254f;
 
     public TriangleChainBoardView(Context context) {
         super(context);
@@ -116,66 +116,65 @@ public class TriangleChainBoardView extends View {
 
     private void init() {
         float d = getResources().getDisplayMetrics().density;
-        CornerPathEffect hexCorner = new CornerPathEffect(14f * d);
-        CornerPathEffect triCorner = new CornerPathEffect(3.2f * d);
+        CornerPathEffect hexCorner = new CornerPathEffect(16f * d);
 
         hexShadowPaint.setStyle(Paint.Style.FILL);
-        hexShadowPaint.setColor(Color.parseColor("#080C16"));
+        hexShadowPaint.setColor(Color.parseColor("#080B14"));
         hexShadowPaint.setPathEffect(hexCorner);
 
         hexOuterBevelPaint.setStyle(Paint.Style.FILL);
-        hexOuterBevelPaint.setColor(Color.parseColor("#161E32"));
+        hexOuterBevelPaint.setColor(Color.parseColor("#1B2338"));
         hexOuterBevelPaint.setPathEffect(hexCorner);
 
         hexInnerBoardPaint.setStyle(Paint.Style.FILL);
-        hexInnerBoardPaint.setColor(Color.parseColor("#212A42"));
+        hexInnerBoardPaint.setColor(Color.parseColor("#232C44"));
         hexInnerBoardPaint.setPathEffect(hexCorner);
 
         hexRimPaint.setStyle(Paint.Style.STROKE);
         hexRimPaint.setStrokeWidth(1.5f * d);
-        hexRimPaint.setColor(Color.parseColor("#384666"));
+        hexRimPaint.setColor(Color.parseColor("#354261"));
         hexRimPaint.setPathEffect(hexCorner);
 
-        triShadowPaint.setStyle(Paint.Style.FILL);
-        triShadowPaint.setColor(Color.argb(185, 8, 12, 22));
-        triShadowPaint.setPathEffect(triCorner);
+        triTokenShadowPaint.setStyle(Paint.Style.STROKE);
+        triTokenShadowPaint.setStrokeCap(Paint.Cap.ROUND);
+        triTokenShadowPaint.setColor(Color.argb(200, 8, 12, 22));
 
-        p1TriTokenPaint.setStyle(Paint.Style.FILL);
+        p1TriTokenPaint.setStyle(Paint.Style.STROKE);
+        p1TriTokenPaint.setStrokeCap(Paint.Cap.ROUND);
         p1TriTokenPaint.setColor(COLOR_P1_CYAN);
-        p1TriTokenPaint.setPathEffect(triCorner);
 
-        p2TriTokenPaint.setStyle(Paint.Style.FILL);
+        p2TriTokenPaint.setStyle(Paint.Style.STROKE);
+        p2TriTokenPaint.setStrokeCap(Paint.Cap.ROUND);
         p2TriTokenPaint.setColor(COLOR_P2_CORAL);
-        p2TriTokenPaint.setPathEffect(triCorner);
 
-        triHighlightPaint.setStyle(Paint.Style.FILL);
-        triHighlightPaint.setColor(Color.argb(55, 255, 255, 255));
-        triHighlightPaint.setPathEffect(triCorner);
+        triTokenHighlightPaint.setStyle(Paint.Style.STROKE);
+        triTokenHighlightPaint.setStrokeCap(Paint.Cap.ROUND);
+        triTokenHighlightPaint.setColor(Color.argb(95, 255, 255, 255));
 
         p1GlowPaint.setStyle(Paint.Style.STROKE);
         p1GlowPaint.setStrokeCap(Paint.Cap.ROUND);
-        p1GlowPaint.setStrokeWidth(11.5f * d);
-        p1GlowPaint.setColor(Color.argb(75, 34, 184, 255));
+        p1GlowPaint.setStrokeWidth(12f * d);
+        p1GlowPaint.setColor(Color.argb(80, 34, 184, 255));
 
         p2GlowPaint.setStyle(Paint.Style.STROKE);
         p2GlowPaint.setStrokeCap(Paint.Cap.ROUND);
-        p2GlowPaint.setStrokeWidth(11.5f * d);
-        p2GlowPaint.setColor(Color.argb(75, 255, 77, 77));
+        p2GlowPaint.setStrokeWidth(12f * d);
+        p2GlowPaint.setColor(Color.argb(80, 255, 77, 77));
 
         p1BandPaint.setStyle(Paint.Style.STROKE);
         p1BandPaint.setStrokeCap(Paint.Cap.ROUND);
-        p1BandPaint.setStrokeWidth(4.8f * d);
+        p1BandPaint.setStrokeWidth(6.6f * d);
         p1BandPaint.setColor(COLOR_P1_CYAN);
 
         p2BandPaint.setStyle(Paint.Style.STROKE);
         p2BandPaint.setStrokeCap(Paint.Cap.ROUND);
-        p2BandPaint.setStrokeWidth(4.8f * d);
+        p2BandPaint.setStrokeWidth(6.6f * d);
         p2BandPaint.setColor(COLOR_P2_CORAL);
 
-        bandCoreHighlightPaint.setStyle(Paint.Style.STROKE);
-        bandCoreHighlightPaint.setStrokeCap(Paint.Cap.ROUND);
-        bandCoreHighlightPaint.setStrokeWidth(1.5f * d);
-        bandCoreHighlightPaint.setColor(Color.argb(145, 255, 255, 255));
+        bandInnerHollowPaint.setStyle(Paint.Style.STROKE);
+        bandInnerHollowPaint.setStrokeCap(Paint.Cap.ROUND);
+        bandInnerHollowPaint.setStrokeWidth(3.0f * d);
+        bandInnerHollowPaint.setColor(Color.parseColor("#0B101C"));
 
         previewValidGlowPaint.setStyle(Paint.Style.STROKE);
         previewValidGlowPaint.setStrokeCap(Paint.Cap.ROUND);
@@ -184,7 +183,7 @@ public class TriangleChainBoardView extends View {
 
         previewValidPaint.setStyle(Paint.Style.STROKE);
         previewValidPaint.setStrokeCap(Paint.Cap.ROUND);
-        previewValidPaint.setStrokeWidth(5.2f * d);
+        previewValidPaint.setStrokeWidth(6.6f * d);
         previewValidPaint.setColor(COLOR_P1_CYAN);
 
         previewInvalidPaint.setStyle(Paint.Style.STROKE);
@@ -316,8 +315,12 @@ public class TriangleChainBoardView extends View {
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int w = MeasureSpec.getSize(widthMeasureSpec);
         int h = MeasureSpec.getSize(heightMeasureSpec);
-        int size = (h > 0) ? Math.min(w, h) : w;
-        setMeasuredDimension(size, size);
+        // Pointy-top hexagon is slightly taller than wide (ratio ~1 : 1.12)
+        int desiredH = Math.round(w * 1.12f);
+        if (h > 0 && desiredH > h) {
+            desiredH = h;
+        }
+        setMeasuredDimension(w, desiredH);
     }
 
     @Override
@@ -331,8 +334,9 @@ public class TriangleChainBoardView extends View {
         float pad = Math.min(w, h) * 0.088f;
         float usableW = Math.max(1f, w - pad * 2f);
         float usableH = Math.max(1f, h - pad * 2f);
-        float scaleX = usableW / Math.max(1f, topology.maxAbsX * 2f);
-        float scaleY = usableH / Math.max(1f, topology.maxAbsY * 2f);
+        // Pointy-top orientation: peg.y maps horizontally, peg.x maps vertically
+        float scaleX = usableW / Math.max(1f, topology.maxAbsY * 2f);
+        float scaleY = usableH / Math.max(1f, topology.maxAbsX * 2f);
         boardScale = Math.min(scaleX, scaleY);
         boardCenterX = w / 2f;
         boardCenterY = h / 2f;
@@ -340,20 +344,26 @@ public class TriangleChainBoardView extends View {
         pegYBevelPaint.setStrokeWidth(pegRadiusPx * 0.72f);
         pegYGroovePaint.setStrokeWidth(pegRadiusPx * 0.56f);
 
+        float tokStroke = Math.max(5f, boardScale * 0.145f);
+        triTokenShadowPaint.setStrokeWidth(tokStroke + 2.2f);
+        p1TriTokenPaint.setStrokeWidth(tokStroke);
+        p2TriTokenPaint.setStrokeWidth(tokStroke);
+        triTokenHighlightPaint.setStrokeWidth(tokStroke * 0.36f);
+
         int count = topology.pegs.size();
         pegScreenX = new float[count];
         pegScreenY = new float[count];
         for (int i = 0; i < count; i++) {
             TriangleChainBoardConfig.Peg peg = topology.pegs.get(i);
-            pegScreenX[i] = boardCenterX + peg.x * boardScale;
-            pegScreenY[i] = boardCenterY + peg.y * boardScale;
+            pegScreenX[i] = boardCenterX + peg.y * boardScale;
+            pegScreenY[i] = boardCenterY - peg.x * boardScale;
         }
 
-        // Build 3D beveled rounded hexagonal board paths (pointy-left/right, flat-top/bottom)
-        float outerR = Math.min(w, h) * 0.492f;
-        float innerR = outerR * 0.94f;
+        // Build 3D beveled rounded pointy-top hexagonal board paths (matching Triango)
+        float outerR = Math.min(w / (float) Math.sqrt(3.0) * 0.99f, h * 0.492f);
+        float innerR = outerR * 0.935f;
         float d = getResources().getDisplayMetrics().density;
-        buildHexPath(hexPathShadow, boardCenterX, boardCenterY + 8f * d, outerR);
+        buildHexPath(hexPathShadow, boardCenterX, boardCenterY + 9f * d, outerR);
         buildHexPath(hexPathOuter, boardCenterX, boardCenterY + 3f * d, outerR);
         buildHexPath(hexPathInner, boardCenterX, boardCenterY, innerR);
     }
@@ -361,7 +371,7 @@ public class TriangleChainBoardView extends View {
     private void buildHexPath(Path path, float cx, float cy, float radius) {
         path.reset();
         for (int i = 0; i < 6; i++) {
-            double angle = Math.toRadians(60.0 * i);
+            double angle = Math.toRadians(60.0 * i + 30.0);
             float vx = cx + (float) (radius * Math.cos(angle));
             float vy = cy + (float) (radius * Math.sin(angle));
             if (i == 0) path.moveTo(vx, vy);
@@ -381,22 +391,22 @@ public class TriangleChainBoardView extends View {
         canvas.drawPath(hexPathInner, hexInnerBoardPaint);
         canvas.drawPath(hexPathInner, hexRimPaint);
 
-        // 1. Recessed 3-pronged Y-shaped peg sockets (drawn below bands & tokens)
+        // 1. Recessed 3-pronged Y-shaped peg sockets (180°, -60°, +60° matching Triango)
         float grooveLen = pegRadiusPx * 0.92f;
         for (int i = 0; i < topology.pegs.size(); i++) {
             float px = pegScreenX[i];
             float py = pegScreenY[i];
             // Subtle bevel rim behind Y-slot
-            canvas.drawLine(px, py + 1.5f, px, py - grooveLen + 1.5f, pegYBevelPaint);
-            canvas.drawLine(px, py + 1.5f, px + grooveLen * COS_30, py + grooveLen * SIN_30 + 1.5f, pegYBevelPaint);
-            canvas.drawLine(px, py + 1.5f, px - grooveLen * COS_30, py + grooveLen * SIN_30 + 1.5f, pegYBevelPaint);
+            canvas.drawLine(px, py + 1.5f, px - grooveLen, py + 1.5f, pegYBevelPaint);
+            canvas.drawLine(px, py + 1.5f, px + grooveLen * COS_60, py - grooveLen * SIN_60 + 1.5f, pegYBevelPaint);
+            canvas.drawLine(px, py + 1.5f, px + grooveLen * COS_60, py + grooveLen * SIN_60 + 1.5f, pegYBevelPaint);
             // Deep recessed Y-groove
-            canvas.drawLine(px, py, px, py - grooveLen, pegYGroovePaint);
-            canvas.drawLine(px, py, px + grooveLen * COS_30, py + grooveLen * SIN_30, pegYGroovePaint);
-            canvas.drawLine(px, py, px - grooveLen * COS_30, py + grooveLen * SIN_30, pegYGroovePaint);
+            canvas.drawLine(px, py, px - grooveLen, py, pegYGroovePaint);
+            canvas.drawLine(px, py, px + grooveLen * COS_60, py - grooveLen * SIN_60, pegYGroovePaint);
+            canvas.drawLine(px, py, px + grooveLen * COS_60, py + grooveLen * SIN_60, pegYGroovePaint);
         }
 
-        // 2. Claimed triangles with 3D rounded wedge tokens & pop animation
+        // 2. Claimed triangles with 3D Y-shaped wedge tokens & pop animation
         if (sessionState != null && !sessionState.triangleOwners.isEmpty()) {
             for (TriangleChainBoardConfig.Triangle tri : topology.triangles) {
                 Integer owner = sessionState.triangleOwners.get(tri.id);
@@ -408,36 +418,30 @@ public class TriangleChainBoardView extends View {
                 float cy = (y0 + y1 + y2) / 3f;
 
                 float scale = animatingTriangleIds.contains(tri.id) ? triAnimProgress : 1.0f;
-                float tokScale = scale * 0.56f;
+                float armScale = scale * 0.42f;
+                float ax0 = cx + (x0 - cx) * armScale, ay0 = cy + (y0 - cy) * armScale;
+                float ax1 = cx + (x1 - cx) * armScale, ay1 = cy + (y1 - cy) * armScale;
+                float ax2 = cx + (x2 - cx) * armScale, ay2 = cy + (y2 - cy) * armScale;
 
-                // Drop shadow beneath token
-                triPath.reset();
-                triPath.moveTo(cx + (x0 - cx) * tokScale, cy + 3f + (y0 - cy) * tokScale);
-                triPath.lineTo(cx + (x1 - cx) * tokScale, cy + 3f + (y1 - cy) * tokScale);
-                triPath.lineTo(cx + (x2 - cx) * tokScale, cy + 3f + (y2 - cy) * tokScale);
-                triPath.close();
-                canvas.drawPath(triPath, triShadowPaint);
+                // Dark shadow beneath Y-token
+                canvas.drawLine(cx, cy + 2.5f, ax0, ay0 + 2.5f, triTokenShadowPaint);
+                canvas.drawLine(cx, cy + 2.5f, ax1, ay1 + 2.5f, triTokenShadowPaint);
+                canvas.drawLine(cx, cy + 2.5f, ax2, ay2 + 2.5f, triTokenShadowPaint);
 
-                // Crisp 3D wedge token
-                triPath.reset();
-                triPath.moveTo(cx + (x0 - cx) * tokScale, cy + (y0 - cy) * tokScale);
-                triPath.lineTo(cx + (x1 - cx) * tokScale, cy + (y1 - cy) * tokScale);
-                triPath.lineTo(cx + (x2 - cx) * tokScale, cy + (y2 - cy) * tokScale);
-                triPath.close();
-                canvas.drawPath(triPath, owner == 0 ? p1TriTokenPaint : p2TriTokenPaint);
+                // Crisp 3-pronged Y-token
+                Paint tokPaint = owner == 0 ? p1TriTokenPaint : p2TriTokenPaint;
+                canvas.drawLine(cx, cy, ax0, ay0, tokPaint);
+                canvas.drawLine(cx, cy, ax1, ay1, tokPaint);
+                canvas.drawLine(cx, cy, ax2, ay2, tokPaint);
 
-                // Subtle top highlight facet
-                float hiScale = tokScale * 0.55f;
-                triPath.reset();
-                triPath.moveTo(cx + (x0 - cx) * hiScale, cy - 1.5f + (y0 - cy) * hiScale);
-                triPath.lineTo(cx + (x1 - cx) * hiScale, cy - 1.5f + (y1 - cy) * hiScale);
-                triPath.lineTo(cx + (x2 - cx) * hiScale, cy - 1.5f + (y2 - cy) * hiScale);
-                triPath.close();
-                canvas.drawPath(triPath, triHighlightPaint);
+                // Top highlight ridge
+                canvas.drawLine(cx, cy - 1f, ax0, ay0 - 1f, triTokenHighlightPaint);
+                canvas.drawLine(cx, cy - 1f, ax1, ay1 - 1f, triTokenHighlightPaint);
+                canvas.drawLine(cx, cy - 1f, ax2, ay2 - 1f, triTokenHighlightPaint);
             }
         }
 
-        // 3. Placed 4-peg glowing neon bands
+        // 3. Placed 4-peg hollow twin-rail glowing neon rubber bands
         if (sessionState != null) {
             for (int b = 0; b < sessionState.placedBands.size(); b++) {
                 TriangleChainModels.PlacedBand band = sessionState.placedBands.get(b);
@@ -456,7 +460,7 @@ public class TriangleChainBoardView extends View {
                 Paint core = band.playerIndex == 0 ? p1BandPaint : p2BandPaint;
                 canvas.drawLine(sx, sy, ex, ey, glow);
                 canvas.drawLine(sx, sy, ex, ey, core);
-                canvas.drawLine(sx, sy, ex, ey, bandCoreHighlightPaint);
+                canvas.drawLine(sx, sy, ex, ey, bandInnerHollowPaint);
             }
         }
 
@@ -469,7 +473,7 @@ public class TriangleChainBoardView extends View {
                 float ey = pegScreenY[hoverTargetPegId];
                 canvas.drawLine(sx, sy, ex, ey, previewValidGlowPaint);
                 canvas.drawLine(sx, sy, ex, ey, previewValidPaint);
-                canvas.drawLine(sx, sy, ex, ey, bandCoreHighlightPaint);
+                canvas.drawLine(sx, sy, ex, ey, bandInnerHollowPaint);
             } else if (isDragging) {
                 canvas.drawLine(sx, sy, dragX, dragY, previewInvalidPaint);
             }

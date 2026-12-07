@@ -1,7 +1,6 @@
 package com.zez.app.games.trianglechain;
 
 import android.content.Context;
-import android.content.res.TypedArray;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.CornerPathEffect;
@@ -13,68 +12,77 @@ import android.view.View;
 import androidx.annotation.Nullable;
 
 /**
- * Triangular token rack matching the Triango reference corner trays.
- * Displays 21 triangular wedge tokens (6 rows: 1+2+3+4+5+6) that deplete
- * as the player claims triangles on the board.
+ * Tilted corner triangular token rack matching the Triango reference:
+ * - Top-left tray (pointRight = true): vertical left edge, apex pointing right.
+ * - Bottom-right tray (pointRight = false): vertical right edge, apex pointing left.
+ * Displays 21 Y-shaped wedge token slots (6 columns: 6+5+4+3+2+1) that deplete as triangles are claimed.
  */
 public class TriangleChainTokenTrayView extends View {
 
     private static final int TOTAL_TOKENS = TriangleChainBoardConfig.TARGET_SCORE; // 21
+    private static final float COS_60 = 0.5f;
+    private static final float SIN_60 = 0.8660254f;
 
     private int accentColor = Color.parseColor("#22B8FF");
     private int remainingCount = TOTAL_TOKENS;
-    private boolean invertVertical = false;
+    private boolean pointRight = true;
 
+    private final Paint trayShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint trayBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint trayBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tokenShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tokenFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint tokenHighlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tokenSlotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
+    private final Path trayShadowPath = new Path();
     private final Path trayPath = new Path();
-    private final Path tokenPath = new Path();
 
     public TriangleChainTokenTrayView(Context context) {
         super(context);
-        init(context, null);
+        init();
     }
 
     public TriangleChainTokenTrayView(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
-        init(context, attrs);
+        init();
     }
 
     public TriangleChainTokenTrayView(Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
-        init(context, attrs);
+        init();
     }
 
-    private void init(Context context, @Nullable AttributeSet attrs) {
+    private void init() {
         float d = getResources().getDisplayMetrics().density;
-        if (attrs != null) {
-            TypedArray a = context.obtainStyledAttributes(attrs, new int[]{android.R.attr.tint});
-            // Keep defaults if not specified via XML
-            a.recycle();
-        }
+        CornerPathEffect trayCorner = new CornerPathEffect(12f * d);
+
+        trayShadowPaint.setStyle(Paint.Style.FILL);
+        trayShadowPaint.setColor(Color.parseColor("#080B14"));
+        trayShadowPaint.setPathEffect(trayCorner);
 
         trayBgPaint.setStyle(Paint.Style.FILL);
-        trayBgPaint.setColor(Color.parseColor("#161E31"));
-        trayBgPaint.setPathEffect(new CornerPathEffect(10f * d));
+        trayBgPaint.setColor(Color.parseColor("#182034"));
+        trayBgPaint.setPathEffect(trayCorner);
 
         trayBorderPaint.setStyle(Paint.Style.STROKE);
-        trayBorderPaint.setStrokeWidth(1.5f * d);
-        trayBorderPaint.setPathEffect(new CornerPathEffect(10f * d));
+        trayBorderPaint.setStrokeWidth(1.6f * d);
+        trayBorderPaint.setPathEffect(trayCorner);
 
-        tokenShadowPaint.setStyle(Paint.Style.FILL);
+        tokenShadowPaint.setStyle(Paint.Style.STROKE);
+        tokenShadowPaint.setStrokeCap(Paint.Cap.ROUND);
         tokenShadowPaint.setColor(Color.parseColor("#080C16"));
-        tokenShadowPaint.setPathEffect(new CornerPathEffect(2f * d));
 
-        tokenFillPaint.setStyle(Paint.Style.FILL);
-        tokenFillPaint.setPathEffect(new CornerPathEffect(2f * d));
+        tokenFillPaint.setStyle(Paint.Style.STROKE);
+        tokenFillPaint.setStrokeCap(Paint.Cap.ROUND);
 
-        tokenSlotPaint.setStyle(Paint.Style.FILL);
-        tokenSlotPaint.setColor(Color.parseColor("#0E1422"));
-        tokenSlotPaint.setPathEffect(new CornerPathEffect(2f * d));
+        tokenHighlightPaint.setStyle(Paint.Style.STROKE);
+        tokenHighlightPaint.setStrokeCap(Paint.Cap.ROUND);
+        tokenHighlightPaint.setColor(Color.argb(90, 255, 255, 255));
+
+        tokenSlotPaint.setStyle(Paint.Style.STROKE);
+        tokenSlotPaint.setStrokeCap(Paint.Cap.ROUND);
+        tokenSlotPaint.setColor(Color.parseColor("#0D1322"));
 
         applyAccentColor(accentColor);
     }
@@ -85,8 +93,11 @@ public class TriangleChainTokenTrayView extends View {
         invalidate();
     }
 
+    /**
+     * @param invert true for bottom-right tray (pointing left); false for top-left tray (pointing right).
+     */
     public void setInvertVertical(boolean invert) {
-        this.invertVertical = invert;
+        this.pointRight = !invert;
         invalidate();
     }
 
@@ -99,7 +110,7 @@ public class TriangleChainTokenTrayView extends View {
     }
 
     private void applyAccentColor(int color) {
-        trayBorderPaint.setColor(Color.argb(120, Color.red(color), Color.green(color), Color.blue(color)));
+        trayBorderPaint.setColor(Color.argb(175, Color.red(color), Color.green(color), Color.blue(color)));
         tokenFillPaint.setColor(color);
     }
 
@@ -110,56 +121,69 @@ public class TriangleChainTokenTrayView extends View {
         float h = getHeight();
         if (w <= 4f || h <= 4f) return;
 
-        float pad = Math.min(w, h) * 0.08f;
-        trayPath.reset();
-        if (!invertVertical) {
-            // Top-left style: wide at top, pointing down
-            trayPath.moveTo(pad, pad);
-            trayPath.lineTo(w - pad, pad);
-            trayPath.lineTo(w * 0.5f, h - pad);
-        } else {
-            // Bottom-right style: pointing up, wide at bottom
-            trayPath.moveTo(w * 0.5f, pad);
-            trayPath.lineTo(w - pad, h - pad);
-            trayPath.lineTo(pad, h - pad);
-        }
-        trayPath.close();
+        float pad = Math.min(w, h) * 0.06f;
+        float d = getResources().getDisplayMetrics().density;
 
+        buildTrianglePath(trayShadowPath, w, h, pad, 4f * d);
+        buildTrianglePath(trayPath, w, h, pad, 0f);
+
+        canvas.drawPath(trayShadowPath, trayShadowPaint);
         canvas.drawPath(trayPath, trayBgPaint);
         canvas.drawPath(trayPath, trayBorderPaint);
 
-        // Draw 21 triangular token slots in 6 rows (6+5+4+3+2+1 or 1+2+3+4+5+6)
-        int rows = 6;
-        float innerTop = pad + h * 0.10f;
-        float innerH = h - pad * 2f - h * 0.16f;
-        float rowH = innerH / rows;
-        float tokR = Math.min(w / 14f, rowH * 0.44f);
-        float colStep = tokR * 2.15f;
+        // Draw 21 Y-shaped token slots in 6 vertical columns (6+5+4+3+2+1 or 1+2+3+4+5+6)
+        int cols = 6;
+        float innerW = w - pad * 2f - w * 0.14f;
+        float innerLeft = pointRight ? (pad + w * 0.04f) : (pad + w * 0.10f);
+        float colStep = innerW / cols;
+        float tokArm = Math.min(colStep * 0.25f, h / 23f);
+
+        tokenShadowPaint.setStrokeWidth(tokArm * 0.72f);
+        tokenFillPaint.setStrokeWidth(tokArm * 0.58f);
+        tokenSlotPaint.setStrokeWidth(tokArm * 0.58f);
+        tokenHighlightPaint.setStrokeWidth(tokArm * 0.20f);
 
         int index = 0;
-        for (int r = 0; r < rows; r++) {
-            int countInRow = invertVertical ? (r + 1) : (rows - r);
-            float cy = innerTop + (r + 0.5f) * rowH;
-            float rowWidth = (countInRow - 1) * colStep;
-            float startX = (w - rowWidth) * 0.5f;
+        for (int c = 0; c < cols; c++) {
+            int countInCol = pointRight ? (cols - c) : (c + 1);
+            float cx = innerLeft + (c + 0.5f) * colStep;
+            float rowStep = tokArm * 2.85f;
+            float colHeight = (countInCol - 1) * rowStep;
+            float startY = (h - colHeight) * 0.5f;
 
-            for (int c = 0; c < countInRow; c++) {
-                float cx = startX + c * colStep;
+            for (int r = 0; r < countInCol; r++) {
+                float cy = startY + r * rowStep;
                 boolean filled = index < remainingCount;
-                drawSmallTriangle(canvas, cx, cy + 1.5f, tokR, tokenShadowPaint, !invertVertical);
-                drawSmallTriangle(canvas, cx, cy, tokR, filled ? tokenFillPaint : tokenSlotPaint, !invertVertical);
+                if (filled) {
+                    drawYToken(canvas, cx, cy + 1.5f, tokArm, tokenShadowPaint);
+                    drawYToken(canvas, cx, cy, tokArm, tokenFillPaint);
+                    drawYToken(canvas, cx, cy - 0.8f, tokArm * 0.85f, tokenHighlightPaint);
+                } else {
+                    drawYToken(canvas, cx, cy, tokArm, tokenSlotPaint);
+                }
                 index++;
             }
         }
     }
 
-    private void drawSmallTriangle(Canvas canvas, float cx, float cy, float r, Paint paint, boolean pointDown) {
-        tokenPath.reset();
-        float dir = pointDown ? 1f : -1f;
-        tokenPath.moveTo(cx - r * 0.88f, cy - dir * r * 0.55f);
-        tokenPath.lineTo(cx + r * 0.88f, cy - dir * r * 0.55f);
-        tokenPath.lineTo(cx, cy + dir * r * 0.78f);
-        tokenPath.close();
-        canvas.drawPath(tokenPath, paint);
+    private void buildTrianglePath(Path path, float w, float h, float pad, float yOffset) {
+        path.reset();
+        if (pointRight) {
+            path.moveTo(pad, pad + yOffset);
+            path.lineTo(w - pad, h * 0.5f + yOffset);
+            path.lineTo(pad, h - pad + yOffset);
+        } else {
+            path.moveTo(w - pad, pad + yOffset);
+            path.lineTo(w - pad, h - pad + yOffset);
+            path.lineTo(pad, h * 0.5f + yOffset);
+        }
+        path.close();
+    }
+
+    private void drawYToken(Canvas canvas, float cx, float cy, float arm, Paint paint) {
+        float dir = pointRight ? 1f : -1f;
+        canvas.drawLine(cx, cy, cx - dir * arm, cy, paint);
+        canvas.drawLine(cx, cy, cx + dir * arm * COS_60, cy - arm * SIN_60, paint);
+        canvas.drawLine(cx, cy, cx + dir * arm * COS_60, cy + arm * SIN_60, paint);
     }
 }
