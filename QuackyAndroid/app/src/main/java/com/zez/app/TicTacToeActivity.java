@@ -274,7 +274,7 @@ public class TicTacToeActivity extends AppCompatActivity {
                             ChatApiClient.listenGameEventsSync(getApplicationContext(), gameId, currentVersion);
                     if (!isSyncActive) break;
                     if (ev != null && ev.game != null) {
-                        if (ev.game.version != currentVersion || ev.changed) {
+                        if (ev.game.version > currentVersion || (ev.changed && ev.game.version >= currentVersion)) {
                             currentVersion = Math.max(currentVersion, ev.game.version);
                             mainHandler.post(() -> applyGameState(ev.game));
                         }
@@ -336,6 +336,8 @@ public class TicTacToeActivity extends AppCompatActivity {
 
     private void applyGameState(ChatApiClient.GameState g) {
         if (g == null || isFinishing() || isDestroyed()) return;
+        if (g.version > 0 && g.version < currentVersion) return;
+        currentVersion = Math.max(currentVersion, g.version);
         currentGame = g;
 
         String hostDisplay = (g.hostName != null && !g.hostName.isEmpty()) ? g.hostName : "Player X";

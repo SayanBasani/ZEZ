@@ -77,7 +77,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_tc_end_game"
-                style="@style/Widget.Material3.Button.OutlinedButton"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                 android:layout_width="wrap_content"
                 android:layout_height="40dp"
                 android:insetTop="0dp"
@@ -88,6 +88,9 @@
                 android:textAllCaps="false"
                 android:textColor="#EF4444"
                 android:textSize="12sp"
+                android:textStyle="bold"
+                app:cornerRadius="10dp"
+                app:strokeColor="#66EF4444" />
                 app:cornerRadius="10dp"
                 app:strokeColor="#EF4444" />
         </LinearLayout>
@@ -270,21 +273,28 @@
                 android:layout_height="48dp"
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
+                android:backgroundTint="#10B981"
                 android:text="Rematch"
                 android:textAllCaps="false"
+                android:textColor="@android:color/white"
+                android:textSize="14sp"
                 android:textStyle="bold"
                 app:cornerRadius="12dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_tc_back_chat"
-                style="@style/Widget.Material3.Button.OutlinedButton"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_marginStart="6dp"
                 android:layout_weight="1"
                 android:text="Back to Chat"
                 android:textAllCaps="false"
-                app:cornerRadius="12dp" />
+                android:textColor="?attr/colorThemeTextPrimary"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                app:cornerRadius="12dp"
+                app:strokeColor="?attr/colorThemeBorder" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>

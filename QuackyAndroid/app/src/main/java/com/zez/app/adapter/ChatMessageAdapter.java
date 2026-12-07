@@ -1016,16 +1016,18 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
             if (msg.isGameInvite() && layoutGameCard != null) {
                 layoutGameCard.setVisibility(View.VISIBLE);
                 tvText.setVisibility(View.GONE);
+                boolean isInactiveInvite = false;
                 if (msg.isSnakesLaddersInvite()) {
                     if (tvGameTitle != null) tvGameTitle.setText("Snakes & Ladders Challenge");
                     long exp = msg.getGameExpiresAtMillis();
                     boolean expired = exp > 0 && System.currentTimeMillis() > exp;
                     boolean declined = declinedGameInviteIds.contains(msg.getGameId());
+                    isInactiveInvite = expired || declined;
                     if (tvGameSubtitle != null) {
                         tvGameSubtitle.setText(declined ? "Invitation declined" : (expired ? "Invitation expired" : "Invited by: " + msg.getGameHostName()));
                     }
                     if (tvGameDecline != null) {
-                        tvGameDecline.setVisibility((expired || declined) ? View.GONE : View.VISIBLE);
+                        tvGameDecline.setVisibility(isInactiveInvite ? View.GONE : View.VISIBLE);
                         tvGameDecline.setOnClickListener(v -> {
                             if (adapter.gameDeclineClickListener != null) {
                                 adapter.gameDeclineClickListener.onGameDeclineClick(msg);
@@ -1041,11 +1043,12 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
                     long exp = msg.getGameExpiresAtMillis();
                     boolean expired = exp > 0 && System.currentTimeMillis() > exp;
                     boolean declined = declinedGameInviteIds.contains(msg.getGameId());
+                    isInactiveInvite = expired || declined;
                     if (tvGameSubtitle != null) {
                         tvGameSubtitle.setText(declined ? "Invitation declined" : (expired ? "Invitation expired" : "Invited by: " + msg.getGameHostName()));
                     }
                     if (tvGameDecline != null) {
-                        tvGameDecline.setVisibility((expired || declined) ? View.GONE : View.VISIBLE);
+                        tvGameDecline.setVisibility(isInactiveInvite ? View.GONE : View.VISIBLE);
                         tvGameDecline.setOnClickListener(v -> {
                             if (adapter.gameDeclineClickListener != null) {
                                 adapter.gameDeclineClickListener.onGameDeclineClick(msg);
@@ -1061,13 +1064,42 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
                     if (tvGameDecline != null) tvGameDecline.setVisibility(View.GONE);
                     if (tvGameCta != null) tvGameCta.setText("Join");
                 }
-                View.OnClickListener openGame = v -> {
-                    if (adapter.gameInviteClickListener != null) {
-                        adapter.gameInviteClickListener.onGameInviteClick(msg);
+
+                layoutGameCard.setAlpha(isInactiveInvite ? 0.72f : 1.0f);
+                if (isInactiveInvite) {
+                    layoutGameCard.setOnClickListener(null);
+                    layoutGameCard.setClickable(false);
+                    if (tvGameCta != null) {
+                        tvGameCta.setOnClickListener(null);
+                        tvGameCta.setClickable(false);
+                        tvGameCta.setEnabled(false);
+                        tvGameCta.setAlpha(0.85f);
+                        androidx.core.view.ViewCompat.setBackgroundTintList(
+                                tvGameCta, android.content.res.ColorStateList.valueOf(0xFF64748B));
+                        tvGameCta.setTextColor(Color.WHITE);
                     }
-                };
-                layoutGameCard.setOnClickListener(openGame);
-                if (tvGameCta != null) tvGameCta.setOnClickListener(openGame);
+                } else {
+                    View.OnClickListener openGame = v -> {
+                        if (adapter.gameInviteClickListener != null) {
+                            adapter.gameInviteClickListener.onGameInviteClick(msg);
+                        }
+                    };
+                    layoutGameCard.setClickable(true);
+                    layoutGameCard.setOnClickListener(openGame);
+                    if (tvGameCta != null) {
+                        tvGameCta.setEnabled(true);
+                        tvGameCta.setClickable(true);
+                        tvGameCta.setAlpha(1.0f);
+                        int primaryColor = com.google.android.material.color.MaterialColors.getColor(
+                                tvGameCta, R.attr.colorThemePrimary, 0xFF2563EB);
+                        int onPrimaryColor = com.google.android.material.color.MaterialColors.getColor(
+                                tvGameCta, R.attr.colorThemeOnPrimary, Color.WHITE);
+                        androidx.core.view.ViewCompat.setBackgroundTintList(
+                                tvGameCta, android.content.res.ColorStateList.valueOf(primaryColor));
+                        tvGameCta.setTextColor(onPrimaryColor);
+                        tvGameCta.setOnClickListener(openGame);
+                    }
+                }
             } else {
                 if (layoutGameCard != null) layoutGameCard.setVisibility(View.GONE);
                 if (msg.isGameSummary()) {

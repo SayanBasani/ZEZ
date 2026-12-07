@@ -231,7 +231,7 @@ public class TriangleChainActivity extends AppCompatActivity {
                             TriangleChainApiClient.listenSessionEventsSync(getApplicationContext(), gameId, myUserId, currentVersion);
                     if (!isSyncActive) break;
                     if (ev != null && ev.session != null) {
-                        final boolean hasUpdate = ev.changed || ev.session.stateVersion != currentVersion;
+                        final boolean hasUpdate = ev.changed || ev.session.stateVersion > currentVersion;
                         mainHandler.post(() -> {
                             tvConnStatus.setText("Live");
                             tvConnStatus.setTextColor(Color.parseColor("#10B981"));
@@ -266,7 +266,8 @@ public class TriangleChainActivity extends AppCompatActivity {
     }
 
     private void applySessionSnapshot(TriangleChainModels.SessionState session) {
-        if (session == null) return;
+        if (session == null || isFinishing() || isDestroyed()) return;
+        if (session.stateVersion < currentVersion) return;
         currentSession = session;
         currentVersion = Math.max(currentVersion, session.stateVersion);
 

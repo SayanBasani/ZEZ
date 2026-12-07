@@ -181,7 +181,7 @@ public class TriangleChainBoardView extends View {
         boardScale = Math.min(scaleX, scaleY);
         boardCenterX = w / 2f;
         boardCenterY = h / 2f;
-        pegRadiusPx = Math.max(6f, boardScale * 0.14f);
+        pegRadiusPx = Math.max(8f, boardScale * 0.155f);
 
         int count = topology.pegs.size();
         pegScreenX = new float[count];
@@ -264,10 +264,13 @@ public class TriangleChainBoardView extends View {
         }
         float x = event.getX();
         float y = event.getY();
-        int nearest = findNearestPeg(x, y, boardScale * 0.48f);
+        int nearest = findNearestPeg(x, y, boardScale * 0.54f);
 
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                if (getParent() != null) {
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                }
                 if (selectedStartPegId >= 0 && nearest >= 0 && validTargetPegIds.contains(nearest)) {
                     // Second-tap completion!
                     int start = selectedStartPegId;
@@ -296,6 +299,9 @@ public class TriangleChainBoardView extends View {
 
             case MotionEvent.ACTION_MOVE:
                 if (selectedStartPegId >= 0 && isDragging) {
+                    if (getParent() != null) {
+                        getParent().requestDisallowInterceptTouchEvent(true);
+                    }
                     dragX = x;
                     dragY = y;
                     hoverTargetPegId = (nearest >= 0 && validTargetPegIds.contains(nearest)) ? nearest : -1;
@@ -306,6 +312,9 @@ public class TriangleChainBoardView extends View {
 
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
+                if (getParent() != null) {
+                    getParent().requestDisallowInterceptTouchEvent(false);
+                }
                 if (selectedStartPegId >= 0 && isDragging) {
                     isDragging = false;
                     if (hoverTargetPegId >= 0 && validTargetPegIds.contains(hoverTargetPegId)) {
