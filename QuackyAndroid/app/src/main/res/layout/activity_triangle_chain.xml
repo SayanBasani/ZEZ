@@ -3,16 +3,18 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/colorThemeBackground"
+    android:background="#121826"
     android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="14dp">
+        android:paddingHorizontal="14dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="16dp">
 
-        <!-- Header -->
+        <!-- Header & Controls -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -28,74 +30,100 @@
                 android:contentDescription="Back"
                 android:padding="10dp"
                 android:src="@drawable/ic_arrow_back"
-                app:tint="?attr/colorThemeTextPrimary" />
+                app:tint="#F8FAFC" />
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="4dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
-                <LinearLayout
+                <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:singleLine="true"
+                    android:ellipsize="end"
+                    android:text="Triangle Chain"
+                    android:textColor="#F8FAFC"
+                    android:textSize="17sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
                     <TextView
-                        android:layout_width="wrap_content"
+                        android:id="@+id/tv_tc_conn_status"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:text="Triangle Chain"
-                        android:textColor="?attr/colorThemeTextPrimary"
-                        android:textSize="18sp"
-                        android:textStyle="bold" />
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:singleLine="true"
+                        android:text="Connecting..."
+                        android:textColor="#94A3B8"
+                        android:textSize="11.5sp" />
 
                     <TextView
                         android:id="@+id/tv_tc_board_badge"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
+                        android:layout_marginStart="6dp"
                         android:background="@drawable/bg_pill_badge"
-                        android:backgroundTint="#1810B981"
-                        android:paddingHorizontal="8dp"
-                        android:paddingVertical="2dp"
+                        android:backgroundTint="#2222B8FF"
+                        android:paddingHorizontal="7dp"
+                        android:paddingVertical="1dp"
+                        android:singleLine="true"
                         android:text="61 PEGS"
-                        android:textColor="#10B981"
+                        android:textColor="#22B8FF"
                         android:textSize="10sp"
                         android:textStyle="bold" />
                 </LinearLayout>
-
-                <TextView
-                    android:id="@+id/tv_tc_conn_status"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Connecting..."
-                    android:textColor="?attr/colorThemeTextSecondary"
-                    android:textSize="12sp" />
             </LinearLayout>
+
+            <ImageButton
+                android:id="@+id/btn_tc_sound"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Toggle Sound"
+                android:padding="9dp"
+                android:src="@drawable/ic_volume_up"
+                app:tint="#F8FAFC" />
+
+            <ImageButton
+                android:id="@+id/btn_tc_how_to_play"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="How to Play"
+                android:padding="9dp"
+                android:src="@drawable/ic_info"
+                app:tint="#F8FAFC" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_tc_end_game"
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                 android:layout_width="wrap_content"
-                android:layout_height="40dp"
+                android:layout_height="38dp"
+                android:layout_marginStart="4dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:minWidth="0dp"
                 android:paddingHorizontal="12dp"
-                android:text="End"
+                android:text="Exit"
                 android:textAllCaps="false"
-                android:textColor="#EF4444"
+                android:textColor="#FF4D4D"
                 android:textSize="12sp"
                 android:textStyle="bold"
                 app:cornerRadius="10dp"
-                app:strokeColor="#66EF4444" />
-                app:cornerRadius="10dp"
-                app:strokeColor="#EF4444" />
+                app:strokeColor="#66FF4D4D" />
         </LinearLayout>
 
-        <!-- Player Cards -->
+        <!-- Player Cards (Cyan P1 vs Coral P2, Live Rank & Remaining Tokens) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -108,6 +136,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
+                android:background="@drawable/bg_rounded_16"
+                android:backgroundTint="#1B2336"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:padding="10dp">
@@ -116,7 +146,7 @@
                     android:layout_width="12dp"
                     android:layout_height="12dp"
                     android:background="@drawable/bg_attach_circle_games"
-                    android:backgroundTint="#2563EB" />
+                    android:backgroundTint="#22B8FF" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -125,25 +155,63 @@
                     android:layout_weight="1"
                     android:orientation="vertical">
 
-                    <TextView
-                        android:id="@+id/tv_tc_p1_name"
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:text="Player 1"
-                        android:textColor="?attr/colorThemeTextPrimary"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
 
-                    <TextView
-                        android:id="@+id/tv_tc_p1_score"
-                        android:layout_width="wrap_content"
+                        <TextView
+                            android:id="@+id/tv_tc_p1_name"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="Player 1"
+                            android:textColor="#F8FAFC"
+                            android:textSize="12.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tv_tc_p1_rank"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_pill_badge"
+                            android:backgroundTint="#2622B8FF"
+                            android:paddingHorizontal="6dp"
+                            android:paddingVertical="1dp"
+                            android:text="#1"
+                            android:textColor="#22B8FF"
+                            android:textSize="10.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="0 / 21"
-                        android:textColor="#2563EB"
-                        android:textSize="15sp"
-                        android:textStyle="bold" />
+                        android:layout_marginTop="2dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tv_tc_p1_score"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="0 / 21"
+                            android:textColor="#22B8FF"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tv_tc_p1_remaining"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="21 left"
+                            android:textColor="#94A3B8"
+                            android:textSize="10.5sp" />
+                    </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
 
@@ -153,6 +221,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
                 android:layout_weight="1"
+                android:background="@drawable/bg_rounded_16"
+                android:backgroundTint="#1B2336"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:padding="10dp">
@@ -161,7 +231,7 @@
                     android:layout_width="12dp"
                     android:layout_height="12dp"
                     android:background="@drawable/bg_attach_circle_games"
-                    android:backgroundTint="#EF4444" />
+                    android:backgroundTint="#FF4D4D" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -170,25 +240,63 @@
                     android:layout_weight="1"
                     android:orientation="vertical">
 
-                    <TextView
-                        android:id="@+id/tv_tc_p2_name"
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:text="Player 2"
-                        android:textColor="?attr/colorThemeTextPrimary"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
 
-                    <TextView
-                        android:id="@+id/tv_tc_p2_score"
-                        android:layout_width="wrap_content"
+                        <TextView
+                            android:id="@+id/tv_tc_p2_name"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="Player 2"
+                            android:textColor="#F8FAFC"
+                            android:textSize="12.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tv_tc_p2_rank"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_pill_badge"
+                            android:backgroundTint="#26FF4D4D"
+                            android:paddingHorizontal="6dp"
+                            android:paddingVertical="1dp"
+                            android:text="#1"
+                            android:textColor="#FF4D4D"
+                            android:textSize="10.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="0 / 21"
-                        android:textColor="#EF4444"
-                        android:textSize="15sp"
-                        android:textStyle="bold" />
+                        android:layout_marginTop="2dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tv_tc_p2_score"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="0 / 21"
+                            android:textColor="#FF4D4D"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tv_tc_p2_remaining"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="21 left"
+                            android:textColor="#94A3B8"
+                            android:textSize="10.5sp" />
+                    </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
@@ -198,27 +306,26 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="10dp"
-            app:cardBackgroundColor="?attr/colorThemeCardBg"
-            app:cardCornerRadius="12dp"
+            app:cardBackgroundColor="#1B2336"
+            app:cardCornerRadius="14dp"
             app:cardElevation="0dp"
-            app:strokeColor="?attr/colorThemeBorder"
+            app:strokeColor="#2E3B56"
             app:strokeWidth="1dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center"
                 android:orientation="vertical"
-                android:paddingHorizontal="12dp"
+                android:paddingHorizontal="14dp"
                 android:paddingVertical="10dp">
 
                 <TextView
                     android:id="@+id/tv_tc_turn_banner"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Syncing match..."
-                    android:textColor="?attr/colorThemeTextPrimary"
-                    android:textSize="14sp"
+                    android:text="Synchronizing..."
+                    android:textColor="#F8FAFC"
+                    android:textSize="14.5sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -226,44 +333,138 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:gravity="center"
-                    android:text="Stretch a band across 4 collinear pegs to claim triangles"
-                    android:textColor="?attr/colorThemeTextSecondary"
-                    android:textSize="11sp" />
+                    android:text="Stretch a 4-peg band across 3 unit steps"
+                    android:textColor="#94A3B8"
+                    android:textSize="11.5sp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Hexagonal Peg Board -->
-        <com.google.android.material.card.MaterialCardView
+        <!-- Hex Board + Floating Combo Banner + Victory Overlay -->
+        <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            app:cardBackgroundColor="?attr/colorThemeSurface"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="0dp"
-            app:strokeColor="?attr/colorThemeBorder"
-            app:strokeWidth="1dp">
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp">
 
-            <FrameLayout
+            <com.zez.app.games.trianglechain.TriangleChainBoardView
+                android:id="@+id/tc_board_view"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:gravity="center"
-                android:padding="6dp">
+                android:layout_height="wrap_content"
+                android:layout_gravity="center" />
 
-                <com.zez.app.games.trianglechain.TriangleChainBoardView
-                    android:id="@+id/tc_board_view"
+            <!-- Floating Combo Announcement (DUO / TRIO / TRIANGO) -->
+            <TextView
+                android:id="@+id/tv_tc_combo_banner"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|center_horizontal"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_pill_badge"
+                android:backgroundTint="#22B8FF"
+                android:elevation="6dp"
+                android:paddingHorizontal="18dp"
+                android:paddingVertical="6dp"
+                android:text="DUO!"
+                android:textColor="#0B1220"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <!-- Victory / Draw Result Overlay -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/layout_tc_result_overlay"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:layout_marginHorizontal="18dp"
+                android:elevation="10dp"
+                android:visibility="gone"
+                app:cardBackgroundColor="#F2192236"
+                app:cardCornerRadius="20dp"
+                app:cardElevation="10dp"
+                app:strokeColor="#22B8FF"
+                app:strokeWidth="1.5dp">
+
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="center" />
-            </FrameLayout>
-        </com.google.android.material.card.MaterialCardView>
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:padding="20dp">
 
-        <!-- Bottom Action Bar -->
+                    <TextView
+                        android:id="@+id/tv_tc_result_badge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="🏆 WINNER"
+                        android:textColor="#F59E0B"
+                        android:textSize="20sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tv_tc_result_title"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center"
+                        android:text="You Won!"
+                        android:textColor="#F8FAFC"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tv_tc_result_scores"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center"
+                        android:text="Final Score: 21 – 14"
+                        android:textColor="#CBD5E1"
+                        android:textSize="13.5sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_tc_overlay_rematch"
+                            android:layout_width="0dp"
+                            android:layout_height="46dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:backgroundTint="#10B981"
+                            android:text="Replay"
+                            android:textAllCaps="false"
+                            android:textColor="@android:color/white"
+                            android:textSize="14sp"
+                            android:textStyle="bold"
+                            app:cornerRadius="12dp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_tc_overlay_home"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="46dp"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:text="Back to Chat"
+                            android:textAllCaps="false"
+                            android:textColor="#F8FAFC"
+                            android:textSize="14sp"
+                            android:textStyle="bold"
+                            app:cornerRadius="12dp"
+                            app:strokeColor="#475569" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </FrameLayout>
+
+        <!-- Post-Game Bottom Actions -->
         <LinearLayout
             android:id="@+id/layout_tc_bottom_actions"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
             android:orientation="horizontal"
             android:visibility="gone">
 
@@ -274,7 +475,7 @@
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:backgroundTint="#10B981"
-                android:text="Rematch"
+                android:text="Replay"
                 android:textAllCaps="false"
                 android:textColor="@android:color/white"
                 android:textSize="14sp"
@@ -290,11 +491,11 @@
                 android:layout_weight="1"
                 android:text="Back to Chat"
                 android:textAllCaps="false"
-                android:textColor="?attr/colorThemeTextPrimary"
+                android:textColor="#F8FAFC"
                 android:textSize="14sp"
                 android:textStyle="bold"
                 app:cornerRadius="12dp"
-                app:strokeColor="?attr/colorThemeBorder" />
+                app:strokeColor="#475569" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>

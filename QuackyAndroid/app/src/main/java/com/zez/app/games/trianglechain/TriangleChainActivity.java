@@ -31,21 +31,37 @@ public class TriangleChainActivity extends AppCompatActivity {
     public static final String EXTRA_BOARD_SIZE = "extra_tc_board_size";
 
     private ImageButton btnBack;
+    private ImageButton btnSound;
+    private ImageButton btnHowToPlay;
     private MaterialButton btnEndGame;
     private MaterialButton btnRematch;
     private MaterialButton btnBackChat;
+    private MaterialButton btnOverlayRematch;
+    private MaterialButton btnOverlayHome;
     private LinearLayout layoutBottomActions;
+    private View layoutResultOverlay;
     private LinearLayout cardP1;
     private LinearLayout cardP2;
     private TextView tvBoardBadge;
     private TextView tvConnStatus;
     private TextView tvP1Name;
+    private TextView tvP1Rank;
     private TextView tvP1Score;
+    private TextView tvP1Remaining;
     private TextView tvP2Name;
+    private TextView tvP2Rank;
     private TextView tvP2Score;
+    private TextView tvP2Remaining;
     private TextView tvTurnBanner;
     private TextView tvSubstatus;
+    private TextView tvComboBanner;
+    private TextView tvResultBadge;
+    private TextView tvResultTitle;
+    private TextView tvResultScores;
     private TriangleChainBoardView boardView;
+
+    private final TriangleChainFeedbackEngine feedbackEngine = new TriangleChainFeedbackEngine();
+    private TriangleChainAudioManager audioManager;
 
     private String invitationId;
     private String gameId;
@@ -79,38 +95,87 @@ public class TriangleChainActivity extends AppCompatActivity {
         initialBoardSize = TriangleChainBoardConfig.normalizeBoardSize(intent.getStringExtra(EXTRA_BOARD_SIZE));
 
         bindViews();
+        audioManager = new TriangleChainAudioManager(this);
+        updateSoundIcon();
         setupListeners();
         initializeSession();
     }
 
     private void bindViews() {
         btnBack = findViewById(R.id.btn_tc_back);
+        btnSound = findViewById(R.id.btn_tc_sound);
+        btnHowToPlay = findViewById(R.id.btn_tc_how_to_play);
         btnEndGame = findViewById(R.id.btn_tc_end_game);
         btnRematch = findViewById(R.id.btn_tc_rematch);
         btnBackChat = findViewById(R.id.btn_tc_back_chat);
+        btnOverlayRematch = findViewById(R.id.btn_tc_overlay_rematch);
+        btnOverlayHome = findViewById(R.id.btn_tc_overlay_home);
         layoutBottomActions = findViewById(R.id.layout_tc_bottom_actions);
+        layoutResultOverlay = findViewById(R.id.layout_tc_result_overlay);
         cardP1 = findViewById(R.id.card_tc_p1);
         cardP2 = findViewById(R.id.card_tc_p2);
         tvBoardBadge = findViewById(R.id.tv_tc_board_badge);
         tvConnStatus = findViewById(R.id.tv_tc_conn_status);
         tvP1Name = findViewById(R.id.tv_tc_p1_name);
+        tvP1Rank = findViewById(R.id.tv_tc_p1_rank);
         tvP1Score = findViewById(R.id.tv_tc_p1_score);
+        tvP1Remaining = findViewById(R.id.tv_tc_p1_remaining);
         tvP2Name = findViewById(R.id.tv_tc_p2_name);
+        tvP2Rank = findViewById(R.id.tv_tc_p2_rank);
         tvP2Score = findViewById(R.id.tv_tc_p2_score);
+        tvP2Remaining = findViewById(R.id.tv_tc_p2_remaining);
         tvTurnBanner = findViewById(R.id.tv_tc_turn_banner);
         tvSubstatus = findViewById(R.id.tv_tc_substatus);
+        tvComboBanner = findViewById(R.id.tv_tc_combo_banner);
+        tvResultBadge = findViewById(R.id.tv_tc_result_badge);
+        tvResultTitle = findViewById(R.id.tv_tc_result_title);
+        tvResultScores = findViewById(R.id.tv_tc_result_scores);
         boardView = findViewById(R.id.tc_board_view);
 
         tvBoardBadge.setText(TriangleChainBoardConfig.BOARD_COMPACT_37.equals(initialBoardSize) ? "37 PEGS" : "61 PEGS");
-        GameUiHelper.stylePlayerCard(cardP1, false, Color.parseColor("#2563EB"));
-        GameUiHelper.stylePlayerCard(cardP2, false, Color.parseColor("#EF4444"));
+        styleDarkPlayerCard(cardP1, false, TriangleChainBoardView.COLOR_P1_CYAN);
+        styleDarkPlayerCard(cardP2, false, TriangleChainBoardView.COLOR_P2_CORAL);
+    }
+
+    private void styleDarkPlayerCard(LinearLayout card, boolean isTurn, int accentColor) {
+        if (card == null) return;
+        float d = getResources().getDisplayMetrics().density;
+        android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+        gd.setCornerRadius(14f * d);
+        int baseBg = Color.parseColor("#1B2336");
+        gd.setColor(isTurn
+                ? androidx.core.graphics.ColorUtils.blendARGB(baseBg, accentColor, 0.14f)
+                : baseBg);
+        gd.setStroke(Math.round((isTurn ? 2f : 1f) * d),
+                isTurn ? accentColor : Color.parseColor("#2E3B56"));
+        card.setBackground(gd);
+    }
+
+    private void updateSoundIcon() {
+        if (btnSound == null) return;
+        boolean enabled = TriangleChainAudioManager.isSoundEnabled(this);
+        btnSound.setImageResource(enabled ? R.drawable.ic_volume_up : R.drawable.ic_volume_off);
+        btnSound.setAlpha(enabled ? 1.0f : 0.6f);
     }
 
     private void setupListeners() {
         btnBack.setOnClickListener(v -> handleLeaveAttempt());
         btnBackChat.setOnClickListener(v -> finish());
+        if (btnOverlayHome != null) btnOverlayHome.setOnClickListener(v -> finish());
         btnEndGame.setOnClickListener(v -> confirmResign());
         btnRematch.setOnClickListener(v -> triggerRematch());
+        if (btnOverlayRematch != null) btnOverlayRematch.setOnClickListener(v -> triggerRematch());
+        if (btnSound != null) {
+            btnSound.setOnClickListener(v -> {
+                boolean next = !TriangleChainAudioManager.isSoundEnabled(this);
+                TriangleChainAudioManager.setSoundEnabled(this, next);
+                if (!next && audioManager != null) audioManager.stopPlayback();
+                updateSoundIcon();
+            });
+        }
+        if (btnHowToPlay != null) {
+            btnHowToPlay.setOnClickListener(v -> showHowToPlayDialog());
+        }
 
         boardView.setOnBandSelectedListener((startPegId, endPegId) -> {
             if (isActionInFlight || gameId == null || myUserId == null) return;
@@ -268,35 +333,63 @@ public class TriangleChainActivity extends AppCompatActivity {
     private void applySessionSnapshot(TriangleChainModels.SessionState session) {
         if (session == null || isFinishing() || isDestroyed()) return;
         if (session.stateVersion < currentVersion) return;
+
+        TriangleChainFeedbackEngine.EvaluationResult eval = feedbackEngine.evaluateSnapshot(session);
         currentSession = session;
         currentVersion = Math.max(currentVersion, session.stateVersion);
 
         tvBoardBadge.setText(TriangleChainBoardConfig.BOARD_COMPACT_37.equals(session.boardSize) ? "37 PEGS" : "61 PEGS");
         boardView.setSessionState(session);
 
+        if (eval.isNewBandPlaced || !eval.newlyClaimedTriangleIds.isEmpty()) {
+            boardView.animateAuthoritativeUpdate(eval.newlyClaimedTriangleIds, eval.isNewBandPlaced);
+        }
+        if (audioManager != null && eval.event != TriangleChainFeedbackEngine.FeedbackEvent.NONE
+                && eval.event != TriangleChainFeedbackEngine.FeedbackEvent.BASELINE_SYNC) {
+            audioManager.dispatchFeedback(eval.event);
+        }
+        showComboFeedback(eval);
+
+        int p1ScoreVal = 0;
+        int p2ScoreVal = 0;
+        String p1Label = "Player 1";
+        String p2Label = "Player 2";
+
         if (session.players.size() >= 2) {
             TriangleChainModels.PlayerState p1 = session.players.get(0);
             TriangleChainModels.PlayerState p2 = session.players.get(1);
-            tvP1Name.setText(p1.userId.equals(myUserId) ? p1.name + " (You)" : p1.name);
-            tvP1Score.setText(p1.score + " / " + session.targetScore);
-            tvP2Name.setText(p2.userId.equals(myUserId) ? p2.name + " (You)" : p2.name);
-            tvP2Score.setText(p2.score + " / " + session.targetScore);
+            p1ScoreVal = p1.score;
+            p2ScoreVal = p2.score;
+            p1Label = p1.userId.equals(myUserId) ? p1.name + " (You)" : p1.name;
+            p2Label = p2.userId.equals(myUserId) ? p2.name + " (You)" : p2.name;
+
+            int[] ranks = TriangleChainFeedbackEngine.computeRanks(p1ScoreVal, p2ScoreVal);
+            tvP1Name.setText(p1Label);
+            tvP1Score.setText(p1ScoreVal + " / " + session.targetScore);
+            if (tvP1Rank != null) tvP1Rank.setText("#" + ranks[0]);
+            if (tvP1Remaining != null) tvP1Remaining.setText(Math.max(0, session.targetScore - p1ScoreVal) + " left");
+
+            tvP2Name.setText(p2Label);
+            tvP2Score.setText(p2ScoreVal + " / " + session.targetScore);
+            if (tvP2Rank != null) tvP2Rank.setText("#" + ranks[1]);
+            if (tvP2Remaining != null) tvP2Remaining.setText(Math.max(0, session.targetScore - p2ScoreVal) + " left");
 
             boolean isActive = "ACTIVE".equals(session.status);
             boolean p1Turn = isActive && p1.userId.equals(session.currentTurnPlayerId);
             boolean p2Turn = isActive && p2.userId.equals(session.currentTurnPlayerId);
-            GameUiHelper.stylePlayerCard(cardP1, p1Turn, Color.parseColor("#2563EB"));
-            GameUiHelper.stylePlayerCard(cardP2, p2Turn, Color.parseColor("#EF4444"));
+            styleDarkPlayerCard(cardP1, p1Turn, TriangleChainBoardView.COLOR_P1_CYAN);
+            styleDarkPlayerCard(cardP2, p2Turn, TriangleChainBoardView.COLOR_P2_CORAL);
         }
 
         if ("ACTIVE".equals(session.status)) {
             boolean isMyTurn = myUserId != null && myUserId.equals(session.currentTurnPlayerId);
             boardView.setInteractionEnabled(isMyTurn && !isActionInFlight);
             layoutBottomActions.setVisibility(View.GONE);
+            if (layoutResultOverlay != null) layoutResultOverlay.setVisibility(View.GONE);
             btnEndGame.setVisibility(View.VISIBLE);
             if (isMyTurn) {
                 tvTurnBanner.setText("Your Turn — Stretch a 4-Peg Band");
-                tvSubstatus.setText("Drag or tap 2 pegs 3 steps apart (must cover >= 1 new segment)");
+                tvSubstatus.setText("Tap or drag 2 pegs 3 steps apart (must cover >= 1 new segment)");
             } else {
                 tvTurnBanner.setText("Opponent's Turn");
                 tvSubstatus.setText("Waiting for opponent's move...");
@@ -307,32 +400,109 @@ public class TriangleChainActivity extends AppCompatActivity {
             layoutBottomActions.setVisibility(View.VISIBLE);
             btnRematch.setVisibility(View.VISIBLE);
 
+            String titleText;
+            String badgeText;
             if (session.isDraw) {
+                badgeText = "🤝 MATCH DRAW";
+                titleText = "Match Draw!";
                 tvTurnBanner.setText("Match Draw!");
                 tvSubstatus.setText("No more valid moves remaining.");
             } else if (session.winnerId != null) {
                 boolean iWon = session.winnerId.equals(myUserId);
-                tvTurnBanner.setText(iWon ? "You Won!" : "Opponent Won");
+                badgeText = iWon ? "🏆 WINNER" : "MATCH COMPLETE";
+                titleText = iWon ? "You Won!" : "Opponent Won";
+                tvTurnBanner.setText(titleText);
                 tvSubstatus.setText("ABANDONED".equals(session.status) ? "Match ended by resignation."
                         : "First to " + session.targetScore + " triangles!");
                 GameUiHelper.pulseWin(tvTurnBanner);
             } else {
+                badgeText = "MATCH ENDED";
+                titleText = "Match Ended";
                 tvTurnBanner.setText("Match Ended");
                 tvSubstatus.setText("Session closed.");
             }
+
+            if (layoutResultOverlay != null) {
+                if (tvResultBadge != null) tvResultBadge.setText(badgeText);
+                if (tvResultTitle != null) tvResultTitle.setText(titleText);
+                if (tvResultScores != null) {
+                    tvResultScores.setText(p1Label + ": " + p1ScoreVal + "  ·  " + p2Label + ": " + p2ScoreVal);
+                }
+                if (layoutResultOverlay.getVisibility() != View.VISIBLE) {
+                    layoutResultOverlay.setAlpha(0f);
+                    layoutResultOverlay.setScaleX(0.9f);
+                    layoutResultOverlay.setScaleY(0.9f);
+                    layoutResultOverlay.setVisibility(View.VISIBLE);
+                    layoutResultOverlay.animate()
+                            .alpha(1f).scaleX(1f).scaleY(1f)
+                            .setDuration(260)
+                            .start();
+                }
+            }
         }
+    }
+
+    private void showComboFeedback(TriangleChainFeedbackEngine.EvaluationResult eval) {
+        if (tvComboBanner == null || eval == null) return;
+        String text = null;
+        int bgTint = TriangleChainBoardView.COLOR_P1_CYAN;
+        if (eval.event == TriangleChainFeedbackEngine.FeedbackEvent.COMBO_DUO) {
+            text = "DUO! +2";
+            bgTint = eval.scoringPlayerIndex == 1 ? TriangleChainBoardView.COLOR_P2_CORAL : TriangleChainBoardView.COLOR_P1_CYAN;
+        } else if (eval.event == TriangleChainFeedbackEngine.FeedbackEvent.COMBO_TRIO) {
+            text = "TRIO! +3";
+            bgTint = eval.scoringPlayerIndex == 1 ? TriangleChainBoardView.COLOR_P2_CORAL : TriangleChainBoardView.COLOR_P1_CYAN;
+        } else if (eval.event == TriangleChainFeedbackEngine.FeedbackEvent.WIN_TRIANGO) {
+            text = "TRIANGO!";
+            bgTint = Color.parseColor("#F59E0B");
+        }
+        if (text == null) return;
+
+        tvComboBanner.animate().cancel();
+        tvComboBanner.setText(text);
+        tvComboBanner.setBackgroundTintList(android.content.res.ColorStateList.valueOf(bgTint));
+        tvComboBanner.setAlpha(0f);
+        tvComboBanner.setScaleX(0.65f);
+        tvComboBanner.setScaleY(0.65f);
+        tvComboBanner.setVisibility(View.VISIBLE);
+        tvComboBanner.animate()
+                .alpha(1f).scaleX(1.08f).scaleY(1.08f)
+                .setDuration(220)
+                .withEndAction(() -> tvComboBanner.animate()
+                        .alpha(0f).scaleX(0.95f).scaleY(0.95f)
+                        .setStartDelay(750)
+                        .setDuration(260)
+                        .withEndAction(() -> tvComboBanner.setVisibility(View.GONE))
+                        .start())
+                .start();
+    }
+
+    private void showHowToPlayDialog() {
+        new AlertDialog.Builder(this)
+                .setTitle("How to Play Triangle Chain")
+                .setMessage("• Take turns placing a 4-peg straight band (3 unit steps) across the hex board.\n\n"
+                        + "• Every band must cover at least one uncovered unit segment.\n\n"
+                        + "• Complete 1, 2 (DUO), or 3 (TRIO) unit triangles in a single move to claim them.\n\n"
+                        + "• First player to claim " + TriangleChainBoardConfig.TARGET_SCORE + " triangles wins!")
+                .setPositiveButton("Got It", null)
+                .show();
     }
 
     private void triggerRematch() {
         if (gameId == null || myUserId == null) return;
         btnRematch.setEnabled(false);
+        if (btnOverlayRematch != null) btnOverlayRematch.setEnabled(false);
         TriangleChainApiClient.rematch(this, gameId, myUserId, new TriangleChainApiClient.ApiCallback<TriangleChainModels.SessionState>() {
             @Override
             public void onSuccess(TriangleChainModels.SessionState data) {
                 btnRematch.setEnabled(true);
+                if (btnOverlayRematch != null) btnOverlayRematch.setEnabled(true);
                 if (data != null && data.id != null) {
                     gameId = data.id;
                     currentVersion = 0;
+                    feedbackEngine.resetForNewSession(data.id);
+                    if (layoutResultOverlay != null) layoutResultOverlay.setVisibility(View.GONE);
+                    if (tvComboBanner != null) tvComboBanner.setVisibility(View.GONE);
                     applySessionSnapshot(data);
                     startLiveSessionLoop();
                 }
@@ -341,6 +511,7 @@ public class TriangleChainActivity extends AppCompatActivity {
             @Override
             public void onError(String message, int httpCode, String code) {
                 btnRematch.setEnabled(true);
+                if (btnOverlayRematch != null) btnOverlayRematch.setEnabled(true);
                 Toast.makeText(TriangleChainActivity.this, message, Toast.LENGTH_SHORT).show();
             }
         });
@@ -376,6 +547,9 @@ public class TriangleChainActivity extends AppCompatActivity {
     protected void onStop() {
         super.onStop();
         isSyncActive = false;
+        if (audioManager != null) {
+            audioManager.stopPlayback();
+        }
         if (syncThread != null) {
             syncThread.interrupt();
             syncThread = null;
@@ -399,6 +573,10 @@ public class TriangleChainActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         isSyncActive = false;
+        if (audioManager != null) {
+            audioManager.release();
+            audioManager = null;
+        }
         if (syncThread != null) {
             syncThread.interrupt();
             syncThread = null;
