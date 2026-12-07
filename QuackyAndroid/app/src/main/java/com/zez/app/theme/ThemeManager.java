@@ -260,6 +260,14 @@ public final class ThemeManager {
     }
 
     /**
+     * Returns an accessible foreground text color (dark ink or white) for a given background color.
+     */
+    public static int getContrastTextColor(int backgroundColor) {
+        double luminance = androidx.core.graphics.ColorUtils.calculateLuminance(backgroundColor);
+        return luminance > 0.42 ? android.graphics.Color.parseColor("#0F172A") : android.graphics.Color.WHITE;
+    }
+
+    /**
      * Centralized semantic color tokens for any palette + light/dark mode (+ optional Material You).
      */
     public static final class PaletteTokens {

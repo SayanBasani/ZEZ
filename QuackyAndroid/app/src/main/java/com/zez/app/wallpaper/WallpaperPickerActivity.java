@@ -53,16 +53,23 @@ public class WallpaperPickerActivity extends AppCompatActivity {
     private LinearLayout layoutPatternIntensity;
     private LinearLayout layoutScaleMode;
 
-    private SeekBar seekDim;
-    private TextView tvDimPct;
+    private SeekBar seekDimLight;
+    private TextView tvDimLightPct;
+    private SeekBar seekDimDark;
+    private TextView tvDimDarkPct;
     private SeekBar seekBrightness;
     private TextView tvBrightnessPct;
     private SeekBar seekPatternIntensity;
     private TextView tvPatternIntensityPct;
+    private ChipGroup cgPreviewMode;
+    private Chip chipPreviewLight, chipPreviewDark;
+    private View previewIncomingBubble, previewOutgoingBubble, previewInputBar;
+    private TextView previewIncomingText, previewIncomingTime, previewOutgoingText, previewOutgoingTime, previewInputHint;
     private ChipGroup cgScaleMode;
     private Chip chipCenterCrop, chipFitCenter, chipCenter, chipFill;
     private MaterialButton btnApply;
     private MaterialButton btnReset;
+    private MaterialButton btnResetAdjustments;
 
     private WallpaperCategoryAdapter categoryAdapter;
     private WallpaperAdapter wallpaperAdapter;
@@ -70,6 +77,7 @@ public class WallpaperPickerActivity extends AppCompatActivity {
     private ChatWallpaperModel stagedWallpaper;
     private ChatWallpaperModel customPhotoEntry;
     private String currentCategory = ChatWallpaperModel.CATEGORY_ALL;
+    private boolean previewDarkMode = false;
     private boolean isSyncingControls = false;
 
     private ActivityResultLauncher<PickVisualMediaRequest> pickMediaLauncher;
@@ -113,8 +121,30 @@ public class WallpaperPickerActivity extends AppCompatActivity {
         layoutPatternIntensity = findViewById(R.id.layout_pattern_intensity);
         layoutScaleMode = findViewById(R.id.layout_scale_mode);
 
-        seekDim = findViewById(R.id.seek_wallpaper_dim);
-        tvDimPct = findViewById(R.id.tv_wallpaper_dim_pct);
+        seekDimLight = findViewById(R.id.seek_wallpaper_dim_light);
+        tvDimLightPct = findViewById(R.id.tv_wallpaper_dim_light_pct);
+        seekDimDark = findViewById(R.id.seek_wallpaper_dim_dark);
+        tvDimDarkPct = findViewById(R.id.tv_wallpaper_dim_dark_pct);
+        btnResetAdjustments = findViewById(R.id.btn_reset_wp_adjustments);
+        cgPreviewMode = findViewById(R.id.cg_preview_mode);
+        chipPreviewLight = findViewById(R.id.chip_preview_light);
+        chipPreviewDark = findViewById(R.id.chip_preview_dark);
+        previewIncomingBubble = findViewById(R.id.preview_wp_incoming_bubble);
+        previewIncomingText = findViewById(R.id.preview_wp_incoming_text);
+        previewIncomingTime = findViewById(R.id.preview_wp_incoming_time);
+        previewOutgoingBubble = findViewById(R.id.preview_wp_outgoing_bubble);
+        previewOutgoingText = findViewById(R.id.preview_wp_outgoing_text);
+        previewOutgoingTime = findViewById(R.id.preview_wp_outgoing_time);
+        previewInputBar = findViewById(R.id.preview_wp_input_bar);
+        previewInputHint = findViewById(R.id.preview_wp_input_hint);
+
+        previewDarkMode = ThemeManager.isDarkMode(this);
+        if (previewDarkMode && chipPreviewDark != null) {
+            chipPreviewDark.setChecked(true);
+        } else if (chipPreviewLight != null) {
+            chipPreviewLight.setChecked(true);
+        }
+
         seekBrightness = findViewById(R.id.seek_wallpaper_brightness);
         tvBrightnessPct = findViewById(R.id.tv_wallpaper_brightness_pct);
         seekPatternIntensity = findViewById(R.id.seek_pattern_intensity);
@@ -168,12 +198,14 @@ public class WallpaperPickerActivity extends AppCompatActivity {
         rvWallpapers.setLayoutManager(new GridLayoutManager(this, 3));
         wallpaperAdapter = new WallpaperAdapter(selected -> {
             // Preserve user's active readability sliders when switching presets
-            float dim = stagedWallpaper != null ? stagedWallpaper.getDimOverlay() : 0f;
+            float lightDim = stagedWallpaper != null ? stagedWallpaper.getLightDimOverlay() : 0f;
+            float darkDim = stagedWallpaper != null ? stagedWallpaper.getDarkDimOverlay() : 0f;
             float brightness = stagedWallpaper != null ? stagedWallpaper.getBrightness() : 1f;
             float intensity = stagedWallpaper != null ? stagedWallpaper.getPatternIntensity() : 0.55f;
 
             stagedWallpaper = new ChatWallpaperModel(selected);
-            stagedWallpaper.setDimOverlay(dim);
+            stagedWallpaper.setLightDimOverlay(lightDim);
+            stagedWallpaper.setDarkDimOverlay(darkDim);
             stagedWallpaper.setBrightness(brightness);
             stagedWallpaper.setPatternIntensity(intensity);
             syncControlsFromStaged();
@@ -203,12 +235,53 @@ public class WallpaperPickerActivity extends AppCompatActivity {
     }
 
     private void setupSlidersAndChips() {
-        seekDim.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+        if (cgPreviewMode != null) {
+            cgPreviewMode.setOnCheckedStateChangeListener((group, checkedIds) -> {
+                if (isSyncingControls || checkedIds.isEmpty()) return;
+                previewDarkMode = checkedIds.get(0) == R.id.chip_preview_dark;
+                updateLivePreview();
+            });
+        }
+
+        if (btnResetAdjustments != null) {
+            btnResetAdjustments.setOnClickListener(v -> {
+                if (stagedWallpaper == null) return;
+                stagedWallpaper.setLightDimOverlay(0f);
+                stagedWallpaper.setDarkDimOverlay(0f);
+                stagedWallpaper.setBrightness(1.0f);
+                stagedWallpaper.setPatternIntensity(0.55f);
+                syncControlsFromStaged();
+                updateLivePreview();
+                Toast.makeText(this, "Dimming and display sliders reset", Toast.LENGTH_SHORT).show();
+            });
+        }
+
+        seekDimLight.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
                 if (isSyncingControls || stagedWallpaper == null) return;
-                stagedWallpaper.setDimOverlay(progress / 100f);
-                tvDimPct.setText(progress + "%");
+                stagedWallpaper.setLightDimOverlay(progress / 100f);
+                tvDimLightPct.setText(progress + "%");
+                if (fromUser && previewDarkMode && chipPreviewLight != null) {
+                    previewDarkMode = false;
+                    chipPreviewLight.setChecked(true);
+                }
+                updateLivePreview();
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+
+        seekDimDark.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (isSyncingControls || stagedWallpaper == null) return;
+                stagedWallpaper.setDarkDimOverlay(progress / 100f);
+                tvDimDarkPct.setText(progress + "%");
+                if (fromUser && !previewDarkMode && chipPreviewDark != null) {
+                    previewDarkMode = true;
+                    chipPreviewDark.setChecked(true);
+                }
                 updateLivePreview();
             }
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
@@ -263,9 +336,13 @@ public class WallpaperPickerActivity extends AppCompatActivity {
         if (stagedWallpaper == null) return;
         isSyncingControls = true;
 
-        int dimPct = Math.round(stagedWallpaper.getDimOverlay() * 100f);
-        seekDim.setProgress(dimPct);
-        tvDimPct.setText(dimPct + "%");
+        int lightDimPct = Math.round(stagedWallpaper.getLightDimOverlay() * 100f);
+        seekDimLight.setProgress(lightDimPct);
+        tvDimLightPct.setText(lightDimPct + "%");
+
+        int darkDimPct = Math.round(stagedWallpaper.getDarkDimOverlay() * 100f);
+        seekDimDark.setProgress(darkDimPct);
+        tvDimDarkPct.setText(darkDimPct + "%");
 
         int brightProgress = Math.max(0, Math.min(80, Math.round((stagedWallpaper.getBrightness() - 0.50f) * 100f)));
         seekBrightness.setProgress(brightProgress);
@@ -327,8 +404,33 @@ public class WallpaperPickerActivity extends AppCompatActivity {
                 ivPreviewWallpaper,
                 viewPreviewDim,
                 layoutPreviewBgFallback,
-                stagedWallpaper
+                stagedWallpaper,
+                previewDarkMode
         );
+        ThemeManager.PaletteTokens tokens = ThemeManager.getPaletteTokens(
+                this,
+                com.zez.app.util.PreferencesHelper.getThemePalette(this),
+                previewDarkMode,
+                com.zez.app.util.PreferencesHelper.isDynamicColorEnabled(this)
+        );
+        int accent = com.zez.app.util.PreferencesHelper.getAccentColorInt(this);
+        int onAccent = ThemeManager.getContrastTextColor(accent);
+        if (previewIncomingBubble != null) {
+            previewIncomingBubble.setBackgroundTintList(android.content.res.ColorStateList.valueOf(tokens.messageIncoming));
+        }
+        if (previewIncomingText != null) previewIncomingText.setTextColor(tokens.textPrimary);
+        if (previewIncomingTime != null) previewIncomingTime.setTextColor(tokens.textSecondary);
+        if (previewOutgoingBubble != null) {
+            previewOutgoingBubble.setBackgroundTintList(android.content.res.ColorStateList.valueOf(accent));
+        }
+        if (previewOutgoingText != null) previewOutgoingText.setTextColor(onAccent);
+        if (previewOutgoingTime != null) {
+            previewOutgoingTime.setTextColor(androidx.core.graphics.ColorUtils.setAlphaComponent(onAccent, 200));
+        }
+        if (previewInputBar != null) {
+            previewInputBar.setBackgroundTintList(android.content.res.ColorStateList.valueOf(tokens.surface));
+        }
+        if (previewInputHint != null) previewInputHint.setTextColor(tokens.textMuted);
     }
 
     private void importSelectedPhoto(@NonNull Uri uri) {
@@ -337,9 +439,11 @@ public class WallpaperPickerActivity extends AppCompatActivity {
             @Override
             public void onSuccess(@NonNull ChatWallpaperModel importedModel) {
                 if (isFinishing() || isDestroyed()) return;
-                float dim = stagedWallpaper != null ? stagedWallpaper.getDimOverlay() : 0f;
+                float lightDim = stagedWallpaper != null ? stagedWallpaper.getLightDimOverlay() : 0f;
+                float darkDim = stagedWallpaper != null ? stagedWallpaper.getDarkDimOverlay() : 0f;
                 float brightness = stagedWallpaper != null ? stagedWallpaper.getBrightness() : 1f;
-                importedModel.setDimOverlay(dim);
+                importedModel.setLightDimOverlay(lightDim);
+                importedModel.setDarkDimOverlay(darkDim);
                 importedModel.setBrightness(brightness);
 
                 customPhotoEntry = importedModel;

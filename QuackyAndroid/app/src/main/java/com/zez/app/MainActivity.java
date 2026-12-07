@@ -207,18 +207,23 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout viewAppearancePage;
     private ImageButton btnBackAppearance;
     private ImageButton btnResetAppearanceTop;
+    private com.google.android.material.card.MaterialCardView previewCard;
     private View previewContainer;
     private View previewTopBar;
     private TextView previewAppTitle;
+    private TextView previewAppSubtitle;
     private TextView previewTextTitle;
     private TextView previewTextSubtitle;
     private TextView previewBadgePrimary;
     private TextView previewBadgeStatus;
     private TextView previewBadgeTag;
+    private TextView previewIncomingTime, previewOutgoingTime;
     private EditText previewInputField;
     private com.google.android.material.button.MaterialButton previewBtnPrimary;
     private com.google.android.material.button.MaterialButton previewBtnSecondary;
     private ImageView previewBackIcon, previewSearchIcon;
+    private TextView tvAppAccentCurrent;
+    private ImageView appCheckBlue, appCheckEmerald, appCheckCrimson, appCheckPink, appCheckViolet, appCheckAmber, appCheckCyan;
 
     private LinearLayout cardModeSystem, cardModeLight, cardModeDark;
     private ImageView checkModeSystem, checkModeLight, checkModeDark;
@@ -2914,19 +2919,49 @@ public class MainActivity extends AppCompatActivity {
         btnApplyAppearance = findViewById(R.id.btn_apply_appearance);
 
         // Preview views
+        previewCard = findViewById(R.id.preview_card);
         previewContainer = findViewById(R.id.preview_container);
         previewTopBar = findViewById(R.id.preview_top_bar);
         previewAppTitle = findViewById(R.id.preview_app_title);
+        previewAppSubtitle = findViewById(R.id.preview_app_subtitle);
         previewTextTitle = findViewById(R.id.preview_text_title);
         previewTextSubtitle = findViewById(R.id.preview_text_subtitle);
         previewBadgePrimary = findViewById(R.id.preview_badge_primary);
         previewBadgeStatus = findViewById(R.id.preview_badge_status);
         previewBadgeTag = findViewById(R.id.preview_badge_tag);
+        previewIncomingTime = findViewById(R.id.preview_bubble_incoming_time);
+        previewOutgoingTime = findViewById(R.id.preview_bubble_outgoing_time);
         previewInputField = findViewById(R.id.preview_input_field);
         previewBtnPrimary = findViewById(R.id.preview_btn_primary);
         previewBtnSecondary = findViewById(R.id.preview_btn_secondary);
         previewBackIcon = findViewById(R.id.preview_back_icon);
         previewSearchIcon = findViewById(R.id.preview_search_icon);
+
+        // Inline Accent Colour & Bubble Studio controls on Appearance page
+        tvAppAccentCurrent = findViewById(R.id.tv_app_accent_current);
+        appCheckBlue = findViewById(R.id.app_check_blue);
+        appCheckEmerald = findViewById(R.id.app_check_emerald);
+        appCheckCrimson = findViewById(R.id.app_check_crimson);
+        appCheckPink = findViewById(R.id.app_check_pink);
+        appCheckViolet = findViewById(R.id.app_check_violet);
+        appCheckAmber = findViewById(R.id.app_check_amber);
+        appCheckCyan = findViewById(R.id.app_check_cyan);
+        View appSwatchBlue = findViewById(R.id.app_swatch_blue);
+        View appSwatchEmerald = findViewById(R.id.app_swatch_emerald);
+        View appSwatchCrimson = findViewById(R.id.app_swatch_crimson);
+        View appSwatchPink = findViewById(R.id.app_swatch_pink);
+        View appSwatchViolet = findViewById(R.id.app_swatch_violet);
+        View appSwatchAmber = findViewById(R.id.app_swatch_amber);
+        View appSwatchCyan = findViewById(R.id.app_swatch_cyan);
+        View btnAppStudio = findViewById(R.id.btn_app_custom_bubble_studio);
+        if (appSwatchBlue != null) appSwatchBlue.setOnClickListener(v -> setAppAccentColor(PreferencesHelper.DEFAULT_ACCENT_COLOR, "Classic Blue"));
+        if (appSwatchEmerald != null) appSwatchEmerald.setOnClickListener(v -> setAppAccentColor(PreferencesHelper.COLOR_EMERALD, "Emerald Green"));
+        if (appSwatchCrimson != null) appSwatchCrimson.setOnClickListener(v -> setAppAccentColor(PreferencesHelper.COLOR_CRIMSON, "Crimson Red"));
+        if (appSwatchPink != null) appSwatchPink.setOnClickListener(v -> setAppAccentColor(PreferencesHelper.COLOR_PINK, "Vivid Pink"));
+        if (appSwatchViolet != null) appSwatchViolet.setOnClickListener(v -> setAppAccentColor(PreferencesHelper.COLOR_VIOLET, "Violet Purple"));
+        if (appSwatchAmber != null) appSwatchAmber.setOnClickListener(v -> setAppAccentColor(PreferencesHelper.COLOR_AMBER, "Amber Orange"));
+        if (appSwatchCyan != null) appSwatchCyan.setOnClickListener(v -> setAppAccentColor(PreferencesHelper.COLOR_CYAN, "Teal Cyan"));
+        if (btnAppStudio != null) btnAppStudio.setOnClickListener(v -> showColorStudioDialog());
 
         // Mode views
         cardModeSystem = findViewById(R.id.card_mode_system);
@@ -3020,6 +3055,7 @@ public class MainActivity extends AppCompatActivity {
 
         updateModeSelectionUi();
         updatePaletteSelectionUi();
+        updateAccentCheckmarks(PreferencesHelper.getAccentColor(this));
         updateLiveThemePreview();
     }
 
@@ -3041,17 +3077,20 @@ public class MainActivity extends AppCompatActivity {
         boolean isLight = (stagedThemeMode == PreferencesHelper.THEME_LIGHT);
         boolean isDark = (stagedThemeMode == PreferencesHelper.THEME_DARK);
 
-        cardModeSystem.setBackgroundResource(isSystem ? R.drawable.bg_theme_card_selected : R.drawable.bg_theme_card_unselected);
+        int activeAccent = PreferencesHelper.getAccentColorInt(this);
+        int mutedIcon = com.zez.app.theme.ThemeManager.resolveThemeColor(this, R.attr.colorThemeIconTint);
+
+        applySelectionCardStyle(cardModeSystem, isSystem, activeAccent);
         checkModeSystem.setVisibility(isSystem ? View.VISIBLE : View.GONE);
-        iconModeSystem.setImageTintList(ColorStateList.valueOf(ContextCompat.getColor(this, isSystem ? R.color.primary : R.color.theme_icon_tint)));
+        iconModeSystem.setImageTintList(ColorStateList.valueOf(isSystem ? activeAccent : mutedIcon));
 
-        cardModeLight.setBackgroundResource(isLight ? R.drawable.bg_theme_card_selected : R.drawable.bg_theme_card_unselected);
+        applySelectionCardStyle(cardModeLight, isLight, activeAccent);
         checkModeLight.setVisibility(isLight ? View.VISIBLE : View.GONE);
-        iconModeLight.setImageTintList(ColorStateList.valueOf(ContextCompat.getColor(this, isLight ? R.color.primary : R.color.theme_icon_tint)));
+        iconModeLight.setImageTintList(ColorStateList.valueOf(isLight ? activeAccent : mutedIcon));
 
-        cardModeDark.setBackgroundResource(isDark ? R.drawable.bg_theme_card_selected : R.drawable.bg_theme_card_unselected);
+        applySelectionCardStyle(cardModeDark, isDark, activeAccent);
         checkModeDark.setVisibility(isDark ? View.VISIBLE : View.GONE);
-        iconModeDark.setImageTintList(ColorStateList.valueOf(ContextCompat.getColor(this, isDark ? R.color.primary : R.color.theme_icon_tint)));
+        iconModeDark.setImageTintList(ColorStateList.valueOf(isDark ? activeAccent : mutedIcon));
     }
 
     private void updatePaletteSelectionUi() {
@@ -3066,11 +3105,65 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setPaletteCardState(LinearLayout card, ImageView check, boolean isSelected) {
-        if (card != null) {
-            card.setBackgroundResource(isSelected ? R.drawable.bg_theme_card_selected : R.drawable.bg_theme_card_unselected);
-        }
+        int activeAccent = PreferencesHelper.getAccentColorInt(this);
+        applySelectionCardStyle(card, isSelected, activeAccent);
         if (check != null) {
             check.setVisibility(isSelected ? View.VISIBLE : View.GONE);
+            check.setImageTintList(ColorStateList.valueOf(activeAccent));
+        }
+    }
+
+    private void applySelectionCardStyle(View card, boolean isSelected, int activeAccent) {
+        if (card == null) return;
+        float density = getResources().getDisplayMetrics().density;
+        int surface = com.zez.app.theme.ThemeManager.resolveThemeColor(this, R.attr.colorThemeSurface);
+        int border = com.zez.app.theme.ThemeManager.resolveThemeColor(this, R.attr.colorThemeBorder);
+        int fill = isSelected
+                ? androidx.core.graphics.ColorUtils.compositeColors(
+                        androidx.core.graphics.ColorUtils.setAlphaComponent(activeAccent, 18), surface)
+                : surface;
+        android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+        gd.setColor(fill);
+        gd.setCornerRadius(14f * density);
+        gd.setStroke(Math.round((isSelected ? 2f : 1f) * density), isSelected ? activeAccent : border);
+        card.setBackground(gd);
+    }
+
+    private void updatePaletteSwatches(boolean isNight) {
+        bindPaletteSwatchStrip(PreferencesHelper.PALETTE_GRAPHITE, isNight,
+                R.id.swatch_graphite_1, R.id.swatch_graphite_2, R.id.swatch_graphite_3, R.id.swatch_graphite_4, R.id.swatch_graphite_5);
+        bindPaletteSwatchStrip(PreferencesHelper.PALETTE_ARCTIC, isNight,
+                R.id.swatch_arctic_1, R.id.swatch_arctic_2, R.id.swatch_arctic_3, R.id.swatch_arctic_4, R.id.swatch_arctic_5);
+        bindPaletteSwatchStrip(PreferencesHelper.PALETTE_MIDNIGHT, isNight,
+                R.id.swatch_midnight_1, R.id.swatch_midnight_2, R.id.swatch_midnight_3, R.id.swatch_midnight_4, R.id.swatch_midnight_5);
+        bindPaletteSwatchStrip(PreferencesHelper.PALETTE_AMOLED, isNight,
+                R.id.swatch_amoled_1, R.id.swatch_amoled_2, R.id.swatch_amoled_3, R.id.swatch_amoled_4, R.id.swatch_amoled_5);
+        bindPaletteSwatchStrip(PreferencesHelper.PALETTE_OCEAN, isNight,
+                R.id.swatch_ocean_1, R.id.swatch_ocean_2, R.id.swatch_ocean_3, R.id.swatch_ocean_4, R.id.swatch_ocean_5);
+        bindPaletteSwatchStrip(PreferencesHelper.PALETTE_SAGE, isNight,
+                R.id.swatch_sage_1, R.id.swatch_sage_2, R.id.swatch_sage_3, R.id.swatch_sage_4, R.id.swatch_sage_5);
+        bindPaletteSwatchStrip(PreferencesHelper.PALETTE_SUNSET, isNight,
+                R.id.swatch_sunset_1, R.id.swatch_sunset_2, R.id.swatch_sunset_3, R.id.swatch_sunset_4, R.id.swatch_sunset_5);
+        bindPaletteSwatchStrip(PreferencesHelper.PALETTE_ROSE, isNight,
+                R.id.swatch_rose_1, R.id.swatch_rose_2, R.id.swatch_rose_3, R.id.swatch_rose_4, R.id.swatch_rose_5);
+    }
+
+    private void bindPaletteSwatchStrip(String paletteKey, boolean isNight,
+                                        int id1, int id2, int id3, int id4, int id5) {
+        com.zez.app.theme.ThemeManager.PaletteTokens t =
+                com.zez.app.theme.ThemeManager.getPaletteTokens(this, paletteKey, isNight, stagedDynamicColor);
+        int[] colors = { t.primary, t.accent, t.background, t.surface, t.surfaceVariant };
+        int[] ids = { id1, id2, id3, id4, id5 };
+        float density = getResources().getDisplayMetrics().density;
+        int stroke = t.border;
+        for (int i = 0; i < ids.length; i++) {
+            View v = findViewById(ids[i]);
+            if (v == null) continue;
+            android.graphics.drawable.GradientDrawable dot = new android.graphics.drawable.GradientDrawable();
+            dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            dot.setColor(colors[i]);
+            dot.setStroke(Math.max(1, Math.round(1f * density)), stroke);
+            v.setBackground(dot);
         }
     }
 
@@ -3084,34 +3177,51 @@ public class MainActivity extends AppCompatActivity {
             isNight = com.zez.app.theme.ThemeManager.isDarkMode(this);
         }
 
+        updatePaletteSwatches(isNight);
+
         com.zez.app.theme.ThemeManager.PaletteTokens tokens =
                 com.zez.app.theme.ThemeManager.getPaletteTokens(this, stagedPalette, isNight, stagedDynamicColor);
 
-        int primaryColor = tokens.primary;
-        int surfaceColor = tokens.surface;
-        int surfaceVariantColor = tokens.surfaceVariant;
-        int textPrimaryColor = tokens.textPrimary;
-        int textSecondaryColor = tokens.textSecondary;
-        int textMutedColor = tokens.textMuted;
-        int borderColor = tokens.border;
+        int accentColor = PreferencesHelper.getAccentColorInt(this);
+        int effectiveActionColor = stagedDynamicColor ? tokens.primary : accentColor;
+        int onActionColor = com.zez.app.theme.ThemeManager.getContrastTextColor(effectiveActionColor);
 
+        int incomingBubbleColor = tokens.messageIncoming;
+        String customIncoming = PreferencesHelper.getIncomingBubbleColor(this);
+        if (customIncoming != null && !customIncoming.isEmpty()) {
+            try {
+                incomingBubbleColor = android.graphics.Color.parseColor(customIncoming);
+            } catch (Exception ignored) {}
+        }
+        int onIncomingColor = (customIncoming != null && !customIncoming.isEmpty())
+                ? com.zez.app.theme.ThemeManager.getContrastTextColor(incomingBubbleColor)
+                : tokens.textPrimary;
+
+        if (previewCard != null) {
+            previewCard.setStrokeColor(tokens.border);
+            previewCard.setCardBackgroundColor(tokens.background);
+        }
         if (previewContainer != null) {
             previewContainer.setBackgroundColor(tokens.background);
         }
-        if (previewTopBar != null) previewTopBar.setBackgroundColor(surfaceVariantColor);
+        if (previewTopBar != null) previewTopBar.setBackgroundColor(tokens.surfaceVariant);
         View previewBodySurface = findViewById(R.id.preview_body_surface);
-        if (previewBodySurface != null) previewBodySurface.setBackgroundColor(surfaceColor);
+        if (previewBodySurface != null) previewBodySurface.setBackgroundColor(tokens.surface);
         if (previewAppTitle != null) {
-            previewAppTitle.setTextColor(textPrimaryColor);
+            previewAppTitle.setTextColor(tokens.textPrimary);
             previewAppTitle.setText("Quacky · " + getPaletteDisplayName(stagedPalette)
                     + (stagedDynamicColor ? " (Dynamic)" : ""));
         }
+        if (previewAppSubtitle != null) {
+            previewAppSubtitle.setTextColor(tokens.textSecondary);
+            previewAppSubtitle.setText((isNight ? "Dark" : "Light") + " mode · live tokens");
+        }
         if (previewTextTitle != null) {
-            previewTextTitle.setTextColor(textPrimaryColor);
+            previewTextTitle.setTextColor(tokens.textPrimary);
             previewTextTitle.setText(getPaletteDisplayName(stagedPalette) + " Palette");
         }
         if (previewTextSubtitle != null) {
-            previewTextSubtitle.setTextColor(textSecondaryColor);
+            previewTextSubtitle.setTextColor(tokens.textSecondary);
             previewTextSubtitle.setText(getPaletteDescription(stagedPalette));
         }
         View previewIncomingBubble = findViewById(R.id.preview_bubble_incoming);
@@ -3119,56 +3229,69 @@ public class MainActivity extends AppCompatActivity {
         View previewOutgoingBubble = findViewById(R.id.preview_bubble_outgoing);
         TextView previewOutgoingText = findViewById(R.id.preview_bubble_outgoing_text);
         if (previewIncomingBubble != null) {
-            previewIncomingBubble.setBackgroundTintList(ColorStateList.valueOf(tokens.messageIncoming));
+            previewIncomingBubble.setBackgroundTintList(ColorStateList.valueOf(incomingBubbleColor));
         }
         if (previewIncomingText != null) {
-            previewIncomingText.setTextColor(textPrimaryColor);
+            previewIncomingText.setTextColor(onIncomingColor);
+        }
+        if (previewIncomingTime != null) {
+            previewIncomingTime.setTextColor(androidx.core.graphics.ColorUtils.setAlphaComponent(onIncomingColor, 180));
         }
         if (previewOutgoingBubble != null) {
-            previewOutgoingBubble.setBackgroundTintList(ColorStateList.valueOf(tokens.messageOutgoing));
+            previewOutgoingBubble.setBackgroundTintList(ColorStateList.valueOf(effectiveActionColor));
         }
         if (previewOutgoingText != null) {
-            previewOutgoingText.setTextColor(tokens.onPrimary);
+            previewOutgoingText.setTextColor(onActionColor);
+        }
+        if (previewOutgoingTime != null) {
+            previewOutgoingTime.setTextColor(androidx.core.graphics.ColorUtils.setAlphaComponent(onActionColor, 200));
         }
         if (previewBadgePrimary != null) {
-            previewBadgePrimary.setBackgroundTintList(ColorStateList.valueOf(primaryColor));
+            previewBadgePrimary.setBackgroundTintList(ColorStateList.valueOf(effectiveActionColor));
+            previewBadgePrimary.setTextColor(onActionColor);
         }
         if (previewBadgeStatus != null) {
             previewBadgeStatus.setBackgroundTintList(ColorStateList.valueOf(tokens.success));
         }
+        if (previewBadgeTag != null) {
+            previewBadgeTag.setBackgroundTintList(ColorStateList.valueOf(tokens.surfaceVariant));
+            previewBadgeTag.setTextColor(tokens.textSecondary);
+        }
         if (previewBtnPrimary != null) {
-            previewBtnPrimary.setBackgroundTintList(ColorStateList.valueOf(primaryColor));
+            previewBtnPrimary.setBackgroundTintList(ColorStateList.valueOf(effectiveActionColor));
+            previewBtnPrimary.setTextColor(onActionColor);
         }
         if (previewBtnSecondary != null) {
-            previewBtnSecondary.setStrokeColor(ColorStateList.valueOf(borderColor));
-            previewBtnSecondary.setTextColor(textPrimaryColor);
+            previewBtnSecondary.setStrokeColor(ColorStateList.valueOf(tokens.border));
+            previewBtnSecondary.setTextColor(tokens.textPrimary);
         }
         if (previewBackIcon != null) {
-            previewBackIcon.setImageTintList(ColorStateList.valueOf(textSecondaryColor));
+            previewBackIcon.setImageTintList(ColorStateList.valueOf(tokens.textSecondary));
         }
         if (previewSearchIcon != null) {
-            previewSearchIcon.setImageTintList(ColorStateList.valueOf(textSecondaryColor));
+            previewSearchIcon.setImageTintList(ColorStateList.valueOf(tokens.textSecondary));
         }
         if (previewInputField != null) {
-            previewInputField.setTextColor(textPrimaryColor);
-            previewInputField.setHintTextColor(textMutedColor);
+            previewInputField.setTextColor(tokens.textPrimary);
+            previewInputField.setHintTextColor(tokens.textMuted);
         }
 
-        ColorStateList primaryCsl = ColorStateList.valueOf(primaryColor);
+        ColorStateList accentCsl = ColorStateList.valueOf(effectiveActionColor);
         if (btnApplyAppearance != null) {
-            btnApplyAppearance.setBackgroundTintList(primaryCsl);
+            btnApplyAppearance.setBackgroundTintList(accentCsl);
+            btnApplyAppearance.setTextColor(onActionColor);
         }
-        if (checkModeSystem != null) checkModeSystem.setImageTintList(primaryCsl);
-        if (checkModeLight != null) checkModeLight.setImageTintList(primaryCsl);
-        if (checkModeDark != null) checkModeDark.setImageTintList(primaryCsl);
-        if (checkPaletteGraphite != null) checkPaletteGraphite.setImageTintList(primaryCsl);
-        if (checkPaletteArctic != null) checkPaletteArctic.setImageTintList(primaryCsl);
-        if (checkPaletteMidnight != null) checkPaletteMidnight.setImageTintList(primaryCsl);
-        if (checkPaletteAmoled != null) checkPaletteAmoled.setImageTintList(primaryCsl);
-        if (checkPaletteOcean != null) checkPaletteOcean.setImageTintList(primaryCsl);
-        if (checkPaletteSage != null) checkPaletteSage.setImageTintList(primaryCsl);
-        if (checkPaletteSunset != null) checkPaletteSunset.setImageTintList(primaryCsl);
-        if (checkPaletteRose != null) checkPaletteRose.setImageTintList(primaryCsl);
+        if (checkModeSystem != null) checkModeSystem.setImageTintList(accentCsl);
+        if (checkModeLight != null) checkModeLight.setImageTintList(accentCsl);
+        if (checkModeDark != null) checkModeDark.setImageTintList(accentCsl);
+        if (checkPaletteGraphite != null) checkPaletteGraphite.setImageTintList(accentCsl);
+        if (checkPaletteArctic != null) checkPaletteArctic.setImageTintList(accentCsl);
+        if (checkPaletteMidnight != null) checkPaletteMidnight.setImageTintList(accentCsl);
+        if (checkPaletteAmoled != null) checkPaletteAmoled.setImageTintList(accentCsl);
+        if (checkPaletteOcean != null) checkPaletteOcean.setImageTintList(accentCsl);
+        if (checkPaletteSage != null) checkPaletteSage.setImageTintList(accentCsl);
+        if (checkPaletteSunset != null) checkPaletteSunset.setImageTintList(accentCsl);
+        if (checkPaletteRose != null) checkPaletteRose.setImageTintList(accentCsl);
     }
 
     private String getPaletteDisplayName(String palette) {
@@ -3858,6 +3981,9 @@ public class MainActivity extends AppCompatActivity {
             String finalColor = currentColorHex[0];
             if (rbIncoming.isChecked()) {
                 PreferencesHelper.setIncomingBubbleColor(this, finalColor);
+                if (viewAppearancePage != null && viewAppearancePage.getVisibility() == View.VISIBLE) {
+                    updateLiveThemePreview();
+                }
                 Toast.makeText(this, "Incoming bubble color applied: " + finalColor, Toast.LENGTH_SHORT).show();
             } else {
                 setAppAccentColor(finalColor, finalColor);
@@ -3871,43 +3997,68 @@ public class MainActivity extends AppCompatActivity {
     private void setAppAccentColor(String hexColor, String name) {
         PreferencesHelper.setAccentColor(this, hexColor);
         if (tvSettingAccentCurrent != null) tvSettingAccentCurrent.setText(name);
+        if (tvAppAccentCurrent != null) tvAppAccentCurrent.setText(name);
         updateAccentCheckmarks(hexColor);
         applyAccentColor();
+        if (viewAppearancePage != null && viewAppearancePage.getVisibility() == View.VISIBLE) {
+            updateModeSelectionUi();
+            updatePaletteSelectionUi();
+            updateLiveThemePreview();
+        }
         Toast.makeText(this, "Accent color set to " + name, Toast.LENGTH_SHORT).show();
     }
 
     private void updateAccentCheckmarks(String hexColor) {
-        if (swatchCheckBlue == null) return;
-        swatchCheckBlue.setVisibility(View.GONE);
-        swatchCheckEmerald.setVisibility(View.GONE);
-        swatchCheckCrimson.setVisibility(View.GONE);
-        swatchCheckPink.setVisibility(View.GONE);
-        swatchCheckViolet.setVisibility(View.GONE);
-        swatchCheckAmber.setVisibility(View.GONE);
-        swatchCheckCyan.setVisibility(View.GONE);
+        if (swatchCheckBlue != null) swatchCheckBlue.setVisibility(View.GONE);
+        if (swatchCheckEmerald != null) swatchCheckEmerald.setVisibility(View.GONE);
+        if (swatchCheckCrimson != null) swatchCheckCrimson.setVisibility(View.GONE);
+        if (swatchCheckPink != null) swatchCheckPink.setVisibility(View.GONE);
+        if (swatchCheckViolet != null) swatchCheckViolet.setVisibility(View.GONE);
+        if (swatchCheckAmber != null) swatchCheckAmber.setVisibility(View.GONE);
+        if (swatchCheckCyan != null) swatchCheckCyan.setVisibility(View.GONE);
 
+        if (appCheckBlue != null) appCheckBlue.setVisibility(View.GONE);
+        if (appCheckEmerald != null) appCheckEmerald.setVisibility(View.GONE);
+        if (appCheckCrimson != null) appCheckCrimson.setVisibility(View.GONE);
+        if (appCheckPink != null) appCheckPink.setVisibility(View.GONE);
+        if (appCheckViolet != null) appCheckViolet.setVisibility(View.GONE);
+        if (appCheckAmber != null) appCheckAmber.setVisibility(View.GONE);
+        if (appCheckCyan != null) appCheckCyan.setVisibility(View.GONE);
+
+        String label;
         if (PreferencesHelper.COLOR_EMERALD.equalsIgnoreCase(hexColor)) {
-            swatchCheckEmerald.setVisibility(View.VISIBLE);
-            if (tvSettingAccentCurrent != null) tvSettingAccentCurrent.setText("Emerald Green");
+            if (swatchCheckEmerald != null) swatchCheckEmerald.setVisibility(View.VISIBLE);
+            if (appCheckEmerald != null) appCheckEmerald.setVisibility(View.VISIBLE);
+            label = "Emerald Green";
         } else if (PreferencesHelper.COLOR_CRIMSON.equalsIgnoreCase(hexColor)) {
-            swatchCheckCrimson.setVisibility(View.VISIBLE);
-            if (tvSettingAccentCurrent != null) tvSettingAccentCurrent.setText("Crimson Red");
+            if (swatchCheckCrimson != null) swatchCheckCrimson.setVisibility(View.VISIBLE);
+            if (appCheckCrimson != null) appCheckCrimson.setVisibility(View.VISIBLE);
+            label = "Crimson Red";
         } else if (PreferencesHelper.COLOR_PINK.equalsIgnoreCase(hexColor)) {
-            swatchCheckPink.setVisibility(View.VISIBLE);
-            if (tvSettingAccentCurrent != null) tvSettingAccentCurrent.setText("Vivid Pink");
+            if (swatchCheckPink != null) swatchCheckPink.setVisibility(View.VISIBLE);
+            if (appCheckPink != null) appCheckPink.setVisibility(View.VISIBLE);
+            label = "Vivid Pink";
         } else if (PreferencesHelper.COLOR_VIOLET.equalsIgnoreCase(hexColor)) {
-            swatchCheckViolet.setVisibility(View.VISIBLE);
-            if (tvSettingAccentCurrent != null) tvSettingAccentCurrent.setText("Violet Purple");
+            if (swatchCheckViolet != null) swatchCheckViolet.setVisibility(View.VISIBLE);
+            if (appCheckViolet != null) appCheckViolet.setVisibility(View.VISIBLE);
+            label = "Violet Purple";
         } else if (PreferencesHelper.COLOR_AMBER.equalsIgnoreCase(hexColor)) {
-            swatchCheckAmber.setVisibility(View.VISIBLE);
-            if (tvSettingAccentCurrent != null) tvSettingAccentCurrent.setText("Amber Orange");
+            if (swatchCheckAmber != null) swatchCheckAmber.setVisibility(View.VISIBLE);
+            if (appCheckAmber != null) appCheckAmber.setVisibility(View.VISIBLE);
+            label = "Amber Orange";
         } else if (PreferencesHelper.COLOR_CYAN.equalsIgnoreCase(hexColor)) {
-            swatchCheckCyan.setVisibility(View.VISIBLE);
-            if (tvSettingAccentCurrent != null) tvSettingAccentCurrent.setText("Teal Cyan");
+            if (swatchCheckCyan != null) swatchCheckCyan.setVisibility(View.VISIBLE);
+            if (appCheckCyan != null) appCheckCyan.setVisibility(View.VISIBLE);
+            label = "Teal Cyan";
+        } else if (PreferencesHelper.DEFAULT_ACCENT_COLOR.equalsIgnoreCase(hexColor)) {
+            if (swatchCheckBlue != null) swatchCheckBlue.setVisibility(View.VISIBLE);
+            if (appCheckBlue != null) appCheckBlue.setVisibility(View.VISIBLE);
+            label = "Classic Blue";
         } else {
-            swatchCheckBlue.setVisibility(View.VISIBLE);
-            if (tvSettingAccentCurrent != null) tvSettingAccentCurrent.setText("Classic Blue");
+            label = "Custom (" + hexColor + ")";
         }
+        if (tvSettingAccentCurrent != null) tvSettingAccentCurrent.setText(label);
+        if (tvAppAccentCurrent != null) tvAppAccentCurrent.setText(label);
     }
 
     private void applyAccentColor() {

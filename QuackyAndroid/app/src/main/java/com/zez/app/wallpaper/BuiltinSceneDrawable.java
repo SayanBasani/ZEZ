@@ -85,16 +85,19 @@ public class BuiltinSceneDrawable extends Drawable {
 
     private void drawMountains(Canvas c, int w, int h) {
         paint.setShader(new LinearGradient(0, 0, 0, h,
-                primaryColor, Color.parseColor("#0F172A"), Shader.TileMode.CLAMP));
+                primaryColor, secondaryColor, Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, h, paint);
         paint.setShader(null);
 
-        paint.setColor(Color.argb(60, 255, 255, 255));
+        paint.setColor(Color.argb(65, 255, 255, 255));
         c.drawCircle(w * 0.78f, h * 0.22f, Math.min(w, h) * 0.08f, paint);
 
-        drawRidge(c, w, h, 0.56f, 0.36f, Color.argb(120, 51, 65, 85));
-        drawRidge(c, w, h, 0.68f, 0.52f, Color.argb(170, 30, 41, 59));
-        drawRidge(c, w, h, 0.80f, 0.68f, Color.argb(230, 15, 23, 42));
+        int r1 = androidx.core.graphics.ColorUtils.blendARGB(primaryColor, secondaryColor, 0.35f);
+        int r2 = androidx.core.graphics.ColorUtils.blendARGB(primaryColor, secondaryColor, 0.65f);
+        int r3 = androidx.core.graphics.ColorUtils.blendARGB(secondaryColor, primaryColor, 0.20f);
+        drawRidge(c, w, h, 0.56f, 0.36f, androidx.core.graphics.ColorUtils.setAlphaComponent(r1, 130));
+        drawRidge(c, w, h, 0.68f, 0.52f, androidx.core.graphics.ColorUtils.setAlphaComponent(r2, 180));
+        drawRidge(c, w, h, 0.80f, 0.68f, androidx.core.graphics.ColorUtils.setAlphaComponent(r3, 225));
     }
 
     private void drawPineHorizon(Canvas c, int w, int h) {
@@ -106,8 +109,10 @@ public class BuiltinSceneDrawable extends Drawable {
         paint.setColor(Color.argb(55, 255, 255, 255));
         c.drawCircle(w * 0.25f, h * 0.25f, Math.min(w, h) * 0.14f, paint);
 
-        drawRidge(c, w, h, 0.62f, 0.48f, Color.argb(130, 6, 40, 34));
-        drawRidge(c, w, h, 0.76f, 0.64f, Color.argb(210, 4, 24, 20));
+        int r1 = androidx.core.graphics.ColorUtils.blendARGB(primaryColor, secondaryColor, 0.45f);
+        int r2 = androidx.core.graphics.ColorUtils.blendARGB(primaryColor, secondaryColor, 0.75f);
+        drawRidge(c, w, h, 0.62f, 0.48f, androidx.core.graphics.ColorUtils.setAlphaComponent(r1, 140));
+        drawRidge(c, w, h, 0.76f, 0.64f, androidx.core.graphics.ColorUtils.setAlphaComponent(r2, 210));
     }
 
     private void drawStarryRidge(Canvas c, int w, int h) {
@@ -124,7 +129,8 @@ public class BuiltinSceneDrawable extends Drawable {
             c.drawCircle(w * sx[i], h * sy[i], (i % 3 == 0) ? r * 1.5f : r, paint);
         }
 
-        drawRidge(c, w, h, 0.72f, 0.56f, Color.argb(220, 9, 13, 22));
+        int ridgeColor = androidx.core.graphics.ColorUtils.blendARGB(primaryColor, secondaryColor, 0.72f);
+        drawRidge(c, w, h, 0.72f, 0.56f, androidx.core.graphics.ColorUtils.setAlphaComponent(ridgeColor, 220));
     }
 
     private void drawCoastline(Canvas c, int w, int h) {

@@ -37,10 +37,70 @@ public final class WallpaperThemeAdapter {
         return hslToRgb(argb >>> 24, hsl);
     }
 
+    /**
+     * Returns the dedicated Light/Dark variant wallpaper ID when a paired preset exists, or null.
+     */
+    public static String resolveVariantId(String wallpaperId, boolean isDarkMode) {
+        if (wallpaperId == null) return null;
+        if (isDarkMode) {
+            switch (wallpaperId) {
+                case "doodle_classic_sand": return "doodle_classic_dark";
+                case "solid_soft_white": return "solid_charcoal";
+                case "solid_cream": return "solid_espresso";
+                case "grad_morning": return "grad_twilight";
+                case "minimal_paper": return "minimal_horizon";
+                default: return null;
+            }
+        } else {
+            switch (wallpaperId) {
+                case "doodle_classic_dark": return "doodle_classic_sand";
+                case "solid_charcoal": return "solid_soft_white";
+                case "solid_espresso": return "solid_cream";
+                case "grad_twilight": return "grad_morning";
+                case "minimal_horizon": return "minimal_paper";
+                default: return null;
+            }
+        }
+    }
+
+    /**
+     * Adapts a dark-mode wallpaper primary ARGB color for Light Mode
+     * by preserving hue while lifting HSL lightness into [0.82, 0.93] (never harsh black).
+     */
+    public static int adaptColorForLightMode(int argb) {
+        int r = (argb >> 16) & 0xFF;
+        int g = (argb >> 8) & 0xFF;
+        int b = argb & 0xFF;
+        if (r < 12 && g < 12 && b < 12) {
+            return 0xFFE8ECF2;
+        }
+        float[] hsl = rgbToHsl(argb);
+        hsl[1] = Math.min(hsl[1], 0.36f);
+        if (hsl[2] < 0.78f) {
+            hsl[2] = 0.84f + hsl[2] * 0.10f;
+        }
+        hsl[2] = Math.max(0.82f, Math.min(0.93f, hsl[2]));
+        return hslToRgb(argb >>> 24, hsl);
+    }
+
+    /**
+     * Adapts a dark pattern/secondary ARGB color for Light Mode so details remain
+     * crisp and legible without overpowering foreground bubbles.
+     */
+    public static int adaptPatternAccentForLightMode(int argb) {
+        float[] hsl = rgbToHsl(argb);
+        hsl[1] = Math.min(hsl[1], 0.55f);
+        if (hsl[2] < 0.40f) {
+            hsl[2] = 0.48f + hsl[2] * 0.30f;
+        }
+        hsl[2] = Math.max(0.42f, Math.min(0.68f, hsl[2]));
+        return hslToRgb(argb >>> 24, hsl);
+    }
+
     public static float computeEffectiveDim(float userDim, boolean isDarkMode, boolean isLightWallpaper, ChatWallpaperModel.Type type) {
         if (!isDarkMode) return userDim;
         if (type == ChatWallpaperModel.Type.CUSTOM_IMAGE) {
-            return Math.max(userDim, 0.25f);
+            return Math.max(userDim, 0.22f);
         }
         return isLightWallpaper ? Math.max(userDim, 0.08f) : userDim;
     }
@@ -48,7 +108,7 @@ public final class WallpaperThemeAdapter {
     public static float computeEffectiveBrightness(float userBrightness, boolean isDarkMode, ChatWallpaperModel.Type type) {
         if (!isDarkMode) return userBrightness;
         if (type == ChatWallpaperModel.Type.CUSTOM_IMAGE) {
-            return Math.min(userBrightness, 0.58f);
+            return Math.min(userBrightness, 0.65f);
         }
         return userBrightness;
     }

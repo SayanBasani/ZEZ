@@ -107,11 +107,20 @@ public final class ChatWallpaperManager {
                                       @Nullable View dimOverlay,
                                       @Nullable View rootFallback,
                                       @Nullable ChatWallpaperModel config) {
+        applyWallpaper(context, ivBackground, dimOverlay, rootFallback, config, ThemeManager.isDarkMode(context));
+    }
+
+    public static void applyWallpaper(@NonNull Context context,
+                                      @Nullable ImageView ivBackground,
+                                      @Nullable View dimOverlay,
+                                      @Nullable View rootFallback,
+                                      @Nullable ChatWallpaperModel config,
+                                      boolean isDarkMode) {
         ChatWallpaperModel model = config != null ? config : ChatWallpaperModel.systemDefault();
-        boolean isDarkMode = ThemeManager.isDarkMode(context);
 
         if (dimOverlay != null) {
-            float dim = computeEffectiveDim(model.getDimOverlay(), isDarkMode, !model.isDarkFriendly(), model.getType());
+            float userDim = model.getDimOverlay(isDarkMode);
+            float dim = computeEffectiveDim(userDim, isDarkMode, !model.isDarkFriendly(), model.getType());
             dimOverlay.setVisibility(dim > 0.005f ? View.VISIBLE : View.GONE);
             dimOverlay.setAlpha(dim);
         }
@@ -123,7 +132,17 @@ public final class ChatWallpaperManager {
                 ivBackground.setVisibility(View.GONE);
             }
             if (rootFallback != null) {
-                rootFallback.setBackgroundResource(R.drawable.bg_chat_theme_default);
+                if (isDarkMode != ThemeManager.isDarkMode(context)) {
+                    ThemeManager.PaletteTokens tokens = ThemeManager.getPaletteTokens(
+                            context,
+                            com.zez.app.util.PreferencesHelper.getThemePalette(context),
+                            isDarkMode,
+                            com.zez.app.util.PreferencesHelper.isDynamicColorEnabled(context)
+                    );
+                    rootFallback.setBackgroundColor(tokens.background);
+                } else {
+                    rootFallback.setBackgroundResource(R.drawable.bg_chat_theme_default);
+                }
             }
             return;
         }
@@ -172,7 +191,7 @@ public final class ChatWallpaperManager {
             return;
         }
         ivThumb.setScaleType(ImageView.ScaleType.FIT_XY);
-        ivThumb.setImageDrawable(buildDrawable(context, model));
+        ivThumb.setImageDrawable(buildDrawable(context, model, model.isDarkFriendly()));
     }
 
     @NonNull
@@ -182,10 +201,23 @@ public final class ChatWallpaperManager {
 
     @NonNull
     public static Drawable buildDrawable(@NonNull Context context, @NonNull ChatWallpaperModel model, boolean isDarkMode) {
-        boolean adaptToDark = isDarkMode && !model.isDarkFriendly();
-        int primary = adaptToDark ? adaptColorForDarkMode(model.getPrimaryColor()) : model.getPrimaryColor();
-        int secondary = adaptToDark ? adaptPatternAccentForDarkMode(model.getSecondaryColor()) : model.getSecondaryColor();
-        float intensity = adaptToDark ? model.getPatternIntensity() * 0.72f : model.getPatternIntensity();
+        int primary = model.getPrimaryColor();
+        int secondary = model.getSecondaryColor();
+        float intensity = model.getPatternIntensity();
+
+        String variantId = WallpaperThemeAdapter.resolveVariantId(model.getId(), isDarkMode);
+        ChatWallpaperModel variant = variantId != null ? WallpaperRepository.findById(variantId) : null;
+        if (variant != null) {
+            primary = variant.getPrimaryColor();
+            secondary = variant.getSecondaryColor();
+        } else if (isDarkMode && !model.isDarkFriendly()) {
+            primary = adaptColorForDarkMode(primary);
+            secondary = adaptPatternAccentForDarkMode(secondary);
+            intensity = intensity * 0.72f;
+        } else if (!isDarkMode && model.isDarkFriendly()) {
+            primary = WallpaperThemeAdapter.adaptColorForLightMode(primary);
+            secondary = WallpaperThemeAdapter.adaptPatternAccentForLightMode(secondary);
+        }
 
         switch (model.getType()) {
             case SOLID:

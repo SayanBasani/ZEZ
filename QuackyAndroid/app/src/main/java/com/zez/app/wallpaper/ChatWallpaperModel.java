@@ -59,7 +59,9 @@ public class ChatWallpaperModel {
     private String builtinPresetId;
     private String imageUri;
     private ScaleMode scaleMode = ScaleMode.CENTER_CROP;
-    private float dimOverlay = 0.0f;         // 0.0f .. 0.85f
+    private float dimOverlay = 0.0f;         // 0.0f .. 0.85f (legacy / fallback)
+    private float lightDimOverlay = 0.0f;    // 0.0f .. 0.85f (Light mode dimming)
+    private float darkDimOverlay = 0.0f;     // 0.0f .. 0.85f (Dark mode dimming)
     private float brightness = 1.0f;         // 0.50f .. 1.30f
     private float patternIntensity = 0.55f;  // 0.15f .. 1.00f
     private boolean darkFriendly = false;
@@ -84,6 +86,8 @@ public class ChatWallpaperModel {
         this.imageUri = other.imageUri;
         this.scaleMode = other.scaleMode;
         this.dimOverlay = other.dimOverlay;
+        this.lightDimOverlay = other.lightDimOverlay;
+        this.darkDimOverlay = other.darkDimOverlay;
         this.brightness = other.brightness;
         this.patternIntensity = other.patternIntensity;
         this.darkFriendly = other.darkFriendly;
@@ -208,7 +212,34 @@ public class ChatWallpaperModel {
 
     public float getDimOverlay() { return dimOverlay; }
     public void setDimOverlay(float dimOverlay) {
-        this.dimOverlay = Math.max(0.0f, Math.min(0.85f, dimOverlay));
+        float clamped = Math.max(0.0f, Math.min(0.85f, dimOverlay));
+        this.dimOverlay = clamped;
+        this.lightDimOverlay = clamped;
+        this.darkDimOverlay = clamped;
+    }
+
+    public float getLightDimOverlay() { return lightDimOverlay; }
+    public void setLightDimOverlay(float lightDimOverlay) {
+        this.lightDimOverlay = Math.max(0.0f, Math.min(0.85f, lightDimOverlay));
+    }
+
+    public float getDarkDimOverlay() { return darkDimOverlay; }
+    public void setDarkDimOverlay(float darkDimOverlay) {
+        this.darkDimOverlay = Math.max(0.0f, Math.min(0.85f, darkDimOverlay));
+    }
+
+    public float getDimOverlay(boolean isDarkMode) {
+        return isDarkMode ? darkDimOverlay : lightDimOverlay;
+    }
+
+    public void setDimOverlay(boolean isDarkMode, float dim) {
+        float clamped = Math.max(0.0f, Math.min(0.85f, dim));
+        if (isDarkMode) {
+            this.darkDimOverlay = clamped;
+        } else {
+            this.lightDimOverlay = clamped;
+        }
+        this.dimOverlay = clamped;
     }
 
     public float getBrightness() { return brightness; }
@@ -239,6 +270,8 @@ public class ChatWallpaperModel {
             if (imageUri != null) obj.put("imageUri", imageUri);
             obj.put("scaleMode", getScaleMode().name());
             obj.put("dimOverlay", (double) dimOverlay);
+            obj.put("lightDimOverlay", (double) lightDimOverlay);
+            obj.put("darkDimOverlay", (double) darkDimOverlay);
             obj.put("brightness", (double) brightness);
             obj.put("patternIntensity", (double) patternIntensity);
             obj.put("darkFriendly", darkFriendly);
@@ -263,7 +296,14 @@ public class ChatWallpaperModel {
             m.builtinPresetId = obj.has("builtinPresetId") ? obj.optString("builtinPresetId", null) : null;
             m.imageUri = obj.has("imageUri") ? obj.optString("imageUri", null) : null;
             m.scaleMode = parseEnum(ScaleMode.class, obj.optString("scaleMode"), ScaleMode.CENTER_CROP);
-            m.setDimOverlay((float) obj.optDouble("dimOverlay", 0.0));
+            float baseDim = (float) obj.optDouble("dimOverlay", 0.0);
+            m.setDimOverlay(baseDim);
+            if (obj.has("lightDimOverlay")) {
+                m.setLightDimOverlay((float) obj.optDouble("lightDimOverlay", baseDim));
+            }
+            if (obj.has("darkDimOverlay")) {
+                m.setDarkDimOverlay((float) obj.optDouble("darkDimOverlay", baseDim));
+            }
             m.setBrightness((float) obj.optDouble("brightness", 1.0));
             m.setPatternIntensity((float) obj.optDouble("patternIntensity", 0.55));
             m.darkFriendly = obj.optBoolean("darkFriendly", false);

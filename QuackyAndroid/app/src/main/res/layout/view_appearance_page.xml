@@ -48,6 +48,11 @@
             android:contentDescription="Reset Appearance" />
     </LinearLayout>
 
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="?attr/colorThemeBorder" />
+
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -72,227 +77,275 @@
                 android:textColor="?attr/colorThemeTextMuted"
                 android:layout_marginBottom="8dp" />
 
-            <LinearLayout
-                android:id="@+id/preview_container"
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/preview_card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:background="@drawable/bg_theme_card_unselected"
-                android:padding="0dp"
-                android:clipToPadding="false"
-                android:elevation="1dp"
-                android:layout_marginBottom="24dp">
+                android:layout_marginBottom="22dp"
+                app:cardBackgroundColor="?attr/colorThemeBackground"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/colorThemeBorder"
+                app:strokeWidth="1dp">
 
-                <!-- Preview Mini App Bar -->
                 <LinearLayout
-                    android:id="@+id/preview_top_bar"
-                    android:layout_width="match_parent"
-                    android:layout_height="44dp"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:paddingHorizontal="12dp"
-                    android:background="?attr/colorThemeSurfaceVariant">
-
-                    <ImageView
-                        android:id="@+id/preview_back_icon"
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
-                        android:src="@drawable/ic_arrow_back"
-                        app:tint="?attr/colorThemeIconTint" />
-
-                    <TextView
-                        android:id="@+id/preview_app_title"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:layout_marginStart="8dp"
-                        android:text="Quacky · Live Preview"
-                        android:textSize="13sp"
-                        android:textStyle="bold"
-                        android:textColor="?attr/colorThemeTextPrimary" />
-
-                    <ImageView
-                        android:id="@+id/preview_search_icon"
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
-                        android:src="@drawable/ic_search"
-                        app:tint="?attr/colorThemeIconTint" />
-                </LinearLayout>
-
-                <!-- Preview Body -->
-                <LinearLayout
-                    android:id="@+id/preview_body_surface"
+                    android:id="@+id/preview_container"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="16dp"
-                    android:background="?attr/colorThemeSurface">
+                    android:background="?attr/colorThemeBackground">
 
-                    <!-- Text Hierarchy -->
-                    <TextView
-                        android:id="@+id/preview_text_title"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Graphite Palette"
-                        android:textSize="16sp"
-                        android:textStyle="bold"
-                        android:textColor="?attr/colorThemeTextPrimary" />
-
-                    <TextView
-                        android:id="@+id/preview_text_subtitle"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Real-time responsive preview with live component tokens."
-                        android:textSize="12sp"
-                        android:textColor="?attr/colorThemeTextSecondary"
-                        android:layout_marginTop="2dp"
-                        android:layout_marginBottom="12dp" />
-
-                    <!-- Status Badges -->
+                    <!-- Preview Mini App Bar -->
                     <LinearLayout
+                        android:id="@+id/preview_top_bar"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
+                        android:layout_height="48dp"
                         android:orientation="horizontal"
-                        android:layout_marginBottom="12dp">
+                        android:gravity="center_vertical"
+                        android:paddingHorizontal="12dp"
+                        android:background="?attr/colorThemeSurfaceVariant">
 
-                        <TextView
-                            android:id="@+id/preview_badge_primary"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Active Accent"
-                            android:textSize="11sp"
-                            android:textStyle="bold"
-                            android:textColor="@android:color/white"
-                            android:background="@drawable/bg_pill_badge"
-                            android:backgroundTint="@color/primary"
-                            android:paddingHorizontal="10dp"
-                            android:paddingVertical="3dp"
-                            android:layout_marginEnd="8dp" />
+                        <ImageView
+                            android:id="@+id/preview_back_icon"
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:src="@drawable/ic_arrow_back"
+                            app:tint="?attr/colorThemeIconTint" />
 
-                        <TextView
-                            android:id="@+id/preview_badge_status"
-                            android:layout_width="wrap_content"
+                        <LinearLayout
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:text="Incoming Call"
-                            android:textSize="11sp"
-                            android:textStyle="bold"
-                            android:textColor="@android:color/white"
-                            android:background="@drawable/bg_pill_badge"
-                            android:backgroundTint="@color/call_incoming"
-                            android:paddingHorizontal="10dp"
-                            android:paddingVertical="3dp"
-                            android:layout_marginEnd="8dp" />
+                            android:layout_weight="1"
+                            android:layout_marginStart="10dp"
+                            android:orientation="vertical">
 
-                        <TextView
-                            android:id="@+id/preview_badge_tag"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Encrypted"
-                            android:textSize="11sp"
-                            android:textColor="?attr/colorThemeTextSecondary"
-                            android:background="@drawable/bg_pill_badge"
-                            android:backgroundTint="?attr/colorThemeSurfaceVariant"
-                            android:paddingHorizontal="8dp"
-                            android:paddingVertical="3dp" />
+                            <TextView
+                                android:id="@+id/preview_app_title"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Quacky · Graphite"
+                                android:textSize="13sp"
+                                android:textStyle="bold"
+                                android:textColor="?attr/colorThemeTextPrimary"
+                                android:singleLine="true"
+                                android:ellipsize="end" />
+
+                            <TextView
+                                android:id="@+id/preview_app_subtitle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="online · live chat tokens"
+                                android:textSize="10sp"
+                                android:textColor="?attr/colorThemeTextSecondary" />
+                        </LinearLayout>
+
+                        <ImageView
+                            android:id="@+id/preview_search_icon"
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:src="@drawable/ic_search"
+                            app:tint="?attr/colorThemeIconTint" />
                     </LinearLayout>
 
-                    <!-- Mock Chat Bubbles (Incoming + Outgoing) -->
+                    <!-- Preview Body -->
                     <LinearLayout
+                        android:id="@+id/preview_body_surface"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:layout_marginBottom="12dp">
+                        android:padding="14dp"
+                        android:background="?attr/colorThemeSurface">
 
-                        <LinearLayout
-                            android:id="@+id/preview_bubble_incoming"
-                            android:layout_width="wrap_content"
+                        <!-- Palette Header + Accent Pills -->
+                        <TextView
+                            android:id="@+id/preview_text_title"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_gravity="start"
-                            android:background="@drawable/bg_pill_badge"
-                            android:backgroundTint="?attr/colorThemeMessageIncoming"
-                            android:paddingHorizontal="12dp"
-                            android:paddingVertical="7dp"
-                            android:layout_marginBottom="6dp">
+                            android:text="Graphite Palette"
+                            android:textSize="15sp"
+                            android:textStyle="bold"
+                            android:textColor="?attr/colorThemeTextPrimary" />
+
+                        <TextView
+                            android:id="@+id/preview_text_subtitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Balanced neutral grays with electric blue accents"
+                            android:textSize="11.5sp"
+                            android:textColor="?attr/colorThemeTextSecondary"
+                            android:layout_marginTop="2dp"
+                            android:layout_marginBottom="10dp" />
+
+                        <!-- Status & Accent Badges -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:layout_marginBottom="12dp">
 
                             <TextView
-                                android:id="@+id/preview_bubble_incoming_text"
+                                android:id="@+id/preview_badge_primary"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Hey! How does this palette look?"
-                                android:textSize="12sp"
-                                android:textColor="?attr/colorThemeTextPrimary" />
-                        </LinearLayout>
-
-                        <LinearLayout
-                            android:id="@+id/preview_bubble_outgoing"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_gravity="end"
-                            android:background="@drawable/bg_pill_badge"
-                            android:backgroundTint="?attr/colorThemeMessageOutgoing"
-                            android:paddingHorizontal="12dp"
-                            android:paddingVertical="7dp">
+                                android:text="Accent"
+                                android:textSize="11sp"
+                                android:textStyle="bold"
+                                android:textColor="@android:color/white"
+                                android:background="@drawable/bg_pill_badge"
+                                android:backgroundTint="?attr/colorThemePrimary"
+                                android:paddingHorizontal="10dp"
+                                android:paddingVertical="3dp"
+                                android:layout_marginEnd="6dp" />
 
                             <TextView
-                                android:id="@+id/preview_bubble_outgoing_text"
+                                android:id="@+id/preview_badge_status"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Super crisp and readable ✓✓"
-                                android:textSize="12sp"
-                                android:textColor="@android:color/white" />
+                                android:text="Online"
+                                android:textSize="11sp"
+                                android:textStyle="bold"
+                                android:textColor="@android:color/white"
+                                android:background="@drawable/bg_pill_badge"
+                                android:backgroundTint="@color/call_incoming"
+                                android:paddingHorizontal="10dp"
+                                android:paddingVertical="3dp"
+                                android:layout_marginEnd="6dp" />
+
+                            <TextView
+                                android:id="@+id/preview_badge_tag"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Encrypted"
+                                android:textSize="11sp"
+                                android:textColor="?attr/colorThemeTextSecondary"
+                                android:background="@drawable/bg_pill_badge"
+                                android:backgroundTint="?attr/colorThemeSurfaceVariant"
+                                android:paddingHorizontal="8dp"
+                                android:paddingVertical="3dp" />
                         </LinearLayout>
-                    </LinearLayout>
 
-                    <!-- Mock Input Field -->
-                    <EditText
-                        android:id="@+id/preview_input_field"
-                        android:layout_width="match_parent"
-                        android:layout_height="38dp"
-                        android:background="@drawable/bg_search_input"
-                        android:hint="Type something to preview..."
-                        android:textColorHint="?attr/colorThemeTextMuted"
-                        android:textColor="?attr/colorThemeTextPrimary"
-                        android:textSize="13sp"
-                        android:paddingHorizontal="12dp"
-                        android:layout_marginBottom="12dp"
-                        android:inputType="text" />
+                        <!-- Mock Chat Bubbles (Incoming + Outgoing with timestamps) -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:layout_marginBottom="12dp">
 
-                    <!-- Action Buttons -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
+                            <LinearLayout
+                                android:id="@+id/preview_bubble_incoming"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_gravity="start"
+                                android:orientation="vertical"
+                                android:background="@drawable/bg_rounded_16"
+                                android:backgroundTint="?attr/colorThemeMessageIncoming"
+                                android:paddingHorizontal="12dp"
+                                android:paddingVertical="8dp"
+                                android:layout_marginEnd="44dp"
+                                android:layout_marginBottom="6dp">
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/preview_btn_primary"
-                            android:layout_width="0dp"
-                            android:layout_height="40dp"
-                            android:layout_weight="1"
-                            android:text="Primary Action"
-                            android:textSize="12sp"
-                            android:textAllCaps="false"
-                            android:layout_marginEnd="8dp"
-                            app:cornerRadius="8dp"
-                            android:backgroundTint="@color/primary" />
+                                <TextView
+                                    android:id="@+id/preview_bubble_incoming_text"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Hey! How does this palette look?"
+                                    android:textSize="12.5sp"
+                                    android:textColor="?attr/colorThemeTextPrimary" />
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/preview_btn_secondary"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                            android:layout_width="0dp"
-                            android:layout_height="40dp"
-                            android:layout_weight="1"
-                            android:text="Outlined Button"
-                            android:textSize="12sp"
-                            android:textAllCaps="false"
+                                <TextView
+                                    android:id="@+id/preview_bubble_incoming_time"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_gravity="end"
+                                    android:layout_marginTop="2dp"
+                                    android:text="10:41 AM"
+                                    android:textSize="10sp"
+                                    android:textColor="?attr/colorThemeTextSecondary" />
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:id="@+id/preview_bubble_outgoing"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_gravity="end"
+                                android:orientation="vertical"
+                                android:background="@drawable/bg_rounded_16"
+                                android:backgroundTint="?attr/colorThemeMessageOutgoing"
+                                android:paddingHorizontal="12dp"
+                                android:paddingVertical="8dp"
+                                android:layout_marginStart="44dp">
+
+                                <TextView
+                                    android:id="@+id/preview_bubble_outgoing_text"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Super crisp and readable ✓✓"
+                                    android:textSize="12.5sp"
+                                    android:textColor="@android:color/white" />
+
+                                <TextView
+                                    android:id="@+id/preview_bubble_outgoing_time"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_gravity="end"
+                                    android:layout_marginTop="2dp"
+                                    android:text="10:42 AM ✓✓"
+                                    android:textSize="10sp"
+                                    android:textColor="#E2E8F0" />
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <!-- Mock Input Field -->
+                        <EditText
+                            android:id="@+id/preview_input_field"
+                            android:layout_width="match_parent"
+                            android:layout_height="38dp"
+                            android:background="@drawable/bg_search_input"
+                            android:hint="Type something to preview..."
+                            android:textColorHint="?attr/colorThemeTextMuted"
                             android:textColor="?attr/colorThemeTextPrimary"
-                            app:strokeColor="?attr/colorThemeBorder"
-                            app:cornerRadius="8dp" />
+                            android:textSize="12.5sp"
+                            android:paddingHorizontal="12dp"
+                            android:layout_marginBottom="12dp"
+                            android:inputType="text" />
+
+                        <!-- Interactive Action Buttons -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/preview_btn_primary"
+                                android:layout_width="0dp"
+                                android:layout_height="40dp"
+                                android:layout_weight="1"
+                                android:text="Primary Action"
+                                android:textSize="12sp"
+                                android:textStyle="bold"
+                                android:textAllCaps="false"
+                                android:layout_marginEnd="8dp"
+                                app:cornerRadius="10dp"
+                                android:backgroundTint="?attr/colorThemePrimary" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/preview_btn_secondary"
+                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                android:layout_width="0dp"
+                                android:layout_height="40dp"
+                                android:layout_weight="1"
+                                android:text="Outlined Action"
+                                android:textSize="12sp"
+                                android:textAllCaps="false"
+                                android:textColor="?attr/colorThemeTextPrimary"
+                                app:strokeColor="?attr/colorThemeBorder"
+                                app:cornerRadius="10dp" />
+                        </LinearLayout>
                     </LinearLayout>
                 </LinearLayout>
-            </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
-
-            <!-- 2. APPEARANCE MODE (Light / Dark / System) -->
+            <!-- 2. APPEARANCE MODE (System / Light / Dark) -->
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -308,19 +361,20 @@
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:weightSum="3"
-                android:layout_marginBottom="24dp">
+                android:layout_marginBottom="22dp">
 
                 <!-- System Mode Card -->
                 <LinearLayout
                     android:id="@+id/card_mode_system"
                     android:layout_width="0dp"
-                    android:layout_height="90dp"
+                    android:layout_height="92dp"
                     android:layout_weight="1"
                     android:orientation="vertical"
                     android:gravity="center"
                     android:padding="8dp"
                     android:layout_marginEnd="6dp"
                     android:background="@drawable/bg_theme_card_selected"
+                    android:foreground="?attr/selectableItemBackground"
                     android:clickable="true"
                     android:focusable="true">
 
@@ -332,14 +386,14 @@
                             android:layout_width="26dp"
                             android:layout_height="26dp"
                             android:src="@drawable/ic_mode_system"
-                            app:tint="@color/primary" />
+                            app:tint="?attr/colorThemePrimary" />
                         <ImageView
                             android:id="@+id/check_mode_system"
                             android:layout_width="14dp"
                             android:layout_height="14dp"
                             android:layout_gravity="top|end"
                             android:src="@drawable/ic_check_circle"
-                            app:tint="@color/primary"
+                            app:tint="?attr/colorThemePrimary"
                             android:visibility="visible" />
                     </FrameLayout>
 
@@ -364,13 +418,14 @@
                 <LinearLayout
                     android:id="@+id/card_mode_light"
                     android:layout_width="0dp"
-                    android:layout_height="90dp"
+                    android:layout_height="92dp"
                     android:layout_weight="1"
                     android:orientation="vertical"
                     android:gravity="center"
                     android:padding="8dp"
                     android:layout_marginHorizontal="3dp"
                     android:background="@drawable/bg_theme_card_unselected"
+                    android:foreground="?attr/selectableItemBackground"
                     android:clickable="true"
                     android:focusable="true">
 
@@ -389,7 +444,7 @@
                             android:layout_height="14dp"
                             android:layout_gravity="top|end"
                             android:src="@drawable/ic_check_circle"
-                            app:tint="@color/primary"
+                            app:tint="?attr/colorThemePrimary"
                             android:visibility="gone" />
                     </FrameLayout>
 
@@ -414,13 +469,14 @@
                 <LinearLayout
                     android:id="@+id/card_mode_dark"
                     android:layout_width="0dp"
-                    android:layout_height="90dp"
+                    android:layout_height="92dp"
                     android:layout_weight="1"
                     android:orientation="vertical"
                     android:gravity="center"
                     android:padding="8dp"
                     android:layout_marginStart="6dp"
                     android:background="@drawable/bg_theme_card_unselected"
+                    android:foreground="?attr/selectableItemBackground"
                     android:clickable="true"
                     android:focusable="true">
 
@@ -439,7 +495,7 @@
                             android:layout_height="14dp"
                             android:layout_gravity="top|end"
                             android:src="@drawable/ic_check_circle"
-                            app:tint="@color/primary"
+                            app:tint="?attr/colorThemePrimary"
                             android:visibility="gone" />
                     </FrameLayout>
 
@@ -461,8 +517,231 @@
                 </LinearLayout>
             </LinearLayout>
 
+            <!-- 3. ACCENT COLOUR & BUBBLE STUDIO -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="ACCENT COLOUR &amp; BUBBLE STUDIO"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.08"
+                android:textColor="?attr/colorThemeTextMuted"
+                android:layout_marginBottom="8dp" />
 
-            <!-- 3. COLOR PALETTES (8) -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="22dp"
+                app:cardBackgroundColor="?attr/colorThemeSurface"
+                app:cardCornerRadius="14dp"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/colorThemeBorder"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:layout_marginBottom="10dp">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Active Accent"
+                            android:textSize="14sp"
+                            android:textStyle="bold"
+                            android:textColor="?attr/colorThemeTextPrimary" />
+
+                        <TextView
+                            android:id="@+id/tv_app_accent_current"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Classic Blue"
+                            android:textSize="12sp"
+                            android:textStyle="bold"
+                            android:textColor="?attr/colorThemePrimary" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:layout_marginBottom="12dp">
+
+                        <FrameLayout
+                            android:id="@+id/app_swatch_blue"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_weight="1"
+                            android:layout_marginEnd="6dp"
+                            android:background="@drawable/bg_circle_dot"
+                            android:backgroundTint="#2563EB"
+                            android:contentDescription="Classic Blue"
+                            android:clickable="true"
+                            android:focusable="true">
+                            <ImageView
+                                android:id="@+id/app_check_blue"
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:layout_gravity="center"
+                                android:src="@drawable/ic_check"
+                                app:tint="@android:color/white" />
+                        </FrameLayout>
+
+                        <FrameLayout
+                            android:id="@+id/app_swatch_emerald"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_weight="1"
+                            android:layout_marginEnd="6dp"
+                            android:background="@drawable/bg_circle_dot"
+                            android:backgroundTint="#10B981"
+                            android:contentDescription="Emerald Green"
+                            android:clickable="true"
+                            android:focusable="true">
+                            <ImageView
+                                android:id="@+id/app_check_emerald"
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:layout_gravity="center"
+                                android:src="@drawable/ic_check"
+                                app:tint="@android:color/white"
+                                android:visibility="gone" />
+                        </FrameLayout>
+
+                        <FrameLayout
+                            android:id="@+id/app_swatch_crimson"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_weight="1"
+                            android:layout_marginEnd="6dp"
+                            android:background="@drawable/bg_circle_dot"
+                            android:backgroundTint="#EF4444"
+                            android:contentDescription="Crimson Red"
+                            android:clickable="true"
+                            android:focusable="true">
+                            <ImageView
+                                android:id="@+id/app_check_crimson"
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:layout_gravity="center"
+                                android:src="@drawable/ic_check"
+                                app:tint="@android:color/white"
+                                android:visibility="gone" />
+                        </FrameLayout>
+
+                        <FrameLayout
+                            android:id="@+id/app_swatch_pink"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_weight="1"
+                            android:layout_marginEnd="6dp"
+                            android:background="@drawable/bg_circle_dot"
+                            android:backgroundTint="#EC4899"
+                            android:contentDescription="Vivid Pink"
+                            android:clickable="true"
+                            android:focusable="true">
+                            <ImageView
+                                android:id="@+id/app_check_pink"
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:layout_gravity="center"
+                                android:src="@drawable/ic_check"
+                                app:tint="@android:color/white"
+                                android:visibility="gone" />
+                        </FrameLayout>
+
+                        <FrameLayout
+                            android:id="@+id/app_swatch_violet"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_weight="1"
+                            android:layout_marginEnd="6dp"
+                            android:background="@drawable/bg_circle_dot"
+                            android:backgroundTint="#8B5CF6"
+                            android:contentDescription="Violet Purple"
+                            android:clickable="true"
+                            android:focusable="true">
+                            <ImageView
+                                android:id="@+id/app_check_violet"
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:layout_gravity="center"
+                                android:src="@drawable/ic_check"
+                                app:tint="@android:color/white"
+                                android:visibility="gone" />
+                        </FrameLayout>
+
+                        <FrameLayout
+                            android:id="@+id/app_swatch_amber"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_weight="1"
+                            android:layout_marginEnd="6dp"
+                            android:background="@drawable/bg_circle_dot"
+                            android:backgroundTint="#F59E0B"
+                            android:contentDescription="Amber Orange"
+                            android:clickable="true"
+                            android:focusable="true">
+                            <ImageView
+                                android:id="@+id/app_check_amber"
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:layout_gravity="center"
+                                android:src="@drawable/ic_check"
+                                app:tint="#0F172A"
+                                android:visibility="gone" />
+                        </FrameLayout>
+
+                        <FrameLayout
+                            android:id="@+id/app_swatch_cyan"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_circle_dot"
+                            android:backgroundTint="#06B6D4"
+                            android:contentDescription="Teal Cyan"
+                            android:clickable="true"
+                            android:focusable="true">
+                            <ImageView
+                                android:id="@+id/app_check_cyan"
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:layout_gravity="center"
+                                android:src="@drawable/ic_check"
+                                app:tint="@android:color/white"
+                                android:visibility="gone" />
+                        </FrameLayout>
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_app_custom_bubble_studio"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:text="Open Custom Color &amp; Bubble Studio"
+                        android:textSize="13sp"
+                        android:textStyle="bold"
+                        android:textAllCaps="false"
+                        android:textColor="?attr/colorThemeTextPrimary"
+                        app:icon="@drawable/ic_palette"
+                        app:iconSize="18dp"
+                        app:iconTint="?attr/colorThemePrimary"
+                        app:strokeColor="?attr/colorThemeBorder"
+                        app:cornerRadius="10dp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- 4. COLOR PALETTES (8) -->
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -476,7 +755,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Selected palette persists seamlessly across light and dark modes."
+                android:text="Swatches show Primary, Accent, Background, Surface &amp; Bubble tones for the previewed mode."
                 android:textSize="12sp"
                 android:textColor="?attr/colorThemeTextSecondary"
                 android:layout_marginBottom="12dp" />
@@ -486,65 +765,62 @@
                 android:id="@+id/card_palette_graphite"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
+                android:orientation="vertical"
                 android:padding="14dp"
-                android:layout_marginBottom="8dp"
+                android:layout_marginBottom="10dp"
                 android:background="@drawable/bg_theme_card_selected"
+                android:foreground="?attr/selectableItemBackground"
                 android:clickable="true"
                 android:focusable="true">
 
                 <LinearLayout
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
-                    android:layout_marginEnd="14dp">
-                    <View
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:background="@drawable/bg_circle_dot"
-                        android:backgroundTint="#2563EB"
-                        android:layout_marginEnd="4dp" />
-                    <View
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:background="@drawable/bg_circle_dot"
-                        android:backgroundTint="#121417"
-                        android:layout_marginEnd="4dp" />
-                    <View
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:background="@drawable/bg_circle_dot"
-                        android:backgroundTint="#3B82F6" />
+                    android:gravity="center_vertical">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Graphite (Default)"
+                            android:textSize="14.5sp"
+                            android:textStyle="bold"
+                            android:textColor="?attr/colorThemeTextPrimary" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Balanced neutral grays with electric blue accents"
+                            android:textSize="11.5sp"
+                            android:textColor="?attr/colorThemeTextSecondary"
+                            android:layout_marginTop="2dp" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/check_palette_graphite"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:src="@drawable/ic_check_circle"
+                        app:tint="?attr/colorThemePrimary"
+                        android:visibility="visible" />
                 </LinearLayout>
 
                 <LinearLayout
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Graphite (Default)"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        android:textColor="?attr/colorThemeTextPrimary" />
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Neutral slate tones with electric blue accents"
-                        android:textSize="11sp"
-                        android:textColor="?attr/colorThemeTextSecondary" />
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:layout_marginTop="10dp">
+                    <View android:id="@+id/swatch_graphite_1" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_graphite_2" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_graphite_3" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_graphite_4" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_graphite_5" android:layout_width="20dp" android:layout_height="20dp" android:background="@drawable/bg_circle_dot" />
                 </LinearLayout>
-
-                <ImageView
-                    android:id="@+id/check_palette_graphite"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:src="@drawable/ic_check_circle"
-                    app:tint="@color/primary"
-                    android:visibility="visible" />
             </LinearLayout>
 
             <!-- Palette 2: Arctic Light -->
@@ -552,65 +828,62 @@
                 android:id="@+id/card_palette_arctic"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
+                android:orientation="vertical"
                 android:padding="14dp"
-                android:layout_marginBottom="8dp"
+                android:layout_marginBottom="10dp"
                 android:background="@drawable/bg_theme_card_unselected"
+                android:foreground="?attr/selectableItemBackground"
                 android:clickable="true"
                 android:focusable="true">
 
                 <LinearLayout
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
-                    android:layout_marginEnd="14dp">
-                    <View
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:background="@drawable/bg_circle_dot"
-                        android:backgroundTint="#0284C7"
-                        android:layout_marginEnd="4dp" />
-                    <View
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:background="@drawable/bg_circle_dot"
-                        android:backgroundTint="#0B131E"
-                        android:layout_marginEnd="4dp" />
-                    <View
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:background="@drawable/bg_circle_dot"
-                        android:backgroundTint="#38BDF8" />
+                    android:gravity="center_vertical">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Arctic Light"
+                            android:textSize="14.5sp"
+                            android:textStyle="bold"
+                            android:textColor="?attr/colorThemeTextPrimary" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Cool frosty cyan with glacial blue highlights"
+                            android:textSize="11.5sp"
+                            android:textColor="?attr/colorThemeTextSecondary"
+                            android:layout_marginTop="2dp" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/check_palette_arctic"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:src="@drawable/ic_check_circle"
+                        app:tint="?attr/colorThemePrimary"
+                        android:visibility="gone" />
                 </LinearLayout>
 
                 <LinearLayout
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Arctic Light"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        android:textColor="?attr/colorThemeTextPrimary" />
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Cool frosty cyan with glacial blue highlights"
-                        android:textSize="11sp"
-                        android:textColor="?attr/colorThemeTextSecondary" />
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:layout_marginTop="10dp">
+                    <View android:id="@+id/swatch_arctic_1" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_arctic_2" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_arctic_3" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_arctic_4" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_arctic_5" android:layout_width="20dp" android:layout_height="20dp" android:background="@drawable/bg_circle_dot" />
                 </LinearLayout>
-
-                <ImageView
-                    android:id="@+id/check_palette_arctic"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:src="@drawable/ic_check_circle"
-                    app:tint="@color/primary"
-                    android:visibility="gone" />
             </LinearLayout>
 
             <!-- Palette 3: Midnight -->
@@ -618,131 +891,125 @@
                 android:id="@+id/card_palette_midnight"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
+                android:orientation="vertical"
                 android:padding="14dp"
-                android:layout_marginBottom="8dp"
+                android:layout_marginBottom="10dp"
                 android:background="@drawable/bg_theme_card_unselected"
+                android:foreground="?attr/selectableItemBackground"
                 android:clickable="true"
                 android:focusable="true">
 
                 <LinearLayout
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
-                    android:layout_marginEnd="14dp">
-                    <View
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:background="@drawable/bg_circle_dot"
-                        android:backgroundTint="#4F46E5"
-                        android:layout_marginEnd="4dp" />
-                    <View
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:background="@drawable/bg_circle_dot"
-                        android:backgroundTint="#0A0E17"
-                        android:layout_marginEnd="4dp" />
-                    <View
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:background="@drawable/bg_circle_dot"
-                        android:backgroundTint="#818CF8" />
+                    android:gravity="center_vertical">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Midnight"
+                            android:textSize="14.5sp"
+                            android:textStyle="bold"
+                            android:textColor="?attr/colorThemeTextPrimary" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Deep indigo and violet for low-light comfort"
+                            android:textSize="11.5sp"
+                            android:textColor="?attr/colorThemeTextSecondary"
+                            android:layout_marginTop="2dp" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/check_palette_midnight"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:src="@drawable/ic_check_circle"
+                        app:tint="?attr/colorThemePrimary"
+                        android:visibility="gone" />
                 </LinearLayout>
 
                 <LinearLayout
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Midnight"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        android:textColor="?attr/colorThemeTextPrimary" />
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Deep indigo and violet for low-light comfort"
-                        android:textSize="11sp"
-                        android:textColor="?attr/colorThemeTextSecondary" />
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:layout_marginTop="10dp">
+                    <View android:id="@+id/swatch_midnight_1" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_midnight_2" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_midnight_3" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_midnight_4" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_midnight_5" android:layout_width="20dp" android:layout_height="20dp" android:background="@drawable/bg_circle_dot" />
                 </LinearLayout>
-
-                <ImageView
-                    android:id="@+id/check_palette_midnight"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:src="@drawable/ic_check_circle"
-                    app:tint="@color/primary"
-                    android:visibility="gone" />
             </LinearLayout>
 
-            <!-- Palette 4: AMOLED (Pitch Black) -->
+            <!-- Palette 4: AMOLED -->
             <LinearLayout
                 android:id="@+id/card_palette_amoled"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
+                android:orientation="vertical"
                 android:padding="14dp"
-                android:layout_marginBottom="8dp"
+                android:layout_marginBottom="10dp"
                 android:background="@drawable/bg_theme_card_unselected"
+                android:foreground="?attr/selectableItemBackground"
                 android:clickable="true"
                 android:focusable="true">
 
                 <LinearLayout
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
-                    android:layout_marginEnd="14dp">
-                    <View
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:background="@drawable/bg_circle_dot"
-                        android:backgroundTint="#00E5FF"
-                        android:layout_marginEnd="4dp" />
-                    <View
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:background="@drawable/bg_circle_dot"
-                        android:backgroundTint="#000000"
-                        android:layout_marginEnd="4dp" />
-                    <View
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:background="@drawable/bg_circle_dot"
-                        android:backgroundTint="#38BDF8" />
+                    android:gravity="center_vertical">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="AMOLED Pure Black"
+                            android:textSize="14.5sp"
+                            android:textStyle="bold"
+                            android:textColor="?attr/colorThemeTextPrimary" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="True #000000 black for OLED battery savings"
+                            android:textSize="11.5sp"
+                            android:textColor="?attr/colorThemeTextSecondary"
+                            android:layout_marginTop="2dp" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/check_palette_amoled"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:src="@drawable/ic_check_circle"
+                        app:tint="?attr/colorThemePrimary"
+                        android:visibility="gone" />
                 </LinearLayout>
 
                 <LinearLayout
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="AMOLED (Pitch Black)"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        android:textColor="?attr/colorThemeTextPrimary" />
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Pure #000000 black saves battery on OLED screens"
-                        android:textSize="11sp"
-                        android:textColor="?attr/colorThemeTextSecondary" />
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:layout_marginTop="10dp">
+                    <View android:id="@+id/swatch_amoled_1" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_amoled_2" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_amoled_3" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_amoled_4" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_amoled_5" android:layout_width="20dp" android:layout_height="20dp" android:background="@drawable/bg_circle_dot" />
                 </LinearLayout>
-
-                <ImageView
-                    android:id="@+id/check_palette_amoled"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:src="@drawable/ic_check_circle"
-                    app:tint="@color/primary"
-                    android:visibility="gone" />
             </LinearLayout>
 
             <!-- Palette 5: Ocean -->
@@ -750,65 +1017,62 @@
                 android:id="@+id/card_palette_ocean"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
+                android:orientation="vertical"
                 android:padding="14dp"
-                android:layout_marginBottom="8dp"
+                android:layout_marginBottom="10dp"
                 android:background="@drawable/bg_theme_card_unselected"
+                android:foreground="?attr/selectableItemBackground"
                 android:clickable="true"
                 android:focusable="true">
 
                 <LinearLayout
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
-                    android:layout_marginEnd="14dp">
-                    <View
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:background="@drawable/bg_circle_dot"
-                        android:backgroundTint="#0284C7"
-                        android:layout_marginEnd="4dp" />
-                    <View
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:background="@drawable/bg_circle_dot"
-                        android:backgroundTint="#08131F"
-                        android:layout_marginEnd="4dp" />
-                    <View
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:background="@drawable/bg_circle_dot"
-                        android:backgroundTint="#0EA5E9" />
+                    android:gravity="center_vertical">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Ocean"
+                            android:textSize="14.5sp"
+                            android:textStyle="bold"
+                            android:textColor="?attr/colorThemeTextPrimary" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Marine depth with vibrant azure accents"
+                            android:textSize="11.5sp"
+                            android:textColor="?attr/colorThemeTextSecondary"
+                            android:layout_marginTop="2dp" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/check_palette_ocean"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:src="@drawable/ic_check_circle"
+                        app:tint="?attr/colorThemePrimary"
+                        android:visibility="gone" />
                 </LinearLayout>
 
                 <LinearLayout
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Ocean"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        android:textColor="?attr/colorThemeTextPrimary" />
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Marine depth with vibrant azure accents"
-                        android:textSize="11sp"
-                        android:textColor="?attr/colorThemeTextSecondary" />
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:layout_marginTop="10dp">
+                    <View android:id="@+id/swatch_ocean_1" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_ocean_2" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_ocean_3" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_ocean_4" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_ocean_5" android:layout_width="20dp" android:layout_height="20dp" android:background="@drawable/bg_circle_dot" />
                 </LinearLayout>
-
-                <ImageView
-                    android:id="@+id/check_palette_ocean"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:src="@drawable/ic_check_circle"
-                    app:tint="@color/primary"
-                    android:visibility="gone" />
             </LinearLayout>
 
             <!-- Palette 6: Sage -->
@@ -816,65 +1080,62 @@
                 android:id="@+id/card_palette_sage"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
+                android:orientation="vertical"
                 android:padding="14dp"
-                android:layout_marginBottom="8dp"
+                android:layout_marginBottom="10dp"
                 android:background="@drawable/bg_theme_card_unselected"
+                android:foreground="?attr/selectableItemBackground"
                 android:clickable="true"
                 android:focusable="true">
 
                 <LinearLayout
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
-                    android:layout_marginEnd="14dp">
-                    <View
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:background="@drawable/bg_circle_dot"
-                        android:backgroundTint="#059669"
-                        android:layout_marginEnd="4dp" />
-                    <View
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:background="@drawable/bg_circle_dot"
-                        android:backgroundTint="#0B1612"
-                        android:layout_marginEnd="4dp" />
-                    <View
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:background="@drawable/bg_circle_dot"
-                        android:backgroundTint="#10B981" />
+                    android:gravity="center_vertical">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Sage"
+                            android:textSize="14.5sp"
+                            android:textStyle="bold"
+                            android:textColor="?attr/colorThemeTextPrimary" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Forest greens and soothing botanical tones"
+                            android:textSize="11.5sp"
+                            android:textColor="?attr/colorThemeTextSecondary"
+                            android:layout_marginTop="2dp" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/check_palette_sage"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:src="@drawable/ic_check_circle"
+                        app:tint="?attr/colorThemePrimary"
+                        android:visibility="gone" />
                 </LinearLayout>
 
                 <LinearLayout
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Sage"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        android:textColor="?attr/colorThemeTextPrimary" />
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Forest greens and soothing botanical tones"
-                        android:textSize="11sp"
-                        android:textColor="?attr/colorThemeTextSecondary" />
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:layout_marginTop="10dp">
+                    <View android:id="@+id/swatch_sage_1" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_sage_2" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_sage_3" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_sage_4" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_sage_5" android:layout_width="20dp" android:layout_height="20dp" android:background="@drawable/bg_circle_dot" />
                 </LinearLayout>
-
-                <ImageView
-                    android:id="@+id/check_palette_sage"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:src="@drawable/ic_check_circle"
-                    app:tint="@color/primary"
-                    android:visibility="gone" />
             </LinearLayout>
 
             <!-- Palette 7: Sunset -->
@@ -882,65 +1143,62 @@
                 android:id="@+id/card_palette_sunset"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
+                android:orientation="vertical"
                 android:padding="14dp"
-                android:layout_marginBottom="8dp"
+                android:layout_marginBottom="10dp"
                 android:background="@drawable/bg_theme_card_unselected"
+                android:foreground="?attr/selectableItemBackground"
                 android:clickable="true"
                 android:focusable="true">
 
                 <LinearLayout
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
-                    android:layout_marginEnd="14dp">
-                    <View
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:background="@drawable/bg_circle_dot"
-                        android:backgroundTint="#EA580C"
-                        android:layout_marginEnd="4dp" />
-                    <View
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:background="@drawable/bg_circle_dot"
-                        android:backgroundTint="#1A1012"
-                        android:layout_marginEnd="4dp" />
-                    <View
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:background="@drawable/bg_circle_dot"
-                        android:backgroundTint="#FB7185" />
+                    android:gravity="center_vertical">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Sunset"
+                            android:textSize="14.5sp"
+                            android:textStyle="bold"
+                            android:textColor="?attr/colorThemeTextPrimary" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Warm amber, terracotta and dusk highlights"
+                            android:textSize="11.5sp"
+                            android:textColor="?attr/colorThemeTextSecondary"
+                            android:layout_marginTop="2dp" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/check_palette_sunset"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:src="@drawable/ic_check_circle"
+                        app:tint="?attr/colorThemePrimary"
+                        android:visibility="gone" />
                 </LinearLayout>
 
                 <LinearLayout
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Sunset"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        android:textColor="?attr/colorThemeTextPrimary" />
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Warm amber, terracotta and dusk highlights"
-                        android:textSize="11sp"
-                        android:textColor="?attr/colorThemeTextSecondary" />
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:layout_marginTop="10dp">
+                    <View android:id="@+id/swatch_sunset_1" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_sunset_2" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_sunset_3" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_sunset_4" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_sunset_5" android:layout_width="20dp" android:layout_height="20dp" android:background="@drawable/bg_circle_dot" />
                 </LinearLayout>
-
-                <ImageView
-                    android:id="@+id/check_palette_sunset"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:src="@drawable/ic_check_circle"
-                    app:tint="@color/primary"
-                    android:visibility="gone" />
             </LinearLayout>
 
             <!-- Palette 8: Rose -->
@@ -948,69 +1206,65 @@
                 android:id="@+id/card_palette_rose"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
+                android:orientation="vertical"
                 android:padding="14dp"
-                android:layout_marginBottom="24dp"
+                android:layout_marginBottom="22dp"
                 android:background="@drawable/bg_theme_card_unselected"
+                android:foreground="?attr/selectableItemBackground"
                 android:clickable="true"
                 android:focusable="true">
 
                 <LinearLayout
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
-                    android:layout_marginEnd="14dp">
-                    <View
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:background="@drawable/bg_circle_dot"
-                        android:backgroundTint="#E11D48"
-                        android:layout_marginEnd="4dp" />
-                    <View
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:background="@drawable/bg_circle_dot"
-                        android:backgroundTint="#170E12"
-                        android:layout_marginEnd="4dp" />
-                    <View
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:background="@drawable/bg_circle_dot"
-                        android:backgroundTint="#F43F5E" />
+                    android:gravity="center_vertical">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Rose"
+                            android:textSize="14.5sp"
+                            android:textStyle="bold"
+                            android:textColor="?attr/colorThemeTextPrimary" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Rich crimson and elegant rose accents"
+                            android:textSize="11.5sp"
+                            android:textColor="?attr/colorThemeTextSecondary"
+                            android:layout_marginTop="2dp" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/check_palette_rose"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:src="@drawable/ic_check_circle"
+                        app:tint="?attr/colorThemePrimary"
+                        android:visibility="gone" />
                 </LinearLayout>
 
                 <LinearLayout
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Rose"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        android:textColor="?attr/colorThemeTextPrimary" />
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Rich crimson and elegant rose accents"
-                        android:textSize="11sp"
-                        android:textColor="?attr/colorThemeTextSecondary" />
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:layout_marginTop="10dp">
+                    <View android:id="@+id/swatch_rose_1" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_rose_2" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_rose_3" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_rose_4" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_circle_dot" />
+                    <View android:id="@+id/swatch_rose_5" android:layout_width="20dp" android:layout_height="20dp" android:background="@drawable/bg_circle_dot" />
                 </LinearLayout>
-
-                <ImageView
-                    android:id="@+id/check_palette_rose"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:src="@drawable/ic_check_circle"
-                    app:tint="@color/primary"
-                    android:visibility="gone" />
             </LinearLayout>
 
-
-            <!-- 4. DYNAMIC COLORS (MATERIAL YOU) -->
+            <!-- 5. DYNAMIC COLORS (MATERIAL YOU) -->
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -1057,7 +1311,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Sync app accents with device wallpaper (Android 12+)"
-                        android:textSize="11sp"
+                        android:textSize="11.5sp"
                         android:textColor="?attr/colorThemeTextSecondary" />
                 </LinearLayout>
 
@@ -1067,32 +1321,31 @@
                     android:layout_height="wrap_content" />
             </LinearLayout>
 
-
-            <!-- 5. ACTIONS: APPLY & RESET -->
+            <!-- 6. ACTIONS: APPLY & RESET -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_apply_appearance"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
                 android:text="Apply Appearance"
-                android:textSize="14sp"
+                android:textSize="14.5sp"
                 android:textStyle="bold"
                 android:textAllCaps="false"
                 android:textColor="@android:color/white"
-                android:backgroundTint="@color/primary"
-                app:cornerRadius="10dp"
+                android:backgroundTint="?attr/colorThemePrimary"
+                app:cornerRadius="12dp"
                 android:layout_marginBottom="12dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_reset_appearance_full"
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
+                android:layout_height="46dp"
                 android:text="Reset to System Defaults"
                 android:textSize="14sp"
                 android:textAllCaps="false"
                 android:textColor="?attr/colorThemeTextPrimary"
                 app:strokeColor="?attr/colorThemeBorder"
-                app:cornerRadius="10dp" />
+                app:cornerRadius="12dp" />
 
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
