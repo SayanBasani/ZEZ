@@ -229,6 +229,32 @@ public class PreferencesHelper {
                 .commit();
     }
 
+    public static final String KEY_OUTGOING_BUBBLE_COLOR = "outgoing_bubble_color";
+    public static final String KEY_INCOMING_TEXT_COLOR = "incoming_text_color";
+    public static final String KEY_OUTGOING_TEXT_COLOR = "outgoing_text_color";
+
+    /**
+     * Validates and normalizes a 6-digit hex color (e.g. "#2563EB" or "2563eb").
+     * Returns "#RRGGBB" uppercase or null if invalid.
+     */
+    public static String normalizeHexColor(String input) {
+        if (input == null) return null;
+        String trimmed = input.trim();
+        if (trimmed.isEmpty()) return null;
+        if (trimmed.startsWith("#")) {
+            trimmed = trimmed.substring(1);
+        }
+        if (trimmed.length() != 6) return null;
+        for (int i = 0; i < 6; i++) {
+            char c = trimmed.charAt(i);
+            boolean isHex = (c >= '0' && c <= '9')
+                    || (c >= 'a' && c <= 'f')
+                    || (c >= 'A' && c <= 'F');
+            if (!isHex) return null;
+        }
+        return "#" + trimmed.toUpperCase(java.util.Locale.US);
+    }
+
     public static String getAccentColor(Context context) {
         return getPrefs(context).getString(KEY_ACCENT_COLOR, DEFAULT_ACCENT_COLOR);
     }
@@ -243,8 +269,9 @@ public class PreferencesHelper {
     }
 
     public static void setAccentColor(Context context, String colorHex) {
-        if (colorHex != null) {
-            getPrefs(context).edit().putString(KEY_ACCENT_COLOR, colorHex).apply();
+        String normalized = normalizeHexColor(colorHex);
+        if (normalized != null) {
+            getPrefs(context).edit().putString(KEY_ACCENT_COLOR, normalized).commit();
         }
     }
 
@@ -253,10 +280,79 @@ public class PreferencesHelper {
     }
 
     public static void setIncomingBubbleColor(Context context, String colorHex) {
-        if (colorHex != null && !colorHex.trim().isEmpty()) {
-            getPrefs(context).edit().putString(KEY_INCOMING_BUBBLE_COLOR, colorHex.trim()).apply();
+        String normalized = normalizeHexColor(colorHex);
+        if (normalized != null) {
+            getPrefs(context).edit().putString(KEY_INCOMING_BUBBLE_COLOR, normalized).commit();
         } else {
-            getPrefs(context).edit().remove(KEY_INCOMING_BUBBLE_COLOR).apply();
+            getPrefs(context).edit().remove(KEY_INCOMING_BUBBLE_COLOR).commit();
         }
+    }
+
+    public static String getOutgoingBubbleColor(Context context) {
+        return getPrefs(context).getString(KEY_OUTGOING_BUBBLE_COLOR, null);
+    }
+
+    public static void setOutgoingBubbleColor(Context context, String colorHex) {
+        String normalized = normalizeHexColor(colorHex);
+        if (normalized != null) {
+            getPrefs(context).edit().putString(KEY_OUTGOING_BUBBLE_COLOR, normalized).commit();
+        } else {
+            getPrefs(context).edit().remove(KEY_OUTGOING_BUBBLE_COLOR).commit();
+        }
+    }
+
+    public static int getEffectiveOutgoingBubbleColorInt(Context context) {
+        String custom = getOutgoingBubbleColor(context);
+        if (custom != null) {
+            try {
+                return android.graphics.Color.parseColor(custom);
+            } catch (Exception ignored) {}
+        }
+        return getAccentColorInt(context);
+    }
+
+    public static String getIncomingTextColor(Context context) {
+        return getPrefs(context).getString(KEY_INCOMING_TEXT_COLOR, null);
+    }
+
+    public static void setIncomingTextColor(Context context, String colorHex) {
+        String normalized = normalizeHexColor(colorHex);
+        if (normalized != null) {
+            getPrefs(context).edit().putString(KEY_INCOMING_TEXT_COLOR, normalized).commit();
+        } else {
+            getPrefs(context).edit().remove(KEY_INCOMING_TEXT_COLOR).commit();
+        }
+    }
+
+    public static String getOutgoingTextColor(Context context) {
+        return getPrefs(context).getString(KEY_OUTGOING_TEXT_COLOR, null);
+    }
+
+    public static void setOutgoingTextColor(Context context, String colorHex) {
+        String normalized = normalizeHexColor(colorHex);
+        if (normalized != null) {
+            getPrefs(context).edit().putString(KEY_OUTGOING_TEXT_COLOR, normalized).commit();
+        } else {
+            getPrefs(context).edit().remove(KEY_OUTGOING_TEXT_COLOR).commit();
+        }
+    }
+
+    public static void resetBubbleCustomizations(Context context) {
+        getPrefs(context).edit()
+                .remove(KEY_INCOMING_BUBBLE_COLOR)
+                .remove(KEY_OUTGOING_BUBBLE_COLOR)
+                .remove(KEY_INCOMING_TEXT_COLOR)
+                .remove(KEY_OUTGOING_TEXT_COLOR)
+                .commit();
+    }
+
+    public static void resetAllColorStudio(Context context) {
+        getPrefs(context).edit()
+                .putString(KEY_ACCENT_COLOR, DEFAULT_ACCENT_COLOR)
+                .remove(KEY_INCOMING_BUBBLE_COLOR)
+                .remove(KEY_OUTGOING_BUBBLE_COLOR)
+                .remove(KEY_INCOMING_TEXT_COLOR)
+                .remove(KEY_OUTGOING_TEXT_COLOR)
+                .commit();
     }
 }

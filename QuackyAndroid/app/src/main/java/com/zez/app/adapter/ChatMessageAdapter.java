@@ -684,16 +684,28 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
         }
 
         void bind(ChatMessage msg, ChatMessageAdapter adapter, SimpleDateFormat isoFmt, SimpleDateFormat timeFmt) {
+            Context outCtx = itemView.getContext();
+            int outgoingColor = com.zez.app.util.PreferencesHelper.getEffectiveOutgoingBubbleColorInt(outCtx);
             if (layoutBubble != null && layoutBubble.getBackground() != null) {
-                int accentColor = com.zez.app.util.PreferencesHelper.getAccentColorInt(itemView.getContext());
-                layoutBubble.getBackground().mutate().setTint(accentColor);
+                layoutBubble.getBackground().mutate().setTint(outgoingColor);
+            }
+
+            int onOutgoingColor = com.zez.app.theme.ThemeManager.getContrastTextColor(outgoingColor);
+            String customOutText = com.zez.app.util.PreferencesHelper.getOutgoingTextColor(outCtx);
+            if (customOutText != null && !customOutText.isEmpty()) {
+                try {
+                    int candidate = Color.parseColor(customOutText);
+                    if (androidx.core.graphics.ColorUtils.calculateContrast(candidate, outgoingColor) >= 3.0) {
+                        onOutgoingColor = candidate;
+                    }
+                } catch (Exception ignored) {}
             }
 
             if (msg.isDeletedForEveryone()) {
                 tvText.setVisibility(View.VISIBLE);
                 tvText.setText("🚫 This message was deleted");
                 tvText.setTypeface(null, android.graphics.Typeface.ITALIC);
-                tvText.setTextColor(Color.parseColor("#94A3B8"));
+                tvText.setTextColor(androidx.core.graphics.ColorUtils.setAlphaComponent(onOutgoingColor, 185));
                 if (layoutMedia != null) layoutMedia.setVisibility(View.GONE);
                 if (layoutFile != null) layoutFile.setVisibility(View.GONE);
                 if (layoutQuote != null) layoutQuote.setVisibility(View.GONE);
@@ -702,11 +714,13 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
                 if (ivTick != null) ivTick.setVisibility(View.GONE);
                 if (ivStarred != null) ivStarred.setVisibility(View.GONE);
                 tvTime.setText(formatTime(msg.getCreatedAt(), isoFmt, timeFmt));
+                tvTime.setTextColor(androidx.core.graphics.ColorUtils.setAlphaComponent(onOutgoingColor, 185));
                 return;
             }
 
             tvText.setTypeface(null, android.graphics.Typeface.NORMAL);
-            tvText.setTextColor(Color.WHITE);
+            tvText.setTextColor(onOutgoingColor);
+            tvTime.setTextColor(androidx.core.graphics.ColorUtils.setAlphaComponent(onOutgoingColor, 200));
             if (ivTick != null) ivTick.setVisibility(View.VISIBLE);
 
             if (layoutQuote != null) {
@@ -957,8 +971,23 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
             tvText.setTypeface(null, android.graphics.Typeface.NORMAL);
 
             // Always enforce high contrast: Crisp dark charcoal on light bubble, pure white on dark bubble
-            tvText.setTextColor(bubbleIsDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A"));
-            tvTime.setTextColor(bubbleIsDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B"));
+            int incomingTextColor = bubbleIsDark ? Color.parseColor("#F8FAFC") : Color.parseColor("#0F172A");
+            int incomingTimeColor = bubbleIsDark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B");
+            String customIncText = com.zez.app.util.PreferencesHelper.getIncomingTextColor(ctx);
+            if (customIncText != null && !customIncText.isEmpty()) {
+                try {
+                    int candidate = Color.parseColor(customIncText);
+                    int bgRef = (customIncoming != null && !customIncoming.isEmpty())
+                            ? Color.parseColor(customIncoming)
+                            : surfaceColor;
+                    if (androidx.core.graphics.ColorUtils.calculateContrast(candidate, bgRef) >= 3.0) {
+                        incomingTextColor = candidate;
+                        incomingTimeColor = androidx.core.graphics.ColorUtils.setAlphaComponent(candidate, 185);
+                    }
+                } catch (Exception ignored) {}
+            }
+            tvText.setTextColor(incomingTextColor);
+            tvTime.setTextColor(incomingTimeColor);
 
             if (layoutQuote != null) {
                 if (msg.hasQuotedReply()) {

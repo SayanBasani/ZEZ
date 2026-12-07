@@ -3230,6 +3230,11 @@ public class MainActivity extends AppCompatActivity {
         int effectiveActionColor = stagedDynamicColor ? tokens.primary : accentColor;
         int onActionColor = com.zez.app.theme.ThemeManager.getContrastTextColor(effectiveActionColor);
 
+        int outgoingBubbleColor = stagedDynamicColor
+                ? tokens.primary
+                : PreferencesHelper.getEffectiveOutgoingBubbleColorInt(this);
+        int onOutgoingColor = com.zez.app.theme.ThemeManager.getContrastTextColor(outgoingBubbleColor);
+
         int incomingBubbleColor = tokens.messageIncoming;
         String customIncoming = PreferencesHelper.getIncomingBubbleColor(this);
         if (customIncoming != null && !customIncoming.isEmpty()) {
@@ -3282,13 +3287,13 @@ public class MainActivity extends AppCompatActivity {
             previewIncomingTime.setTextColor(androidx.core.graphics.ColorUtils.setAlphaComponent(onIncomingColor, 180));
         }
         if (previewOutgoingBubble != null) {
-            previewOutgoingBubble.setBackgroundTintList(ColorStateList.valueOf(effectiveActionColor));
+            previewOutgoingBubble.setBackgroundTintList(ColorStateList.valueOf(outgoingBubbleColor));
         }
         if (previewOutgoingText != null) {
-            previewOutgoingText.setTextColor(onActionColor);
+            previewOutgoingText.setTextColor(onOutgoingColor);
         }
         if (previewOutgoingTime != null) {
-            previewOutgoingTime.setTextColor(androidx.core.graphics.ColorUtils.setAlphaComponent(onActionColor, 200));
+            previewOutgoingTime.setTextColor(androidx.core.graphics.ColorUtils.setAlphaComponent(onOutgoingColor, 200));
         }
         if (previewBadgePrimary != null) {
             previewBadgePrimary.setBackgroundTintList(ColorStateList.valueOf(effectiveActionColor));
@@ -3857,81 +3862,181 @@ public class MainActivity extends AppCompatActivity {
         View dialogView = getLayoutInflater().inflate(R.layout.dialog_color_picker, null);
         sheet.setContentView(dialogView);
 
-        RadioGroup rgTarget = dialogView.findViewById(R.id.rg_color_target);
-        RadioButton rbOutgoing = dialogView.findViewById(R.id.rb_target_outgoing);
-        RadioButton rbIncoming = dialogView.findViewById(R.id.rb_target_incoming);
+        com.google.android.material.chip.ChipGroup cgTarget = dialogView.findViewById(R.id.cg_studio_target);
+        TextView tvContrastBadge = dialogView.findViewById(R.id.tv_studio_contrast_badge);
 
-        View previewBubble = dialogView.findViewById(R.id.preview_bubble);
-        TextView tvPreviewText = dialogView.findViewById(R.id.tv_preview_bubble_text);
-        TextView tvPreviewTime = dialogView.findViewById(R.id.tv_preview_bubble_time);
-        ImageView ivPreviewTick = dialogView.findViewById(R.id.iv_preview_bubble_tick);
+        View previewIncBubble = dialogView.findViewById(R.id.preview_studio_incoming_bubble);
+        TextView tvPreviewIncSender = dialogView.findViewById(R.id.tv_studio_incoming_sender);
+        TextView tvPreviewIncText = dialogView.findViewById(R.id.tv_studio_incoming_text);
+        TextView tvPreviewIncTime = dialogView.findViewById(R.id.tv_studio_incoming_time);
+
+        View previewOutBubble = dialogView.findViewById(R.id.preview_studio_outgoing_bubble);
+        TextView tvPreviewOutText = dialogView.findViewById(R.id.tv_studio_outgoing_text);
+        TextView tvPreviewOutTime = dialogView.findViewById(R.id.tv_studio_outgoing_time);
+        ImageView ivPreviewOutTick = dialogView.findViewById(R.id.iv_studio_outgoing_tick);
+        ImageView ivComposerSend = dialogView.findViewById(R.id.iv_studio_composer_send);
 
         SeekBar sbHue = dialogView.findViewById(R.id.sb_hue);
         SeekBar sbSaturation = dialogView.findViewById(R.id.sb_saturation);
         SeekBar sbValue = dialogView.findViewById(R.id.sb_value);
+        TextView tvHueVal = dialogView.findViewById(R.id.tv_hue_val);
+        TextView tvSatVal = dialogView.findViewById(R.id.tv_sat_val);
+        TextView tvValVal = dialogView.findViewById(R.id.tv_val_val);
 
         View viewCurrentSwatch = dialogView.findViewById(R.id.view_current_color_swatch);
+        com.google.android.material.textfield.TextInputLayout tilHex = dialogView.findViewById(R.id.til_hex_code);
         com.google.android.material.textfield.TextInputEditText etHex = dialogView.findViewById(R.id.et_hex_code);
 
         LinearLayout layoutPresets = dialogView.findViewById(R.id.layout_preset_chips);
-        Button btnReset = dialogView.findViewById(R.id.btn_picker_reset);
-        Button btnCancel = dialogView.findViewById(R.id.btn_picker_cancel);
-        Button btnApply = dialogView.findViewById(R.id.btn_picker_apply);
+        com.google.android.material.button.MaterialButton btnReset = dialogView.findViewById(R.id.btn_picker_reset);
+        com.google.android.material.button.MaterialButton btnResetAll = dialogView.findViewById(R.id.btn_picker_reset_all);
+        com.google.android.material.button.MaterialButton btnCancel = dialogView.findViewById(R.id.btn_picker_cancel);
+        com.google.android.material.button.MaterialButton btnApply = dialogView.findViewById(R.id.btn_picker_apply);
 
         final float[] hsv = new float[3];
         final boolean[] isUpdatingProgrammatically = new boolean[]{false};
+        final int[] activeTarget = new int[]{R.id.chip_target_accent};
 
-        String initialOutgoing = PreferencesHelper.getAccentColor(this);
-        final String[] currentColorHex = new String[]{initialOutgoing};
+        final String[] stagedAccent = new String[]{PreferencesHelper.getAccentColor(this)};
+        final String[] stagedOutgoingBg = new String[]{PreferencesHelper.getOutgoingBubbleColor(this)};
+        final String[] stagedOutgoingText = new String[]{PreferencesHelper.getOutgoingTextColor(this)};
+        final String[] stagedIncomingBg = new String[]{PreferencesHelper.getIncomingBubbleColor(this)};
+        final String[] stagedIncomingText = new String[]{PreferencesHelper.getIncomingTextColor(this)};
+
+        int defaultIncomingBg = com.zez.app.theme.ThemeManager.resolveThemeColor(this, R.attr.colorThemeMessageIncoming);
+        String defaultIncomingBgHex = String.format("#%06X", (0xFFFFFF & defaultIncomingBg));
 
         Runnable updatePreview = () -> {
-            try {
-                int col = android.graphics.Color.parseColor(currentColorHex[0]);
-                if (viewCurrentSwatch != null) {
-                    viewCurrentSwatch.setBackgroundTintList(android.content.res.ColorStateList.valueOf(col));
-                }
-                boolean isOutgoing = rbOutgoing.isChecked();
-                if (isOutgoing) {
-                    FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) previewBubble.getLayoutParams();
-                    lp.gravity = android.view.Gravity.END;
-                    previewBubble.setLayoutParams(lp);
-                    previewBubble.setBackgroundResource(R.drawable.bg_bubble_outgoing);
-                    previewBubble.getBackground().mutate().setTint(col);
-                    tvPreviewText.setTextColor(android.graphics.Color.WHITE);
-                    tvPreviewText.setText("Outgoing: Hello from Quacky! 🚀");
-                    tvPreviewTime.setTextColor(android.graphics.Color.parseColor("#CCFFFFFF"));
-                    ivPreviewTick.setVisibility(View.VISIBLE);
-                } else {
-                    FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) previewBubble.getLayoutParams();
-                    lp.gravity = android.view.Gravity.START;
-                    previewBubble.setLayoutParams(lp);
-                    previewBubble.setBackgroundResource(R.drawable.bg_bubble_incoming);
-                    previewBubble.getBackground().mutate().setTint(col);
-                    boolean isDark = ChatMessageAdapter.isColorDark(col);
-                    tvPreviewText.setTextColor(isDark ? android.graphics.Color.WHITE : android.graphics.Color.parseColor("#0F172A"));
-                    tvPreviewText.setText("Incoming: Test message preview ✨");
-                    tvPreviewTime.setTextColor(isDark ? android.graphics.Color.parseColor("#94A3B8") : android.graphics.Color.parseColor("#64748B"));
-                    ivPreviewTick.setVisibility(View.GONE);
-                }
-            } catch (Exception ignored) {}
+            int accentCol = android.graphics.Color.parseColor(
+                    PreferencesHelper.normalizeHexColor(stagedAccent[0]) != null
+                            ? stagedAccent[0] : PreferencesHelper.DEFAULT_ACCENT_COLOR);
+
+            int outBgCol = accentCol;
+            if (stagedOutgoingBg[0] != null) {
+                try { outBgCol = android.graphics.Color.parseColor(stagedOutgoingBg[0]); } catch (Exception ignored) {}
+            }
+            int outTextCol = com.zez.app.theme.ThemeManager.getContrastTextColor(outBgCol);
+            boolean outAutoAdjusted = false;
+            if (stagedOutgoingText[0] != null) {
+                try {
+                    int cand = android.graphics.Color.parseColor(stagedOutgoingText[0]);
+                    if (androidx.core.graphics.ColorUtils.calculateContrast(cand, outBgCol) >= 3.0) {
+                        outTextCol = cand;
+                    } else {
+                        outAutoAdjusted = true;
+                    }
+                } catch (Exception ignored) {}
+            }
+
+            int incBgCol = defaultIncomingBg;
+            if (stagedIncomingBg[0] != null) {
+                try { incBgCol = android.graphics.Color.parseColor(stagedIncomingBg[0]); } catch (Exception ignored) {}
+            }
+            int incTextCol = com.zez.app.theme.ThemeManager.getContrastTextColor(incBgCol);
+            boolean incAutoAdjusted = false;
+            if (stagedIncomingText[0] != null) {
+                try {
+                    int cand = android.graphics.Color.parseColor(stagedIncomingText[0]);
+                    if (androidx.core.graphics.ColorUtils.calculateContrast(cand, incBgCol) >= 3.0) {
+                        incTextCol = cand;
+                    } else {
+                        incAutoAdjusted = true;
+                    }
+                } catch (Exception ignored) {}
+            }
+
+            if (previewIncBubble != null && previewIncBubble.getBackground() != null) {
+                previewIncBubble.getBackground().mutate().setTint(incBgCol);
+            }
+            if (tvPreviewIncSender != null) tvPreviewIncSender.setTextColor(accentCol);
+            if (tvPreviewIncText != null) tvPreviewIncText.setTextColor(incTextCol);
+            if (tvPreviewIncTime != null) {
+                tvPreviewIncTime.setTextColor(androidx.core.graphics.ColorUtils.setAlphaComponent(incTextCol, 185));
+            }
+
+            if (previewOutBubble != null && previewOutBubble.getBackground() != null) {
+                previewOutBubble.getBackground().mutate().setTint(outBgCol);
+            }
+            if (tvPreviewOutText != null) tvPreviewOutText.setTextColor(outTextCol);
+            if (tvPreviewOutTime != null) {
+                tvPreviewOutTime.setTextColor(androidx.core.graphics.ColorUtils.setAlphaComponent(outTextCol, 200));
+            }
+            if (ivPreviewOutTick != null) {
+                ivPreviewOutTick.setImageTintList(ColorStateList.valueOf(
+                        androidx.core.graphics.ColorUtils.setAlphaComponent(outTextCol, 220)));
+            }
+            if (ivComposerSend != null) {
+                ivComposerSend.setImageTintList(ColorStateList.valueOf(accentCol));
+            }
+            if (btnApply != null) {
+                btnApply.setBackgroundTintList(ColorStateList.valueOf(accentCol));
+                btnApply.setTextColor(com.zez.app.theme.ThemeManager.getContrastTextColor(accentCol));
+            }
+
+            if (tvContrastBadge != null) {
+                boolean isIncomingFocus = activeTarget[0] == R.id.chip_target_incoming_bg
+                        || activeTarget[0] == R.id.chip_target_incoming_text;
+                double ratio = isIncomingFocus
+                        ? androidx.core.graphics.ColorUtils.calculateContrast(incTextCol, incBgCol)
+                        : androidx.core.graphics.ColorUtils.calculateContrast(outTextCol, outBgCol);
+                boolean adjusted = isIncomingFocus ? incAutoAdjusted : outAutoAdjusted;
+                tvContrastBadge.setText(adjusted
+                        ? String.format(java.util.Locale.US, "Auto-contrast %.1f:1 ✓", ratio)
+                        : String.format(java.util.Locale.US, "Contrast %.1f:1 ✓", ratio));
+            }
+        };
+
+        java.util.function.Supplier<String> getActiveHex = () -> {
+            int t = activeTarget[0];
+            if (t == R.id.chip_target_outgoing_bg) {
+                return stagedOutgoingBg[0] != null ? stagedOutgoingBg[0] : stagedAccent[0];
+            } else if (t == R.id.chip_target_outgoing_text) {
+                if (stagedOutgoingText[0] != null) return stagedOutgoingText[0];
+                int bg = android.graphics.Color.parseColor(stagedOutgoingBg[0] != null ? stagedOutgoingBg[0] : stagedAccent[0]);
+                return String.format("#%06X", (0xFFFFFF & com.zez.app.theme.ThemeManager.getContrastTextColor(bg)));
+            } else if (t == R.id.chip_target_incoming_bg) {
+                return stagedIncomingBg[0] != null ? stagedIncomingBg[0] : defaultIncomingBgHex;
+            } else if (t == R.id.chip_target_incoming_text) {
+                if (stagedIncomingText[0] != null) return stagedIncomingText[0];
+                int bg = android.graphics.Color.parseColor(stagedIncomingBg[0] != null ? stagedIncomingBg[0] : defaultIncomingBgHex);
+                return String.format("#%06X", (0xFFFFFF & com.zez.app.theme.ThemeManager.getContrastTextColor(bg)));
+            }
+            return stagedAccent[0];
+        };
+
+        java.util.function.Consumer<String> storeActiveHex = hex -> {
+            int t = activeTarget[0];
+            if (t == R.id.chip_target_outgoing_bg) stagedOutgoingBg[0] = hex;
+            else if (t == R.id.chip_target_outgoing_text) stagedOutgoingText[0] = hex;
+            else if (t == R.id.chip_target_incoming_bg) stagedIncomingBg[0] = hex;
+            else if (t == R.id.chip_target_incoming_text) stagedIncomingText[0] = hex;
+            else stagedAccent[0] = hex;
         };
 
         java.util.function.Consumer<String> setColorFromHex = hex -> {
-            try {
-                int col = android.graphics.Color.parseColor(hex);
-                android.graphics.Color.colorToHSV(col, hsv);
-                currentColorHex[0] = String.format("#%06X", (0xFFFFFF & col));
-                isUpdatingProgrammatically[0] = true;
-                sbHue.setProgress(Math.round(hsv[0]));
-                sbSaturation.setProgress(Math.round(hsv[1] * 100));
-                sbValue.setProgress(Math.round(hsv[2] * 100));
-                etHex.setText(currentColorHex[0]);
-                isUpdatingProgrammatically[0] = false;
-                updatePreview.run();
-            } catch (Exception ignored) {}
+            String norm = PreferencesHelper.normalizeHexColor(hex);
+            if (norm == null) return;
+            int col = android.graphics.Color.parseColor(norm);
+            android.graphics.Color.colorToHSV(col, hsv);
+            storeActiveHex.accept(norm);
+            isUpdatingProgrammatically[0] = true;
+            if (tilHex != null) tilHex.setError(null);
+            if (btnApply != null) btnApply.setEnabled(true);
+            sbHue.setProgress(Math.round(hsv[0]));
+            sbSaturation.setProgress(Math.round(hsv[1] * 100));
+            sbValue.setProgress(Math.round(hsv[2] * 100));
+            if (tvHueVal != null) tvHueVal.setText(Math.round(hsv[0]) + "°");
+            if (tvSatVal != null) tvSatVal.setText(Math.round(hsv[1] * 100) + "%");
+            if (tvValVal != null) tvValVal.setText(Math.round(hsv[2] * 100) + "%");
+            etHex.setText(norm);
+            if (viewCurrentSwatch != null) {
+                viewCurrentSwatch.setBackgroundTintList(ColorStateList.valueOf(col));
+            }
+            isUpdatingProgrammatically[0] = false;
+            updatePreview.run();
         };
 
-        setColorFromHex.accept(currentColorHex[0]);
+        setColorFromHex.accept(getActiveHex.get());
 
         SeekBar.OnSeekBarChangeListener seekListener = new SeekBar.OnSeekBarChangeListener() {
             @Override
@@ -3941,9 +4046,18 @@ public class MainActivity extends AppCompatActivity {
                 hsv[1] = sbSaturation.getProgress() / 100f;
                 hsv[2] = sbValue.getProgress() / 100f;
                 int col = android.graphics.Color.HSVToColor(hsv);
-                currentColorHex[0] = String.format("#%06X", (0xFFFFFF & col));
+                String norm = String.format("#%06X", (0xFFFFFF & col));
+                storeActiveHex.accept(norm);
                 isUpdatingProgrammatically[0] = true;
-                etHex.setText(currentColorHex[0]);
+                if (tilHex != null) tilHex.setError(null);
+                if (btnApply != null) btnApply.setEnabled(true);
+                if (tvHueVal != null) tvHueVal.setText(Math.round(hsv[0]) + "°");
+                if (tvSatVal != null) tvSatVal.setText(sbSaturation.getProgress() + "%");
+                if (tvValVal != null) tvValVal.setText(sbValue.getProgress() + "%");
+                etHex.setText(norm);
+                if (viewCurrentSwatch != null) {
+                    viewCurrentSwatch.setBackgroundTintList(ColorStateList.valueOf(col));
+                }
                 isUpdatingProgrammatically[0] = false;
                 updatePreview.run();
             }
@@ -3956,51 +4070,61 @@ public class MainActivity extends AppCompatActivity {
 
         etHex.addTextChangedListener(new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(android.text.Editable s) {
                 if (isUpdatingProgrammatically[0] || s == null) return;
-                String input = s.toString().trim();
-                if (!input.startsWith("#")) input = "#" + input;
-                if (input.length() == 7 || input.length() == 9) {
-                    try {
-                        int col = android.graphics.Color.parseColor(input);
-                        android.graphics.Color.colorToHSV(col, hsv);
-                        currentColorHex[0] = String.format("#%06X", (0xFFFFFF & col));
-                        isUpdatingProgrammatically[0] = true;
-                        sbHue.setProgress(Math.round(hsv[0]));
-                        sbSaturation.setProgress(Math.round(hsv[1] * 100));
-                        sbValue.setProgress(Math.round(hsv[2] * 100));
-                        isUpdatingProgrammatically[0] = false;
-                        updatePreview.run();
-                    } catch (Exception ignored) {}
+                String norm = PreferencesHelper.normalizeHexColor(s.toString());
+                if (norm == null) {
+                    if (tilHex != null) tilHex.setError("Enter 6-digit hex (e.g. #2563EB)");
+                    if (btnApply != null) btnApply.setEnabled(false);
+                    return;
                 }
+                if (tilHex != null) tilHex.setError(null);
+                if (btnApply != null) btnApply.setEnabled(true);
+                int col = android.graphics.Color.parseColor(norm);
+                android.graphics.Color.colorToHSV(col, hsv);
+                storeActiveHex.accept(norm);
+                isUpdatingProgrammatically[0] = true;
+                sbHue.setProgress(Math.round(hsv[0]));
+                sbSaturation.setProgress(Math.round(hsv[1] * 100));
+                sbValue.setProgress(Math.round(hsv[2] * 100));
+                if (tvHueVal != null) tvHueVal.setText(Math.round(hsv[0]) + "°");
+                if (tvSatVal != null) tvSatVal.setText(Math.round(hsv[1] * 100) + "%");
+                if (tvValVal != null) tvValVal.setText(Math.round(hsv[2] * 100) + "%");
+                if (viewCurrentSwatch != null) {
+                    viewCurrentSwatch.setBackgroundTintList(ColorStateList.valueOf(col));
+                }
+                isUpdatingProgrammatically[0] = false;
+                updatePreview.run();
             }
-            @Override public void afterTextChanged(android.text.Editable s) {}
         });
 
-        rgTarget.setOnCheckedChangeListener((group, checkedId) -> {
-            if (checkedId == R.id.rb_target_incoming) {
-                String inc = PreferencesHelper.getIncomingBubbleColor(this);
-                setColorFromHex.accept(inc != null && !inc.isEmpty() ? inc : "#1E293B");
-            } else {
-                setColorFromHex.accept(PreferencesHelper.getAccentColor(this));
-            }
+        cgTarget.setOnCheckedStateChangeListener((group, checkedIds) -> {
+            if (checkedIds.isEmpty()) return;
+            activeTarget[0] = checkedIds.get(0);
+            setColorFromHex.accept(getActiveHex.get());
         });
 
-        // Populate preset chips
+        // Populate preset swatches (40dp tap targets)
         String[] presets = new String[]{
-                "#10B981", "#2563EB", "#EF4444", "#EC4899", "#8B5CF6",
+                "#2563EB", "#10B981", "#EF4444", "#EC4899", "#8B5CF6",
                 "#F59E0B", "#06B6D4", "#059669", "#1E293B", "#A855F7",
                 "#F43F5E", "#334155", "#0F172A", "#FFFFFF", "#38BDF8"
         };
+        float density = getResources().getDisplayMetrics().density;
+        int sizePx = Math.round(40 * density);
+        int marginPx = Math.round(5 * density);
         for (String pCol : presets) {
-            FrameLayout chip = new FrameLayout(this);
-            int size = (int) (32 * getResources().getDisplayMetrics().density);
-            int margin = (int) (4 * getResources().getDisplayMetrics().density);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
-            lp.setMargins(margin, margin, margin, margin);
+            View chip = new View(this);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(sizePx, sizePx);
+            lp.setMargins(marginPx, marginPx, marginPx, marginPx);
             chip.setLayoutParams(lp);
-            chip.setBackgroundResource(R.drawable.bg_circle_primary);
-            chip.setBackgroundTintList(android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor(pCol)));
+            android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+            gd.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            gd.setColor(android.graphics.Color.parseColor(pCol));
+            gd.setStroke(Math.max(1, Math.round(1.5f * density)),
+                    com.zez.app.theme.ThemeManager.resolveThemeColor(this, R.attr.colorThemeBorder));
+            chip.setBackground(gd);
             chip.setClickable(true);
             chip.setFocusable(true);
             chip.setOnClickListener(v -> setColorFromHex.accept(pCol));
@@ -4008,30 +4132,62 @@ public class MainActivity extends AppCompatActivity {
         }
 
         btnReset.setOnClickListener(v -> {
-            if (rbIncoming.isChecked()) {
-                PreferencesHelper.setIncomingBubbleColor(this, null);
-                Toast.makeText(this, "Incoming bubble reset to default theme", Toast.LENGTH_SHORT).show();
-                setColorFromHex.accept("#1E293B");
+            int t = activeTarget[0];
+            if (t == R.id.chip_target_outgoing_bg) {
+                stagedOutgoingBg[0] = null;
+                setColorFromHex.accept(stagedAccent[0]);
+                Toast.makeText(this, "Outgoing bubble reset to match accent", Toast.LENGTH_SHORT).show();
+            } else if (t == R.id.chip_target_outgoing_text) {
+                stagedOutgoingText[0] = null;
+                setColorFromHex.accept(getActiveHex.get());
+                Toast.makeText(this, "Outgoing text reset to auto-contrast", Toast.LENGTH_SHORT).show();
+            } else if (t == R.id.chip_target_incoming_bg) {
+                stagedIncomingBg[0] = null;
+                setColorFromHex.accept(defaultIncomingBgHex);
+                Toast.makeText(this, "Incoming bubble reset to theme default", Toast.LENGTH_SHORT).show();
+            } else if (t == R.id.chip_target_incoming_text) {
+                stagedIncomingText[0] = null;
+                setColorFromHex.accept(getActiveHex.get());
+                Toast.makeText(this, "Incoming text reset to auto-contrast", Toast.LENGTH_SHORT).show();
             } else {
-                setAppAccentColor(PreferencesHelper.DEFAULT_ACCENT_COLOR, "Classic Blue");
+                stagedAccent[0] = PreferencesHelper.DEFAULT_ACCENT_COLOR;
                 setColorFromHex.accept(PreferencesHelper.DEFAULT_ACCENT_COLOR);
+                Toast.makeText(this, "App accent reset to Classic Blue", Toast.LENGTH_SHORT).show();
             }
+        });
+
+        btnResetAll.setOnClickListener(v -> {
+            PreferencesHelper.resetAllColorStudio(this);
+            updateAccentCheckmarks(PreferencesHelper.DEFAULT_ACCENT_COLOR);
+            applyAccentColor();
+            if (viewAppearancePage != null && viewAppearancePage.getVisibility() == View.VISIBLE) {
+                updateModeSelectionUi();
+                updatePaletteSelectionUi();
+                updateLiveThemePreview();
+            }
+            Toast.makeText(this, "All Color & Bubble Studio settings reset", Toast.LENGTH_SHORT).show();
             sheet.dismiss();
         });
 
         btnCancel.setOnClickListener(v -> sheet.dismiss());
 
         btnApply.setOnClickListener(v -> {
-            String finalColor = currentColorHex[0];
-            if (rbIncoming.isChecked()) {
-                PreferencesHelper.setIncomingBubbleColor(this, finalColor);
-                if (viewAppearancePage != null && viewAppearancePage.getVisibility() == View.VISIBLE) {
-                    updateLiveThemePreview();
-                }
-                Toast.makeText(this, "Incoming bubble color applied: " + finalColor, Toast.LENGTH_SHORT).show();
-            } else {
-                setAppAccentColor(finalColor, finalColor);
+            String validAccent = PreferencesHelper.normalizeHexColor(stagedAccent[0]);
+            if (validAccent == null) validAccent = PreferencesHelper.DEFAULT_ACCENT_COLOR;
+            PreferencesHelper.setAccentColor(this, validAccent);
+            PreferencesHelper.setOutgoingBubbleColor(this, stagedOutgoingBg[0]);
+            PreferencesHelper.setOutgoingTextColor(this, stagedOutgoingText[0]);
+            PreferencesHelper.setIncomingBubbleColor(this, stagedIncomingBg[0]);
+            PreferencesHelper.setIncomingTextColor(this, stagedIncomingText[0]);
+
+            updateAccentCheckmarks(validAccent);
+            applyAccentColor();
+            if (viewAppearancePage != null && viewAppearancePage.getVisibility() == View.VISIBLE) {
+                updateModeSelectionUi();
+                updatePaletteSelectionUi();
+                updateLiveThemePreview();
             }
+            Toast.makeText(this, "Color & Bubble Studio changes applied", Toast.LENGTH_SHORT).show();
             sheet.dismiss();
         });
 
