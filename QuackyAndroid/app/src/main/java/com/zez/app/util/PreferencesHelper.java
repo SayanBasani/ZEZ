@@ -184,20 +184,49 @@ public class PreferencesHelper {
         setDynamicColorEnabled(context, false);
     }
 
+    public static final float MIN_BASE_FONT_SP = 10f;
+    public static final float DEFAULT_BASE_FONT_SP = 14f;
+    public static final float MAX_BASE_FONT_SP = 28f;
+
+    public static float clampFontScale(float scale) {
+        if (Float.isNaN(scale) || Float.isInfinite(scale)) return FONT_SCALE_DEFAULT;
+        float minScale = MIN_BASE_FONT_SP / DEFAULT_BASE_FONT_SP;
+        float maxScale = MAX_BASE_FONT_SP / DEFAULT_BASE_FONT_SP;
+        return Math.max(minScale, Math.min(maxScale, scale));
+    }
+
+    public static float baseSpToScale(float sp) {
+        float clamped = Math.max(MIN_BASE_FONT_SP, Math.min(MAX_BASE_FONT_SP, sp));
+        return clamped / DEFAULT_BASE_FONT_SP;
+    }
+
+    public static int scaleToBaseSp(float scale) {
+        return Math.round(clampFontScale(scale) * DEFAULT_BASE_FONT_SP);
+    }
+
     public static float getFontScale(Context context) {
-        return getPrefs(context).getFloat(KEY_FONT_SCALE, FONT_SCALE_DEFAULT);
+        return clampFontScale(getPrefs(context).getFloat(KEY_FONT_SCALE, FONT_SCALE_DEFAULT));
     }
 
     public static void setFontScale(Context context, float scale) {
-        getPrefs(context).edit().putFloat(KEY_FONT_SCALE, scale).apply();
+        getPrefs(context).edit().putFloat(KEY_FONT_SCALE, clampFontScale(scale)).commit();
     }
 
     public static String getFontFamily(Context context) {
-        return getPrefs(context).getString(KEY_FONT_FAMILY, FONT_FAMILY_SANS);
+        String family = getPrefs(context).getString(KEY_FONT_FAMILY, FONT_FAMILY_SANS);
+        return family != null ? family : FONT_FAMILY_SANS;
     }
 
     public static void setFontFamily(Context context, String family) {
-        getPrefs(context).edit().putString(KEY_FONT_FAMILY, family).apply();
+        String safe = (family != null && !family.trim().isEmpty()) ? family : FONT_FAMILY_SANS;
+        getPrefs(context).edit().putString(KEY_FONT_FAMILY, safe).commit();
+    }
+
+    public static void resetTypography(Context context) {
+        getPrefs(context).edit()
+                .putFloat(KEY_FONT_SCALE, FONT_SCALE_DEFAULT)
+                .putString(KEY_FONT_FAMILY, FONT_FAMILY_SANS)
+                .commit();
     }
 
     public static String getAccentColor(Context context) {

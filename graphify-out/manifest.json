@@ -474,9 +474,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/MainActivity.java": {
-    "mtime": 1796661338.261085,
-    "seen": 1796661687.943664,
-    "ast_hash": "00f1939e9a30481ce29acf47b8154db2",
+    "mtime": 1796661948.8230915,
+    "seen": 1796662224.6328301,
+    "ast_hash": "21bd3f22bfaded96ecfe3d85dadcc033",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/ManageStorageActivity.java": {
@@ -828,9 +828,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/theme/ThemeManager.java": {
-    "mtime": 1796661108.4819808,
-    "seen": 1796661687.9438033,
-    "ast_hash": "6ea0244f6cda0e08f4f5f7c88753d22b",
+    "mtime": 1796661963.10544,
+    "seen": 1796662224.6329813,
+    "ast_hash": "f0d1e4f5eb258ff994e79cc36ea90d78",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/ActiveCallManager.java": {
@@ -978,9 +978,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/PreferencesHelper.java": {
-    "mtime": 1796566498.0266073,
-    "seen": 1796566886.5641172,
-    "ast_hash": "6c6a4b2670febdcc6db1f21719c71193",
+    "mtime": 1796661848.9158409,
+    "seen": 1796662224.6330352,
+    "ast_hash": "317851836ab60ddd48baa4b4afb5dd56",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/QuackyStorageHelper.java": {
@@ -2271,6 +2271,18 @@
     "mtime": 1796661666.8802655,
     "seen": 1796661687.9442754,
     "ast_hash": "1f5dfdbd15e332f0af15303d19bf0bcf",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/test/java/com/zez/app/util/TypographyPreferencesTest.java": {
+    "mtime": 1796661963.1811194,
+    "seen": 1796662224.6330757,
+    "ast_hash": "cf3a56281353f3fee92968e8c27e9c67",
+    "semantic_hash": ""
+  },
+  "PHASE_UI_2D_TYPOGRAPHY_REDESIGN_REPORT.md": {
+    "mtime": 1796662201.9759054,
+    "seen": 1796662224.6334674,
+    "ast_hash": "eb2fd5c1afeb58fec6babb9f7bd5d0f6",
     "semantic_hash": ""
   },
   "Zez-Backend/package-lock.json": {

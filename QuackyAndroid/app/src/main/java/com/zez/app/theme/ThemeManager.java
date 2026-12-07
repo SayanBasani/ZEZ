@@ -125,7 +125,10 @@ public final class ThemeManager {
     }
 
     public static int getFontOverlayResId(Context context) {
-        String family = PreferencesHelper.getFontFamily(context);
+        return getFontOverlayResIdForFamily(PreferencesHelper.getFontFamily(context));
+    }
+
+    public static int getFontOverlayResIdForFamily(String family) {
         if (family == null) return R.style.ThemeOverlay_Zez_Font_Sans;
         switch (family) {
             case PreferencesHelper.FONT_FAMILY_LIGHT:

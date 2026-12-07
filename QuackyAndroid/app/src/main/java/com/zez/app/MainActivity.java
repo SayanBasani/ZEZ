@@ -164,28 +164,25 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvFontPreviewContact;
     private TextView tvFontPreviewChatMsg;
     private TextView tvFontPreviewChatTime;
+    private View layoutFontPreviewOutgoing;
+    private TextView tvFontPreviewOutgoingMsg, tvFontPreviewOutgoingTime;
+    private EditText etFontPreviewSample;
+    private com.google.android.material.button.MaterialButton btnFontPreviewSample;
+    private android.widget.SeekBar seekCustomFontSize;
     private com.google.android.material.textfield.TextInputLayout tilCustomFontSize;
     private com.google.android.material.textfield.TextInputEditText etCustomFontSize;
     private TextView tvCustomFontHint;
     private com.google.android.material.button.MaterialButton btnResetFontDefault;
-    private android.widget.RadioGroup rgFontScaleOptions;
-    private android.widget.RadioButton rbFontSmall;
-    private android.widget.RadioButton rbFontDefault;
-    private android.widget.RadioButton rbFontLarge;
-    private android.widget.RadioButton rbFontHuge;
-    private android.widget.RadioGroup rgFontFamilyOptions;
-    private android.widget.RadioButton rbFamilySans;
-    private android.widget.RadioButton rbFamilyLight;
-    private android.widget.RadioButton rbFamilyCondensed;
-    private android.widget.RadioButton rbFamilyMedium;
-    private android.widget.RadioButton rbFamilyBlack;
-    private android.widget.RadioButton rbFamilySerif;
-    private android.widget.RadioButton rbFamilyMonospace;
-    private android.widget.RadioButton rbFamilyCasual;
-    private android.widget.RadioButton rbFamilyCursive;
-    private android.widget.Button btnApplyFont;
+    private LinearLayout cardScaleSmall, cardScaleDefault, cardScaleLarge, cardScaleHuge;
+    private ImageView checkScaleSmall, checkScaleDefault, checkScaleLarge, checkScaleHuge;
+    private LinearLayout cardFontSans, cardFontLight, cardFontCondensed, cardFontMedium, cardFontBlack, cardFontSerif, cardFontMonospace, cardFontCasual, cardFontCursive;
+    private ImageView checkFontSans, checkFontLight, checkFontCondensed, checkFontMedium, checkFontBlack, checkFontSerif, checkFontMonospace, checkFontCasual, checkFontCursive;
+    private com.google.android.material.button.MaterialButton btnApplyFont;
     private com.google.android.material.button.MaterialButton btnResetFontAll;
+    private String stagedFontFamily = PreferencesHelper.FONT_FAMILY_SANS;
+    private float stagedFontScale = PreferencesHelper.FONT_SCALE_DEFAULT;
     private boolean isSyncingFontControls = false;
+    private boolean isApplyingFont = false;
 
     // Hardware Page Views
     private ImageButton btnBackHardware;
@@ -413,27 +410,39 @@ public class MainActivity extends AppCompatActivity {
         // Font Page
         btnBackFont = findViewById(R.id.btn_back_font);
         tvFontPreviewBadge = findViewById(R.id.tv_font_preview_badge);
+        seekCustomFontSize = findViewById(R.id.seek_custom_font_size);
         tilCustomFontSize = findViewById(R.id.til_custom_font_size);
         etCustomFontSize = findViewById(R.id.et_custom_font_size);
         tvCustomFontHint = findViewById(R.id.tv_custom_font_hint);
         btnResetFontDefault = findViewById(R.id.btn_reset_font_default);
-        rgFontScaleOptions = findViewById(R.id.rg_font_scale_options);
-        rbFontSmall = findViewById(R.id.rb_font_small);
-        rbFontDefault = findViewById(R.id.rb_font_default);
-        rbFontLarge = findViewById(R.id.rb_font_large);
-        rbFontHuge = findViewById(R.id.rb_font_huge);
 
-        // Font Family options
-        rgFontFamilyOptions = findViewById(R.id.rg_font_family_options);
-        rbFamilySans = findViewById(R.id.rb_family_sans);
-        rbFamilyLight = findViewById(R.id.rb_family_light);
-        rbFamilyCondensed = findViewById(R.id.rb_family_condensed);
-        rbFamilyMedium = findViewById(R.id.rb_family_medium);
-        rbFamilyBlack = findViewById(R.id.rb_family_black);
-        rbFamilySerif = findViewById(R.id.rb_family_serif);
-        rbFamilyMonospace = findViewById(R.id.rb_family_monospace);
-        rbFamilyCasual = findViewById(R.id.rb_family_casual);
-        rbFamilyCursive = findViewById(R.id.rb_family_cursive);
+        cardScaleSmall = findViewById(R.id.card_scale_small);
+        cardScaleDefault = findViewById(R.id.card_scale_default);
+        cardScaleLarge = findViewById(R.id.card_scale_large);
+        cardScaleHuge = findViewById(R.id.card_scale_huge);
+        checkScaleSmall = findViewById(R.id.check_scale_small);
+        checkScaleDefault = findViewById(R.id.check_scale_default);
+        checkScaleLarge = findViewById(R.id.check_scale_large);
+        checkScaleHuge = findViewById(R.id.check_scale_huge);
+
+        cardFontSans = findViewById(R.id.card_font_sans);
+        cardFontLight = findViewById(R.id.card_font_light);
+        cardFontCondensed = findViewById(R.id.card_font_condensed);
+        cardFontMedium = findViewById(R.id.card_font_medium);
+        cardFontBlack = findViewById(R.id.card_font_black);
+        cardFontSerif = findViewById(R.id.card_font_serif);
+        cardFontMonospace = findViewById(R.id.card_font_monospace);
+        cardFontCasual = findViewById(R.id.card_font_casual);
+        cardFontCursive = findViewById(R.id.card_font_cursive);
+        checkFontSans = findViewById(R.id.check_font_sans);
+        checkFontLight = findViewById(R.id.check_font_light);
+        checkFontCondensed = findViewById(R.id.check_font_condensed);
+        checkFontMedium = findViewById(R.id.check_font_medium);
+        checkFontBlack = findViewById(R.id.check_font_black);
+        checkFontSerif = findViewById(R.id.check_font_serif);
+        checkFontMonospace = findViewById(R.id.check_font_monospace);
+        checkFontCasual = findViewById(R.id.check_font_casual);
+        checkFontCursive = findViewById(R.id.check_font_cursive);
 
         tvFontPreviewHeading = findViewById(R.id.tv_font_preview_heading);
         tvFontPreviewBody = findViewById(R.id.tv_font_preview_body);
@@ -442,6 +451,11 @@ public class MainActivity extends AppCompatActivity {
         tvFontPreviewContact = findViewById(R.id.tv_font_preview_contact);
         tvFontPreviewChatMsg = findViewById(R.id.tv_font_preview_chat_msg);
         tvFontPreviewChatTime = findViewById(R.id.tv_font_preview_chat_time);
+        layoutFontPreviewOutgoing = findViewById(R.id.layout_font_preview_outgoing);
+        tvFontPreviewOutgoingMsg = findViewById(R.id.tv_font_preview_outgoing_msg);
+        tvFontPreviewOutgoingTime = findViewById(R.id.tv_font_preview_outgoing_time);
+        etFontPreviewSample = findViewById(R.id.et_font_preview_sample);
+        btnFontPreviewSample = findViewById(R.id.btn_font_preview_sample);
 
         btnApplyFont = findViewById(R.id.btn_apply_font);
         btnResetFontAll = findViewById(R.id.btn_reset_font_all);
@@ -450,14 +464,24 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.row_setting_font).setOnClickListener(v -> openFontPage());
         btnApplyFont.setOnClickListener(v -> applySelectedFontScale());
 
+        if (cardFontSans != null) cardFontSans.setOnClickListener(v -> selectStagedFontFamily(PreferencesHelper.FONT_FAMILY_SANS));
+        if (cardFontLight != null) cardFontLight.setOnClickListener(v -> selectStagedFontFamily(PreferencesHelper.FONT_FAMILY_LIGHT));
+        if (cardFontCondensed != null) cardFontCondensed.setOnClickListener(v -> selectStagedFontFamily(PreferencesHelper.FONT_FAMILY_CONDENSED));
+        if (cardFontMedium != null) cardFontMedium.setOnClickListener(v -> selectStagedFontFamily(PreferencesHelper.FONT_FAMILY_MEDIUM));
+        if (cardFontBlack != null) cardFontBlack.setOnClickListener(v -> selectStagedFontFamily(PreferencesHelper.FONT_FAMILY_BLACK));
+        if (cardFontSerif != null) cardFontSerif.setOnClickListener(v -> selectStagedFontFamily(PreferencesHelper.FONT_FAMILY_SERIF));
+        if (cardFontMonospace != null) cardFontMonospace.setOnClickListener(v -> selectStagedFontFamily(PreferencesHelper.FONT_FAMILY_MONOSPACE));
+        if (cardFontCasual != null) cardFontCasual.setOnClickListener(v -> selectStagedFontFamily(PreferencesHelper.FONT_FAMILY_CASUAL));
+        if (cardFontCursive != null) cardFontCursive.setOnClickListener(v -> selectStagedFontFamily(PreferencesHelper.FONT_FAMILY_CURSIVE));
+
+        if (cardScaleSmall != null) cardScaleSmall.setOnClickListener(v -> selectStagedScalePreset(PreferencesHelper.FONT_SCALE_SMALL));
+        if (cardScaleDefault != null) cardScaleDefault.setOnClickListener(v -> selectStagedScalePreset(PreferencesHelper.FONT_SCALE_DEFAULT));
+        if (cardScaleLarge != null) cardScaleLarge.setOnClickListener(v -> selectStagedScalePreset(PreferencesHelper.FONT_SCALE_LARGE));
+        if (cardScaleHuge != null) cardScaleHuge.setOnClickListener(v -> selectStagedScalePreset(PreferencesHelper.FONT_SCALE_HUGE));
+
         if (btnResetFontDefault != null) {
             btnResetFontDefault.setOnClickListener(v -> {
-                isSyncingFontControls = true;
-                if (tilCustomFontSize != null) tilCustomFontSize.setError(null);
-                if (etCustomFontSize != null) etCustomFontSize.setText("14");
-                if (rbFontDefault != null) rbFontDefault.setChecked(true);
-                isSyncingFontControls = false;
-                updateFontPreview(PreferencesHelper.FONT_SCALE_DEFAULT, getSelectedFontFamilyFromRadio());
+                selectStagedScalePreset(PreferencesHelper.FONT_SCALE_DEFAULT);
                 if (tvCustomFontHint != null) {
                     tvCustomFontHint.setText("Reset base size to 14sp (100% scale). Tap Apply to save.");
                 }
@@ -466,6 +490,28 @@ public class MainActivity extends AppCompatActivity {
 
         if (btnResetFontAll != null) {
             btnResetFontAll.setOnClickListener(v -> confirmResetTypographyDefaults());
+        }
+
+        if (seekCustomFontSize != null) {
+            seekCustomFontSize.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(android.widget.SeekBar seekBar, int progress, boolean fromUser) {
+                    if (isSyncingFontControls || !fromUser) return;
+                    int sp = 10 + progress;
+                    stagedFontScale = PreferencesHelper.baseSpToScale(sp);
+                    isSyncingFontControls = true;
+                    if (tilCustomFontSize != null) tilCustomFontSize.setError(null);
+                    if (etCustomFontSize != null) etCustomFontSize.setText(String.valueOf(sp));
+                    isSyncingFontControls = false;
+                    updateScalePresetCardsUi(stagedFontScale);
+                    if (tvCustomFontHint != null) {
+                        tvCustomFontHint.setText(String.format(java.util.Locale.US, "Effective scale: %d%% (%dsp base · range 10–28sp)", Math.round(stagedFontScale * 100f), sp));
+                    }
+                    updateFontPreview(stagedFontScale, stagedFontFamily);
+                }
+                @Override public void onStartTrackingTouch(android.widget.SeekBar seekBar) {}
+                @Override public void onStopTrackingTouch(android.widget.SeekBar seekBar) {}
+            });
         }
 
         if (etCustomFontSize != null) {
@@ -491,20 +537,17 @@ public class MainActivity extends AppCompatActivity {
                             return;
                         }
                         if (tilCustomFontSize != null) tilCustomFontSize.setError(null);
-                        float scale = sp / 14f;
+                        stagedFontScale = PreferencesHelper.baseSpToScale(sp);
                         isSyncingFontControls = true;
-                        if (rgFontScaleOptions != null) {
-                            if (Math.abs(sp - 12f) < 0.25f && rbFontSmall != null) rbFontSmall.setChecked(true);
-                            else if (Math.abs(sp - 14f) < 0.25f && rbFontDefault != null) rbFontDefault.setChecked(true);
-                            else if (Math.abs(sp - 16f) < 0.25f && rbFontLarge != null) rbFontLarge.setChecked(true);
-                            else if (Math.abs(sp - 18f) < 0.25f && rbFontHuge != null) rbFontHuge.setChecked(true);
-                            else rgFontScaleOptions.clearCheck();
+                        if (seekCustomFontSize != null) {
+                            seekCustomFontSize.setProgress(Math.max(0, Math.min(18, Math.round(sp - 10f))));
                         }
                         isSyncingFontControls = false;
+                        updateScalePresetCardsUi(stagedFontScale);
                         if (tvCustomFontHint != null) {
-                            tvCustomFontHint.setText(String.format(java.util.Locale.US, "Effective scale: %d%% (%.1fsp base)", Math.round(scale * 100f), sp));
+                            tvCustomFontHint.setText(String.format(java.util.Locale.US, "Effective scale: %d%% (%.1fsp base)", Math.round(stagedFontScale * 100f), sp));
                         }
-                        updateFontPreview(scale, getSelectedFontFamilyFromRadio());
+                        updateFontPreview(stagedFontScale, stagedFontFamily);
                     } catch (NumberFormatException e) {
                         if (tilCustomFontSize != null) tilCustomFontSize.setError("Invalid number");
                     }
@@ -2657,139 +2700,108 @@ public class MainActivity extends AppCompatActivity {
         viewFontPage.setVisibility(View.VISIBLE);
         tvTitle.setText("Typography & Font");
 
-        float currentScale = PreferencesHelper.getFontScale(this);
-        isSyncingFontControls = true;
-        if (Math.abs(currentScale - PreferencesHelper.FONT_SCALE_SMALL) < 0.05f) {
-            rbFontSmall.setChecked(true);
-        } else if (Math.abs(currentScale - PreferencesHelper.FONT_SCALE_LARGE) < 0.05f) {
-            rbFontLarge.setChecked(true);
-        } else if (Math.abs(currentScale - PreferencesHelper.FONT_SCALE_HUGE) < 0.05f) {
-            rbFontHuge.setChecked(true);
-        } else if (Math.abs(currentScale - PreferencesHelper.FONT_SCALE_DEFAULT) < 0.05f) {
-            rbFontDefault.setChecked(true);
-        } else if (rgFontScaleOptions != null) {
-            rgFontScaleOptions.clearCheck();
-        }
+        stagedFontScale = PreferencesHelper.getFontScale(this);
+        stagedFontFamily = PreferencesHelper.getFontFamily(this);
+        isApplyingFont = false;
+        if (btnApplyFont != null) btnApplyFont.setEnabled(true);
 
+        int baseSp = PreferencesHelper.scaleToBaseSp(stagedFontScale);
+        isSyncingFontControls = true;
         if (tilCustomFontSize != null) tilCustomFontSize.setError(null);
         if (etCustomFontSize != null) {
-            etCustomFontSize.setText(String.valueOf(Math.round(14f * currentScale)));
+            etCustomFontSize.setText(String.valueOf(baseSp));
         }
-        if (tvCustomFontHint != null) {
-            tvCustomFontHint.setText(String.format(java.util.Locale.US, "Effective scale: %d%% (%dsp base · range 10–28sp)", Math.round(currentScale * 100f), Math.round(14f * currentScale)));
-        }
-
-        String currentFamily = PreferencesHelper.getFontFamily(this);
-        setupFontRadioLabels();
-        if (PreferencesHelper.FONT_FAMILY_LIGHT.equals(currentFamily)) {
-            if (rbFamilyLight != null) rbFamilyLight.setChecked(true);
-        } else if (PreferencesHelper.FONT_FAMILY_CONDENSED.equals(currentFamily)) {
-            if (rbFamilyCondensed != null) rbFamilyCondensed.setChecked(true);
-        } else if (PreferencesHelper.FONT_FAMILY_MEDIUM.equals(currentFamily)) {
-            if (rbFamilyMedium != null) rbFamilyMedium.setChecked(true);
-        } else if (PreferencesHelper.FONT_FAMILY_BLACK.equals(currentFamily)) {
-            if (rbFamilyBlack != null) rbFamilyBlack.setChecked(true);
-        } else if (PreferencesHelper.FONT_FAMILY_SERIF.equals(currentFamily)) {
-            if (rbFamilySerif != null) rbFamilySerif.setChecked(true);
-        } else if (PreferencesHelper.FONT_FAMILY_MONOSPACE.equals(currentFamily)) {
-            if (rbFamilyMonospace != null) rbFamilyMonospace.setChecked(true);
-        } else if (PreferencesHelper.FONT_FAMILY_CASUAL.equals(currentFamily)) {
-            if (rbFamilyCasual != null) rbFamilyCasual.setChecked(true);
-        } else if (PreferencesHelper.FONT_FAMILY_CURSIVE.equals(currentFamily)) {
-            if (rbFamilyCursive != null) rbFamilyCursive.setChecked(true);
-        } else {
-            if (rbFamilySans != null) rbFamilySans.setChecked(true);
+        if (seekCustomFontSize != null) {
+            seekCustomFontSize.setProgress(Math.max(0, Math.min(18, baseSp - 10)));
         }
         isSyncingFontControls = false;
 
-        updateFontPreview(currentScale, currentFamily);
+        if (tvCustomFontHint != null) {
+            tvCustomFontHint.setText(String.format(java.util.Locale.US,
+                    "Effective scale: %d%% (%dsp base · range 10–28sp)",
+                    Math.round(stagedFontScale * 100f), baseSp));
+        }
 
-        rgFontScaleOptions.setOnCheckedChangeListener((group, checkedId) -> {
-            if (isSyncingFontControls || checkedId == -1) return;
-            float previewScale = PreferencesHelper.FONT_SCALE_DEFAULT;
-            if (checkedId == R.id.rb_font_small) previewScale = PreferencesHelper.FONT_SCALE_SMALL;
-            else if (checkedId == R.id.rb_font_large) previewScale = PreferencesHelper.FONT_SCALE_LARGE;
-            else if (checkedId == R.id.rb_font_huge) previewScale = PreferencesHelper.FONT_SCALE_HUGE;
-            isSyncingFontControls = true;
-            if (tilCustomFontSize != null) tilCustomFontSize.setError(null);
-            if (etCustomFontSize != null) {
-                etCustomFontSize.setText(String.valueOf(Math.round(14f * previewScale)));
-            }
-            isSyncingFontControls = false;
-            if (tvCustomFontHint != null) {
-                tvCustomFontHint.setText(String.format(java.util.Locale.US, "Effective scale: %d%% (%dsp base)", Math.round(previewScale * 100f), Math.round(14f * previewScale)));
-            }
-            updateFontPreview(previewScale, getSelectedFontFamilyFromRadio());
-        });
+        setupFontSampleTypefaces();
+        updateScalePresetCardsUi(stagedFontScale);
+        updateFontFamilyCardsUi(stagedFontFamily);
+        updateFontPreview(stagedFontScale, stagedFontFamily);
+    }
 
-        if (rgFontFamilyOptions != null) {
-            rgFontFamilyOptions.setOnCheckedChangeListener((group, checkedId) -> {
-                if (isSyncingFontControls) return;
-                float scale = PreferencesHelper.getFontScale(this);
-                if (etCustomFontSize != null && etCustomFontSize.getText() != null) {
-                    try {
-                        float sp = Float.parseFloat(etCustomFontSize.getText().toString().trim());
-                        if (sp >= 10f && sp <= 28f) scale = sp / 14f;
-                    } catch (Exception ignored) {}
-                }
-                updateFontPreview(scale, getSelectedFontFamilyFromRadio());
-            });
+    private void selectStagedFontFamily(String family) {
+        stagedFontFamily = family;
+        updateFontFamilyCardsUi(family);
+        updateFontPreview(stagedFontScale, stagedFontFamily);
+    }
+
+    private void selectStagedScalePreset(float scale) {
+        stagedFontScale = PreferencesHelper.clampFontScale(scale);
+        int sp = PreferencesHelper.scaleToBaseSp(stagedFontScale);
+        isSyncingFontControls = true;
+        if (tilCustomFontSize != null) tilCustomFontSize.setError(null);
+        if (etCustomFontSize != null) etCustomFontSize.setText(String.valueOf(sp));
+        if (seekCustomFontSize != null) seekCustomFontSize.setProgress(Math.max(0, Math.min(18, sp - 10)));
+        isSyncingFontControls = false;
+        updateScalePresetCardsUi(stagedFontScale);
+        if (tvCustomFontHint != null) {
+            tvCustomFontHint.setText(String.format(java.util.Locale.US,
+                    "Effective scale: %d%% (%dsp base · range 10–28sp)",
+                    Math.round(stagedFontScale * 100f), sp));
+        }
+        updateFontPreview(stagedFontScale, stagedFontFamily);
+    }
+
+    private void setupFontSampleTypefaces() {
+        applySampleTypeface(R.id.tv_font_sample_sans, PreferencesHelper.FONT_FAMILY_SANS);
+        applySampleTypeface(R.id.tv_font_sample_light, PreferencesHelper.FONT_FAMILY_LIGHT);
+        applySampleTypeface(R.id.tv_font_sample_condensed, PreferencesHelper.FONT_FAMILY_CONDENSED);
+        applySampleTypeface(R.id.tv_font_sample_medium, PreferencesHelper.FONT_FAMILY_MEDIUM);
+        applySampleTypeface(R.id.tv_font_sample_black, PreferencesHelper.FONT_FAMILY_BLACK);
+        applySampleTypeface(R.id.tv_font_sample_serif, PreferencesHelper.FONT_FAMILY_SERIF);
+        applySampleTypeface(R.id.tv_font_sample_monospace, PreferencesHelper.FONT_FAMILY_MONOSPACE);
+        applySampleTypeface(R.id.tv_font_sample_casual, PreferencesHelper.FONT_FAMILY_CASUAL);
+        applySampleTypeface(R.id.tv_font_sample_cursive, PreferencesHelper.FONT_FAMILY_CURSIVE);
+    }
+
+    private void applySampleTypeface(int viewId, String family) {
+        TextView tv = findViewById(viewId);
+        if (tv != null) {
+            tv.setTypeface(com.zez.app.theme.ThemeManager.getTypefaceForFamily(family));
         }
     }
 
-    private void setupFontRadioLabels() {
-        setupFontRadio(rbFamilySans, "Roboto Sans (System Default)", "Aa Bb Gg 123 · Clean & balanced", com.zez.app.theme.ThemeManager.getTypefaceForFamily(PreferencesHelper.FONT_FAMILY_SANS));
-        setupFontRadio(rbFamilyLight, "Light Sans", "Aa Bb Gg 123 · Thin & minimalist", com.zez.app.theme.ThemeManager.getTypefaceForFamily(PreferencesHelper.FONT_FAMILY_LIGHT));
-        setupFontRadio(rbFamilyCondensed, "Modern Condensed", "Aa Bb Gg 123 · Compact & efficient", com.zez.app.theme.ThemeManager.getTypefaceForFamily(PreferencesHelper.FONT_FAMILY_CONDENSED));
-        setupFontRadio(rbFamilyMedium, "Medium Sans", "Aa Bb Gg 123 · High legibility weight", com.zez.app.theme.ThemeManager.getTypefaceForFamily(PreferencesHelper.FONT_FAMILY_MEDIUM));
-        setupFontRadio(rbFamilyBlack, "Black Headline", "Aa Bb Gg 123 · Ultra bold impact", com.zez.app.theme.ThemeManager.getTypefaceForFamily(PreferencesHelper.FONT_FAMILY_BLACK));
-        setupFontRadio(rbFamilySerif, "Editorial Serif", "Aa Bb Gg 123 · Elegant & literary", com.zez.app.theme.ThemeManager.getTypefaceForFamily(PreferencesHelper.FONT_FAMILY_SERIF));
-        setupFontRadio(rbFamilyMonospace, "Developer Monospace", "Aa Bb Gg 123 · Code & terminal", com.zez.app.theme.ThemeManager.getTypefaceForFamily(PreferencesHelper.FONT_FAMILY_MONOSPACE));
-        setupFontRadio(rbFamilyCasual, "Casual Handwritten", "Aa Bb Gg 123 · Friendly & relaxed", com.zez.app.theme.ThemeManager.getTypefaceForFamily(PreferencesHelper.FONT_FAMILY_CASUAL));
-        setupFontRadio(rbFamilyCursive, "Cursive Script", "Aa Bb Gg 123 · Expressive handwriting", com.zez.app.theme.ThemeManager.getTypefaceForFamily(PreferencesHelper.FONT_FAMILY_CURSIVE));
+    private void updateScalePresetCardsUi(float scale) {
+        int activeAccent = PreferencesHelper.getAccentColorInt(this);
+        boolean isSmall = Math.abs(scale - PreferencesHelper.FONT_SCALE_SMALL) < 0.04f;
+        boolean isDef = Math.abs(scale - PreferencesHelper.FONT_SCALE_DEFAULT) < 0.04f;
+        boolean isLarge = Math.abs(scale - PreferencesHelper.FONT_SCALE_LARGE) < 0.04f;
+        boolean isHuge = Math.abs(scale - PreferencesHelper.FONT_SCALE_HUGE) < 0.04f;
+
+        setOptionCardState(cardScaleSmall, checkScaleSmall, isSmall, activeAccent);
+        setOptionCardState(cardScaleDefault, checkScaleDefault, isDef, activeAccent);
+        setOptionCardState(cardScaleLarge, checkScaleLarge, isLarge, activeAccent);
+        setOptionCardState(cardScaleHuge, checkScaleHuge, isHuge, activeAccent);
     }
 
-    private void setupFontRadio(android.widget.RadioButton rb, String title, String sample, android.graphics.Typeface sampleTf) {
-        if (rb == null) return;
-        int sampleColor = com.google.android.material.color.MaterialColors.getColor(rb, R.attr.colorThemeTextSecondary, 0xFF64748B);
-        android.text.SpannableStringBuilder ssb = new android.text.SpannableStringBuilder();
-        int startTitle = ssb.length();
-        ssb.append(title);
-        ssb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), startTitle, ssb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        ssb.setSpan(new android.text.style.AbsoluteSizeSpan(15, true), startTitle, ssb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-
-        ssb.append("\n");
-        int startSample = ssb.length();
-        ssb.append(sample);
-        ssb.setSpan(new android.text.style.AbsoluteSizeSpan(13, true), startSample, ssb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        ssb.setSpan(new android.text.style.ForegroundColorSpan(sampleColor), startSample, ssb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        ssb.setSpan(new android.text.style.MetricAffectingSpan() {
-            @Override
-            public void updateDrawState(android.text.TextPaint tp) {
-                tp.setTypeface(sampleTf);
-            }
-            @Override
-            public void updateMeasureState(android.text.TextPaint tp) {
-                tp.setTypeface(sampleTf);
-            }
-        }, startSample, ssb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-
-        rb.setText(ssb);
-        rb.setLineSpacing(4f, 1.15f);
+    private void updateFontFamilyCardsUi(String family) {
+        int activeAccent = PreferencesHelper.getAccentColorInt(this);
+        setOptionCardState(cardFontSans, checkFontSans, PreferencesHelper.FONT_FAMILY_SANS.equals(family), activeAccent);
+        setOptionCardState(cardFontLight, checkFontLight, PreferencesHelper.FONT_FAMILY_LIGHT.equals(family), activeAccent);
+        setOptionCardState(cardFontCondensed, checkFontCondensed, PreferencesHelper.FONT_FAMILY_CONDENSED.equals(family), activeAccent);
+        setOptionCardState(cardFontMedium, checkFontMedium, PreferencesHelper.FONT_FAMILY_MEDIUM.equals(family), activeAccent);
+        setOptionCardState(cardFontBlack, checkFontBlack, PreferencesHelper.FONT_FAMILY_BLACK.equals(family), activeAccent);
+        setOptionCardState(cardFontSerif, checkFontSerif, PreferencesHelper.FONT_FAMILY_SERIF.equals(family), activeAccent);
+        setOptionCardState(cardFontMonospace, checkFontMonospace, PreferencesHelper.FONT_FAMILY_MONOSPACE.equals(family), activeAccent);
+        setOptionCardState(cardFontCasual, checkFontCasual, PreferencesHelper.FONT_FAMILY_CASUAL.equals(family), activeAccent);
+        setOptionCardState(cardFontCursive, checkFontCursive, PreferencesHelper.FONT_FAMILY_CURSIVE.equals(family), activeAccent);
     }
 
-    private String getSelectedFontFamilyFromRadio() {
-        if (rgFontFamilyOptions == null) return PreferencesHelper.FONT_FAMILY_SANS;
-        int checkedId = rgFontFamilyOptions.getCheckedRadioButtonId();
-        if (checkedId == R.id.rb_family_light) return PreferencesHelper.FONT_FAMILY_LIGHT;
-        if (checkedId == R.id.rb_family_condensed) return PreferencesHelper.FONT_FAMILY_CONDENSED;
-        if (checkedId == R.id.rb_family_medium) return PreferencesHelper.FONT_FAMILY_MEDIUM;
-        if (checkedId == R.id.rb_family_black) return PreferencesHelper.FONT_FAMILY_BLACK;
-        if (checkedId == R.id.rb_family_serif) return PreferencesHelper.FONT_FAMILY_SERIF;
-        if (checkedId == R.id.rb_family_monospace) return PreferencesHelper.FONT_FAMILY_MONOSPACE;
-        if (checkedId == R.id.rb_family_casual) return PreferencesHelper.FONT_FAMILY_CASUAL;
-        if (checkedId == R.id.rb_family_cursive) return PreferencesHelper.FONT_FAMILY_CURSIVE;
-        return PreferencesHelper.FONT_FAMILY_SANS;
+    private void setOptionCardState(View card, ImageView check, boolean isSelected, int activeAccent) {
+        applySelectionCardStyle(card, isSelected, activeAccent);
+        if (check != null) {
+            check.setVisibility(isSelected ? View.VISIBLE : View.GONE);
+            check.setImageTintList(ColorStateList.valueOf(activeAccent));
+        }
     }
 
     private void applyPreviewTextSpec(TextView tv, float baseSp, float scale, android.graphics.Typeface tf, int style) {
@@ -2805,6 +2817,9 @@ public class MainActivity extends AppCompatActivity {
 
     private void updateFontPreview(float scale, String family) {
         android.graphics.Typeface tf = com.zez.app.theme.ThemeManager.getTypefaceForFamily(family);
+        int activeAccent = PreferencesHelper.getAccentColorInt(this);
+        int onAccent = com.zez.app.theme.ThemeManager.getContrastTextColor(activeAccent);
+
         applyPreviewTextSpec(tvFontPreviewHeading, 18f, scale, tf, android.graphics.Typeface.BOLD);
         applyPreviewTextSpec(tvFontPreviewBody, 14f, scale, tf, android.graphics.Typeface.NORMAL);
         applyPreviewTextSpec(tvFontPreviewCaption, 12f, scale, tf, android.graphics.Typeface.NORMAL);
@@ -2812,11 +2827,39 @@ public class MainActivity extends AppCompatActivity {
         applyPreviewTextSpec(tvFontPreviewContact, 13f, scale, tf, android.graphics.Typeface.BOLD);
         applyPreviewTextSpec(tvFontPreviewChatMsg, 14f, scale, tf, android.graphics.Typeface.NORMAL);
         applyPreviewTextSpec(tvFontPreviewChatTime, 11f, scale, tf, android.graphics.Typeface.NORMAL);
+        applyPreviewTextSpec(tvFontPreviewOutgoingMsg, 14f, scale, tf, android.graphics.Typeface.NORMAL);
+        applyPreviewTextSpec(tvFontPreviewOutgoingTime, 10.5f, scale, tf, android.graphics.Typeface.NORMAL);
+
+        if (tvFontPreviewContact != null) tvFontPreviewContact.setTextColor(activeAccent);
+        if (layoutFontPreviewOutgoing != null) {
+            layoutFontPreviewOutgoing.setBackgroundTintList(ColorStateList.valueOf(activeAccent));
+        }
+        if (tvFontPreviewOutgoingMsg != null) tvFontPreviewOutgoingMsg.setTextColor(onAccent);
+        if (tvFontPreviewOutgoingTime != null) {
+            tvFontPreviewOutgoingTime.setTextColor(androidx.core.graphics.ColorUtils.setAlphaComponent(onAccent, 200));
+        }
+        if (etFontPreviewSample != null) {
+            applyPreviewTextSpec(etFontPreviewSample, 13f, scale, tf, android.graphics.Typeface.NORMAL);
+        }
+        if (btnFontPreviewSample != null) {
+            btnFontPreviewSample.setTypeface(tf, android.graphics.Typeface.BOLD);
+            btnFontPreviewSample.setBackgroundTintList(ColorStateList.valueOf(activeAccent));
+            btnFontPreviewSample.setTextColor(onAccent);
+        }
+        if (seekCustomFontSize != null) {
+            seekCustomFontSize.setThumbTintList(ColorStateList.valueOf(activeAccent));
+            seekCustomFontSize.setProgressTintList(ColorStateList.valueOf(activeAccent));
+        }
+        if (btnApplyFont != null) {
+            btnApplyFont.setBackgroundTintList(ColorStateList.valueOf(activeAccent));
+            btnApplyFont.setTextColor(onAccent);
+        }
 
         if (tvFontPreviewBadge != null) {
-            int sp = Math.round(14f * scale);
+            int sp = PreferencesHelper.scaleToBaseSp(scale);
             int pct = Math.round(scale * 100f);
             tvFontPreviewBadge.setText(getFontFamilyDisplayName(family) + " · " + sp + "sp (" + pct + "%)");
+            tvFontPreviewBadge.setTextColor(activeAccent);
             tvFontPreviewBadge.setTypeface(tf, android.graphics.Typeface.BOLD);
         }
     }
@@ -2834,7 +2877,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void applySelectedFontScale() {
-        float selectedScale = PreferencesHelper.FONT_SCALE_DEFAULT;
+        if (isApplyingFont) return;
+        float selectedScale = stagedFontScale;
         if (etCustomFontSize != null && etCustomFontSize.getText() != null) {
             String valStr = etCustomFontSize.getText().toString().trim();
             if (valStr.isEmpty()) {
@@ -2850,20 +2894,15 @@ public class MainActivity extends AppCompatActivity {
                     return;
                 }
                 if (tilCustomFontSize != null) tilCustomFontSize.setError(null);
-                selectedScale = sp / 14f;
+                selectedScale = PreferencesHelper.baseSpToScale(sp);
             } catch (NumberFormatException e) {
                 if (tilCustomFontSize != null) tilCustomFontSize.setError("Invalid number");
                 etCustomFontSize.requestFocus();
                 return;
             }
-        } else {
-            int checkedId = rgFontScaleOptions.getCheckedRadioButtonId();
-            if (checkedId == R.id.rb_font_small) selectedScale = PreferencesHelper.FONT_SCALE_SMALL;
-            else if (checkedId == R.id.rb_font_large) selectedScale = PreferencesHelper.FONT_SCALE_LARGE;
-            else if (checkedId == R.id.rb_font_huge) selectedScale = PreferencesHelper.FONT_SCALE_HUGE;
         }
 
-        String selectedFamily = getSelectedFontFamilyFromRadio();
+        String selectedFamily = stagedFontFamily != null ? stagedFontFamily : PreferencesHelper.FONT_FAMILY_SANS;
         float currentScale = PreferencesHelper.getFontScale(this);
         String currentFamily = PreferencesHelper.getFontFamily(this);
 
@@ -2872,6 +2911,9 @@ public class MainActivity extends AppCompatActivity {
             closeSubPages();
             return;
         }
+
+        isApplyingFont = true;
+        if (btnApplyFont != null) btnApplyFont.setEnabled(false);
 
         PreferencesHelper.setFontScale(this, selectedScale);
         PreferencesHelper.setFontFamily(this, selectedFamily);
@@ -2882,7 +2924,7 @@ public class MainActivity extends AppCompatActivity {
     private void confirmResetTypographyDefaults() {
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                 .setTitle("Reset Typography to Defaults?")
-                .setMessage("This will restore Roboto Sans and 14sp (100%) text size without changing your theme or color palette.")
+                .setMessage("This will restore Roboto Sans and 14sp (100%) text size without changing your theme, accent color, or wallpapers.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Reset", (dialog, which) -> {
                     float currentScale = PreferencesHelper.getFontScale(this);
@@ -2890,17 +2932,19 @@ public class MainActivity extends AppCompatActivity {
                     boolean needsRestart = Math.abs(currentScale - PreferencesHelper.FONT_SCALE_DEFAULT) >= 0.005f
                             || !PreferencesHelper.FONT_FAMILY_SANS.equals(currentFamily);
 
-                    PreferencesHelper.setFontScale(this, PreferencesHelper.FONT_SCALE_DEFAULT);
-                    PreferencesHelper.setFontFamily(this, PreferencesHelper.FONT_FAMILY_SANS);
+                    PreferencesHelper.resetTypography(this);
+                    stagedFontScale = PreferencesHelper.FONT_SCALE_DEFAULT;
+                    stagedFontFamily = PreferencesHelper.FONT_FAMILY_SANS;
 
                     isSyncingFontControls = true;
                     if (tilCustomFontSize != null) tilCustomFontSize.setError(null);
                     if (etCustomFontSize != null) etCustomFontSize.setText("14");
-                    if (rbFontDefault != null) rbFontDefault.setChecked(true);
-                    if (rbFamilySans != null) rbFamilySans.setChecked(true);
+                    if (seekCustomFontSize != null) seekCustomFontSize.setProgress(4);
                     isSyncingFontControls = false;
 
-                    updateFontPreview(PreferencesHelper.FONT_SCALE_DEFAULT, PreferencesHelper.FONT_FAMILY_SANS);
+                    updateScalePresetCardsUi(stagedFontScale);
+                    updateFontFamilyCardsUi(stagedFontFamily);
+                    updateFontPreview(stagedFontScale, stagedFontFamily);
                     Toast.makeText(this, "Typography reset to system defaults", Toast.LENGTH_SHORT).show();
                     if (needsRestart) {
                         recreate();
