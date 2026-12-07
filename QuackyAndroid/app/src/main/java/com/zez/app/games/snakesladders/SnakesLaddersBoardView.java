@@ -213,20 +213,33 @@ public class SnakesLaddersBoardView extends View {
         }
         this.activeTurnPlayerId = nextTurnPlayerId;
 
+        float pad = Math.max(4f, getWidth() * 0.012f);
+        float side = Math.max(10f, getWidth() - pad * 2f);
+        float cell = side / Math.max(1, boardConfig.columns);
+        float baseRadius = Math.max(10f, cell * 0.32f);
+        float margin = baseRadius + 4f;
+
         List<Integer> stepSquares = SnakesLaddersCoordinates.buildStepPath(move.previousPosition, move.normalDestination);
         List<PointF> stepWaypoints = new ArrayList<>();
-        stepWaypoints.add(getPixelCenterForSquare(move.previousPosition));
-        for (int sq : stepSquares) {
-            stepWaypoints.add(getPixelCenterForSquare(sq));
+        PointF startVisual = computeVisualCenter(players, move.playerId, cell, baseRadius);
+        stepWaypoints.add(startVisual);
+        for (int i = 0; i < stepSquares.size(); i++) {
+            int sq = stepSquares.get(i);
+            if (i == stepSquares.size() - 1 && !("LADDER".equals(move.specialMoveType) || "SNAKE".equals(move.specialMoveType))) {
+                // End smoothly at exact final visual position (respecting shared-square offset if landing on opponent)
+                stepWaypoints.add(computeVisualCenter(targetPlayers, move.playerId, cell, baseRadius));
+            } else {
+                stepWaypoints.add(clampToBoard(getPixelCenterForSquare(sq), margin));
+            }
         }
 
         boolean hasSpecial = "LADDER".equals(move.specialMoveType) || "SNAKE".equals(move.specialMoveType);
         Path specialPath = null;
         if (hasSpecial) {
-            PointF spStart = getPixelCenterForSquare(move.normalDestination);
-            PointF spEnd = getPixelCenterForSquare(move.finalPosition);
+            PointF spStart = clampToBoard(getPixelCenterForSquare(move.normalDestination), margin);
+            PointF spEnd = computeVisualCenter(targetPlayers, move.playerId, cell, baseRadius);
             if ("SNAKE".equals(move.specialMoveType)) {
-                specialPath = buildSnakePath(spStart, spEnd, getWidth() / 10f);
+                specialPath = buildSnakePath(spStart, spEnd, cell);
             } else {
                 specialPath = new Path();
                 specialPath.moveTo(spStart.x, spStart.y);
@@ -246,6 +259,8 @@ public class SnakesLaddersBoardView extends View {
         final float stepPhaseEnd = (float) stepDuration / totalDuration;
         final float pausePhaseEnd = (float) (stepDuration + pauseDuration) / totalDuration;
 
+        animatedOverrides.put(move.playerId, new PointF(startVisual.x, startVisual.y));
+
         ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
         animator.setDuration(Math.max(300L, totalDuration));
         animator.setInterpolator(new android.view.animation.LinearInterpolator());
@@ -259,13 +274,13 @@ public class SnakesLaddersBoardView extends View {
                 float stepFraction = stepPhaseEnd > 0 ? (t / stepPhaseEnd) : 1f;
                 float scaled = stepFraction * numSteps;
                 int stepIdx = Math.min(numSteps - 1, (int) scaled);
-                float stepFrac = scaled - stepIdx;
+                float stepFrac = Math.min(1f, Math.max(0f, scaled - stepIdx));
 
                 PointF a = stepWaypoints.get(stepIdx);
                 PointF b = stepWaypoints.get(stepIdx + 1);
 
                 // Distinct parabolic hop arc for each individual square jump
-                float hopHeight = Math.max(16f, getWidth() * 0.055f);
+                float hopHeight = Math.max(14f, getWidth() * 0.05f);
                 float arc = (float) (Math.sin(stepFrac * Math.PI) * hopHeight);
 
                 pt.x = a.x + (b.x - a.x) * stepFrac;
@@ -285,14 +300,14 @@ public class SnakesLaddersBoardView extends View {
                     pt.x = pos[0];
                     pt.y = pos[1];
                 } else {
-                    PointF end = getPixelCenterForSquare(move.finalPosition);
+                    PointF end = computeVisualCenter(targetPlayers, move.playerId, cell, baseRadius);
                     pt.x = end.x;
                     pt.y = end.y;
                 }
             }
 
-            animatedOverrides.put(move.playerId, pt);
-            invalidate();
+            animatedOverrides.put(move.playerId, clampToBoard(pt, margin));
+            postInvalidateOnAnimation();
         });
 
         animator.addListener(new AnimatorListenerAdapter() {
@@ -314,6 +329,44 @@ public class SnakesLaddersBoardView extends View {
 
         currentAnimator = animator;
         animator.start();
+    }
+
+    private PointF clampToBoard(PointF pt, float margin) {
+        int w = Math.max(1, getWidth());
+        int h = Math.max(1, getHeight());
+        return new PointF(
+                Math.max(margin, Math.min(w - margin, pt.x)),
+                Math.max(margin, Math.min(h - margin, pt.y))
+        );
+    }
+
+    private PointF computeVisualCenter(List<SnakesLaddersModels.PlayerState> stateList,
+                                       String targetUserId, float cell, float baseRadius) {
+        SnakesLaddersModels.PlayerState target = null;
+        for (SnakesLaddersModels.PlayerState p : stateList) {
+            if (p.userId != null && p.userId.equals(targetUserId)) {
+                target = p;
+                break;
+            }
+        }
+        if (target == null) return getPixelCenterForSquare(0);
+        PointF center = getPixelCenterForSquare(target.currentPosition);
+        List<SnakesLaddersModels.PlayerState> sameSquare = new ArrayList<>();
+        for (SnakesLaddersModels.PlayerState p : stateList) {
+            if (p.currentPosition == target.currentPosition) {
+                sameSquare.add(p);
+            }
+        }
+        if (sameSquare.size() > 1) {
+            int idx = sameSquare.indexOf(target);
+            float spread = cell * 0.20f;
+            float angle = (float) ((2 * Math.PI * idx) / sameSquare.size());
+            center = new PointF(
+                    center.x + (float) Math.cos(angle) * spread,
+                    center.y + (float) Math.sin(angle) * spread
+            );
+        }
+        return clampToBoard(center, baseRadius + 4f);
     }
 
     private PointF getPixelCenterForSquare(int square) {

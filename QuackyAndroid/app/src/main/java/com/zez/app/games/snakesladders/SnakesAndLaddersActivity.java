@@ -416,14 +416,14 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
         if (session == null || isFinishing() || isDestroyed()) return;
         currentSession = session;
         currentVersion = Math.max(currentVersion, session.stateVersion);
-        if (session.boardConfig != null) {
-            boardView.setBoardConfig(session.boardConfig);
-        }
         tvConnStatus.setText("Live");
         tvConnStatus.setTextColor(Color.parseColor("#10B981"));
 
         SnakesLaddersModels.MoveRecord move = session.lastMove;
         if (animateLastMove && move != null && (lastHandledActionId == null || !lastHandledActionId.equals(move.actionId))) {
+            if (session.boardConfig != null && !isAnimatingMove) {
+                boardView.setBoardConfig(session.boardConfig);
+            }
             lastHandledActionId = move.actionId;
             isAnimatingMove = true;
             btnRollDice.setEnabled(false);
@@ -432,7 +432,9 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
 
             // Roll dice with tumbling animation for both self and opponent
             diceView.rollDiceToValue(move.diceValue, 650L, () -> {
-                boardView.animateMove(move, session.players, session.currentTurnPlayerId, () -> {
+                if (isFinishing() || isDestroyed()) return;
+                SnakesLaddersModels.SessionState animSession = currentSession != null ? currentSession : session;
+                boardView.animateMove(move, animSession.players, animSession.currentTurnPlayerId, () -> {
                     if (isFinishing() || isDestroyed()) return;
                     isAnimatingMove = false;
                     if ("LADDER".equals(move.specialMoveType)) {
@@ -440,14 +442,22 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
                     } else if ("SNAKE".equals(move.specialMoveType)) {
                         playTone(ToneGenerator.TONE_PROP_NACK, 200);
                     }
-                    bindPlayerCards(session);
-                    updateControlsAndBanner(session);
-                    if ("FINISHED".equals(session.status)) {
-                        showFinishedOverlay(session);
+                    SnakesLaddersModels.SessionState latest = currentSession != null ? currentSession : animSession;
+                    boardView.setStateImmediate(latest.players, latest.currentTurnPlayerId);
+                    bindPlayerCards(latest);
+                    updateControlsAndBanner(latest);
+                    if ("FINISHED".equals(latest.status)) {
+                        showFinishedOverlay(latest);
                     }
                 });
             });
+        } else if (isAnimatingMove) {
+            // Defer visual board reset while dice/token animation is in flight to prevent mid-animation snapping
+            return;
         } else {
+            if (session.boardConfig != null) {
+                boardView.setBoardConfig(session.boardConfig);
+            }
             if (move != null && lastHandledActionId == null) {
                 lastHandledActionId = move.actionId;
                 diceView.setValue(move.diceValue);

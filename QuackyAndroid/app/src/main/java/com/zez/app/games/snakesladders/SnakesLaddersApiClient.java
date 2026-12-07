@@ -192,6 +192,14 @@ public final class SnakesLaddersApiClient {
     }
 
     private static <T> void enqueueJsonCall(Request request, Parser<T> parser, ApiCallback<T> callback) {
+        enqueueJsonCall(null, request, parser, callback, true);
+    }
+
+    private static <T> void enqueueJsonCall(Context ctx, Request request, Parser<T> parser, ApiCallback<T> callback) {
+        enqueueJsonCall(ctx, request, parser, callback, true);
+    }
+
+    private static <T> void enqueueJsonCall(Context ctx, Request request, Parser<T> parser, ApiCallback<T> callback, boolean allowLinkRetry) {
         client().newCall(request).enqueue(new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
@@ -211,6 +219,16 @@ public final class SnakesLaddersApiClient {
                         }
                         String msg = optStr(json, "error", "HTTP " + resp.code());
                         String code = optStr(json, "code", "HTTP_" + resp.code());
+                        if (allowLinkRetry && ctx != null && "CHAT_PROFILE_NOT_LINKED".equals(code)
+                                && ChatApiClient.ensureDeviceLinkedSync(ctx)) {
+                            String freshToken = PreferencesHelper.getDeviceToken(ctx);
+                            Request.Builder retryBuilder = request.newBuilder();
+                            if (freshToken != null && !freshToken.trim().isEmpty()) {
+                                retryBuilder.header("Authorization", "Bearer " + freshToken.trim());
+                            }
+                            enqueueJsonCall(ctx, retryBuilder.build(), parser, callback, false);
+                            return;
+                        }
                         postErr(callback, msg, resp.code(), code);
                     } catch (Exception parseEx) {
                         postErr(callback, "Unexpected server response (HTTP " + resp.code() + ")", resp.code(), "PARSE_ERROR");
@@ -239,7 +257,7 @@ public final class SnakesLaddersApiClient {
         Request req = authedBuilder(ctx, baseUrl(ctx) + "/invitations", senderId)
                 .post(RequestBody.create(body.toString(), JSON))
                 .build();
-        enqueueJsonCall(req, json -> parseInvitation(json.getAsJsonObject("invitation")), cb);
+        enqueueJsonCall(ctx, req, json -> parseInvitation(json.getAsJsonObject("invitation")), cb);
     }
 
     public static void getInvitation(Context ctx, String invitationId, String userId,
@@ -288,7 +306,7 @@ public final class SnakesLaddersApiClient {
         Request req = authedBuilder(ctx, baseUrl(ctx) + "/invitations/" + Uri.encode(invitationId) + "/decline", userId)
                 .post(RequestBody.create(body.toString(), JSON))
                 .build();
-        enqueueJsonCall(req, json -> parseInvitation(json.getAsJsonObject("invitation")), cb);
+        enqueueJsonCall(ctx, req, json -> parseInvitation(json.getAsJsonObject("invitation")), cb);
     }
 
     public static SnakesLaddersModels.InvitationEventsResult listenInvitationEventsSync(

@@ -104,7 +104,26 @@ class TriangleChainRepository {
       "SELECT id FROM public.chat_users WHERE device_id = $1 ORDER BY last_seen DESC LIMIT 1",
       [deviceId]
     );
-    return res.rows[0] ? res.rows[0].id : null;
+    if (res.rows && res.rows[0]) {
+      return res.rows[0].id;
+    }
+    // Safe migration fallback: link an unlinked (device_id IS NULL) chat_users row if the authenticated device owns the matching phone number
+    const linkRes = await client.query(
+      `UPDATE public.chat_users cu
+       SET device_id = $1, last_seen = NOW()
+       FROM public.devices d
+       WHERE d.id = $1
+         AND cu.device_id IS NULL
+         AND RIGHT(REGEXP_REPLACE(COALESCE(cu.phone_number, ''), '\\D', '', 'g'), 10) <> ''
+         AND RIGHT(REGEXP_REPLACE(COALESCE(cu.phone_number, ''), '\\D', '', 'g'), 10) IN (
+           NULLIF(RIGHT(REGEXP_REPLACE(COALESCE(d.primary_phone_number, ''), '\\D', '', 'g'), 10), ''),
+           NULLIF(RIGHT(REGEXP_REPLACE(COALESCE(d.sim1_phone_number, ''), '\\D', '', 'g'), 10), ''),
+           NULLIF(RIGHT(REGEXP_REPLACE(COALESCE(d.sim2_phone_number, ''), '\\D', '', 'g'), 10), '')
+         )
+       RETURNING cu.id`,
+      [deviceId]
+    );
+    return linkRes.rows && linkRes.rows[0] ? linkRes.rows[0].id : null;
   }
 
   async findActivePendingInvitation({ senderId, receiverId, conversationId = null, boardSize }) {

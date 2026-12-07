@@ -133,7 +133,7 @@ Both apps share one permanent PKCS12 keystore (`D:\AndroidSigning\zez-production
 
 | App | Package ID | Published Version | Release Signing | Render OTA & B2 SHA-256 | In-App OTA Install |
 |---|---|---|---|---|---|
-| **Quacky** | `com.zez.app` | `1.0.75` (`76`) | `zez-production.p12` (`zez-release`) | **PASS** (`2,958,362` bytes) | **NOT TESTED** |
+| **Quacky** | `com.zez.app` | `1.0.76` (`77`) | `zez-production.p12` (`zez-release`) | **PASS** (`2,960,451` bytes) | **In-place OTA ready (`76 -> 77`)** |
 | **Zez** | `com.zez.manager` | `1.0.15` (`16`) | `zez-production.p12` (`zez-release`) | **PASS** (`2,592,681` bytes) | **NOT TESTED** |
 
 - **One-Time User Migration:** Devices still running older `Android Debug`-signed builds (`Quacky <= 1.0.74`, `Zez <= 1.0.14`) must back up/sync local data, uninstall the old debug build, and clean-install the new production-signed APK.

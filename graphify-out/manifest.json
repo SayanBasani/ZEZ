@@ -108,9 +108,9 @@
     "semantic_hash": "7f61bd088b75b880b2b93c9849d977b8"
   },
   "README.md": {
-    "mtime": 1795632498.275278,
-    "seen": 1795635946.5242746,
-    "ast_hash": "3dd26429f8d15ed8d187fb2d8fce989c",
+    "mtime": 1796643556.6757228,
+    "seen": 1796643583.672217,
+    "ast_hash": "c65ecf7db9d63a352fe9a09ff3a93e3f",
     "semantic_hash": ""
   },
   "Zez-Backend/src/public/admin/index.html": {
@@ -360,9 +360,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/games/snakes-and-ladders/repository.js": {
-    "mtime": 1796564466.3925679,
-    "seen": 1796564862.831622,
-    "ast_hash": "fe30bf6a96af34af38e73f7484f507b7",
+    "mtime": 1796643231.0958645,
+    "seen": 1796643583.671976,
+    "ast_hash": "772878dfc19defd402a69686e99834bd",
     "semantic_hash": ""
   },
   "Zez-Backend/games/snakes-and-ladders/service.js": {
@@ -420,9 +420,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/build.gradle": {
-    "mtime": 1796568493.256435,
-    "seen": 1796569424.3750248,
-    "ast_hash": "85446b0120bc8fee326b304a4e81b711",
+    "mtime": 1796643417.3186405,
+    "seen": 1796643583.6717827,
+    "ast_hash": "313a4ad276eb88a3dd9d3bb2d0ef0dfd",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/AlarmFiringActivity.java": {
@@ -444,9 +444,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/ChatActivity.java": {
-    "mtime": 1796565125.559577,
-    "seen": 1796565968.7445986,
-    "ast_hash": "00d6274b6f4c8d36ed9dedd1d5b0e8bc",
+    "mtime": 1796643184.8473425,
+    "seen": 1796643583.671795,
+    "ast_hash": "76a0bc7cf94e3441fc3c28d3d80e3e96",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/ContactsActivity.java": {
@@ -576,15 +576,15 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/snakesladders/SnakesAndLaddersActivity.java": {
-    "mtime": 1796552155.5078998,
-    "seen": 1796552444.530858,
-    "ast_hash": "843b4b0c4fb2a5fe659232efb86b3a6f",
+    "mtime": 1796643222.131251,
+    "seen": 1796643583.6718304,
+    "ast_hash": "ffb2c6aadd52bc88700f05d4fe604871",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/snakesladders/SnakesLaddersApiClient.java": {
-    "mtime": 1796564466.4972303,
-    "seen": 1796564862.831477,
-    "ast_hash": "b7fb7d9474ad61d57aab91f7cc15e180",
+    "mtime": 1796643222.0815356,
+    "seen": 1796643583.671832,
+    "ast_hash": "62fcebc7a15f9f8e389869a95f84a588",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/snakesladders/SnakesLaddersBoardConfig.java": {
@@ -594,9 +594,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/snakesladders/SnakesLaddersBoardView.java": {
-    "mtime": 1795787403.675399,
-    "seen": 1795791022.5146284,
-    "ast_hash": "c2e49aed46dc230758e0d5fca28aead3",
+    "mtime": 1796643222.2316263,
+    "seen": 1796643583.6718347,
+    "ast_hash": "6e663d9375fa4378dbe9b0d2689dfde6",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/snakesladders/SnakesLaddersCoordinates.java": {
@@ -876,9 +876,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/ChatApiClient.java": {
-    "mtime": 1796565110.040462,
-    "seen": 1796565968.7447906,
-    "ast_hash": "bdeaa2fef975bcefca9d6a61fc41e876",
+    "mtime": 1796643198.8146496,
+    "seen": 1796643583.671913,
+    "ast_hash": "c195cc58831a0b324f12b65e1e676718",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/ChatLocalDbHelper.java": {
@@ -1032,9 +1032,9 @@
     "semantic_hash": ""
   },
   "Zez/app/build.gradle": {
-    "mtime": 1796568493.526745,
-    "seen": 1796569424.3755462,
-    "ast_hash": "869554fa8f01e68628e41aaa48dc9ab1",
+    "mtime": 1796580223.9936066,
+    "seen": 1796643583.6720872,
+    "ast_hash": "108d2f575ed889a9b800d493719adc55",
     "semantic_hash": ""
   },
   "Zez/build.gradle": {
@@ -1347,12 +1347,6 @@
     "mtime": 1795699720.0585668,
     "seen": 1795701735.4368377,
     "ast_hash": "bb9c2a41d3b7d15fc0e8502f285fd571",
-    "semantic_hash": ""
-  },
-  "PROJECT_EXECUTION_STATUS.md": {
-    "mtime": 1795748493.7323904,
-    "seen": 1795751595.0299966,
-    "ast_hash": "af7829e8f84205e4eb2fa39d8331ff3b",
     "semantic_hash": ""
   },
   "Zez/app/src/main/res/drawable-nodpi/ic_launcher_foreground.png": {
@@ -1818,9 +1812,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/trianglechain/TriangleChainApiClient.java": {
-    "mtime": 1796555531.7621899,
-    "seen": 1796557988.5636954,
-    "ast_hash": "283359bc6252fe0173360af1bdbebfba",
+    "mtime": 1796643193.8189616,
+    "seen": 1796643583.6718433,
+    "ast_hash": "441e3129b56cec6ae9763dd8e730ee51",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/trianglechain/TriangleChainBoardConfig.java": {
@@ -1878,9 +1872,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/games/triangle-chain/repository.js": {
-    "mtime": 1796567807.9115872,
-    "seen": 1796568315.0421348,
-    "ast_hash": "691a47c01bd21bd682a921e9cc793676",
+    "mtime": 1796643231.0419064,
+    "seen": 1796643583.671994,
+    "ast_hash": "03d8a530e1de07bb0f47baee434e4104",
     "semantic_hash": ""
   },
   "Zez-Backend/games/triangle-chain/service.js": {
@@ -1937,18 +1931,6 @@
     "ast_hash": "ad11d8cf01705fd9ed5db7bd773e39fb",
     "semantic_hash": ""
   },
-  "PHASE13_FINAL_REPORT.md": {
-    "mtime": 1796564862.9116962,
-    "seen": 1796565968.7452562,
-    "ast_hash": "278ab18f06403b9ba17dfff4dc3776ad",
-    "semantic_hash": ""
-  },
-  "PHASE14_FINAL_REPORT.md": {
-    "mtime": 1796566235.934586,
-    "seen": 1796566249.157145,
-    "ast_hash": "48c239d7d3c412ff5bdbea7fd79660cc",
-    "semantic_hash": ""
-  },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/SecureTokenStore.java": {
     "mtime": 1796566497.889553,
     "seen": 1796566886.5641322,
@@ -1979,28 +1961,10 @@
     "ast_hash": "85731d62b20b4c136c847b4d38b6881a",
     "semantic_hash": ""
   },
-  "PHASE15_FINAL_SECURITY_REPORT.md": {
-    "mtime": 1796566840.8383715,
-    "seen": 1796566886.5651176,
-    "ast_hash": "4bd5c92258549971021c09fdafbba0ff",
-    "semantic_hash": ""
-  },
   "Zez-Backend/tests/phase16_game_lifecycle.test.js": {
     "mtime": 1796567869.5148606,
     "seen": 1796568315.0422845,
     "ast_hash": "dc48c9d38ce4831332ab82c014c64d87",
-    "semantic_hash": ""
-  },
-  "PHASE16_FINAL_REPORT.md": {
-    "mtime": 1796568308.82103,
-    "seen": 1796569424.3757558,
-    "ast_hash": "7d5ad90679dca5b5a9bbe15f096406e7",
-    "semantic_hash": ""
-  },
-  "PHASE17_IMPLEMENTATION_CHECKLIST.md": {
-    "mtime": 1796568457.950143,
-    "seen": 1796569424.3757582,
-    "ast_hash": "1a4e87c8080896fafd21271e17f227cd",
     "semantic_hash": ""
   },
   "Zez-Backend/tests/phase19_security_audit.test.js": {
@@ -2009,28 +1973,10 @@
     "ast_hash": "73848b4db5afcd2ad1983358ffda1347",
     "semantic_hash": ""
   },
-  "PHASE17_FINAL_REPORT.md": {
-    "mtime": 1796569416.826463,
-    "seen": 1796570818.9356227,
-    "ast_hash": "a1ee982cacf0a35668c5ebc74bf50e08",
-    "semantic_hash": ""
-  },
-  "PHASE18_IMPLEMENTATION_CHECKLIST.md": {
-    "mtime": 1796569743.854054,
-    "seen": 1796570818.9356282,
-    "ast_hash": "6ca6d9a76abc5f17b4b9f8a6fcf70b36",
-    "semantic_hash": ""
-  },
-  "PHASE19_SECURITY_AUDIT_PLAN.md": {
-    "mtime": 1796570270.2248628,
-    "seen": 1796570818.9356306,
-    "ast_hash": "19bd667e6679fe9076e8ee8a2f88e407",
-    "semantic_hash": ""
-  },
   ".github/workflows/android-release.yml": {
-    "mtime": 1796571081.665172,
-    "seen": 1796571506.2602525,
-    "ast_hash": "73fa2ffecde1da7626cc7196786d38a1",
+    "mtime": 1796580224.0181842,
+    "seen": 1796643583.6717746,
+    "ast_hash": "1398484510968eed1ebe56fe8ead85f7",
     "semantic_hash": ""
   },
   "Zez-Backend/render.yaml": {
@@ -2051,40 +1997,10 @@
     "ast_hash": "531219d72c785d5957df5c6f8a0a0a84",
     "semantic_hash": ""
   },
-  "PHASE19_FINAL_SECURITY_AUDIT_REPORT.md": {
-    "mtime": 1796570814.2934556,
-    "seen": 1796571506.2606964,
-    "ast_hash": "3362a7c3168e52a57e2a975f622fba52",
-    "semantic_hash": ""
-  },
-  "PHASE20_PRODUCTION_DEPLOYMENT_RUNBOOK.md": {
-    "mtime": 1796571160.2887444,
-    "seen": 1796571506.2606988,
-    "ast_hash": "5780271260cdb9e087f223a8c38ed462",
-    "semantic_hash": ""
-  },
   "Zez-Backend/tests/phase21_ota_compatibility.test.js": {
     "mtime": 1796575304.294908,
     "seen": 1796575349.0914724,
     "ast_hash": "8c30e0be9cc212b13eaade3d5b3cc124",
-    "semantic_hash": ""
-  },
-  "PHASE20_FINAL_REPORT.md": {
-    "mtime": 1796571506.792679,
-    "seen": 1796575349.0918965,
-    "ast_hash": "92e49fede1478eaa3537b8f1e9c459f4",
-    "semantic_hash": ""
-  },
-  "PHASE21_DEPLOYMENT_DECISION_REPORT.md": {
-    "mtime": 1796574227.4653869,
-    "seen": 1796575349.0919058,
-    "ast_hash": "a9e49816e9731e4e9cb4efaab32bbe07",
-    "semantic_hash": ""
-  },
-  "PHASE21_STAGING_ACCEPTANCE_REPORT.md": {
-    "mtime": 1796574240.096842,
-    "seen": 1796575349.09191,
-    "ast_hash": "4b863f68bd391fa29e47cab1d16b130e",
     "semantic_hash": ""
   },
   "Zez-Backend/tests/phase22_devices_and_e2e.test.js": {
@@ -2093,16 +2009,214 @@
     "ast_hash": "0f47044e04ca4fd717ed506472d6e31b",
     "semantic_hash": ""
   },
-  "PHASE21_COMPLETE_FEATURE_AUDIT_REPORT.md": {
+  "scripts/setup-local-signing.ps1": {
+    "mtime": 1796580576.1191807,
+    "seen": 1796643583.6721964,
+    "ast_hash": "608f89a1119218bb1f64fbccbb49d522",
+    "semantic_hash": ""
+  },
+  "FINAL_RELEASE_EXECUTION_REPORT.md": {
+    "mtime": 1796581633.837815,
+    "seen": 1796643583.672213,
+    "ast_hash": "cee053708431bf27b5a3a52de382f4d9",
+    "semantic_hash": ""
+  },
+  "PHASE30_PHYSICAL_DEVICE_AND_PRODUCTION_VERIFICATION_REPORT.md": {
+    "mtime": 1796581946.7192547,
+    "seen": 1796643583.672214,
+    "ast_hash": "1af4736c784e26a0499dd5dc78d0fed7",
+    "semantic_hash": ""
+  },
+  "docs/ANDROID_SIGNING_AND_RELEASE_GUIDE.md": {
+    "mtime": 1796581633.8811922,
+    "seen": 1796643583.6722193,
+    "ast_hash": "44d1cf98dc216866687e15744233317f",
+    "semantic_hash": ""
+  },
+  "docs/BACKEND_GUIDE.md": {
+    "mtime": 1796581650.7082245,
+    "seen": 1796643583.6722205,
+    "ast_hash": "65f6527eb5ab40ecf26f9dc6f52093ba",
+    "semantic_hash": ""
+  },
+  "docs/DEPLOYMENT_AND_HOSTING.md": {
+    "mtime": 1796581650.7417488,
+    "seen": 1796643583.6722217,
+    "ast_hash": "65af5f3852d99b4280c34dacde5378bc",
+    "semantic_hash": ""
+  },
+  "docs/DEVELOPMENT_GUIDE.md": {
+    "mtime": 1796581650.6674676,
+    "seen": 1796643583.6722226,
+    "ast_hash": "d1af4995fe6fbcd1d0d9451ce5ea418c",
+    "semantic_hash": ""
+  },
+  "docs/DOCUMENTATION_INVENTORY_AND_CLEANUP_REPORT.md": {
+    "mtime": 1796581689.8435757,
+    "seen": 1796643583.672232,
+    "ast_hash": "ced966474d9b658cb61b3071f9e5f2b1",
+    "semantic_hash": ""
+  },
+  "docs/PROJECT_OVERVIEW.md": {
+    "mtime": 1796581650.6292727,
+    "seen": 1796643583.672233,
+    "ast_hash": "d70687386ee06b02840eff1bb201c43c",
+    "semantic_hash": ""
+  },
+  "docs/RELEASE_HISTORY.md": {
+    "mtime": 1796643556.6077824,
+    "seen": 1796643583.6722343,
+    "ast_hash": "86a1b0dd3de4f24333779a626beffe6d",
+    "semantic_hash": ""
+  },
+  "docs/SECURITY_GUIDE.md": {
+    "mtime": 1796581662.43084,
+    "seen": 1796643583.6722353,
+    "ast_hash": "e28528bf90b387ec90e4e5c8fbdb043f",
+    "semantic_hash": ""
+  },
+  "docs/TESTING_GUIDE.md": {
+    "mtime": 1796581662.397725,
+    "seen": 1796643583.6722364,
+    "ast_hash": "fb6dce6a95e1c7a004e9f01c0f671894",
+    "semantic_hash": ""
+  },
+  "docs/archive/PHASE13_FINAL_REPORT.md": {
+    "mtime": 1796564862.9116962,
+    "seen": 1796643583.6722379,
+    "ast_hash": "278ab18f06403b9ba17dfff4dc3776ad",
+    "semantic_hash": ""
+  },
+  "docs/archive/PHASE14_FINAL_REPORT.md": {
+    "mtime": 1796566235.934586,
+    "seen": 1796643583.6722388,
+    "ast_hash": "48c239d7d3c412ff5bdbea7fd79660cc",
+    "semantic_hash": ""
+  },
+  "docs/archive/PHASE15_FINAL_SECURITY_REPORT.md": {
+    "mtime": 1796566840.8383715,
+    "seen": 1796643583.67224,
+    "ast_hash": "4bd5c92258549971021c09fdafbba0ff",
+    "semantic_hash": ""
+  },
+  "docs/archive/PHASE16_FINAL_REPORT.md": {
+    "mtime": 1796568308.82103,
+    "seen": 1796643583.6722414,
+    "ast_hash": "7d5ad90679dca5b5a9bbe15f096406e7",
+    "semantic_hash": ""
+  },
+  "docs/archive/PHASE17_FINAL_REPORT.md": {
+    "mtime": 1796569416.826463,
+    "seen": 1796643583.6722426,
+    "ast_hash": "a1ee982cacf0a35668c5ebc74bf50e08",
+    "semantic_hash": ""
+  },
+  "docs/archive/PHASE17_IMPLEMENTATION_CHECKLIST.md": {
+    "mtime": 1796568457.950143,
+    "seen": 1796643583.6722436,
+    "ast_hash": "1a4e87c8080896fafd21271e17f227cd",
+    "semantic_hash": ""
+  },
+  "docs/archive/PHASE18_IMPLEMENTATION_CHECKLIST.md": {
+    "mtime": 1796569743.854054,
+    "seen": 1796643583.6722448,
+    "ast_hash": "6ca6d9a76abc5f17b4b9f8a6fcf70b36",
+    "semantic_hash": ""
+  },
+  "docs/archive/PHASE19_FINAL_SECURITY_AUDIT_REPORT.md": {
+    "mtime": 1796570814.2934556,
+    "seen": 1796643583.672246,
+    "ast_hash": "3362a7c3168e52a57e2a975f622fba52",
+    "semantic_hash": ""
+  },
+  "docs/archive/PHASE19_SECURITY_AUDIT_PLAN.md": {
+    "mtime": 1796570270.2248628,
+    "seen": 1796643583.672247,
+    "ast_hash": "19bd667e6679fe9076e8ee8a2f88e407",
+    "semantic_hash": ""
+  },
+  "docs/archive/PHASE20_FINAL_REPORT.md": {
+    "mtime": 1796571506.792679,
+    "seen": 1796643583.6722481,
+    "ast_hash": "92e49fede1478eaa3537b8f1e9c459f4",
+    "semantic_hash": ""
+  },
+  "docs/archive/PHASE20_PRODUCTION_DEPLOYMENT_RUNBOOK.md": {
+    "mtime": 1796571160.2887444,
+    "seen": 1796643583.672249,
+    "ast_hash": "5780271260cdb9e087f223a8c38ed462",
+    "semantic_hash": ""
+  },
+  "docs/archive/PHASE21_COMPLETE_FEATURE_AUDIT_REPORT.md": {
     "mtime": 1796575341.5174491,
-    "seen": 1796576726.0679898,
+    "seen": 1796643583.6722503,
     "ast_hash": "174f3af832fb9a83242d31e20bc872e6",
     "semantic_hash": ""
   },
-  "PHASE22_INTEGRATION_TEST_REPORT.md": {
+  "docs/archive/PHASE21_DEPLOYMENT_DECISION_REPORT.md": {
+    "mtime": 1796574227.4653869,
+    "seen": 1796643583.6722515,
+    "ast_hash": "a9e49816e9731e4e9cb4efaab32bbe07",
+    "semantic_hash": ""
+  },
+  "docs/archive/PHASE21_STAGING_ACCEPTANCE_REPORT.md": {
+    "mtime": 1796574240.096842,
+    "seen": 1796643583.6722524,
+    "ast_hash": "4b863f68bd391fa29e47cab1d16b130e",
+    "semantic_hash": ""
+  },
+  "docs/archive/PHASE22_INTEGRATION_TEST_REPORT.md": {
     "mtime": 1796576721.6235566,
-    "seen": 1796577283.40109,
+    "seen": 1796643583.6722534,
     "ast_hash": "606417fc322ffd4a9da1d69d181f36e6",
+    "semantic_hash": ""
+  },
+  "docs/archive/PHASE23_RELEASE_READINESS_AND_GITHUB_REPORT.md": {
+    "mtime": 1796577340.5156438,
+    "seen": 1796643583.6722546,
+    "ast_hash": "fdc642e36a0935d1ea155d9e9cc93d7f",
+    "semantic_hash": ""
+  },
+  "docs/archive/PHASE24_PRODUCTION_READINESS_REPORT.md": {
+    "mtime": 1796577724.2059395,
+    "seen": 1796643583.6722555,
+    "ast_hash": "b287baf9d79891735e7bdc69e7d9a31d",
+    "semantic_hash": ""
+  },
+  "docs/archive/PHASE25_SIGNING_CONTINUITY_AND_RELEASE_DECISION.md": {
+    "mtime": 1796578068.7386055,
+    "seen": 1796643583.6722567,
+    "ast_hash": "d7b583f80c52c5fbd7ee1651a7331f77",
+    "semantic_hash": ""
+  },
+  "docs/archive/PHASE26_SIGNING_VERIFICATION_AND_FINAL_RELEASE_GATE.md": {
+    "mtime": 1796578248.4927814,
+    "seen": 1796643583.672258,
+    "ast_hash": "022e704f9e89fcf99663f37eb26e0721",
+    "semantic_hash": ""
+  },
+  "docs/archive/PHASE27_CONTROLLED_RELEASE_DRY_RUN_REPORT.md": {
+    "mtime": 1796578829.2721066,
+    "seen": 1796643583.6722589,
+    "ast_hash": "f2c0a58952dd1a4836b3982e381ffaaa",
+    "semantic_hash": ""
+  },
+  "docs/archive/PHASE28_FINAL_RELEASE_AUTHORIZATION_REPORT.md": {
+    "mtime": 1796579023.8547611,
+    "seen": 1796643583.6722598,
+    "ast_hash": "496f3372621bc38c53d86a9f430f74b5",
+    "semantic_hash": ""
+  },
+  "docs/archive/PROJECT_EXECUTION_STATUS.md": {
+    "mtime": 1795748493.7323904,
+    "seen": 1796643583.6722612,
+    "ast_hash": "af7829e8f84205e4eb2fa39d8331ff3b",
+    "semantic_hash": ""
+  },
+  "docs/archive/RELEASE_EXECUTION_CHECKLIST.md": {
+    "mtime": 1796578709.3935454,
+    "seen": 1796643583.6722622,
+    "ast_hash": "a3411b1245462feb991faecc1bf5d8cc",
     "semantic_hash": ""
   },
   "Zez-Backend/package-lock.json": {

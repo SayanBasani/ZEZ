@@ -8,7 +8,7 @@ Both applications are published through `Zez-Backend` (`public.app_releases` + B
 
 | App | Package ID | Version Name | Version Code | DB Row ID | APK SHA-256 | File Size | Status |
 |---|---|---|---|---|---|---|---|
-| **Quacky** (`quacky`) | `com.zez.app` | `1.0.75` | `76` | `96` | `60609159f3f45ea411efe88e60f54b1cc2600a0c884042728edfe3c527c5320b` | `2,958,362` bytes | Published & B2 download verified (`shaMatch=True`); in-app install `NOT TESTED` |
+| **Quacky** (`quacky`) | `com.zez.app` | `1.0.76` | `77` | `98` | `239cc0e0c512765f0c788d331b0b676ed8eacc3fd9652102f88b2341962f89cc` | `2,960,451` bytes | Published & B2 download verified (`shaMatch=True`); fixes Triangle Chain device-link auth & Snakes & Ladders token animation |
 | **Zez** (`zez`) | `com.zez.manager` | `1.0.15` | `16` | `97` | `80464649ad4a0613197f211fda4f03696297a3a49deb29919a8e9bbddd183171` | `2,592,681` bytes | Published & B2 download verified (`shaMatch=True`); in-app install `NOT TESTED` |
 
 Full verification record: [FINAL_RELEASE_EXECUTION_REPORT.md](../FINAL_RELEASE_EXECUTION_REPORT.md).

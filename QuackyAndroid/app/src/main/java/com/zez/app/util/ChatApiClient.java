@@ -36,6 +36,7 @@ public class ChatApiClient {
     private static final String TAG = "ChatApiClient";
     private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
     private static final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private static volatile boolean deviceLinkAttemptedThisSession = false;
     private static final Gson gson = new com.google.gson.GsonBuilder()
             .setFieldNamingPolicy(com.google.gson.FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
             .create();
@@ -451,6 +452,70 @@ public class ChatApiClient {
                 }
             });
         }).start();
+    }
+
+    /**
+     * Ensures the current authenticated device is linked to the locally saved chat profile
+     * via POST /api/chat/register with Bearer device token. Safe for background threads.
+     */
+    public static boolean ensureDeviceLinkedSync(Context context) {
+        if (context == null || !ChatPreferencesHelper.isChatRegistered(context)) {
+            return false;
+        }
+        String phone = ChatPreferencesHelper.getUserPhone(context);
+        String name = ChatPreferencesHelper.getUserName(context);
+        if (phone == null || phone.trim().isEmpty() || name == null || name.trim().isEmpty()) {
+            return false;
+        }
+        String token = PreferencesHelper.getDeviceToken(context);
+        if (token == null || token.trim().isEmpty()) {
+            ApiClient.registerDeviceSync(context);
+            token = PreferencesHelper.getDeviceToken(context);
+        }
+        if (token == null || token.trim().isEmpty()) {
+            return false;
+        }
+        String cleanPhone = PhoneHelper.normalize(phone.trim());
+        if (cleanPhone.isEmpty()) cleanPhone = phone.trim();
+
+        JsonObject body = new JsonObject();
+        body.addProperty("phone_number", cleanPhone);
+        body.addProperty("name", name.trim());
+        String status = ChatPreferencesHelper.getStatusMessage(context);
+        if (status != null && !status.trim().isEmpty()) {
+            body.addProperty("status_message", status.trim());
+        }
+
+        Request req = new Request.Builder()
+                .url(getBaseUrl(context) + "/api/chat/register")
+                .addHeader("Authorization", "Bearer " + token.trim())
+                .post(RequestBody.create(body.toString(), JSON))
+                .build();
+        try (Response resp = client.newCall(req).execute()) {
+            if (!resp.isSuccessful() || resp.body() == null) return false;
+            String raw = resp.body().string();
+            JsonObject json = JsonParser.parseString(raw).getAsJsonObject();
+            if (json.has("success") && json.get("success").getAsBoolean() && json.has("user")) {
+                ChatUser user = gson.fromJson(json.get("user"), ChatUser.class);
+                if (user != null && user.getId() != null) {
+                    ChatPreferencesHelper.saveChatUser(context, user.getId(), user.getPhoneNumber(),
+                            user.getName(), user.getAvatarUrl(), user.getStatusMessage());
+                }
+                deviceLinkAttemptedThisSession = true;
+                return true;
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
+
+    public static void ensureDeviceLinkedOnceAsync(Context context) {
+        if (context == null || deviceLinkAttemptedThisSession || !ChatPreferencesHelper.isChatRegistered(context)) {
+            return;
+        }
+        deviceLinkAttemptedThisSession = true;
+        final Context appCtx = context.getApplicationContext();
+        new Thread(() -> ensureDeviceLinkedSync(appCtx), "ChatDeviceLink").start();
     }
 
     // 2. Sync Contacts

@@ -52,7 +52,7 @@ public final class TriangleChainApiClient {
         }
         String token = PreferencesHelper.getDeviceToken(ctx);
         if (token != null && !token.trim().isEmpty()) {
-            builder.addHeader("Authorization", "Bearer " + token);
+            builder.addHeader("Authorization", "Bearer " + token.trim());
         }
         return builder;
     }
@@ -70,7 +70,7 @@ public final class TriangleChainApiClient {
                 .post(RequestBody.create(body.toString(), JSON))
                 .build();
 
-        enqueueJson(req, json -> parseInvitation(json.getAsJsonObject("invitation")), cb);
+        enqueueJson(ctx, req, json -> parseInvitation(json.getAsJsonObject("invitation")), cb);
     }
 
     public static void acceptInvitation(Context ctx, String invitationId, String userId,
@@ -102,7 +102,7 @@ public final class TriangleChainApiClient {
                 .post(RequestBody.create(body.toString(), JSON))
                 .build();
 
-        enqueueJson(req, json -> parseInvitation(json.getAsJsonObject("invitation")), cb);
+        enqueueJson(ctx, req, json -> parseInvitation(json.getAsJsonObject("invitation")), cb);
     }
 
     public static void getInvitation(Context ctx, String invitationId, String userId,
@@ -238,6 +238,14 @@ public final class TriangleChainApiClient {
     }
 
     private static <T> void enqueueJson(Request req, JsonMapper<T> mapper, ApiCallback<T> cb) {
+        enqueueJson(null, req, mapper, cb, true);
+    }
+
+    private static <T> void enqueueJson(Context ctx, Request req, JsonMapper<T> mapper, ApiCallback<T> cb) {
+        enqueueJson(ctx, req, mapper, cb, true);
+    }
+
+    private static <T> void enqueueJson(Context ctx, Request req, JsonMapper<T> mapper, ApiCallback<T> cb, boolean allowLinkRetry) {
         client().newCall(req).enqueue(new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
@@ -248,19 +256,30 @@ public final class TriangleChainApiClient {
             @Override
             public void onResponse(Call call, Response response) throws IOException {
                 String raw = response.body() != null ? response.body().string() : "";
+                int codeInt = response.code();
                 response.close();
                 try {
                     JsonObject json = raw.isEmpty() ? new JsonObject() : JsonParser.parseString(raw).getAsJsonObject();
                     if (!response.isSuccessful() || (json.has("success") && !json.get("success").getAsBoolean())) {
-                        String msg = str(json, "error", "Request failed (" + response.code() + ")");
-                        String code = str(json, "code", "HTTP_" + response.code());
-                        if (cb != null) mainHandler.post(() -> cb.onError(msg, response.code(), code));
+                        String msg = str(json, "error", "Request failed (" + codeInt + ")");
+                        String code = str(json, "code", "HTTP_" + codeInt);
+                        if (allowLinkRetry && ctx != null && "CHAT_PROFILE_NOT_LINKED".equals(code)
+                                && ChatApiClient.ensureDeviceLinkedSync(ctx)) {
+                            String freshToken = PreferencesHelper.getDeviceToken(ctx);
+                            Request.Builder retryBuilder = req.newBuilder();
+                            if (freshToken != null && !freshToken.trim().isEmpty()) {
+                                retryBuilder.header("Authorization", "Bearer " + freshToken.trim());
+                            }
+                            enqueueJson(ctx, retryBuilder.build(), mapper, cb, false);
+                            return;
+                        }
+                        if (cb != null) mainHandler.post(() -> cb.onError(msg, codeInt, code));
                         return;
                     }
                     T mapped = mapper.map(json);
                     if (cb != null) mainHandler.post(() -> cb.onSuccess(mapped));
                 } catch (Exception ex) {
-                    if (cb != null) mainHandler.post(() -> cb.onError("Invalid server response", response.code(), "PARSE_ERROR"));
+                    if (cb != null) mainHandler.post(() -> cb.onError("Invalid server response", codeInt, "PARSE_ERROR"));
                 }
             }
         });

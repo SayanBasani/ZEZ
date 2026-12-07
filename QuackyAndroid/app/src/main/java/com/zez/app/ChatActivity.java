@@ -250,6 +250,7 @@ public class ChatActivity extends AppCompatActivity {
             finish();
             return;
         }
+        ChatApiClient.ensureDeviceLinkedOnceAsync(this);
 
         isoFormat.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
         chatDb = com.zez.app.util.ChatLocalDbHelper.getInstance(this);
