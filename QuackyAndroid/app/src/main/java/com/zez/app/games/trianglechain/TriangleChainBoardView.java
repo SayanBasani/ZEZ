@@ -4,6 +4,7 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.CornerPathEffect;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.util.AttributeSet;
@@ -64,32 +65,33 @@ public class TriangleChainBoardView extends View {
     private ValueAnimator pulseAnimator;
 
     // Pre-allocated Paints & Paths (zero allocations in onDraw)
+    private final Paint hexShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint hexOuterBevelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint hexInnerBoardPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint hexRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint gridPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    private final Paint p1TriPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint p2TriPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint triShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint p1TriTokenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint p2TriTokenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint triHighlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private final Paint p1GlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint p2GlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint p1BandPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint p2BandPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint bandCoreHighlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private final Paint previewValidGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint previewValidPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint previewInvalidPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    private final Paint pegSocketPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint pegSocketRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint pegYBevelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pegYGroovePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pegTargetGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pegTargetPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pegSelectedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
+    private final Path hexPathShadow = new Path();
     private final Path hexPathOuter = new Path();
     private final Path hexPathInner = new Path();
     private final Path triPath = new Path();
@@ -114,84 +116,96 @@ public class TriangleChainBoardView extends View {
 
     private void init() {
         float d = getResources().getDisplayMetrics().density;
+        CornerPathEffect hexCorner = new CornerPathEffect(14f * d);
+        CornerPathEffect triCorner = new CornerPathEffect(3.2f * d);
+
+        hexShadowPaint.setStyle(Paint.Style.FILL);
+        hexShadowPaint.setColor(Color.parseColor("#080C16"));
+        hexShadowPaint.setPathEffect(hexCorner);
 
         hexOuterBevelPaint.setStyle(Paint.Style.FILL);
-        hexOuterBevelPaint.setColor(Color.parseColor("#141B2D"));
+        hexOuterBevelPaint.setColor(Color.parseColor("#161E32"));
+        hexOuterBevelPaint.setPathEffect(hexCorner);
 
         hexInnerBoardPaint.setStyle(Paint.Style.FILL);
-        hexInnerBoardPaint.setColor(Color.parseColor("#1D263B"));
+        hexInnerBoardPaint.setColor(Color.parseColor("#212A42"));
+        hexInnerBoardPaint.setPathEffect(hexCorner);
 
         hexRimPaint.setStyle(Paint.Style.STROKE);
-        hexRimPaint.setStrokeWidth(1.6f * d);
-        hexRimPaint.setColor(Color.parseColor("#334155"));
+        hexRimPaint.setStrokeWidth(1.5f * d);
+        hexRimPaint.setColor(Color.parseColor("#384666"));
+        hexRimPaint.setPathEffect(hexCorner);
 
-        gridPaint.setStyle(Paint.Style.STROKE);
-        gridPaint.setStrokeWidth(1.2f * d);
-        gridPaint.setColor(Color.argb(55, 148, 163, 184));
-
-        p1TriPaint.setStyle(Paint.Style.FILL);
-        p1TriPaint.setColor(Color.argb(90, 34, 184, 255));
-        p2TriPaint.setStyle(Paint.Style.FILL);
-        p2TriPaint.setColor(Color.argb(90, 255, 77, 77));
+        triShadowPaint.setStyle(Paint.Style.FILL);
+        triShadowPaint.setColor(Color.argb(185, 8, 12, 22));
+        triShadowPaint.setPathEffect(triCorner);
 
         p1TriTokenPaint.setStyle(Paint.Style.FILL);
         p1TriTokenPaint.setColor(COLOR_P1_CYAN);
+        p1TriTokenPaint.setPathEffect(triCorner);
+
         p2TriTokenPaint.setStyle(Paint.Style.FILL);
         p2TriTokenPaint.setColor(COLOR_P2_CORAL);
+        p2TriTokenPaint.setPathEffect(triCorner);
+
+        triHighlightPaint.setStyle(Paint.Style.FILL);
+        triHighlightPaint.setColor(Color.argb(55, 255, 255, 255));
+        triHighlightPaint.setPathEffect(triCorner);
 
         p1GlowPaint.setStyle(Paint.Style.STROKE);
         p1GlowPaint.setStrokeCap(Paint.Cap.ROUND);
-        p1GlowPaint.setStrokeWidth(10.5f * d);
-        p1GlowPaint.setColor(Color.argb(70, 34, 184, 255));
+        p1GlowPaint.setStrokeWidth(11.5f * d);
+        p1GlowPaint.setColor(Color.argb(75, 34, 184, 255));
 
         p2GlowPaint.setStyle(Paint.Style.STROKE);
         p2GlowPaint.setStrokeCap(Paint.Cap.ROUND);
-        p2GlowPaint.setStrokeWidth(10.5f * d);
-        p2GlowPaint.setColor(Color.argb(70, 255, 77, 77));
+        p2GlowPaint.setStrokeWidth(11.5f * d);
+        p2GlowPaint.setColor(Color.argb(75, 255, 77, 77));
 
         p1BandPaint.setStyle(Paint.Style.STROKE);
         p1BandPaint.setStrokeCap(Paint.Cap.ROUND);
-        p1BandPaint.setStrokeWidth(5.2f * d);
+        p1BandPaint.setStrokeWidth(4.8f * d);
         p1BandPaint.setColor(COLOR_P1_CYAN);
 
         p2BandPaint.setStyle(Paint.Style.STROKE);
         p2BandPaint.setStrokeCap(Paint.Cap.ROUND);
-        p2BandPaint.setStrokeWidth(5.2f * d);
+        p2BandPaint.setStrokeWidth(4.8f * d);
         p2BandPaint.setColor(COLOR_P2_CORAL);
+
+        bandCoreHighlightPaint.setStyle(Paint.Style.STROKE);
+        bandCoreHighlightPaint.setStrokeCap(Paint.Cap.ROUND);
+        bandCoreHighlightPaint.setStrokeWidth(1.5f * d);
+        bandCoreHighlightPaint.setColor(Color.argb(145, 255, 255, 255));
 
         previewValidGlowPaint.setStyle(Paint.Style.STROKE);
         previewValidGlowPaint.setStrokeCap(Paint.Cap.ROUND);
-        previewValidGlowPaint.setStrokeWidth(12f * d);
-        previewValidGlowPaint.setColor(Color.argb(85, 34, 184, 255));
+        previewValidGlowPaint.setStrokeWidth(13f * d);
+        previewValidGlowPaint.setColor(Color.argb(95, 34, 184, 255));
 
         previewValidPaint.setStyle(Paint.Style.STROKE);
         previewValidPaint.setStrokeCap(Paint.Cap.ROUND);
-        previewValidPaint.setStrokeWidth(5.5f * d);
+        previewValidPaint.setStrokeWidth(5.2f * d);
         previewValidPaint.setColor(COLOR_P1_CYAN);
 
         previewInvalidPaint.setStyle(Paint.Style.STROKE);
         previewInvalidPaint.setStrokeCap(Paint.Cap.ROUND);
         previewInvalidPaint.setStrokeWidth(3.5f * d);
-        previewInvalidPaint.setColor(Color.argb(155, 245, 158, 11));
+        previewInvalidPaint.setColor(Color.argb(165, 245, 158, 11));
 
-        pegSocketPaint.setStyle(Paint.Style.FILL);
-        pegSocketPaint.setColor(Color.parseColor("#0D1322"));
-
-        pegSocketRimPaint.setStyle(Paint.Style.STROKE);
-        pegSocketRimPaint.setStrokeWidth(1.3f * d);
-        pegSocketRimPaint.setColor(Color.parseColor("#3B4963"));
+        pegYBevelPaint.setStyle(Paint.Style.STROKE);
+        pegYBevelPaint.setStrokeCap(Paint.Cap.ROUND);
+        pegYBevelPaint.setColor(Color.parseColor("#2E3A54"));
 
         pegYGroovePaint.setStyle(Paint.Style.STROKE);
         pegYGroovePaint.setStrokeCap(Paint.Cap.ROUND);
-        pegYGroovePaint.setStrokeWidth(1.8f * d);
-        pegYGroovePaint.setColor(Color.parseColor("#080C16"));
+        pegYGroovePaint.setColor(Color.parseColor("#0A0F1A"));
 
         pegTargetGlowPaint.setStyle(Paint.Style.STROKE);
-        pegTargetGlowPaint.setStrokeWidth(5.5f * d);
-        pegTargetGlowPaint.setColor(Color.argb(80, 34, 184, 255));
+        pegTargetGlowPaint.setStrokeWidth(6.5f * d);
+        pegTargetGlowPaint.setColor(Color.argb(95, 34, 184, 255));
 
         pegTargetPaint.setStyle(Paint.Style.STROKE);
-        pegTargetPaint.setStrokeWidth(2.4f * d);
+        pegTargetPaint.setStrokeWidth(2.6f * d);
         pegTargetPaint.setColor(COLOR_P1_CYAN);
 
         pegSelectedPaint.setStyle(Paint.Style.FILL);
@@ -314,7 +328,7 @@ public class TriangleChainBoardView extends View {
 
     private void recomputePegCoordinates(int w, int h) {
         if (w <= 0 || h <= 0 || topology == null) return;
-        float pad = Math.min(w, h) * 0.105f;
+        float pad = Math.min(w, h) * 0.088f;
         float usableW = Math.max(1f, w - pad * 2f);
         float usableH = Math.max(1f, h - pad * 2f);
         float scaleX = usableW / Math.max(1f, topology.maxAbsX * 2f);
@@ -322,7 +336,9 @@ public class TriangleChainBoardView extends View {
         boardScale = Math.min(scaleX, scaleY);
         boardCenterX = w / 2f;
         boardCenterY = h / 2f;
-        pegRadiusPx = Math.max(8.5f, boardScale * 0.175f);
+        pegRadiusPx = Math.max(9.5f, boardScale * 0.21f);
+        pegYBevelPaint.setStrokeWidth(pegRadiusPx * 0.72f);
+        pegYGroovePaint.setStrokeWidth(pegRadiusPx * 0.56f);
 
         int count = topology.pegs.size();
         pegScreenX = new float[count];
@@ -333,10 +349,12 @@ public class TriangleChainBoardView extends View {
             pegScreenY[i] = boardCenterY + peg.y * boardScale;
         }
 
-        // Build beveled hexagonal board paths (pointy-left/right, flat-top/bottom matching Triango)
-        float outerR = Math.min(w, h) * 0.485f;
-        float innerR = outerR * 0.945f;
-        buildHexPath(hexPathOuter, boardCenterX, boardCenterY, outerR);
+        // Build 3D beveled rounded hexagonal board paths (pointy-left/right, flat-top/bottom)
+        float outerR = Math.min(w, h) * 0.492f;
+        float innerR = outerR * 0.94f;
+        float d = getResources().getDisplayMetrics().density;
+        buildHexPath(hexPathShadow, boardCenterX, boardCenterY + 8f * d, outerR);
+        buildHexPath(hexPathOuter, boardCenterX, boardCenterY + 3f * d, outerR);
         buildHexPath(hexPathInner, boardCenterX, boardCenterY, innerR);
     }
 
@@ -357,17 +375,28 @@ public class TriangleChainBoardView extends View {
         super.onDraw(canvas);
         if (pegScreenX == null || topology == null) return;
 
-        // 0. 3D-beveled hexagonal board base
+        // 0. 3D-beveled rounded hexagonal board base (clean surface matching Triango)
+        canvas.drawPath(hexPathShadow, hexShadowPaint);
         canvas.drawPath(hexPathOuter, hexOuterBevelPaint);
         canvas.drawPath(hexPathInner, hexInnerBoardPaint);
         canvas.drawPath(hexPathInner, hexRimPaint);
 
-        // 1. Subtle lattice guide lines
-        for (TriangleChainBoardConfig.Edge e : topology.edges) {
-            canvas.drawLine(pegScreenX[e.a], pegScreenY[e.a], pegScreenX[e.b], pegScreenY[e.b], gridPaint);
+        // 1. Recessed 3-pronged Y-shaped peg sockets (drawn below bands & tokens)
+        float grooveLen = pegRadiusPx * 0.92f;
+        for (int i = 0; i < topology.pegs.size(); i++) {
+            float px = pegScreenX[i];
+            float py = pegScreenY[i];
+            // Subtle bevel rim behind Y-slot
+            canvas.drawLine(px, py + 1.5f, px, py - grooveLen + 1.5f, pegYBevelPaint);
+            canvas.drawLine(px, py + 1.5f, px + grooveLen * COS_30, py + grooveLen * SIN_30 + 1.5f, pegYBevelPaint);
+            canvas.drawLine(px, py + 1.5f, px - grooveLen * COS_30, py + grooveLen * SIN_30 + 1.5f, pegYBevelPaint);
+            // Deep recessed Y-groove
+            canvas.drawLine(px, py, px, py - grooveLen, pegYGroovePaint);
+            canvas.drawLine(px, py, px + grooveLen * COS_30, py + grooveLen * SIN_30, pegYGroovePaint);
+            canvas.drawLine(px, py, px - grooveLen * COS_30, py + grooveLen * SIN_30, pegYGroovePaint);
         }
 
-        // 2. Claimed triangles with subtle wedge token & pop animation
+        // 2. Claimed triangles with 3D rounded wedge tokens & pop animation
         if (sessionState != null && !sessionState.triangleOwners.isEmpty()) {
             for (TriangleChainBoardConfig.Triangle tri : topology.triangles) {
                 Integer owner = sessionState.triangleOwners.get(tri.id);
@@ -379,26 +408,36 @@ public class TriangleChainBoardView extends View {
                 float cy = (y0 + y1 + y2) / 3f;
 
                 float scale = animatingTriangleIds.contains(tri.id) ? triAnimProgress : 1.0f;
-                // Subtle translucent fill across the triangle
-                triPath.reset();
-                triPath.moveTo(cx + (x0 - cx) * scale, cy + (y0 - cy) * scale);
-                triPath.lineTo(cx + (x1 - cx) * scale, cy + (y1 - cy) * scale);
-                triPath.lineTo(cx + (x2 - cx) * scale, cy + (y2 - cy) * scale);
-                triPath.close();
-                canvas.drawPath(triPath, owner == 0 ? p1TriPaint : p2TriPaint);
+                float tokScale = scale * 0.56f;
 
-                // Inner crisp triangular token (mirrors Triango's slotted wedge token)
-                float tokScale = scale * 0.44f;
+                // Drop shadow beneath token
+                triPath.reset();
+                triPath.moveTo(cx + (x0 - cx) * tokScale, cy + 3f + (y0 - cy) * tokScale);
+                triPath.lineTo(cx + (x1 - cx) * tokScale, cy + 3f + (y1 - cy) * tokScale);
+                triPath.lineTo(cx + (x2 - cx) * tokScale, cy + 3f + (y2 - cy) * tokScale);
+                triPath.close();
+                canvas.drawPath(triPath, triShadowPaint);
+
+                // Crisp 3D wedge token
                 triPath.reset();
                 triPath.moveTo(cx + (x0 - cx) * tokScale, cy + (y0 - cy) * tokScale);
                 triPath.lineTo(cx + (x1 - cx) * tokScale, cy + (y1 - cy) * tokScale);
                 triPath.lineTo(cx + (x2 - cx) * tokScale, cy + (y2 - cy) * tokScale);
                 triPath.close();
                 canvas.drawPath(triPath, owner == 0 ? p1TriTokenPaint : p2TriTokenPaint);
+
+                // Subtle top highlight facet
+                float hiScale = tokScale * 0.55f;
+                triPath.reset();
+                triPath.moveTo(cx + (x0 - cx) * hiScale, cy - 1.5f + (y0 - cy) * hiScale);
+                triPath.lineTo(cx + (x1 - cx) * hiScale, cy - 1.5f + (y1 - cy) * hiScale);
+                triPath.lineTo(cx + (x2 - cx) * hiScale, cy - 1.5f + (y2 - cy) * hiScale);
+                triPath.close();
+                canvas.drawPath(triPath, triHighlightPaint);
             }
         }
 
-        // 3. Placed 4-peg glowing bands
+        // 3. Placed 4-peg glowing neon bands
         if (sessionState != null) {
             for (int b = 0; b < sessionState.placedBands.size(); b++) {
                 TriangleChainModels.PlacedBand band = sessionState.placedBands.get(b);
@@ -417,6 +456,7 @@ public class TriangleChainBoardView extends View {
                 Paint core = band.playerIndex == 0 ? p1BandPaint : p2BandPaint;
                 canvas.drawLine(sx, sy, ex, ey, glow);
                 canvas.drawLine(sx, sy, ex, ey, core);
+                canvas.drawLine(sx, sy, ex, ey, bandCoreHighlightPaint);
             }
         }
 
@@ -429,32 +469,28 @@ public class TriangleChainBoardView extends View {
                 float ey = pegScreenY[hoverTargetPegId];
                 canvas.drawLine(sx, sy, ex, ey, previewValidGlowPaint);
                 canvas.drawLine(sx, sy, ex, ey, previewValidPaint);
+                canvas.drawLine(sx, sy, ex, ey, bandCoreHighlightPaint);
             } else if (isDragging) {
                 canvas.drawLine(sx, sy, dragX, dragY, previewInvalidPaint);
             }
         }
 
-        // 5. Recessed Y-shaped peg sockets & pulsing target rings
-        float grooveLen = pegRadiusPx * 0.72f;
-        for (int i = 0; i < topology.pegs.size(); i++) {
-            float px = pegScreenX[i];
-            float py = pegScreenY[i];
-            if (i == selectedStartPegId) {
-                canvas.drawCircle(px, py, pegRadiusPx * 1.55f, pegTargetGlowPaint);
-                canvas.drawCircle(px, py, pegRadiusPx * 1.32f, pegSelectedPaint);
-            } else if (interactionEnabled && validTargetPegIds.contains(i)) {
-                float pulseBoost = 1.32f + 0.28f * targetPulsePhase;
-                float ringR = (i == hoverTargetPegId) ? pegRadiusPx * 1.72f : pegRadiusPx * pulseBoost;
-                canvas.drawCircle(px, py, ringR + 2f, pegTargetGlowPaint);
-                canvas.drawCircle(px, py, ringR, pegTargetPaint);
+        // 5. Active selection & pulsing destination peg halos (matching Triango 00:03)
+        if (interactionEnabled && selectedStartPegId >= 0) {
+            for (int i = 0; i < topology.pegs.size(); i++) {
+                float px = pegScreenX[i];
+                float py = pegScreenY[i];
+                if (i == selectedStartPegId) {
+                    canvas.drawCircle(px, py, pegRadiusPx * 1.45f, pegTargetGlowPaint);
+                    canvas.drawCircle(px, py, pegRadiusPx * 0.72f, pegSelectedPaint);
+                } else if (validTargetPegIds.contains(i)) {
+                    float pulseBoost = 1.22f + 0.28f * targetPulsePhase;
+                    float ringR = (i == hoverTargetPegId) ? pegRadiusPx * 1.65f : pegRadiusPx * pulseBoost;
+                    canvas.drawCircle(px, py, ringR + 2f, pegTargetGlowPaint);
+                    canvas.drawCircle(px, py, ringR, pegTargetPaint);
+                    canvas.drawCircle(px, py, pegRadiusPx * 0.48f, pegSelectedPaint);
+                }
             }
-
-            canvas.drawCircle(px, py, pegRadiusPx, pegSocketPaint);
-            canvas.drawCircle(px, py, pegRadiusPx, pegSocketRimPaint);
-            // 3-pronged Y groove
-            canvas.drawLine(px, py, px, py - grooveLen, pegYGroovePaint);
-            canvas.drawLine(px, py, px + grooveLen * COS_30, py + grooveLen * SIN_30, pegYGroovePaint);
-            canvas.drawLine(px, py, px - grooveLen * COS_30, py + grooveLen * SIN_30, pegYGroovePaint);
         }
     }
 

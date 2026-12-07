@@ -59,6 +59,8 @@ public class TriangleChainActivity extends AppCompatActivity {
     private TextView tvResultTitle;
     private TextView tvResultScores;
     private TriangleChainBoardView boardView;
+    private TriangleChainTokenTrayView p1TrayView;
+    private TriangleChainTokenTrayView p2TrayView;
 
     private final TriangleChainFeedbackEngine feedbackEngine = new TriangleChainFeedbackEngine();
     private TriangleChainAudioManager audioManager;
@@ -131,6 +133,17 @@ public class TriangleChainActivity extends AppCompatActivity {
         tvResultTitle = findViewById(R.id.tv_tc_result_title);
         tvResultScores = findViewById(R.id.tv_tc_result_scores);
         boardView = findViewById(R.id.tc_board_view);
+        p1TrayView = findViewById(R.id.tc_p1_tray);
+        p2TrayView = findViewById(R.id.tc_p2_tray);
+
+        if (p1TrayView != null) {
+            p1TrayView.setAccentColor(TriangleChainBoardView.COLOR_P1_CYAN);
+            p1TrayView.setInvertVertical(false);
+        }
+        if (p2TrayView != null) {
+            p2TrayView.setAccentColor(TriangleChainBoardView.COLOR_P2_CORAL);
+            p2TrayView.setInvertVertical(true);
+        }
 
         tvBoardBadge.setText(TriangleChainBoardConfig.BOARD_COMPACT_37.equals(initialBoardSize) ? "37 PEGS" : "61 PEGS");
         styleDarkPlayerCard(cardP1, false, TriangleChainBoardView.COLOR_P1_CYAN);
@@ -367,12 +380,16 @@ public class TriangleChainActivity extends AppCompatActivity {
             tvP1Name.setText(p1Label);
             tvP1Score.setText(p1ScoreVal + " / " + session.targetScore);
             if (tvP1Rank != null) tvP1Rank.setText("#" + ranks[0]);
-            if (tvP1Remaining != null) tvP1Remaining.setText(Math.max(0, session.targetScore - p1ScoreVal) + " left");
+            int p1Rem = Math.max(0, session.targetScore - p1ScoreVal);
+            if (tvP1Remaining != null) tvP1Remaining.setText(p1Rem + " left");
+            if (p1TrayView != null) p1TrayView.setRemainingCount(p1Rem);
 
             tvP2Name.setText(p2Label);
             tvP2Score.setText(p2ScoreVal + " / " + session.targetScore);
             if (tvP2Rank != null) tvP2Rank.setText("#" + ranks[1]);
-            if (tvP2Remaining != null) tvP2Remaining.setText(Math.max(0, session.targetScore - p2ScoreVal) + " left");
+            int p2Rem = Math.max(0, session.targetScore - p2ScoreVal);
+            if (tvP2Remaining != null) tvP2Remaining.setText(p2Rem + " left");
+            if (p2TrayView != null) p2TrayView.setRemainingCount(p2Rem);
 
             boolean isActive = "ACTIVE".equals(session.status);
             boolean p1Turn = isActive && p1.userId.equals(session.currentTurnPlayerId);
