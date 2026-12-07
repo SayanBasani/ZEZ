@@ -576,9 +576,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/snakesladders/SnakesAndLaddersActivity.java": {
-    "mtime": 1796643222.131251,
-    "seen": 1796643583.6718304,
-    "ast_hash": "ffb2c6aadd52bc88700f05d4fe604871",
+    "mtime": 1796648055.4786952,
+    "seen": 1796648181.6189342,
+    "ast_hash": "ef921bba4f247d35be20d5df088a5e0c",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/snakesladders/SnakesLaddersApiClient.java": {
@@ -606,9 +606,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/snakesladders/SnakesLaddersDiceView.java": {
-    "mtime": 1795787380.2006204,
-    "seen": 1795791022.5146332,
-    "ast_hash": "abd7cd523a47a1cc778e5e741044d564",
+    "mtime": 1796648034.5695646,
+    "seen": 1796648181.61896,
+    "ast_hash": "354949cdf6653f46271e47bf5a436ed3",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/snakesladders/SnakesLaddersHistoryActivity.java": {
@@ -2217,6 +2217,24 @@
     "mtime": 1796578709.3935454,
     "seen": 1796643583.6722622,
     "ast_hash": "a3411b1245462feb991faecc1bf5d8cc",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/java/com/zez/app/games/snakesladders/SnakesLaddersAnimationController.java": {
+    "mtime": 1796648034.446198,
+    "seen": 1796648181.6189423,
+    "ast_hash": "f34b097627413f72aa1f83beef77caac",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/test/java/com/zez/app/games/snakesladders/SnakesLaddersAnimationTest.java": {
+    "mtime": 1796648068.2546725,
+    "seen": 1796648181.6192622,
+    "ast_hash": "1b5e0078a507327798d7a1082a494127",
+    "semantic_hash": ""
+  },
+  "PHASE_UI_1_GAME_ANIMATION_AND_GAME_UI_AUDIT.md": {
+    "mtime": 1796648154.2497652,
+    "seen": 1796648181.619913,
+    "ast_hash": "6eb0284bde261fc17776b11184706678",
     "semantic_hash": ""
   },
   "Zez-Backend/package-lock.json": {

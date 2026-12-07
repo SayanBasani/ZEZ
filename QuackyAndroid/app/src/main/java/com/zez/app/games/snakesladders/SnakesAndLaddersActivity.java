@@ -84,6 +84,54 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private ToneGenerator toneGenerator;
 
+    private final SnakesLaddersAnimationController animationController =
+            new SnakesLaddersAnimationController(new SnakesLaddersAnimationController.Listener() {
+                @Override
+                public void onStartMoveAnimation(SnakesLaddersModels.SessionState sessionSnapshot, SnakesLaddersModels.MoveRecord move) {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (sessionSnapshot.boardConfig != null) {
+                        boardView.setBoardConfig(sessionSnapshot.boardConfig);
+                    }
+                    lastHandledActionId = move.actionId;
+                    isAnimatingMove = true;
+                    btnRollDice.setEnabled(false);
+                    btnRollDice.setAlpha(0.48f);
+                    showMoveFeedback(move, sessionSnapshot);
+
+                    diceView.rollDiceToValue(move.diceValue, 650L, () -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        boardView.animateMove(move, sessionSnapshot.players, sessionSnapshot.currentTurnPlayerId, () -> {
+                            if (isFinishing() || isDestroyed()) return;
+                            if ("LADDER".equals(move.specialMoveType)) {
+                                playTone(ToneGenerator.TONE_PROP_ACK, 180);
+                            } else if ("SNAKE".equals(move.specialMoveType)) {
+                                playTone(ToneGenerator.TONE_PROP_NACK, 200);
+                            }
+                            animationController.onAnimationCompleted();
+                        });
+                    });
+                }
+
+                @Override
+                public void onApplyImmediateState(SnakesLaddersModels.SessionState sessionSnapshot) {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (sessionSnapshot.boardConfig != null) {
+                        boardView.setBoardConfig(sessionSnapshot.boardConfig);
+                    }
+                    if (sessionSnapshot.lastMove != null && lastHandledActionId == null) {
+                        lastHandledActionId = sessionSnapshot.lastMove.actionId;
+                        diceView.setValue(sessionSnapshot.lastMove.diceValue);
+                    }
+                    isAnimatingMove = false;
+                    boardView.setStateImmediate(sessionSnapshot.players, sessionSnapshot.currentTurnPlayerId);
+                    bindPlayerCards(sessionSnapshot);
+                    updateControlsAndBanner(sessionSnapshot);
+                    if ("FINISHED".equals(sessionSnapshot.status)) {
+                        showFinishedOverlay(sessionSnapshot);
+                    }
+                }
+            });
+
     @Override
     protected void attachBaseContext(android.content.Context newBase) {
         super.attachBaseContext(ThemeManager.wrapContext(newBase));
@@ -337,13 +385,13 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
                             SnakesLaddersApiClient.listenSessionEventsSync(getApplicationContext(), gameId, myUserId, currentVersion);
                     if (!isSyncActive) break;
                     if (ev != null && ev.session != null) {
-                        final boolean hasStateUpdate = ev.changed || ev.session.stateVersion != currentVersion;
+                        final boolean hasStateUpdate = ev.changed || ev.session.stateVersion > currentVersion;
                         mainHandler.post(() -> {
                             tvConnStatus.setText("Live");
                             tvConnStatus.setTextColor(Color.parseColor("#10B981"));
                             if (hasStateUpdate) {
                                 boolean shouldAnimate = ev.changed && ev.session.lastMove != null
-                                        && (lastHandledActionId == null || !lastHandledActionId.equals(ev.session.lastMove.actionId));
+                                        && !animationController.hasHandledAction(ev.session.lastMove.actionId);
                                 applySessionSnapshot(ev.session, shouldAnimate);
                             }
                         });
@@ -394,7 +442,7 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
             public void onSuccess(SnakesLaddersModels.RollResult data) {
                 isRollInFlight = false;
                 if (data != null && data.session != null) {
-                    boolean animate = data.move != null && (lastHandledActionId == null || !lastHandledActionId.equals(data.move.actionId));
+                    boolean animate = data.move != null && !animationController.hasHandledAction(data.move.actionId);
                     applySessionSnapshot(data.session, animate);
                 } else {
                     diceView.stopRollingAnimation();
@@ -414,62 +462,12 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
 
     private void applySessionSnapshot(SnakesLaddersModels.SessionState session, boolean animateLastMove) {
         if (session == null || isFinishing() || isDestroyed()) return;
+        if (session.stateVersion < currentVersion) return;
         currentSession = session;
         currentVersion = Math.max(currentVersion, session.stateVersion);
         tvConnStatus.setText("Live");
         tvConnStatus.setTextColor(Color.parseColor("#10B981"));
-
-        SnakesLaddersModels.MoveRecord move = session.lastMove;
-        if (animateLastMove && move != null && (lastHandledActionId == null || !lastHandledActionId.equals(move.actionId))) {
-            if (session.boardConfig != null && !isAnimatingMove) {
-                boardView.setBoardConfig(session.boardConfig);
-            }
-            lastHandledActionId = move.actionId;
-            isAnimatingMove = true;
-            btnRollDice.setEnabled(false);
-            btnRollDice.setAlpha(0.48f);
-            showMoveFeedback(move, session);
-
-            // Roll dice with tumbling animation for both self and opponent
-            diceView.rollDiceToValue(move.diceValue, 650L, () -> {
-                if (isFinishing() || isDestroyed()) return;
-                SnakesLaddersModels.SessionState animSession = currentSession != null ? currentSession : session;
-                boardView.animateMove(move, animSession.players, animSession.currentTurnPlayerId, () -> {
-                    if (isFinishing() || isDestroyed()) return;
-                    isAnimatingMove = false;
-                    if ("LADDER".equals(move.specialMoveType)) {
-                        playTone(ToneGenerator.TONE_PROP_ACK, 180);
-                    } else if ("SNAKE".equals(move.specialMoveType)) {
-                        playTone(ToneGenerator.TONE_PROP_NACK, 200);
-                    }
-                    SnakesLaddersModels.SessionState latest = currentSession != null ? currentSession : animSession;
-                    boardView.setStateImmediate(latest.players, latest.currentTurnPlayerId);
-                    bindPlayerCards(latest);
-                    updateControlsAndBanner(latest);
-                    if ("FINISHED".equals(latest.status)) {
-                        showFinishedOverlay(latest);
-                    }
-                });
-            });
-        } else if (isAnimatingMove) {
-            // Defer visual board reset while dice/token animation is in flight to prevent mid-animation snapping
-            return;
-        } else {
-            if (session.boardConfig != null) {
-                boardView.setBoardConfig(session.boardConfig);
-            }
-            if (move != null && lastHandledActionId == null) {
-                lastHandledActionId = move.actionId;
-                diceView.setValue(move.diceValue);
-            }
-            isAnimatingMove = false;
-            boardView.setStateImmediate(session.players, session.currentTurnPlayerId);
-            bindPlayerCards(session);
-            updateControlsAndBanner(session);
-            if ("FINISHED".equals(session.status)) {
-                showFinishedOverlay(session);
-            }
-        }
+        animationController.onSessionSnapshot(session, animateLastMove);
     }
 
     private void showMoveFeedback(SnakesLaddersModels.MoveRecord move, SnakesLaddersModels.SessionState session) {
@@ -713,6 +711,7 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         isSyncActive = false;
+        animationController.resetAnimations();
         diceView.stopRollingAnimation();
         if (syncThread != null) {
             syncThread.interrupt();

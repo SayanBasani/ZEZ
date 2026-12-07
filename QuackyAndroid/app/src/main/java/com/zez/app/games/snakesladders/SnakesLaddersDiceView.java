@@ -95,8 +95,16 @@ public class SnakesLaddersDiceView extends View {
         });
 
         rollAnimator.addListener(new android.animation.AnimatorListenerAdapter() {
+            private boolean cancelled = false;
+
+            @Override
+            public void onAnimationCancel(android.animation.Animator animation) {
+                cancelled = true;
+            }
+
             @Override
             public void onAnimationEnd(android.animation.Animator animation) {
+                if (cancelled) return;
                 stopRollingAnimation();
                 setValue(target);
                 animate().scaleX(1.15f).scaleY(1.15f).setDuration(100).withEndAction(() -> {
@@ -127,6 +135,7 @@ public class SnakesLaddersDiceView extends View {
     }
 
     public void stopRollingAnimation() {
+        animate().cancel();
         if (rollAnimator != null) {
             rollAnimator.cancel();
             rollAnimator = null;
