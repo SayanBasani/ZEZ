@@ -1734,9 +1734,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/wallpaper/ChatWallpaperManager.java": {
-    "mtime": 1796545283.1126819,
-    "seen": 1796545354.0942056,
-    "ast_hash": "a5d99320e0b1e5933ad1aaacc79f424e",
+    "mtime": 1796649703.0275238,
+    "seen": 1796649954.977602,
+    "ast_hash": "1bd16e4f3146679a2b8a6571d9056bce",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/wallpaper/ChatWallpaperModel.java": {
@@ -2235,6 +2235,24 @@
     "mtime": 1796648154.2497652,
     "seen": 1796648181.619913,
     "ast_hash": "6eb0284bde261fc17776b11184706678",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/java/com/zez/app/wallpaper/WallpaperThemeAdapter.java": {
+    "mtime": 1796649702.954305,
+    "seen": 1796649954.9776196,
+    "ast_hash": "c87e2f5437cacc6ff386767ed89c669e",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/test/java/com/zez/app/wallpaper/ChatWallpaperThemeTest.java": {
+    "mtime": 1796649703.1142564,
+    "seen": 1796649954.9776301,
+    "ast_hash": "2e830c1cb2a5a1bb0a1908dda6fd82e8",
+    "semantic_hash": ""
+  },
+  "PHASE_UI_2_CHAT_AND_THEME_REDESIGN_REPORT.md": {
+    "mtime": 1796649933.4592154,
+    "seen": 1796649954.9780085,
+    "ast_hash": "1d4d03f92b23a4a0a910fef19cb8f54d",
     "semantic_hash": ""
   },
   "Zez-Backend/package-lock.json": {

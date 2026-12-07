@@ -23,6 +23,7 @@ import com.bumptech.glide.load.engine.GlideException;
 import com.bumptech.glide.request.RequestListener;
 import com.bumptech.glide.request.target.Target;
 import com.zez.app.R;
+import com.zez.app.theme.ThemeManager;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -107,9 +108,10 @@ public final class ChatWallpaperManager {
                                       @Nullable View rootFallback,
                                       @Nullable ChatWallpaperModel config) {
         ChatWallpaperModel model = config != null ? config : ChatWallpaperModel.systemDefault();
+        boolean isDarkMode = ThemeManager.isDarkMode(context);
 
         if (dimOverlay != null) {
-            float dim = model.getDimOverlay();
+            float dim = computeEffectiveDim(model.getDimOverlay(), isDarkMode, !model.isDarkFriendly(), model.getType());
             dimOverlay.setVisibility(dim > 0.005f ? View.VISIBLE : View.GONE);
             dimOverlay.setAlpha(dim);
         }
@@ -127,12 +129,12 @@ public final class ChatWallpaperManager {
         }
 
         if (model.getType() == ChatWallpaperModel.Type.CUSTOM_IMAGE) {
-            applyCustomImage(context, ivBackground, rootFallback, model);
+            applyCustomImage(context, ivBackground, rootFallback, model, isDarkMode);
             return;
         }
 
-        Drawable drawable = buildDrawable(context, model);
-        applyBrightnessFilter(drawable, model.getBrightness());
+        Drawable drawable = buildDrawable(context, model, isDarkMode);
+        applyBrightnessFilter(drawable, computeEffectiveBrightness(model.getBrightness(), isDarkMode, model.getType()));
 
         if (ivBackground != null) {
             ivBackground.setColorFilter(null);
@@ -175,27 +177,37 @@ public final class ChatWallpaperManager {
 
     @NonNull
     public static Drawable buildDrawable(@NonNull Context context, @NonNull ChatWallpaperModel model) {
+        return buildDrawable(context, model, false);
+    }
+
+    @NonNull
+    public static Drawable buildDrawable(@NonNull Context context, @NonNull ChatWallpaperModel model, boolean isDarkMode) {
+        boolean adaptToDark = isDarkMode && !model.isDarkFriendly();
+        int primary = adaptToDark ? adaptColorForDarkMode(model.getPrimaryColor()) : model.getPrimaryColor();
+        int secondary = adaptToDark ? adaptPatternAccentForDarkMode(model.getSecondaryColor()) : model.getSecondaryColor();
+        float intensity = adaptToDark ? model.getPatternIntensity() * 0.72f : model.getPatternIntensity();
+
         switch (model.getType()) {
             case SOLID:
-                return new ColorDrawable(model.getPrimaryColor());
+                return new ColorDrawable(primary);
             case GRADIENT:
                 return new GradientDrawable(
                         mapGradientOrientation(model.getGradientDirection()),
-                        new int[]{model.getPrimaryColor(), model.getSecondaryColor()}
+                        new int[]{primary, secondary}
                 );
             case DOODLE:
                 return new DoodlePatternDrawable(
                         context,
                         model.getPatternId(),
-                        model.getPrimaryColor(),
-                        model.getSecondaryColor(),
-                        model.getPatternIntensity()
+                        primary,
+                        secondary,
+                        intensity
                 );
             case BUILTIN_IMAGE:
                 return new BuiltinSceneDrawable(
                         model.getBuiltinPresetId(),
-                        model.getPrimaryColor(),
-                        model.getSecondaryColor()
+                        primary,
+                        secondary
                 );
             case SYSTEM_DEFAULT:
             default:
@@ -204,10 +216,27 @@ public final class ChatWallpaperManager {
         }
     }
 
+    public static int adaptColorForDarkMode(int color) {
+        return WallpaperThemeAdapter.adaptColorForDarkMode(color);
+    }
+
+    public static int adaptPatternAccentForDarkMode(int color) {
+        return WallpaperThemeAdapter.adaptPatternAccentForDarkMode(color);
+    }
+
+    public static float computeEffectiveDim(float userDim, boolean isDarkMode, boolean isLightWallpaper, ChatWallpaperModel.Type type) {
+        return WallpaperThemeAdapter.computeEffectiveDim(userDim, isDarkMode, isLightWallpaper, type);
+    }
+
+    public static float computeEffectiveBrightness(float userBrightness, boolean isDarkMode, ChatWallpaperModel.Type type) {
+        return WallpaperThemeAdapter.computeEffectiveBrightness(userBrightness, isDarkMode, type);
+    }
+
     private static void applyCustomImage(@NonNull Context context,
                                          @Nullable ImageView ivBackground,
                                          @Nullable View rootFallback,
-                                         @NonNull ChatWallpaperModel model) {
+                                         @NonNull ChatWallpaperModel model,
+                                         boolean isDarkMode) {
         String uriStr = model.getImageUri();
         if (ivBackground == null || uriStr == null || uriStr.trim().isEmpty()) {
             if (rootFallback != null) rootFallback.setBackgroundResource(R.drawable.bg_chat_theme_default);
@@ -226,7 +255,7 @@ public final class ChatWallpaperManager {
 
         ivBackground.setVisibility(View.VISIBLE);
         ivBackground.setScaleType(mapScaleType(model.getScaleMode()));
-        applyBrightnessFilter(ivBackground, model.getBrightness());
+        applyBrightnessFilter(ivBackground, computeEffectiveBrightness(model.getBrightness(), isDarkMode, model.getType()));
         if (rootFallback != null) {
             rootFallback.setBackground(null);
         }

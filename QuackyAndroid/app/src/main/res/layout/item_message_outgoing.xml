@@ -237,6 +237,8 @@
                     android:text="Tic Tac Toe"
                     android:textSize="14sp"
                     android:textStyle="bold"
+                    android:maxLines="1"
+                    android:ellipsize="end"
                     android:textColor="@android:color/white" />
 
                 <TextView
@@ -244,7 +246,9 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="2-Player Live Invite"
-                    android:textSize="11sp"
+                    android:textSize="11.5sp"
+                    android:maxLines="2"
+                    android:ellipsize="end"
                     android:textColor="#CCFFFFFF" />
             </LinearLayout>
 
@@ -255,7 +259,7 @@
                 android:paddingHorizontal="12dp"
                 android:paddingVertical="6dp"
                 android:background="@drawable/bg_pill_badge"
-                android:backgroundTint="#10B981"
+                android:backgroundTint="#33FFFFFF"
                 android:text="Open"
                 android:textSize="12sp"
                 android:textStyle="bold"
@@ -267,7 +271,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Outgoing message text"
-            android:textSize="15sp"
+            android:textSize="@dimen/text_body"
+            android:lineSpacingExtra="2dp"
             android:textColor="@android:color/white" />
 
         <LinearLayout

@@ -199,6 +199,8 @@
                     android:text="Tic Tac Toe"
                     android:textSize="14sp"
                     android:textStyle="bold"
+                    android:maxLines="1"
+                    android:ellipsize="end"
                     android:textColor="?attr/colorThemeTextPrimary" />
 
                 <TextView
@@ -206,7 +208,9 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Tap Join to play together"
-                    android:textSize="11sp"
+                    android:textSize="11.5sp"
+                    android:maxLines="2"
+                    android:ellipsize="end"
                     android:textColor="?attr/colorThemeTextSecondary" />
             </LinearLayout>
 
@@ -238,11 +242,11 @@
                     android:paddingHorizontal="12dp"
                     android:paddingVertical="6dp"
                     android:background="@drawable/bg_pill_badge"
-                    android:backgroundTint="#10B981"
+                    android:backgroundTint="?attr/colorThemePrimary"
                     android:text="Join"
                     android:textSize="12sp"
                     android:textStyle="bold"
-                    android:textColor="@android:color/white" />
+                    android:textColor="?attr/colorThemeOnPrimary" />
             </LinearLayout>
         </LinearLayout>
 
@@ -251,7 +255,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Incoming message text"
-            android:textSize="15sp"
+            android:textSize="@dimen/text_body"
+            android:lineSpacingExtra="2dp"
             android:textColor="?attr/colorThemeTextPrimary" />
 
         <LinearLayout
