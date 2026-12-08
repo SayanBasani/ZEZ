@@ -1806,9 +1806,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/trianglechain/TriangleChainActivity.java": {
-    "mtime": 1796724517.82234,
-    "seen": 1796725051.9464622,
-    "ast_hash": "ca19c0186fc9482ec95c6a3d024e21de",
+    "mtime": 1796725557.7497067,
+    "seen": 1796725918.1728022,
+    "ast_hash": "7f3ab0eb28651b0b5cdd0a14c88919c3",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/trianglechain/TriangleChainApiClient.java": {
@@ -2298,9 +2298,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/trianglechain/TriangleChainAudioManager.java": {
-    "mtime": 1796664397.2598658,
-    "seen": 1796665234.4498239,
-    "ast_hash": "990f53ad3d6b6484099381111dc3260a",
+    "mtime": 1796725614.1246996,
+    "seen": 1796725918.1728058,
+    "ast_hash": "859abe44984f16ca5ea4b627f1d1297f",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/trianglechain/TriangleChainFeedbackEngine.java": {
@@ -2322,9 +2322,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/trianglechain/TriangleChainTokenTrayView.java": {
-    "mtime": 1796724387.913319,
-    "seen": 1796725051.9464886,
-    "ast_hash": "6cb1b0d5a5b8510f4fd59d27beae47af",
+    "mtime": 1796725500.1825318,
+    "seen": 1796725918.1728215,
+    "ast_hash": "b4cb17936ecec838df699e35669c4a7b",
     "semantic_hash": ""
   },
   "PHASE_UI_2F_IMPLEMENTATION_REPORT.md": {
@@ -3159,6 +3159,96 @@
     "mtime": 1796724888.2892742,
     "seen": 1796725051.9474041,
     "ast_hash": "fffa8edf01bf53bc77e8ad4c9e1d72c2",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/test/java/com/zez/app/games/trianglechain/TriangleChainAudioManagerTest.java": {
+    "mtime": 1796725614.2282913,
+    "seen": 1796725918.1729338,
+    "ast_hash": "b71d3eb1bbf80d7edb37c82c3ec89475",
+    "semantic_hash": ""
+  },
+  "PHASE_UI_2N_TOKEN_FLIGHT_AND_BOT_PACING_REPORT.md": {
+    "mtime": 1796725085.824223,
+    "seen": 1796725918.1732295,
+    "ast_hash": "79ab99a33fc173b079ebdf2542a29a65",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/phase-ui-2o-evidence/01_p1_tray_glow_and_initial.png": {
+    "mtime": 1796725719.2071762,
+    "seen": 1796725918.1734679,
+    "ast_hash": "7fae9478ec63054dc35d13226dfee95f",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/phase-ui-2o-evidence/02_audio_settings_dialog.png": {
+    "mtime": 1796725719.3169765,
+    "seen": 1796725918.173469,
+    "ast_hash": "c62e8cf3e048fb85b4bc85123f36d7a3",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/phase-ui-2o-evidence/03_music_enabled_dialog.png": {
+    "mtime": 1796725802.236257,
+    "seen": 1796725918.1734705,
+    "ast_hash": "f369c9e32fa2901cab927ed9f5456953",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/phase-ui-2o-evidence/04_p2_tray_glow_bot_thinking.png": {
+    "mtime": 1796725802.3351028,
+    "seen": 1796725918.1734717,
+    "ast_hash": "154c85b3992e364e5e184bafb539c5a3",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/phase-ui-2o-evidence/05_exit_audio_stopped.png": {
+    "mtime": 1796725862.612991,
+    "seen": 1796725918.173473,
+    "ast_hash": "0f6e2843bdb894e149231ad592607409",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/res/raw/tc_bgm_marimba_loop.wav": {
+    "mtime": 1796725430.5845635,
+    "seen": 1796725918.1734922,
+    "ast_hash": "3189a1f560a49057d1baaacafb0027e7",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/res/raw/tc_sfx_band_place.wav": {
+    "mtime": 1796725430.2778304,
+    "seen": 1796725918.1734931,
+    "ast_hash": "727a4c87f8064e5cd3df07316966e66f",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/res/raw/tc_sfx_combo_duo.wav": {
+    "mtime": 1796725430.2974536,
+    "seen": 1796725918.1734946,
+    "ast_hash": "661ad544fabb8c677a906b4ed92b2636",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/res/raw/tc_sfx_combo_triango.wav": {
+    "mtime": 1796725430.3319404,
+    "seen": 1796725918.1734955,
+    "ast_hash": "e6674d876f80d2134c4a0dfbb32a7441",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/res/raw/tc_sfx_combo_trio.wav": {
+    "mtime": 1796725430.315254,
+    "seen": 1796725918.1734965,
+    "ast_hash": "103ed4426e59207d21ba62a53dcccce7",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/res/raw/tc_sfx_token_land.wav": {
+    "mtime": 1796725430.2838602,
+    "seen": 1796725918.173498,
+    "ast_hash": "77189c24221678ac434ef3c18bb2f029",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/res/raw/tc_sfx_token_launch.wav": {
+    "mtime": 1796725430.2803545,
+    "seen": 1796725918.1734989,
+    "ast_hash": "1c196c4a5edd45ce5b43dd50ba34bc78",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/res/raw/tc_sfx_victory.wav": {
+    "mtime": 1796725430.3606794,
+    "seen": 1796725918.1735,
+    "ast_hash": "c1a9b7a317770a051b5ae512e9e79b1c",
     "semantic_hash": ""
   },
   "Zez-Backend/package-lock.json": {

@@ -1,11 +1,13 @@
 package com.zez.app.games.trianglechain;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.CornerPathEffect;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.provider.Settings;
 import android.util.AttributeSet;
 import android.view.View;
 
@@ -31,10 +33,14 @@ public class TriangleChainTokenTrayView extends View {
     private int accentColor = Color.parseColor("#22B8FF");
     private int remainingCount = TOTAL_TOKENS;
     private boolean pointRight = true;
+    private boolean activeTurn = false;
+    private float glowPhase = 0f;
+    private ValueAnimator glowAnimator;
     private final Set<Integer> inFlightHiddenSlots = new HashSet<>();
 
     private final Paint trayShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint trayBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint trayGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint trayBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tokenShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tokenFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -71,8 +77,12 @@ public class TriangleChainTokenTrayView extends View {
         trayBgPaint.setColor(Color.parseColor("#182034"));
         trayBgPaint.setPathEffect(trayCorner);
 
+        trayGlowPaint.setStyle(Paint.Style.STROKE);
+        trayGlowPaint.setStrokeWidth(6.0f * d);
+        trayGlowPaint.setPathEffect(trayCorner);
+
         trayBorderPaint.setStyle(Paint.Style.STROKE);
-        trayBorderPaint.setStrokeWidth(1.6f * d);
+        trayBorderPaint.setStrokeWidth(1.5f * d);
         trayBorderPaint.setPathEffect(trayCorner);
 
         tokenShadowPaint.setStyle(Paint.Style.STROKE);
@@ -199,8 +209,71 @@ public class TriangleChainTokenTrayView extends View {
         return false;
     }
 
+    public void setActiveTurn(boolean active) {
+        if (this.activeTurn == active) {
+            if (active && (glowAnimator == null || !glowAnimator.isRunning())) {
+                startGlowAnimator();
+            }
+            return;
+        }
+        this.activeTurn = active;
+        if (active) {
+            startGlowAnimator();
+        } else {
+            stopGlowAnimator();
+        }
+        invalidate();
+    }
+
+    public boolean isActiveTurn() {
+        return activeTurn;
+    }
+
+    private void startGlowAnimator() {
+        if (areSystemAnimationsDisabled()) {
+            glowPhase = 0.7f;
+            return;
+        }
+        if (glowAnimator != null && glowAnimator.isRunning()) return;
+        glowAnimator = ValueAnimator.ofFloat(0f, 1f);
+        glowAnimator.setDuration(1100L);
+        glowAnimator.setRepeatCount(ValueAnimator.INFINITE);
+        glowAnimator.setRepeatMode(ValueAnimator.REVERSE);
+        glowAnimator.addUpdateListener(anim -> {
+            glowPhase = (float) anim.getAnimatedValue();
+            invalidate();
+        });
+        glowAnimator.start();
+    }
+
+    public void stopGlowAnimator() {
+        if (glowAnimator != null) {
+            glowAnimator.cancel();
+            glowAnimator = null;
+        }
+        glowPhase = 0f;
+    }
+
+    private boolean areSystemAnimationsDisabled() {
+        try {
+            float scale = Settings.Global.getFloat(
+                    getContext().getContentResolver(),
+                    Settings.Global.ANIMATOR_DURATION_SCALE, 1.0f);
+            return scale <= 0.0f;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        stopGlowAnimator();
+    }
+
     private void applyAccentColor(int color) {
         trayBorderPaint.setColor(Color.argb(175, Color.red(color), Color.green(color), Color.blue(color)));
+        trayGlowPaint.setColor(Color.argb(85, Color.red(color), Color.green(color), Color.blue(color)));
         tokenFillPaint.setColor(color);
     }
 
@@ -219,6 +292,16 @@ public class TriangleChainTokenTrayView extends View {
 
         canvas.drawPath(trayShadowPath, trayShadowPaint);
         canvas.drawPath(trayPath, trayBgPaint);
+        if (activeTurn) {
+            int glowAlpha = Math.round(55 + 80 * glowPhase);
+            trayGlowPaint.setColor(Color.argb(glowAlpha, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)));
+            trayBorderPaint.setStrokeWidth(2.2f * d);
+            trayBorderPaint.setColor(Color.argb(240, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)));
+            canvas.drawPath(trayPath, trayGlowPaint);
+        } else {
+            trayBorderPaint.setStrokeWidth(1.4f * d);
+            trayBorderPaint.setColor(Color.argb(95, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)));
+        }
         canvas.drawPath(trayPath, trayBorderPaint);
 
         // Draw 21 Y-shaped token slots in 6 vertical columns (6+5+4+3+2+1 or 1+2+3+4+5+6)

@@ -33,8 +33,8 @@ public class TriangleChainActivity extends AppCompatActivity {
     public static final String EXTRA_GAME_MODE = "extra_tc_game_mode";
     public static final String EXTRA_BOT_DIFFICULTY = "extra_tc_bot_difficulty";
 
-    private static final long BOT_THINK_NORMAL_MS = 1050L;
-    private static final long BOT_THINK_AFTER_CLAIM_MS = 1150L;
+    private static final long BOT_THINK_NORMAL_MS = 1250L;
+    private static final long BOT_THINK_AFTER_CLAIM_MS = 1400L;
     private static final long WIN_OVERLAY_AFTER_FLIGHT_DELAY_MS = 320L;
 
     private ImageButton btnBack;
@@ -208,9 +208,40 @@ public class TriangleChainActivity extends AppCompatActivity {
 
     private void updateSoundIcon() {
         if (btnSound == null) return;
-        boolean enabled = TriangleChainAudioManager.isSoundEnabled(this);
-        btnSound.setImageResource(enabled ? R.drawable.ic_volume_up : R.drawable.ic_volume_off);
-        btnSound.setAlpha(enabled ? 1.0f : 0.6f);
+        boolean anyOn = TriangleChainAudioManager.isSoundEnabled(this)
+                || TriangleChainAudioManager.isVoiceEnabled(this)
+                || TriangleChainAudioManager.isMusicEnabled(this);
+        btnSound.setImageResource(anyOn ? R.drawable.ic_volume_up : R.drawable.ic_volume_off);
+        btnSound.setAlpha(anyOn ? 1.0f : 0.6f);
+    }
+
+    private void showAudioSettingsDialog() {
+        final String[] labels = {"Sound Effects", "Voice Announcements (DUO / TRIO / TRIANGO)", "Background Music"};
+        final boolean[] checked = {
+                TriangleChainAudioManager.isSoundEnabled(this),
+                TriangleChainAudioManager.isVoiceEnabled(this),
+                TriangleChainAudioManager.isMusicEnabled(this)
+        };
+        new AlertDialog.Builder(this)
+                .setTitle("Triangle Chain Audio")
+                .setMultiChoiceItems(labels, checked, (dialog, which, isChecked) -> {
+                    if (which == 0) {
+                        TriangleChainAudioManager.setSoundEnabled(this, isChecked);
+                        if (!isChecked && audioManager != null) {
+                            // SFX muted independently; music/voice remain untouched
+                        }
+                    } else if (which == 1) {
+                        TriangleChainAudioManager.setVoiceEnabled(this, isChecked);
+                    } else if (which == 2) {
+                        TriangleChainAudioManager.setMusicEnabled(this, isChecked);
+                        if (audioManager != null) {
+                            audioManager.syncMusicPlayback();
+                        }
+                    }
+                    updateSoundIcon();
+                })
+                .setPositiveButton("Done", null)
+                .show();
     }
 
     private void setupListeners() {
@@ -221,12 +252,7 @@ public class TriangleChainActivity extends AppCompatActivity {
         btnRematch.setOnClickListener(v -> triggerRematch());
         if (btnOverlayRematch != null) btnOverlayRematch.setOnClickListener(v -> triggerRematch());
         if (btnSound != null) {
-            btnSound.setOnClickListener(v -> {
-                boolean next = !TriangleChainAudioManager.isSoundEnabled(this);
-                TriangleChainAudioManager.setSoundEnabled(this, next);
-                if (!next && audioManager != null) audioManager.stopPlayback();
-                updateSoundIcon();
-            });
+            btnSound.setOnClickListener(v -> showAudioSettingsDialog());
         }
         if (btnHowToPlay != null) {
             btnHowToPlay.setOnClickListener(v -> showHowToPlayDialog());
@@ -446,6 +472,8 @@ public class TriangleChainActivity extends AppCompatActivity {
             boolean p2Turn = isActive && p2.userId.equals(session.currentTurnPlayerId);
             styleDarkPlayerCard(cardP1, p1Turn, TriangleChainBoardView.COLOR_P1_CYAN);
             styleDarkPlayerCard(cardP2, p2Turn, TriangleChainBoardView.COLOR_P2_CORAL);
+            if (p1TrayView != null) p1TrayView.setActiveTurn(p1Turn);
+            if (p2TrayView != null) p2TrayView.setActiveTurn(p2Turn);
         }
 
         boolean startedTokenFlight = tryLaunchTokenFlight(session, eval, p1Rem, p2Rem, p1Label, p2Label, p1ScoreVal, p2ScoreVal);
@@ -533,6 +561,9 @@ public class TriangleChainActivity extends AppCompatActivity {
         boardView.setInteractionEnabled(false);
         sourceTray.setInFlightHiddenSlots(hiddenSlots);
         boardView.setInFlightHiddenTriangles(eval.newlyClaimedTriangleIds);
+        if (audioManager != null) {
+            audioManager.playTokenLaunch();
+        }
 
         final String expectedId = session.id;
         final int expectedVer = session.stateVersion;
@@ -547,9 +578,13 @@ public class TriangleChainActivity extends AppCompatActivity {
             boardView.setInFlightHiddenTriangles(null);
             boardView.animateAuthoritativeUpdate(eval.newlyClaimedTriangleIds, false);
 
-            if (audioManager != null && eval.event != TriangleChainFeedbackEngine.FeedbackEvent.NONE
-                    && eval.event != TriangleChainFeedbackEngine.FeedbackEvent.BAND_PLACED) {
-                audioManager.dispatchFeedback(eval.event);
+            if (audioManager != null) {
+                audioManager.playTokenLand();
+                if (eval.event != TriangleChainFeedbackEngine.FeedbackEvent.NONE
+                        && eval.event != TriangleChainFeedbackEngine.FeedbackEvent.BAND_PLACED
+                        && eval.event != TriangleChainFeedbackEngine.FeedbackEvent.CLAIM_SINGLE) {
+                    audioManager.dispatchFeedback(eval.event);
+                }
             }
             showComboFeedback(eval);
 
@@ -922,6 +957,24 @@ public class TriangleChainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (audioManager != null) {
+            audioManager.onActivityResumed();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (audioManager != null) {
+            audioManager.onActivityPaused();
+        }
+        if (p1TrayView != null) p1TrayView.stopGlowAnimator();
+        if (p2TrayView != null) p2TrayView.stopGlowAnimator();
+    }
+
+    @Override
     protected void onStart() {
         super.onStart();
         isActivityActive = true;
@@ -972,6 +1025,8 @@ public class TriangleChainActivity extends AppCompatActivity {
         isActivityActive = false;
         cancelPendingBotTurn();
         cancelTokenFlightAndPendingUi();
+        if (p1TrayView != null) p1TrayView.stopGlowAnimator();
+        if (p2TrayView != null) p2TrayView.stopGlowAnimator();
         botExecutor.shutdownNow();
         isSyncActive = false;
         if (audioManager != null) {
