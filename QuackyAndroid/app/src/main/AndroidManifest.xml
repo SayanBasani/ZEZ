@@ -114,6 +114,11 @@
             android:theme="@style/Theme.Zez" />
 
         <activity
+            android:name=".games.GameSetupActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Zez" />
+        <activity
             android:name=".games.trianglechain.TriangleChainActivity"
             android:exported="false"
             android:screenOrientation="portrait"

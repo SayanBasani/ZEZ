@@ -222,6 +222,7 @@ public class ChatActivity extends AppCompatActivity {
     private ActivityResultLauncher<String> contactPermissionLauncher;
     private ActivityResultLauncher<Intent> ticTacToeLauncher;
     private ActivityResultLauncher<Intent> snakesLaddersLauncher;
+    private ActivityResultLauncher<Intent> gameSetupLauncher;
     private ActivityResultLauncher<Intent> wallpaperPickerLauncher;
 
     private String pendingGalleryFilterAfterPerm = "image";
@@ -339,6 +340,27 @@ public class ChatActivity extends AppCompatActivity {
                     String summary = result.getData().getStringExtra(TicTacToeActivity.RESULT_GAME_SUMMARY);
                     sendFormattedMessage(ChatMessage.formatGameSummary("tictactoe", gId, summary));
                 }
+            }
+        });
+
+        gameSetupLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+            if (result.getResultCode() != RESULT_OK || result.getData() == null) return;
+            Intent data = result.getData();
+            String action = data.getStringExtra(com.zez.app.games.GameSetupActivity.EXTRA_ACTION);
+            if (com.zez.app.games.GameSetupActivity.ACTION_RETRY_PRESENCE.equals(action)) {
+                loadMessages();
+                Toast.makeText(this, "Refreshing opponent status...", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (!com.zez.app.games.GameSetupActivity.ACTION_START_MULTIPLAYER.equals(action)) return;
+            String rawGame = data.getStringExtra(com.zez.app.games.GameSetupActivity.EXTRA_GAME_TYPE);
+            if (com.zez.app.games.GameSetupStateMachine.GameType.TRIANGLE_CHAIN.name().equals(rawGame)) {
+                String boardSize = data.getStringExtra(com.zez.app.games.GameSetupActivity.EXTRA_BOARD_SIZE);
+                startNewTriangleChainChallenge(com.zez.app.games.trianglechain.TriangleChainBoardConfig.normalizeBoardSize(boardSize));
+            } else if (com.zez.app.games.GameSetupStateMachine.GameType.TIC_TAC_TOE.name().equals(rawGame)) {
+                startNewTicTacToeMatch();
+            } else if (com.zez.app.games.GameSetupStateMachine.GameType.SNAKES_LADDERS.name().equals(rawGame)) {
+                startNewSnakesLaddersChallenge();
             }
         });
 
@@ -2593,50 +2615,23 @@ public class ChatActivity extends AppCompatActivity {
     }
 
     private void showGamesPickerDialog() {
-        com.google.android.material.bottomsheet.BottomSheetDialog sheet =
-                new com.google.android.material.bottomsheet.BottomSheetDialog(this);
-        View view = LayoutInflater.from(this).inflate(R.layout.dialog_games_picker, null);
-        sheet.setContentView(view);
-
-        View btnClose = view.findViewById(R.id.btn_games_close);
-        View cardTtt = view.findViewById(R.id.card_game_tictactoe);
-        View btnPlayTtt = view.findViewById(R.id.btn_invite_tictactoe);
-        View cardSl = view.findViewById(R.id.card_game_snakes_ladders);
-        View btnPlaySl = view.findViewById(R.id.btn_invite_snakes_ladders);
-        View cardTc = view.findViewById(R.id.card_game_triangle_chain);
-        View btnPlayTc = view.findViewById(R.id.btn_invite_triangle_chain);
-        View btnSlHistory = view.findViewById(R.id.btn_games_sl_history);
-
-        if (btnClose != null) btnClose.setOnClickListener(v -> sheet.dismiss());
-        View.OnClickListener startTtt = v -> {
-            sheet.dismiss();
-            startNewTicTacToeMatch();
-        };
-        if (cardTtt != null) cardTtt.setOnClickListener(startTtt);
-        if (btnPlayTtt != null) btnPlayTtt.setOnClickListener(startTtt);
-
-        View.OnClickListener startSl = v -> {
-            sheet.dismiss();
-            startNewSnakesLaddersChallenge();
-        };
-        if (cardSl != null) cardSl.setOnClickListener(startSl);
-        if (btnPlaySl != null) btnPlaySl.setOnClickListener(startSl);
-
-        View.OnClickListener startTc = v -> {
-            sheet.dismiss();
-            handleTriangleChainEntry();
-        };
-        if (cardTc != null) cardTc.setOnClickListener(startTc);
-        if (btnPlayTc != null) btnPlayTc.setOnClickListener(startTc);
-
-        if (btnSlHistory != null) {
-            btnSlHistory.setOnClickListener(v -> {
-                sheet.dismiss();
-                startActivity(new Intent(this, com.zez.app.games.snakesladders.SnakesLaddersHistoryActivity.class));
-            });
+        String myName = ChatPreferencesHelper.getUserName(this);
+        if (myName == null || myName.trim().isEmpty()) myName = "You";
+        com.zez.app.games.GameSetupStateMachine.PresenceState presence;
+        if (latestPeerStatus == null) {
+            presence = com.zez.app.games.GameSetupStateMachine.PresenceState.UNAVAILABLE;
+        } else if (latestPeerStatus.isOnline || latestPeerStatus.isTyping) {
+            presence = com.zez.app.games.GameSetupStateMachine.PresenceState.ONLINE;
+        } else {
+            presence = com.zez.app.games.GameSetupStateMachine.PresenceState.CONFIRMED_OFFLINE;
         }
-
-        sheet.show();
+        Intent intent = new Intent(this, com.zez.app.games.GameSetupActivity.class);
+        intent.putExtra(com.zez.app.games.GameSetupActivity.EXTRA_MY_USER_ID, currentUserId);
+        intent.putExtra(com.zez.app.games.GameSetupActivity.EXTRA_MY_NAME, myName);
+        intent.putExtra(com.zez.app.games.GameSetupActivity.EXTRA_PEER_ID, otherUserId);
+        intent.putExtra(com.zez.app.games.GameSetupActivity.EXTRA_PEER_NAME, otherUserName);
+        intent.putExtra(com.zez.app.games.GameSetupActivity.EXTRA_PRESENCE_STATE, presence.name());
+        gameSetupLauncher.launch(intent);
     }
 
     private void startNewSnakesLaddersChallenge() {
