@@ -82,15 +82,19 @@ public class GameSetupStateMachineTest {
         sm.selectBoardSize(TriangleChainBoardConfig.BOARD_COMPACT_37);
         sm.selectDifficulty(TriangleChainLocalEngine.BotDifficulty.HIGH);
 
-        // Switch to Tic-Tac-Toe: resets stale selections & rejects BOT
+        // Switch to Tic-Tac-Toe: resets stale selections & supports BOT -> DIFFICULTY_SELECT
         sm.selectGame(GameSetupStateMachine.GameType.TIC_TAC_TOE);
         assertNull(sm.getSelectedMode());
         assertEquals(TriangleChainBoardConfig.BOARD_STANDARD_61, sm.getSelectedBoardSize());
         assertEquals(TriangleChainLocalEngine.BotDifficulty.MEDIUM, sm.getSelectedDifficulty());
-        assertFalse(sm.isBotSupported(GameSetupStateMachine.GameType.TIC_TAC_TOE));
+        assertTrue(sm.isBotSupported(GameSetupStateMachine.GameType.TIC_TAC_TOE));
         assertFalse(sm.isLocalTwoPlayerSupported(GameSetupStateMachine.GameType.TIC_TAC_TOE));
-        assertFalse(sm.selectMode(GameSetupStateMachine.PlayMode.BOT));
+        assertTrue(sm.selectMode(GameSetupStateMachine.PlayMode.BOT));
+        assertEquals(GameSetupStateMachine.SetupStep.DIFFICULTY_SELECT, sm.getCurrentStep());
+        assertTrue(sm.navigateBack());
+        assertEquals(GameSetupStateMachine.SetupStep.MODE_SELECT, sm.getCurrentStep());
         assertTrue(sm.selectMode(GameSetupStateMachine.PlayMode.FRIEND));
+        assertEquals(GameSetupStateMachine.SetupStep.MODE_SELECT, sm.getCurrentStep());
 
         // Switch to Snakes & Ladders: rejects BOT & local 2P
         sm.selectGame(GameSetupStateMachine.GameType.SNAKES_LADDERS);

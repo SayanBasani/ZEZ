@@ -237,11 +237,11 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginStart="8dp"
                                     android:background="@drawable/bg_pill_badge"
-                                    android:backgroundTint="#2210B981"
+                                    android:backgroundTint="#2222B8FF"
                                     android:paddingHorizontal="7dp"
                                     android:paddingVertical="1dp"
-                                    android:text="2P LIVE"
-                                    android:textColor="#10B981"
+                                    android:text="2P · AI BOT"
+                                    android:textColor="#22B8FF"
                                     android:textSize="9.5sp"
                                     android:textStyle="bold" />
                             </LinearLayout>

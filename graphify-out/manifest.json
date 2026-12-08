@@ -498,9 +498,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/TicTacToeActivity.java": {
-    "mtime": 1796657909.1764834,
-    "seen": 1796658121.3832722,
-    "ast_hash": "559d01c5ac1321b2e192fd3fb3f47765",
+    "mtime": 1796726714.5382836,
+    "seen": 1796727327.827925,
+    "ast_hash": "e4ae29128f1d357b057c3836fa626ac5",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/ZezApplication.java": {
@@ -2634,21 +2634,21 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/GameSetupActivity.java": {
-    "mtime": 1796702302.9601817,
-    "seen": 1796702719.9816866,
-    "ast_hash": "5180d7f63013008324439d8c884b2d73",
+    "mtime": 1796726519.498131,
+    "seen": 1796727327.8279538,
+    "ast_hash": "8e3e1754450913a327f2007d345a698a",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/GameSetupStateMachine.java": {
-    "mtime": 1796702222.1390195,
-    "seen": 1796702719.9816895,
-    "ast_hash": "8a3b3c4b44d38a05cca258e91fe13ad9",
+    "mtime": 1796726519.3592994,
+    "seen": 1796727327.827956,
+    "ast_hash": "e84d9a5d847d57ed6015d9e905829258",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/test/java/com/zez/app/games/GameSetupStateMachineTest.java": {
-    "mtime": 1796702377.692441,
-    "seen": 1796702719.9819152,
-    "ast_hash": "5cb686e70a777cdad8843017244369c6",
+    "mtime": 1796726778.4370396,
+    "seen": 1796727327.8281703,
+    "ast_hash": "b3a4fb0ed5b5ca1ec6a52583eebae074",
     "semantic_hash": ""
   },
   "PHASE_UI_2J_TRIANGLE_CHAIN_AI_BOT_REPORT.md": {
@@ -3249,6 +3249,96 @@
     "mtime": 1796725430.3606794,
     "seen": 1796725918.1735,
     "ast_hash": "c1a9b7a317770a051b5ae512e9e79b1c",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/java/com/zez/app/games/tictactoe/TicTacToeBotEngine.java": {
+    "mtime": 1796726642.1491401,
+    "seen": 1796727327.8279803,
+    "ast_hash": "e41bd22b530a68e49f732ce308684257",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/java/com/zez/app/games/tictactoe/TicTacToeLocalEngine.java": {
+    "mtime": 1796726642.0429423,
+    "seen": 1796727327.8279831,
+    "ast_hash": "a7c939b36f993d00ab2ab77520431bae",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/java/com/zez/app/games/tictactoe/TicTacToeWinningLineView.java": {
+    "mtime": 1796726642.2456517,
+    "seen": 1796727327.8279848,
+    "ast_hash": "43e7b45dbabdb1d68c7df42ba857c958",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/test/java/com/zez/app/games/tictactoe/TicTacToeBotEngineTest.java": {
+    "mtime": 1796726778.7031288,
+    "seen": 1796727327.8281739,
+    "ast_hash": "f3df5567780cd004dd8c19c415492f74",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/test/java/com/zez/app/games/tictactoe/TicTacToeLocalEngineTest.java": {
+    "mtime": 1796726778.58662,
+    "seen": 1796727327.8281755,
+    "ast_hash": "9f925a208c165003e90a27e625bbad17",
+    "semantic_hash": ""
+  },
+  "PHASE_UI_2O_AUDIO_PACING_AND_TRAY_FEEDBACK_REPORT.md": {
+    "mtime": 1796725945.9463775,
+    "seen": 1796727327.8286364,
+    "ast_hash": "f4bfe31d6ba2d5c115a521fbb5d4fff6",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/phase-ui-2p-evidence/01_setup_ttt_mode.png": {
+    "mtime": 1796727211.9877455,
+    "seen": 1796727327.8289754,
+    "ast_hash": "df5469d55219f614055776b8daff6f24",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/phase-ui-2p-evidence/02_setup_ttt_difficulty.png": {
+    "mtime": 1796727214.0079658,
+    "seen": 1796727327.828977,
+    "ast_hash": "3cb30931c71e6f8922f9b1e8fb678cb8",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/phase-ui-2p-evidence/03_ttt_easy_match.png": {
+    "mtime": 1796727182.9078572,
+    "seen": 1796727327.828979,
+    "ast_hash": "c58d9ce6b9b51c8320cd9a4a9a2fe84c",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/phase-ui-2p-evidence/03_ttt_hard_match.png": {
+    "mtime": 1796727217.1541286,
+    "seen": 1796727327.8289804,
+    "ast_hash": "e70c3a9dec25b15202e13e1e5cbc908b",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/phase-ui-2p-evidence/04_ttt_bot_thinking.png": {
+    "mtime": 1796727226.387685,
+    "seen": 1796727327.8289824,
+    "ast_hash": "2cd17d52435126edf5409629d7ac59a1",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/phase-ui-2p-evidence/05_ttt_bot_win_line.png": {
+    "mtime": 1796727303.5780056,
+    "seen": 1796727327.8289838,
+    "ast_hash": "73ef3edc98de7c7994518d15f17f80a0",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/phase-ui-2p-evidence/06_ttt_replay_fresh.png": {
+    "mtime": 1796727235.6041727,
+    "seen": 1796727327.8289855,
+    "ast_hash": "041bbd9836627ab7b3444a60893266f8",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/phase-ui-2p-evidence/07_ttt_draw.png": {
+    "mtime": 1796727257.0532107,
+    "seen": 1796727327.828987,
+    "ast_hash": "8d747cca4d1e0f0739afb869c58a5349",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/phase-ui-2p-evidence/08_ttt_exit_chat.png": {
+    "mtime": 1796727259.8258,
+    "seen": 1796727327.8289883,
+    "ast_hash": "8e9ba8a73306e1587ccf30be0b1034b0",
     "semantic_hash": ""
   },
   "Zez-Backend/package-lock.json": {

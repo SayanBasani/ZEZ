@@ -1,12 +1,15 @@
 package com.zez.app;
 
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
-import android.os.Build;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
@@ -19,8 +22,16 @@ import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.zez.app.games.tictactoe.TicTacToeBotEngine;
+import com.zez.app.games.tictactoe.TicTacToeLocalEngine;
+import com.zez.app.games.tictactoe.TicTacToeWinningLineView;
+import com.zez.app.games.trianglechain.TriangleChainAudioManager;
+import com.zez.app.games.trianglechain.TriangleChainLocalEngine;
 import com.zez.app.util.ChatApiClient;
 import com.zez.app.util.ChatPreferencesHelper;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class TicTacToeActivity extends AppCompatActivity {
 
@@ -30,9 +41,14 @@ public class TicTacToeActivity extends AppCompatActivity {
     public static final String EXTRA_HOST_NAME = "extra_host_name";
     public static final String EXTRA_GUEST_ID = "extra_guest_id";
     public static final String EXTRA_GUEST_NAME = "extra_guest_name";
+    public static final String EXTRA_GAME_MODE = "extra_ttt_game_mode";
+    public static final String EXTRA_BOT_DIFFICULTY = "extra_ttt_bot_difficulty";
     public static final String RESULT_GAME_ENDED = "result_game_ended";
     public static final String RESULT_GAME_ID = "result_game_id";
     public static final String RESULT_GAME_SUMMARY = "result_game_summary";
+
+    private static final long HUMAN_PLACE_ANIM_MS = 240L;
+    private static final long BOT_THINK_DELAY_MS = 1050L;
 
     private final TextView[] cells = new TextView[9];
     private LinearLayout cardPlayerX;
@@ -48,7 +64,9 @@ public class TicTacToeActivity extends AppCompatActivity {
     private Button btnRematch;
     private Button btnFinish;
     private TextView btnEndGame;
+    private TextView tvModeBadge;
     private LinearLayout gridBoard;
+    private TicTacToeWinningLineView winningLineView;
 
     private String gameId;
     private String conversationId;
@@ -58,6 +76,18 @@ public class TicTacToeActivity extends AppCompatActivity {
     private String extraHostName;
     private String extraGuestId;
     private String extraGuestName;
+    private TicTacToeLocalEngine.GameMode gameMode = TicTacToeLocalEngine.GameMode.MULTIPLAYER;
+    private TriangleChainLocalEngine.BotDifficulty botDifficulty = TriangleChainLocalEngine.BotDifficulty.MEDIUM;
+
+    private final TicTacToeBotEngine botEngine = new TicTacToeBotEngine();
+    private final ExecutorService botExecutor = Executors.newSingleThreadExecutor();
+    private volatile boolean isActivityActive = true;
+    private volatile boolean isBotThinking = false;
+    private volatile boolean isPlacementAnimating = false;
+    private Runnable pendingBotRunnable;
+    private Runnable pendingUnlockRunnable;
+    private ToneGenerator toneGenerator;
+    private String lastTerminalEventKey = "";
 
     private volatile ChatApiClient.GameState currentGame;
     private volatile int currentVersion = 0;
@@ -91,7 +121,21 @@ public class TicTacToeActivity extends AppCompatActivity {
         extraGuestId = intent.getStringExtra(EXTRA_GUEST_ID);
         extraGuestName = intent.getStringExtra(EXTRA_GUEST_NAME);
 
-        if (gameId == null || gameId.trim().isEmpty()) {
+        String rawMode = intent.getStringExtra(EXTRA_GAME_MODE);
+        if (TicTacToeLocalEngine.GameMode.BOT.name().equalsIgnoreCase(rawMode)) {
+            gameMode = TicTacToeLocalEngine.GameMode.BOT;
+        }
+        botDifficulty = TriangleChainLocalEngine.BotDifficulty.fromString(
+                intent.getStringExtra(EXTRA_BOT_DIFFICULTY));
+
+        if (gameMode == TicTacToeLocalEngine.GameMode.BOT) {
+            if (myUserId == null || myUserId.trim().isEmpty()) {
+                myUserId = (extraHostId != null && !extraHostId.trim().isEmpty()) ? extraHostId : "local_player";
+            }
+            if (myName == null || myName.trim().isEmpty()) {
+                myName = (extraHostName != null && !extraHostName.trim().isEmpty()) ? extraHostName : "You";
+            }
+        } else if (gameId == null || gameId.trim().isEmpty()) {
             Toast.makeText(this, "Invalid game session", Toast.LENGTH_SHORT).show();
             finish();
             return;
@@ -100,7 +144,11 @@ public class TicTacToeActivity extends AppCompatActivity {
         bindViews();
         sizeBoardCleanly();
         setupListeners();
-        initializeSession();
+        if (gameMode == TicTacToeLocalEngine.GameMode.BOT) {
+            startNewBotMatch(1, 0, 0, 0);
+        } else {
+            initializeSession();
+        }
     }
 
     private void bindViews() {
@@ -117,7 +165,15 @@ public class TicTacToeActivity extends AppCompatActivity {
         btnRematch = findViewById(R.id.btn_ttt_rematch);
         btnFinish = findViewById(R.id.btn_ttt_finish);
         btnEndGame = findViewById(R.id.btn_ttt_end_game);
+        tvModeBadge = findViewById(R.id.tv_ttt_mode_badge);
         gridBoard = findViewById(R.id.grid_ttt_board);
+        winningLineView = findViewById(R.id.ttt_winning_line_view);
+
+        if (tvModeBadge != null && gameMode == TicTacToeLocalEngine.GameMode.BOT) {
+            tvModeBadge.setText("AI BOT · " + botDifficulty.displayName.toUpperCase());
+            tvModeBadge.setTextColor(Color.parseColor("#38BDF8"));
+            tvModeBadge.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#2238BDF8")));
+        }
 
         int[] ids = {
                 R.id.btn_cell_0, R.id.btn_cell_1, R.id.btn_cell_2,
@@ -142,6 +198,11 @@ public class TicTacToeActivity extends AppCompatActivity {
         gridBoard.getLayoutParams().width = maxSide;
         gridBoard.getLayoutParams().height = maxSide;
         gridBoard.requestLayout();
+        if (winningLineView != null) {
+            winningLineView.getLayoutParams().width = maxSide;
+            winningLineView.getLayoutParams().height = maxSide;
+            winningLineView.requestLayout();
+        }
     }
 
     private void setupListeners() {
@@ -158,6 +219,15 @@ public class TicTacToeActivity extends AppCompatActivity {
 
         btnRematch.setOnClickListener(v -> {
             if (isActionInFlight) return;
+            if (gameMode == TicTacToeLocalEngine.GameMode.BOT) {
+                ChatApiClient.GameState g = currentGame;
+                int nextRound = g != null ? (g.roundNumber + 1) : 1;
+                int xScore = g != null ? g.hostScore : 0;
+                int oScore = g != null ? g.guestScore : 0;
+                int draws = g != null ? g.drawsCount : 0;
+                startNewBotMatch(nextRound, xScore, oScore, draws);
+                return;
+            }
             isActionInFlight = true;
             btnRematch.setEnabled(false);
             btnRematch.setText("Starting next round...");
@@ -300,12 +370,36 @@ public class TicTacToeActivity extends AppCompatActivity {
 
     private void onCellClicked(int index) {
         ChatApiClient.GameState g = currentGame;
-        if (g == null || isActionInFlight || myUserId == null) return;
+        if (g == null || isActionInFlight || isBotThinking || isPlacementAnimating || myUserId == null) return;
 
         String st = g.status != null ? g.status : "waiting";
         if ("ended".equals(st) || "won".equals(st) || "draw".equals(st)) return;
 
         if (g.board[index] != null && !g.board[index].isEmpty()) return;
+
+        if (gameMode == TicTacToeLocalEngine.GameMode.BOT) {
+            if (!myUserId.equals(g.currentTurn)) return;
+            cells[index].performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            ChatApiClient.GameState next = TicTacToeLocalEngine.applyMove(g, myUserId, index);
+            if (next == null) return;
+            playOptionalTone(ToneGenerator.TONE_PROP_BEEP, 55);
+            isPlacementAnimating = true;
+            applyGameState(next);
+            long animMs = areSystemAnimationsDisabled() ? 0L : HUMAN_PLACE_ANIM_MS;
+            if (pendingUnlockRunnable != null) mainHandler.removeCallbacks(pendingUnlockRunnable);
+            pendingUnlockRunnable = () -> {
+                pendingUnlockRunnable = null;
+                isPlacementAnimating = false;
+                if (!isActivityActive || isFinishing() || isDestroyed()) return;
+                if ("playing".equals(next.status)
+                        && TicTacToeLocalEngine.BOT_USER_ID.equals(next.currentTurn)
+                        && currentGame != null && currentGame.version == next.version) {
+                    scheduleBotTurn(next.roundNumber, next.version);
+                }
+            };
+            mainHandler.postDelayed(pendingUnlockRunnable, animMs);
+            return;
+        }
 
         boolean isSelfPlay = g.hostId != null && g.hostId.equals(g.guestId);
         if (!isSelfPlay && !myUserId.equals(g.currentTurn)) {
@@ -381,27 +475,47 @@ public class TicTacToeActivity extends AppCompatActivity {
             }
 
             if (!val.isEmpty() && !val.equals(prev)) {
-                cells[i].setScaleX(0.45f);
-                cells[i].setScaleY(0.45f);
-                cells[i].setAlpha(0.3f);
-                cells[i].animate()
-                        .scaleX(1f)
-                        .scaleY(1f)
-                        .alpha(1f)
-                        .setInterpolator(new android.view.animation.OvershootInterpolator(1.6f))
-                        .setDuration(240)
-                        .start();
+                if (!areSystemAnimationsDisabled()) {
+                    cells[i].setScaleX(0.45f);
+                    cells[i].setScaleY(0.45f);
+                    cells[i].setAlpha(0.3f);
+                    cells[i].animate()
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .alpha(1f)
+                            .setInterpolator(new android.view.animation.OvershootInterpolator(1.6f))
+                            .setDuration(HUMAN_PLACE_ANIM_MS)
+                            .start();
+                } else {
+                    cells[i].setScaleX(1f);
+                    cells[i].setScaleY(1f);
+                    cells[i].setAlpha(1f);
+                }
             }
             lastRenderedBoard[i] = val;
 
             styleBoardCell(cells[i], isWinningCell[i], !isEnded);
-            if (isWinningCell[i]) {
+            if (isWinningCell[i] && !areSystemAnimationsDisabled()) {
                 cells[i].animate().scaleX(1.06f).scaleY(1.06f).setDuration(220).start();
             } else if (val.isEmpty()) {
                 cells[i].setScaleX(1f);
                 cells[i].setScaleY(1f);
                 cells[i].setAlpha(1f);
             }
+        }
+
+        if (winningLineView != null) {
+            if ("won".equals(g.status) && g.winningLine != null) {
+                winningLineView.animateWinningLine(g.winningLine);
+            } else {
+                winningLineView.clearLine();
+            }
+        }
+
+        String terminalKey = g.roundNumber + "_" + g.status + "_" + g.version;
+        if (("won".equals(g.status) || "draw".equals(g.status)) && !terminalKey.equals(lastTerminalEventKey)) {
+            lastTerminalEventKey = terminalKey;
+            playOptionalTone("won".equals(g.status) ? ToneGenerator.TONE_PROP_ACK : ToneGenerator.TONE_PROP_BEEP2, 120);
         }
 
         boolean amIHost = myUserId != null && myUserId.equals(g.hostId);
@@ -427,6 +541,9 @@ public class TicTacToeActivity extends AppCompatActivity {
             } else if (isMyTurn) {
                 tvStatus.setText("Your Turn (" + mySymbol + ")");
                 tvSubstatus.setText("Tap an empty square to play");
+            } else if (gameMode == TicTacToeLocalEngine.GameMode.BOT) {
+                tvStatus.setText("AI Bot Thinking...");
+                tvSubstatus.setText("Difficulty: " + botDifficulty.displayName + " · Evaluating board");
             } else {
                 String opp = amIHost ? g.guestName : g.hostName;
                 tvStatus.setText(opp + "'s Turn");
@@ -475,6 +592,11 @@ public class TicTacToeActivity extends AppCompatActivity {
     }
 
     private void confirmEndGame() {
+        if (gameMode == TicTacToeLocalEngine.GameMode.BOT) {
+            cancelPendingBotWork();
+            finish();
+            return;
+        }
         ChatApiClient.GameState g = currentGame;
         if (g != null && "ended".equals(g.status)) {
             finish();
@@ -522,9 +644,104 @@ public class TicTacToeActivity extends AppCompatActivity {
                 + " (" + g.drawsCount + " Draws)";
     }
 
+    private void startNewBotMatch(int roundNumber, int hostScore, int guestScore, int drawsCount) {
+        cancelPendingBotWork();
+        isActionInFlight = false;
+        isBotThinking = false;
+        isPlacementAnimating = false;
+        currentVersion = 0;
+        lastTerminalEventKey = "";
+        for (int i = 0; i < 9; i++) {
+            lastRenderedBoard[i] = "";
+            if (cells[i] != null) cells[i].animate().cancel();
+        }
+        if (winningLineView != null) winningLineView.clearLine();
+        ChatApiClient.GameState fresh = TicTacToeLocalEngine.createBotSession(
+                myUserId, myName, botDifficulty, roundNumber, hostScore, guestScore, drawsCount);
+        applyGameState(fresh);
+    }
+
+    private void scheduleBotTurn(int expectedRound, int expectedVersion) {
+        cancelPendingBotWork();
+        if (!isActivityActive || isFinishing() || isDestroyed()) return;
+        ChatApiClient.GameState snap = currentGame != null ? TicTacToeLocalEngine.copyGameState(currentGame) : null;
+        if (snap == null || !"playing".equals(snap.status)) return;
+
+        isBotThinking = true;
+        final long startMs = android.os.SystemClock.uptimeMillis();
+        botExecutor.execute(() -> {
+            int chosenCell = botEngine.chooseMove(snap.board, "O", "X", botDifficulty);
+            long elapsed = android.os.SystemClock.uptimeMillis() - startMs;
+            long remainingDelay = Math.max(0L, BOT_THINK_DELAY_MS - elapsed);
+
+            Runnable applyBotRunnable = () -> {
+                pendingBotRunnable = null;
+                isBotThinking = false;
+                if (!isActivityActive || isFinishing() || isDestroyed()) return;
+                if (gameMode != TicTacToeLocalEngine.GameMode.BOT) return;
+                if (currentGame == null || !"playing".equals(currentGame.status)) return;
+                if (currentGame.roundNumber != expectedRound || currentGame.version != expectedVersion) return;
+                if (!TicTacToeLocalEngine.BOT_USER_ID.equals(currentGame.currentTurn)) return;
+                if (chosenCell < 0) return;
+
+                ChatApiClient.GameState afterBot = TicTacToeLocalEngine.applyMove(
+                        currentGame, TicTacToeLocalEngine.BOT_USER_ID, chosenCell);
+                if (afterBot != null) {
+                    playOptionalTone(ToneGenerator.TONE_PROP_BEEP, 55);
+                    applyGameState(afterBot);
+                }
+            };
+            pendingBotRunnable = applyBotRunnable;
+            mainHandler.postDelayed(applyBotRunnable, remainingDelay);
+        });
+    }
+
+    private void cancelPendingBotWork() {
+        isBotThinking = false;
+        isPlacementAnimating = false;
+        if (pendingBotRunnable != null) {
+            mainHandler.removeCallbacks(pendingBotRunnable);
+            pendingBotRunnable = null;
+        }
+        if (pendingUnlockRunnable != null) {
+            mainHandler.removeCallbacks(pendingUnlockRunnable);
+            pendingUnlockRunnable = null;
+        }
+    }
+
+    private boolean areSystemAnimationsDisabled() {
+        try {
+            float scale = Settings.Global.getFloat(
+                    getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1.0f);
+            return scale <= 0.0f;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private void playOptionalTone(int toneType, int durationMs) {
+        if (isFinishing() || isDestroyed() || !TriangleChainAudioManager.isSoundEnabled(this)) return;
+        try {
+            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (am != null && am.getRingerMode() == AudioManager.RINGER_MODE_SILENT) return;
+            if (toneGenerator == null) {
+                toneGenerator = new ToneGenerator(AudioManager.STREAM_MUSIC, 65);
+            }
+            toneGenerator.startTone(toneType, durationMs);
+        } catch (Exception ignored) {}
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        isActivityActive = true;
+    }
+
     @Override
     protected void onStop() {
         super.onStop();
+        isActivityActive = false;
+        cancelPendingBotWork();
         isSyncActive = false;
         if (syncThread != null) {
             syncThread.interrupt();
@@ -535,6 +752,15 @@ public class TicTacToeActivity extends AppCompatActivity {
     @Override
     protected void onRestart() {
         super.onRestart();
+        isActivityActive = true;
+        if (gameMode == TicTacToeLocalEngine.GameMode.BOT) {
+            if (currentGame != null && "playing".equals(currentGame.status)
+                    && TicTacToeLocalEngine.BOT_USER_ID.equals(currentGame.currentTurn)
+                    && !isBotThinking) {
+                scheduleBotTurn(currentGame.roundNumber, currentGame.version);
+            }
+            return;
+        }
         if (gameId != null && currentGame != null && !"ended".equalsIgnoreCase(currentGame.status)) {
             ChatApiClient.getGame(this, gameId, new ChatApiClient.ChatCallback<ChatApiClient.GameState>() {
                 @Override
@@ -559,6 +785,14 @@ public class TicTacToeActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        isActivityActive = false;
+        cancelPendingBotWork();
+        botExecutor.shutdownNow();
+        if (winningLineView != null) winningLineView.clearLine();
+        if (toneGenerator != null) {
+            try { toneGenerator.release(); } catch (Exception ignored) {}
+            toneGenerator = null;
+        }
         isSyncActive = false;
         if (syncThread != null) {
             syncThread.interrupt();

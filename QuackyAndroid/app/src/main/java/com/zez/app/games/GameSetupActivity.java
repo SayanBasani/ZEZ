@@ -311,10 +311,16 @@ public class GameSetupActivity extends AppCompatActivity {
                 break;
             case DIFFICULTY_SELECT:
                 tvTitle.setText("Choose Bot Difficulty");
-                tvSubtitle.setText(TriangleChainBoardConfig.BOARD_COMPACT_37.equals(stateMachine.getSelectedBoardSize())
-                        ? "Compact Board (37 Pegs) · Offline AI"
-                        : "Standard Board (61 Pegs) · Offline AI");
-                tvStepBadge.setText("STEP 4 · AI DIFFICULTY");
+                if (stateMachine.getSelectedGame() == GameSetupStateMachine.GameType.TIC_TAC_TOE) {
+                    tvSubtitle.setText("3×3 Live Grid · Offline AI");
+                } else {
+                    tvSubtitle.setText(TriangleChainBoardConfig.BOARD_COMPACT_37.equals(stateMachine.getSelectedBoardSize())
+                            ? "Compact Board (37 Pegs) · Offline AI"
+                            : "Standard Board (61 Pegs) · Offline AI");
+                }
+                tvStepBadge.setText(stateMachine.getSelectedGame() == GameSetupStateMachine.GameType.TIC_TAC_TOE
+                        ? "STEP 3 · AI DIFFICULTY"
+                        : "STEP 4 · AI DIFFICULTY");
                 updateDifficultyCards();
                 break;
         }
@@ -450,6 +456,20 @@ public class GameSetupActivity extends AppCompatActivity {
 
     private void launchLocalBotMatch() {
         if (!stateMachine.acquireLaunchLock()) return;
+        if (stateMachine.getSelectedGame() == GameSetupStateMachine.GameType.TIC_TAC_TOE) {
+            Intent intent = new Intent(this, com.zez.app.TicTacToeActivity.class);
+            intent.putExtra(com.zez.app.TicTacToeActivity.EXTRA_GAME_MODE,
+                    com.zez.app.games.tictactoe.TicTacToeLocalEngine.GameMode.BOT.name());
+            intent.putExtra(com.zez.app.TicTacToeActivity.EXTRA_BOT_DIFFICULTY,
+                    stateMachine.getSelectedDifficulty().name());
+            intent.putExtra(com.zez.app.TicTacToeActivity.EXTRA_HOST_ID,
+                    myUserId != null ? myUserId : "local_player");
+            intent.putExtra(com.zez.app.TicTacToeActivity.EXTRA_HOST_NAME,
+                    (myName != null && !myName.trim().isEmpty()) ? myName : "You");
+            startActivity(intent);
+            finish();
+            return;
+        }
         Intent intent = new Intent(this, TriangleChainActivity.class);
         intent.putExtra(TriangleChainActivity.EXTRA_GAME_MODE,
                 TriangleChainLocalEngine.GameMode.BOT.name());

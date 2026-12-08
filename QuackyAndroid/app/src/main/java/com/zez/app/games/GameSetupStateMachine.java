@@ -86,7 +86,7 @@ public final class GameSetupStateMachine {
     }
 
     public boolean isBotSupported(@Nullable GameType game) {
-        return game == GameType.TRIANGLE_CHAIN;
+        return game == GameType.TRIANGLE_CHAIN || game == GameType.TIC_TAC_TOE;
     }
 
     public boolean isLocalTwoPlayerSupported(@Nullable GameType game) {
@@ -111,6 +111,8 @@ public final class GameSetupStateMachine {
         this.selectedMode = mode;
         if (selectedGame == GameType.TRIANGLE_CHAIN) {
             this.currentStep = SetupStep.BOARD_SELECT;
+        } else if (selectedGame == GameType.TIC_TAC_TOE && mode == PlayMode.BOT) {
+            this.currentStep = SetupStep.DIFFICULTY_SELECT;
         }
         return true;
     }
@@ -151,6 +153,9 @@ public final class GameSetupStateMachine {
         if (selectedGame == GameType.TRIANGLE_CHAIN) {
             this.selectedMode = PlayMode.BOT;
             this.currentStep = SetupStep.BOARD_SELECT;
+        } else if (selectedGame == GameType.TIC_TAC_TOE) {
+            this.selectedMode = PlayMode.BOT;
+            this.currentStep = SetupStep.DIFFICULTY_SELECT;
         }
     }
 
@@ -161,7 +166,9 @@ public final class GameSetupStateMachine {
     public boolean navigateBack() {
         switch (currentStep) {
             case DIFFICULTY_SELECT:
-                currentStep = SetupStep.BOARD_SELECT;
+                currentStep = (selectedGame == GameType.TIC_TAC_TOE)
+                        ? SetupStep.MODE_SELECT
+                        : SetupStep.BOARD_SELECT;
                 return true;
             case BOARD_SELECT:
                 currentStep = SetupStep.MODE_SELECT;
