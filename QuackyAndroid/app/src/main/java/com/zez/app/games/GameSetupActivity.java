@@ -313,12 +313,15 @@ public class GameSetupActivity extends AppCompatActivity {
                 tvTitle.setText("Choose Bot Difficulty");
                 if (stateMachine.getSelectedGame() == GameSetupStateMachine.GameType.TIC_TAC_TOE) {
                     tvSubtitle.setText("3×3 Live Grid · Offline AI");
+                } else if (stateMachine.getSelectedGame() == GameSetupStateMachine.GameType.SNAKES_LADDERS) {
+                    tvSubtitle.setText("10×10 Board · Fair Dice · Bot Pacing");
                 } else {
                     tvSubtitle.setText(TriangleChainBoardConfig.BOARD_COMPACT_37.equals(stateMachine.getSelectedBoardSize())
                             ? "Compact Board (37 Pegs) · Offline AI"
                             : "Standard Board (61 Pegs) · Offline AI");
                 }
-                tvStepBadge.setText(stateMachine.getSelectedGame() == GameSetupStateMachine.GameType.TIC_TAC_TOE
+                tvStepBadge.setText((stateMachine.getSelectedGame() == GameSetupStateMachine.GameType.TIC_TAC_TOE
+                        || stateMachine.getSelectedGame() == GameSetupStateMachine.GameType.SNAKES_LADDERS)
                         ? "STEP 3 · AI DIFFICULTY"
                         : "STEP 4 · AI DIFFICULTY");
                 updateDifficultyCards();
@@ -465,6 +468,20 @@ public class GameSetupActivity extends AppCompatActivity {
             intent.putExtra(com.zez.app.TicTacToeActivity.EXTRA_HOST_ID,
                     myUserId != null ? myUserId : "local_player");
             intent.putExtra(com.zez.app.TicTacToeActivity.EXTRA_HOST_NAME,
+                    (myName != null && !myName.trim().isEmpty()) ? myName : "You");
+            startActivity(intent);
+            finish();
+            return;
+        }
+        if (stateMachine.getSelectedGame() == GameSetupStateMachine.GameType.SNAKES_LADDERS) {
+            Intent intent = new Intent(this, com.zez.app.games.snakesladders.SnakesAndLaddersActivity.class);
+            intent.putExtra(com.zez.app.games.snakesladders.SnakesAndLaddersActivity.EXTRA_GAME_MODE,
+                    com.zez.app.games.snakesladders.SnakesLaddersLocalEngine.GameMode.BOT.name());
+            intent.putExtra(com.zez.app.games.snakesladders.SnakesAndLaddersActivity.EXTRA_BOT_DIFFICULTY,
+                    stateMachine.getSelectedDifficulty().name());
+            intent.putExtra(com.zez.app.games.snakesladders.SnakesAndLaddersActivity.EXTRA_HOST_ID,
+                    myUserId != null ? myUserId : "local_player");
+            intent.putExtra(com.zez.app.games.snakesladders.SnakesAndLaddersActivity.EXTRA_HOST_NAME,
                     (myName != null && !myName.trim().isEmpty()) ? myName : "You");
             startActivity(intent);
             finish();

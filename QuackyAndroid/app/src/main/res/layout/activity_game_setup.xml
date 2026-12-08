@@ -316,8 +316,8 @@
                                     android:backgroundTint="#2210B981"
                                     android:paddingHorizontal="7dp"
                                     android:paddingVertical="1dp"
-                                    android:text="2P LIVE"
-                                    android:textColor="#10B981"
+                                    android:text="2P · AI BOT"
+                                    android:textColor="#38BDF8"
                                     android:textSize="9.5sp"
                                     android:textStyle="bold" />
                             </LinearLayout>

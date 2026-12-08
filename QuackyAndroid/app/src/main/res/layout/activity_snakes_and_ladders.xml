@@ -32,14 +32,36 @@
             android:layout_marginStart="6dp"
             android:orientation="vertical">
 
-            <TextView
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Snakes &amp; Ladders"
-                android:textSize="17sp"
-                android:textStyle="bold"
-                android:textColor="?attr/colorThemeTextPrimary"
-                android:singleLine="true" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Snakes &amp; Ladders"
+                    android:textSize="17sp"
+                    android:textStyle="bold"
+                    android:textColor="?attr/colorThemeTextPrimary"
+                    android:singleLine="true" />
+
+                <TextView
+                    android:id="@+id/tv_sl_mode_badge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_pill_badge"
+                    android:backgroundTint="#2238BDF8"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="2dp"
+                    android:text="AI BOT · MEDIUM"
+                    android:textColor="#38BDF8"
+                    android:textSize="10sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/tv_sl_conn_status"

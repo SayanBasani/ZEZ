@@ -86,7 +86,9 @@ public final class GameSetupStateMachine {
     }
 
     public boolean isBotSupported(@Nullable GameType game) {
-        return game == GameType.TRIANGLE_CHAIN || game == GameType.TIC_TAC_TOE;
+        return game == GameType.TRIANGLE_CHAIN
+                || game == GameType.TIC_TAC_TOE
+                || game == GameType.SNAKES_LADDERS;
     }
 
     public boolean isLocalTwoPlayerSupported(@Nullable GameType game) {
@@ -111,7 +113,8 @@ public final class GameSetupStateMachine {
         this.selectedMode = mode;
         if (selectedGame == GameType.TRIANGLE_CHAIN) {
             this.currentStep = SetupStep.BOARD_SELECT;
-        } else if (selectedGame == GameType.TIC_TAC_TOE && mode == PlayMode.BOT) {
+        } else if ((selectedGame == GameType.TIC_TAC_TOE || selectedGame == GameType.SNAKES_LADDERS)
+                && mode == PlayMode.BOT) {
             this.currentStep = SetupStep.DIFFICULTY_SELECT;
         }
         return true;
@@ -153,7 +156,7 @@ public final class GameSetupStateMachine {
         if (selectedGame == GameType.TRIANGLE_CHAIN) {
             this.selectedMode = PlayMode.BOT;
             this.currentStep = SetupStep.BOARD_SELECT;
-        } else if (selectedGame == GameType.TIC_TAC_TOE) {
+        } else if (selectedGame == GameType.TIC_TAC_TOE || selectedGame == GameType.SNAKES_LADDERS) {
             this.selectedMode = PlayMode.BOT;
             this.currentStep = SetupStep.DIFFICULTY_SELECT;
         }
@@ -166,7 +169,8 @@ public final class GameSetupStateMachine {
     public boolean navigateBack() {
         switch (currentStep) {
             case DIFFICULTY_SELECT:
-                currentStep = (selectedGame == GameType.TIC_TAC_TOE)
+                currentStep = (selectedGame == GameType.TIC_TAC_TOE
+                        || selectedGame == GameType.SNAKES_LADDERS)
                         ? SetupStep.MODE_SELECT
                         : SetupStep.BOARD_SELECT;
                 return true;

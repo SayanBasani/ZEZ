@@ -1,5 +1,6 @@
 package com.zez.app.games.snakesladders;
 
+import android.animation.ValueAnimator;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
@@ -24,6 +25,7 @@ import com.zez.app.R;
 import com.zez.app.theme.ThemeManager;
 import com.zez.app.util.ChatPreferencesHelper;
 
+import java.util.Random;
 import java.util.UUID;
 
 public class SnakesAndLaddersActivity extends AppCompatActivity {
@@ -34,8 +36,13 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
     public static final String EXTRA_PEER_ID = "extra_sl_peer_id";
     public static final String EXTRA_PEER_NAME = "extra_sl_peer_name";
     public static final String RESULT_PLAY_AGAIN_INVITE_ID = "result_sl_play_again_invite_id";
+    public static final String EXTRA_GAME_MODE = "extra_sl_game_mode";
+    public static final String EXTRA_BOT_DIFFICULTY = "extra_sl_bot_difficulty";
+    public static final String EXTRA_HOST_ID = "extra_sl_host_id";
+    public static final String EXTRA_HOST_NAME = "extra_sl_host_name";
 
     private TextView tvConnStatus;
+    private TextView tvModeBadge;
     private LinearLayout cardP1;
     private LinearLayout cardP2;
     private TextView tvP1Token;
@@ -71,18 +78,45 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
     private String conversationId;
     private String peerId;
     private String peerName;
+    private String hostName;
+
+    private SnakesLaddersLocalEngine.GameMode gameMode = SnakesLaddersLocalEngine.GameMode.MULTIPLAYER;
+    private SnakesLaddersLocalEngine.BotDifficulty botDifficulty = SnakesLaddersLocalEngine.BotDifficulty.MEDIUM;
 
     private volatile SnakesLaddersModels.SessionState currentSession;
     private volatile int currentVersion = 0;
     private volatile boolean isSyncActive = false;
     private volatile boolean isAnimatingMove = false;
     private volatile boolean isRollInFlight = false;
+    private volatile boolean isBotTurnPending = false;
     private volatile boolean isSoundEnabled = true;
 
     private String lastHandledActionId = null;
     private Thread syncThread;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final Random botRandom = new Random();
     private ToneGenerator toneGenerator;
+
+    private final Runnable botTurnRunnable = new Runnable() {
+        @Override
+        public void run() {
+            isBotTurnPending = false;
+            if (isFinishing() || isDestroyed() || gameMode != SnakesLaddersLocalEngine.GameMode.BOT) {
+                return;
+            }
+            SnakesLaddersModels.SessionState s = currentSession;
+            if (s == null || isAnimatingMove || isRollInFlight || !SnakesLaddersLocalEngine.isBotTurn(s)) {
+                return;
+            }
+            int diceValue = botRandom.nextInt(6) + 1;
+            SnakesLaddersModels.SessionState next = SnakesLaddersLocalEngine.rollAndApplyMove(
+                    s, s.currentTurnPlayerId, diceValue, UUID.randomUUID().toString());
+            if (next != null) {
+                playTone(ToneGenerator.TONE_PROP_BEEP, 60);
+                applySessionSnapshot(next, true);
+            }
+        }
+    };
 
     private final SnakesLaddersAnimationController animationController =
             new SnakesLaddersAnimationController(new SnakesLaddersAnimationController.Listener() {
@@ -128,6 +162,9 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
                     updateControlsAndBanner(sessionSnapshot);
                     if ("FINISHED".equals(sessionSnapshot.status)) {
                         showFinishedOverlay(sessionSnapshot);
+                    } else if (gameMode == SnakesLaddersLocalEngine.GameMode.BOT
+                            && SnakesLaddersLocalEngine.isBotTurn(sessionSnapshot)) {
+                        scheduleBotTurnIfNeeded();
                     }
                 }
             });
@@ -145,14 +182,22 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
 
         myUserId = ChatPreferencesHelper.getUserId(this);
         Intent intent = getIntent();
+        gameMode = SnakesLaddersLocalEngine.GameMode.fromString(intent.getStringExtra(EXTRA_GAME_MODE));
+        botDifficulty = SnakesLaddersLocalEngine.BotDifficulty.fromString(intent.getStringExtra(EXTRA_BOT_DIFFICULTY));
+        hostName = intent.getStringExtra(EXTRA_HOST_NAME);
+        if (gameMode == SnakesLaddersLocalEngine.GameMode.BOT && (myUserId == null || myUserId.trim().isEmpty())) {
+            String extraHostId = intent.getStringExtra(EXTRA_HOST_ID);
+            myUserId = (extraHostId != null && !extraHostId.trim().isEmpty()) ? extraHostId : "local_player";
+        }
         gameId = intent.getStringExtra(EXTRA_GAME_ID);
         invitationId = intent.getStringExtra(EXTRA_INVITATION_ID);
         conversationId = intent.getStringExtra(EXTRA_CONVERSATION_ID);
         peerId = intent.getStringExtra(EXTRA_PEER_ID);
         peerName = intent.getStringExtra(EXTRA_PEER_NAME);
 
-        if (myUserId == null || ((gameId == null || gameId.trim().isEmpty())
-                && (invitationId == null || invitationId.trim().isEmpty()))) {
+        if (gameMode != SnakesLaddersLocalEngine.GameMode.BOT
+                && (myUserId == null || ((gameId == null || gameId.trim().isEmpty())
+                && (invitationId == null || invitationId.trim().isEmpty())))) {
             Toast.makeText(this, "Invalid Snakes & Ladders session", Toast.LENGTH_SHORT).show();
             finish();
             return;
@@ -169,6 +214,7 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
 
     private void bindViews() {
         tvConnStatus = findViewById(R.id.tv_sl_conn_status);
+        tvModeBadge = findViewById(R.id.tv_sl_mode_badge);
         cardP1 = findViewById(R.id.card_sl_p1);
         cardP2 = findViewById(R.id.card_sl_p2);
         tvP1Token = findViewById(R.id.tv_sl_p1_token);
@@ -202,6 +248,17 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
         btnRollDice.setAlpha(0.48f);
         tintCircle(tvP1Token, Color.parseColor("#EF4444"));
         tintCircle(tvP2Token, Color.parseColor("#2563EB"));
+        if (tvModeBadge != null) {
+            if (gameMode == SnakesLaddersLocalEngine.GameMode.BOT) {
+                tvModeBadge.setVisibility(View.VISIBLE);
+                tvModeBadge.setText("AI BOT · " + botDifficulty.name());
+            } else {
+                tvModeBadge.setVisibility(View.GONE);
+            }
+        }
+        if (gameMode == SnakesLaddersLocalEngine.GameMode.BOT) {
+            btnViewDetails.setVisibility(View.GONE);
+        }
     }
 
     private void setupListeners() {
@@ -226,6 +283,15 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
     private void handleLeaveAttempt() {
         SnakesLaddersModels.SessionState s = currentSession;
         if (s != null && "ACTIVE".equals(s.status)) {
+            if (gameMode == SnakesLaddersLocalEngine.GameMode.BOT) {
+                new AlertDialog.Builder(this)
+                        .setTitle("Leave Bot Match?")
+                        .setMessage("Leaving ends your current offline match against the AI Bot.")
+                        .setPositiveButton("Exit to Chat", (d, w) -> finish())
+                        .setNegativeButton("Stay", null)
+                        .show();
+                return;
+            }
             new AlertDialog.Builder(this)
                     .setTitle("Leave Match Screen?")
                     .setMessage("Your game stays saved on the server so you can return anytime from chat, or you can resign.")
@@ -294,6 +360,10 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
     }
 
     private void initializeSession() {
+        if (gameMode == SnakesLaddersLocalEngine.GameMode.BOT) {
+            startLocalBotSession();
+            return;
+        }
         if (gameId != null && !gameId.trim().isEmpty()) {
             loadAndReconnectSession(gameId);
             return;
@@ -419,9 +489,58 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
         syncThread.start();
     }
 
+    private void startLocalBotSession() {
+        cancelBotTurn();
+        animationController.resetAll();
+        currentVersion = 0;
+        lastHandledActionId = null;
+        isAnimatingMove = false;
+        isRollInFlight = false;
+        if (resultOverlay != null) {
+            resultOverlay.setVisibility(View.GONE);
+        }
+        diceView.setValue(1);
+
+        String displayHumanName = (hostName != null && !hostName.trim().isEmpty())
+                ? hostName.trim()
+                : ChatPreferencesHelper.getUserName(this);
+        if (displayHumanName == null || displayHumanName.trim().isEmpty()) {
+            displayHumanName = "You";
+        }
+        SnakesLaddersModels.SessionState localSession =
+                SnakesLaddersLocalEngine.createBotSession(myUserId, displayHumanName, botDifficulty);
+        applySessionSnapshot(localSession, false);
+    }
+
+    private void scheduleBotTurnIfNeeded() {
+        if (gameMode != SnakesLaddersLocalEngine.GameMode.BOT
+                || isFinishing() || isDestroyed()
+                || isBotTurnPending || isAnimatingMove || isRollInFlight) {
+            return;
+        }
+        SnakesLaddersModels.SessionState s = currentSession;
+        if (!SnakesLaddersLocalEngine.isBotTurn(s)) {
+            return;
+        }
+        isBotTurnPending = true;
+        btnRollDice.setEnabled(false);
+        btnRollDice.setAlpha(0.48f);
+        btnRollDice.setText("BOT TURN");
+        tvTurnBanner.setText("AI Bot Thinking...");
+        tvSubstatus.setText("Difficulty: " + botDifficulty.getDisplayName() + " · Preparing fair roll");
+        long delayMs = ValueAnimator.areAnimatorsEnabled() ? botDifficulty.getThinkingDelayMs() : 120L;
+        mainHandler.removeCallbacks(botTurnRunnable);
+        mainHandler.postDelayed(botTurnRunnable, delayMs);
+    }
+
+    private void cancelBotTurn() {
+        isBotTurnPending = false;
+        mainHandler.removeCallbacks(botTurnRunnable);
+    }
+
     private void performRollDice() {
         SnakesLaddersModels.SessionState s = currentSession;
-        if (s == null || isRollInFlight || isAnimatingMove) return;
+        if (s == null || isRollInFlight || isAnimatingMove || isBotTurnPending) return;
         if (!"ACTIVE".equals(s.status)) return;
         if (myUserId == null || !myUserId.equals(s.currentTurnPlayerId)) {
             Toast.makeText(this, "Wait for opponent...", Toast.LENGTH_SHORT).show();
@@ -433,8 +552,23 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
         btnRollDice.setEnabled(false);
         btnRollDice.setAlpha(0.48f);
         btnRollDice.setText("ROLLING...");
-        diceView.startRollingAnimation();
         playTone(ToneGenerator.TONE_PROP_BEEP, 60);
+
+        if (gameMode == SnakesLaddersLocalEngine.GameMode.BOT) {
+            int diceValue = botRandom.nextInt(6) + 1;
+            SnakesLaddersModels.SessionState next = SnakesLaddersLocalEngine.rollAndApplyMove(
+                    s, myUserId, diceValue, UUID.randomUUID().toString());
+            isRollInFlight = false;
+            if (next != null) {
+                applySessionSnapshot(next, true);
+            } else {
+                diceView.stopRollingAnimation();
+                updateControlsAndBanner(currentSession);
+            }
+            return;
+        }
+
+        diceView.startRollingAnimation();
 
         final String actionId = UUID.randomUUID().toString();
         SnakesLaddersApiClient.rollDice(this, gameId, myUserId, actionId, new SnakesLaddersApiClient.ApiCallback<SnakesLaddersModels.RollResult>() {
@@ -465,8 +599,13 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
         if (session.stateVersion < currentVersion) return;
         currentSession = session;
         currentVersion = Math.max(currentVersion, session.stateVersion);
-        tvConnStatus.setText("Live");
-        tvConnStatus.setTextColor(Color.parseColor("#10B981"));
+        if (gameMode == SnakesLaddersLocalEngine.GameMode.BOT) {
+            tvConnStatus.setText("Offline AI");
+            tvConnStatus.setTextColor(Color.parseColor("#38BDF8"));
+        } else {
+            tvConnStatus.setText("Live");
+            tvConnStatus.setTextColor(Color.parseColor("#10B981"));
+        }
         animationController.onSessionSnapshot(session, animateLastMove);
     }
 
@@ -566,10 +705,10 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
         }
 
         boolean myTurn = myUserId != null && myUserId.equals(session.currentTurnPlayerId);
-        boolean canRoll = myTurn && !isRollInFlight && !isAnimatingMove;
+        boolean canRoll = myTurn && !isRollInFlight && !isAnimatingMove && !isBotTurnPending;
         btnRollDice.setEnabled(canRoll);
         btnRollDice.setAlpha(canRoll ? 1.0f : 0.48f);
-        btnRollDice.setText(myTurn ? "ROLL DICE" : "OPPONENT TURN");
+        btnRollDice.setText(myTurn ? "ROLL DICE" : (gameMode == SnakesLaddersLocalEngine.GameMode.BOT ? "BOT TURN" : "OPPONENT TURN"));
 
         if (opponent != null && "OFFLINE".equals(opponent.connectedStatus)) {
             tvTurnBanner.setText(myTurn ? "Your turn! Roll the dice." : "Waiting for opponent...");
@@ -614,19 +753,45 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
         if (session.resignedBy != null) sb.append("\nEnded by resignation");
         tvResultDetails.setText(sb.toString());
 
-        resultOverlay.setAlpha(0f);
-        resultOverlay.setScaleX(0.92f);
-        resultOverlay.setScaleY(0.92f);
         resultOverlay.setVisibility(View.VISIBLE);
-        resultOverlay.animate()
-                .alpha(1f)
-                .scaleX(1f)
-                .scaleY(1f)
-                .setDuration(260)
-                .start();
+        if (ValueAnimator.areAnimatorsEnabled()) {
+            resultOverlay.setAlpha(0f);
+            resultOverlay.setScaleX(0.92f);
+            resultOverlay.setScaleY(0.92f);
+            resultOverlay.animate()
+                    .alpha(1f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(260)
+                    .start();
+        } else {
+            resultOverlay.setAlpha(1f);
+            resultOverlay.setScaleX(1f);
+            resultOverlay.setScaleY(1f);
+        }
     }
 
     private void performResign() {
+        if (gameMode == SnakesLaddersLocalEngine.GameMode.BOT) {
+            cancelBotTurn();
+            SnakesLaddersModels.SessionState s = currentSession;
+            if (s != null && "ACTIVE".equals(s.status)) {
+                SnakesLaddersModels.SessionState resigned = SnakesLaddersLocalEngine.copySessionState(s);
+                resigned.status = "FINISHED";
+                resigned.resignedBy = myUserId;
+                resigned.stateVersion = s.stateVersion + 1;
+                for (SnakesLaddersModels.PlayerState p : resigned.players) {
+                    if (myUserId == null || !myUserId.equals(p.userId)) {
+                        resigned.winnerId = p.userId;
+                        break;
+                    }
+                }
+                applySessionSnapshot(resigned, false);
+                return;
+            }
+            finish();
+            return;
+        }
         if (gameId == null) {
             finish();
             return;
@@ -645,6 +810,10 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
     }
 
     private void triggerPlayAgain() {
+        if (gameMode == SnakesLaddersLocalEngine.GameMode.BOT) {
+            startLocalBotSession();
+            return;
+        }
         String targetOppId = peerId;
         if (targetOppId == null && currentSession != null) {
             for (SnakesLaddersModels.PlayerState p : currentSession.players) {
@@ -687,12 +856,14 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
     @Override
     protected void onStop() {
         super.onStop();
+        cancelBotTurn();
         isSyncActive = false;
         if (syncThread != null) {
             syncThread.interrupt();
             syncThread = null;
         }
-        if (gameId != null && currentSession != null && "ACTIVE".equals(currentSession.status)) {
+        if (gameMode != SnakesLaddersLocalEngine.GameMode.BOT
+                && gameId != null && currentSession != null && "ACTIVE".equals(currentSession.status)) {
             SnakesLaddersApiClient.notifyDisconnectBestEffort(getApplicationContext(), gameId, myUserId);
         }
     }
@@ -700,6 +871,13 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
     @Override
     protected void onRestart() {
         super.onRestart();
+        if (gameMode == SnakesLaddersLocalEngine.GameMode.BOT) {
+            SnakesLaddersModels.SessionState s = currentSession;
+            if (s != null && "ACTIVE".equals(s.status) && SnakesLaddersLocalEngine.isBotTurn(s) && !isAnimatingMove) {
+                scheduleBotTurnIfNeeded();
+            }
+            return;
+        }
         if (gameId != null) {
             loadAndReconnectSession(gameId);
         } else if (invitationId != null) {
@@ -710,6 +888,7 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        cancelBotTurn();
         isSyncActive = false;
         animationController.resetAnimations();
         diceView.stopRollingAnimation();

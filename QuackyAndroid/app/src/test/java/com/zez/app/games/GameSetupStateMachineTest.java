@@ -96,12 +96,17 @@ public class GameSetupStateMachineTest {
         assertTrue(sm.selectMode(GameSetupStateMachine.PlayMode.FRIEND));
         assertEquals(GameSetupStateMachine.SetupStep.MODE_SELECT, sm.getCurrentStep());
 
-        // Switch to Snakes & Ladders: rejects BOT & local 2P
+        // Switch to Snakes & Ladders: resets stale selections & supports BOT -> DIFFICULTY_SELECT
         sm.selectGame(GameSetupStateMachine.GameType.SNAKES_LADDERS);
-        assertFalse(sm.isBotSupported(GameSetupStateMachine.GameType.SNAKES_LADDERS));
+        assertNull(sm.getSelectedMode());
+        assertTrue(sm.isBotSupported(GameSetupStateMachine.GameType.SNAKES_LADDERS));
         assertFalse(sm.isLocalTwoPlayerSupported(GameSetupStateMachine.GameType.SNAKES_LADDERS));
-        assertFalse(sm.selectMode(GameSetupStateMachine.PlayMode.BOT));
+        assertTrue(sm.selectMode(GameSetupStateMachine.PlayMode.BOT));
+        assertEquals(GameSetupStateMachine.SetupStep.DIFFICULTY_SELECT, sm.getCurrentStep());
+        assertTrue(sm.navigateBack());
+        assertEquals(GameSetupStateMachine.SetupStep.MODE_SELECT, sm.getCurrentStep());
         assertTrue(sm.selectMode(GameSetupStateMachine.PlayMode.FRIEND));
+        assertEquals(GameSetupStateMachine.SetupStep.MODE_SELECT, sm.getCurrentStep());
     }
 
     @Test

@@ -148,6 +148,17 @@ public class SnakesLaddersAnimationController {
     }
 
     /**
+     * Full reset used for local Bot replay so a fresh match starting at stateVersion=1 is accepted.
+     */
+    public void resetAll() {
+        pendingQueue.clear();
+        handledActionIds.clear();
+        latestSession = null;
+        currentVersion = 0;
+        isAnimating = false;
+    }
+
+    /**
      * Computes the exact step-by-step cell sequence for a move, plus any special transition endpoint.
      */
     public static List<Integer> buildVisualStepSequence(SnakesLaddersModels.MoveRecord move) {
