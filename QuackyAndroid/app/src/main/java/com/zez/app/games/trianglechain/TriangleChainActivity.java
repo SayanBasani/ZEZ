@@ -33,7 +33,9 @@ public class TriangleChainActivity extends AppCompatActivity {
     public static final String EXTRA_GAME_MODE = "extra_tc_game_mode";
     public static final String EXTRA_BOT_DIFFICULTY = "extra_tc_bot_difficulty";
 
-    private static final long BOT_MOVE_DELAY_MS = 650L;
+    private static final long BOT_THINK_NORMAL_MS = 1050L;
+    private static final long BOT_THINK_AFTER_CLAIM_MS = 1150L;
+    private static final long WIN_OVERLAY_AFTER_FLIGHT_DELAY_MS = 320L;
 
     private ImageButton btnBack;
     private ImageButton btnSound;
@@ -72,6 +74,7 @@ public class TriangleChainActivity extends AppCompatActivity {
     private TriangleChainBoardView boardView;
     private TriangleChainTokenTrayView p1TrayView;
     private TriangleChainTokenTrayView p2TrayView;
+    private TriangleChainTokenFlightView tokenFlightView;
 
     private final TriangleChainFeedbackEngine feedbackEngine = new TriangleChainFeedbackEngine();
     private TriangleChainAudioManager audioManager;
@@ -96,6 +99,8 @@ public class TriangleChainActivity extends AppCompatActivity {
     private volatile int currentVersion = 0;
     private volatile boolean isSyncActive = false;
     private volatile boolean isActionInFlight = false;
+    private volatile boolean isTokenFlightActive = false;
+    private Runnable pendingWinOverlayRunnable;
     private Thread syncThread;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
@@ -170,6 +175,7 @@ public class TriangleChainActivity extends AppCompatActivity {
         boardView = findViewById(R.id.tc_board_view);
         p1TrayView = findViewById(R.id.tc_p1_tray);
         p2TrayView = findViewById(R.id.tc_p2_tray);
+        tokenFlightView = findViewById(R.id.tc_token_flight_view);
 
         if (p1TrayView != null) {
             p1TrayView.setAccentColor(TriangleChainBoardView.COLOR_P1_CYAN);
@@ -395,22 +401,17 @@ public class TriangleChainActivity extends AppCompatActivity {
         currentSession = session;
         currentVersion = Math.max(currentVersion, session.stateVersion);
 
+        cancelTokenFlightAndPendingUi();
+
         tvBoardBadge.setText(TriangleChainBoardConfig.BOARD_COMPACT_37.equals(session.boardSize) ? "37 PEGS" : "61 PEGS");
         boardView.setSessionState(session);
-
-        if (eval.isNewBandPlaced || !eval.newlyClaimedTriangleIds.isEmpty()) {
-            boardView.animateAuthoritativeUpdate(eval.newlyClaimedTriangleIds, eval.isNewBandPlaced);
-        }
-        if (audioManager != null && eval.event != TriangleChainFeedbackEngine.FeedbackEvent.NONE
-                && eval.event != TriangleChainFeedbackEngine.FeedbackEvent.BASELINE_SYNC) {
-            audioManager.dispatchFeedback(eval.event);
-        }
-        showComboFeedback(eval);
 
         int p1ScoreVal = 0;
         int p2ScoreVal = 0;
         String p1Label = "Player 1";
         String p2Label = "Player 2";
+        int p1Rem = session.targetScore;
+        int p2Rem = session.targetScore;
 
         if (session.players.size() >= 2) {
             TriangleChainModels.PlayerState p1 = session.players.get(0);
@@ -429,14 +430,14 @@ public class TriangleChainActivity extends AppCompatActivity {
             tvP1Name.setText(p1Label);
             tvP1Score.setText(p1ScoreVal + " / " + session.targetScore);
             if (tvP1Rank != null) tvP1Rank.setText("#" + ranks[0]);
-            int p1Rem = Math.max(0, session.targetScore - p1ScoreVal);
+            p1Rem = Math.max(0, session.targetScore - p1ScoreVal);
             if (tvP1Remaining != null) tvP1Remaining.setText(p1Rem + " left");
             if (p1TrayView != null) p1TrayView.setRemainingCount(p1Rem);
 
             tvP2Name.setText(p2Label);
             tvP2Score.setText(p2ScoreVal + " / " + session.targetScore);
             if (tvP2Rank != null) tvP2Rank.setText("#" + ranks[1]);
-            int p2Rem = Math.max(0, session.targetScore - p2ScoreVal);
+            p2Rem = Math.max(0, session.targetScore - p2ScoreVal);
             if (tvP2Remaining != null) tvP2Remaining.setText(p2Rem + " left");
             if (p2TrayView != null) p2TrayView.setRemainingCount(p2Rem);
 
@@ -447,9 +448,144 @@ public class TriangleChainActivity extends AppCompatActivity {
             styleDarkPlayerCard(cardP2, p2Turn, TriangleChainBoardView.COLOR_P2_CORAL);
         }
 
+        boolean startedTokenFlight = tryLaunchTokenFlight(session, eval, p1Rem, p2Rem, p1Label, p2Label, p1ScoreVal, p2ScoreVal);
+        if (!startedTokenFlight) {
+            if (eval.isNewBandPlaced || !eval.newlyClaimedTriangleIds.isEmpty()) {
+                boardView.animateAuthoritativeUpdate(eval.newlyClaimedTriangleIds, eval.isNewBandPlaced);
+            }
+            if (audioManager != null && eval.event != TriangleChainFeedbackEngine.FeedbackEvent.NONE
+                    && eval.event != TriangleChainFeedbackEngine.FeedbackEvent.BASELINE_SYNC) {
+                audioManager.dispatchFeedback(eval.event);
+            }
+            showComboFeedback(eval);
+            applyTurnAndResultUi(session, p1Label, p2Label, p1ScoreVal, p2ScoreVal, false);
+        } else {
+            if (eval.isNewBandPlaced) {
+                boardView.animateAuthoritativeUpdate(null, true);
+            }
+            if (audioManager != null && eval.isNewBandPlaced) {
+                audioManager.dispatchFeedback(TriangleChainFeedbackEngine.FeedbackEvent.BAND_PLACED);
+            }
+            applyTurnAndResultUi(session, p1Label, p2Label, p1ScoreVal, p2ScoreVal, true);
+        }
+    }
+
+    private void cancelTokenFlightAndPendingUi() {
+        isTokenFlightActive = false;
+        if (pendingWinOverlayRunnable != null) {
+            mainHandler.removeCallbacks(pendingWinOverlayRunnable);
+            pendingWinOverlayRunnable = null;
+        }
+        if (tokenFlightView != null) {
+            tokenFlightView.cancelAll();
+        }
+        if (p1TrayView != null) p1TrayView.setInFlightHiddenSlots(null);
+        if (p2TrayView != null) p2TrayView.setInFlightHiddenSlots(null);
+        if (boardView != null) boardView.setInFlightHiddenTriangles(null);
+    }
+
+    private boolean tryLaunchTokenFlight(
+            TriangleChainModels.SessionState session,
+            TriangleChainFeedbackEngine.EvaluationResult eval,
+            int p1Rem,
+            int p2Rem,
+            String p1Label,
+            String p2Label,
+            int p1ScoreVal,
+            int p2ScoreVal) {
+
+        if (tokenFlightView == null || eval == null) return false;
+        if (eval.event == TriangleChainFeedbackEngine.FeedbackEvent.BASELINE_SYNC) return false;
+        if (eval.newlyClaimedTriangleIds == null || eval.newlyClaimedTriangleIds.isEmpty()) return false;
+        if (eval.scoringPlayerIndex < 0) return false;
+
+        boolean isP1 = eval.scoringPlayerIndex == 0;
+        TriangleChainTokenTrayView sourceTray = isP1 ? p1TrayView : p2TrayView;
+        if (sourceTray == null || sourceTray.getWidth() <= 4 || boardView.getWidth() <= 4) return false;
+
+        int currentRem = isP1 ? p1Rem : p2Rem;
+        int claimedCount = eval.newlyClaimedTriangleIds.size();
+        int prevRem = Math.min(TriangleChainTokenTrayView.TOTAL_TOKENS, currentRem + claimedCount);
+        int color = isP1 ? TriangleChainBoardView.COLOR_P1_CYAN : TriangleChainBoardView.COLOR_P2_CORAL;
+        float startArm = sourceTray.getTokenArmPx();
+        float endArm = boardView.getTriangleTokenArmPx();
+
+        java.util.List<TriangleChainTokenFlightView.FlightSpec> specs = new java.util.ArrayList<>();
+        java.util.Set<Integer> hiddenSlots = new java.util.HashSet<>();
+        int[] startXY = new int[2];
+        int[] endXY = new int[2];
+
+        int slotStep = 0;
+        for (Integer triId : eval.newlyClaimedTriangleIds) {
+            int slotIdx = TriangleChainTokenTrayView.getConsumedSlotIndex(prevRem, slotStep, isP1);
+            slotStep++;
+            if (sourceTray.getSlotCenterInWindow(slotIdx, startXY)
+                    && boardView.getTriangleCenterInWindow(triId, endXY)) {
+                hiddenSlots.add(slotIdx);
+                specs.add(new TriangleChainTokenFlightView.FlightSpec(
+                        startXY[0], startXY[1], endXY[0], endXY[1],
+                        startArm, endArm, color, isP1));
+            }
+        }
+        if (specs.isEmpty()) return false;
+
+        isTokenFlightActive = true;
+        boardView.setInteractionEnabled(false);
+        sourceTray.setInFlightHiddenSlots(hiddenSlots);
+        boardView.setInFlightHiddenTriangles(eval.newlyClaimedTriangleIds);
+
+        final String expectedId = session.id;
+        final int expectedVer = session.stateVersion;
+        tokenFlightView.launchFlights(specs, () -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (currentSession == null || !expectedId.equals(currentSession.id)
+                    || currentSession.stateVersion != expectedVer) {
+                return;
+            }
+            isTokenFlightActive = false;
+            sourceTray.setInFlightHiddenSlots(null);
+            boardView.setInFlightHiddenTriangles(null);
+            boardView.animateAuthoritativeUpdate(eval.newlyClaimedTriangleIds, false);
+
+            if (audioManager != null && eval.event != TriangleChainFeedbackEngine.FeedbackEvent.NONE
+                    && eval.event != TriangleChainFeedbackEngine.FeedbackEvent.BAND_PLACED) {
+                audioManager.dispatchFeedback(eval.event);
+            }
+            showComboFeedback(eval);
+
+            if ("ACTIVE".equals(session.status)) {
+                boolean isMyTurn = myUserId != null && myUserId.equals(session.currentTurnPlayerId);
+                boardView.setInteractionEnabled(isMyTurn && !isActionInFlight && !isBotThinking);
+                if (gameMode == TriangleChainLocalEngine.GameMode.BOT
+                        && TriangleChainLocalEngine.BOT_USER_ID.equals(session.currentTurnPlayerId)
+                        && !isBotThinking) {
+                    scheduleBotTurn(session.id, session.stateVersion, true);
+                }
+            } else {
+                pendingWinOverlayRunnable = () -> {
+                    pendingWinOverlayRunnable = null;
+                    if (!isFinishing() && !isDestroyed() && currentSession != null
+                            && expectedId.equals(currentSession.id)) {
+                        applyTurnAndResultUi(session, p1Label, p2Label, p1ScoreVal, p2ScoreVal, false);
+                    }
+                };
+                mainHandler.postDelayed(pendingWinOverlayRunnable, WIN_OVERLAY_AFTER_FLIGHT_DELAY_MS);
+            }
+        });
+        return true;
+    }
+
+    private void applyTurnAndResultUi(
+            TriangleChainModels.SessionState session,
+            String p1Label,
+            String p2Label,
+            int p1ScoreVal,
+            int p2ScoreVal,
+            boolean deferResultOverlay) {
+
         if ("ACTIVE".equals(session.status)) {
             boolean isMyTurn = myUserId != null && myUserId.equals(session.currentTurnPlayerId);
-            boardView.setInteractionEnabled(isMyTurn && !isActionInFlight);
+            boardView.setInteractionEnabled(isMyTurn && !isActionInFlight && !isTokenFlightActive);
             layoutBottomActions.setVisibility(View.GONE);
             if (layoutResultOverlay != null) layoutResultOverlay.setVisibility(View.GONE);
             btnEndGame.setVisibility(View.VISIBLE);
@@ -466,6 +602,9 @@ public class TriangleChainActivity extends AppCompatActivity {
         } else {
             boardView.setInteractionEnabled(false);
             btnEndGame.setVisibility(View.GONE);
+            if (deferResultOverlay) {
+                return;
+            }
             // Keep bottom action bar hidden when result overlay is present so Replay/Home are never duplicated
             layoutBottomActions.setVisibility(layoutResultOverlay != null ? View.GONE : View.VISIBLE);
             btnRematch.setVisibility(View.VISIBLE);
@@ -608,6 +747,7 @@ public class TriangleChainActivity extends AppCompatActivity {
 
     private void startNewLocalBotMatch() {
         cancelPendingBotTurn();
+        cancelTokenFlightAndPendingUi();
         isActionInFlight = false;
         isBotThinking = false;
         currentVersion = 0;
@@ -629,7 +769,7 @@ public class TriangleChainActivity extends AppCompatActivity {
     }
 
     private void handleLocalBotHumanMove(int startPegId, int endPegId) {
-        if (isActionInFlight || isBotThinking || currentSession == null) return;
+        if (isActionInFlight || isBotThinking || isTokenFlightActive || currentSession == null) return;
         if (!"ACTIVE".equals(currentSession.status)) return;
         if (!myUserId.equals(currentSession.currentTurnPlayerId)) return;
 
@@ -642,27 +782,29 @@ public class TriangleChainActivity extends AppCompatActivity {
         }
         applySessionSnapshot(next);
         if ("ACTIVE".equals(next.status)
-                && TriangleChainLocalEngine.BOT_USER_ID.equals(next.currentTurnPlayerId)) {
-            scheduleBotTurn(next.id, next.stateVersion);
+                && TriangleChainLocalEngine.BOT_USER_ID.equals(next.currentTurnPlayerId)
+                && !isTokenFlightActive) {
+            scheduleBotTurn(next.id, next.stateVersion, false);
         }
     }
 
-    private void scheduleBotTurn(String expectedSessionId, int expectedVersion) {
+    private void scheduleBotTurn(String expectedSessionId, int expectedVersion, boolean afterClaimFlight) {
         cancelPendingBotTurn();
         if (!isActivityActive || isFinishing() || isDestroyed()) return;
         isBotThinking = true;
         final TriangleChainModels.SessionState snapshot = TriangleChainLocalEngine.copySession(currentSession);
         final long startMs = android.os.SystemClock.uptimeMillis();
+        final long targetDelayMs = afterClaimFlight ? BOT_THINK_AFTER_CLAIM_MS : BOT_THINK_NORMAL_MS;
 
         botExecutor.execute(() -> {
             TriangleChainBotEngine.BotMove move = botEngine.chooseMove(snapshot, botDifficulty);
             long elapsed = android.os.SystemClock.uptimeMillis() - startMs;
-            long remainingDelay = Math.max(0L, BOT_MOVE_DELAY_MS - elapsed);
+            long remainingDelay = Math.max(0L, targetDelayMs - elapsed);
 
             Runnable applyRunnable = () -> {
                 pendingBotRunnable = null;
                 isBotThinking = false;
-                if (!isActivityActive || isFinishing() || isDestroyed()) return;
+                if (!isActivityActive || isFinishing() || isDestroyed() || isTokenFlightActive) return;
                 if (gameMode != TriangleChainLocalEngine.GameMode.BOT) return;
                 if (currentSession == null || !"ACTIVE".equals(currentSession.status)) return;
                 if (!expectedSessionId.equals(currentSession.id) || currentSession.stateVersion != expectedVersion) return;
@@ -790,6 +932,7 @@ public class TriangleChainActivity extends AppCompatActivity {
         super.onStop();
         isActivityActive = false;
         cancelPendingBotTurn();
+        cancelTokenFlightAndPendingUi();
         isSyncActive = false;
         if (audioManager != null) {
             audioManager.stopPlayback();
@@ -811,8 +954,8 @@ public class TriangleChainActivity extends AppCompatActivity {
         if (gameMode == TriangleChainLocalEngine.GameMode.BOT) {
             if (currentSession != null && "ACTIVE".equals(currentSession.status)
                     && TriangleChainLocalEngine.BOT_USER_ID.equals(currentSession.currentTurnPlayerId)
-                    && !isBotThinking) {
-                scheduleBotTurn(currentSession.id, currentSession.stateVersion);
+                    && !isBotThinking && !isTokenFlightActive) {
+                scheduleBotTurn(currentSession.id, currentSession.stateVersion, false);
             }
             return;
         }
@@ -828,6 +971,7 @@ public class TriangleChainActivity extends AppCompatActivity {
         super.onDestroy();
         isActivityActive = false;
         cancelPendingBotTurn();
+        cancelTokenFlightAndPendingUi();
         botExecutor.shutdownNow();
         isSyncActive = false;
         if (audioManager != null) {

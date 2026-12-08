@@ -370,6 +370,14 @@
             </LinearLayout>
         </LinearLayout>
 
+        <!-- Physical Tray-to-Board Token Flight Overlay -->
+        <com.zez.app.games.trianglechain.TriangleChainTokenFlightView
+            android:id="@+id/tc_token_flight_view"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:elevation="7dp"
+            android:visibility="gone" />
+
         <!-- Floating Tilted Combo Announcement (DUO / TRIO / TRIANGO) -->
         <com.zez.app.games.trianglechain.TriangleChainComboView
             android:id="@+id/tc_combo_view"

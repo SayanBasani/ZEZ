@@ -1806,9 +1806,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/trianglechain/TriangleChainActivity.java": {
-    "mtime": 1796722452.0921097,
-    "seen": 1796723123.5905402,
-    "ast_hash": "21ad0cc02f698d4c7a3d731c2ef096e1",
+    "mtime": 1796724517.82234,
+    "seen": 1796725051.9464622,
+    "ast_hash": "ca19c0186fc9482ec95c6a3d024e21de",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/trianglechain/TriangleChainApiClient.java": {
@@ -1824,9 +1824,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/trianglechain/TriangleChainBoardView.java": {
-    "mtime": 1796671506.3757856,
-    "seen": 1796671657.926671,
-    "ast_hash": "d933720afded9fba60a7f342dc28ff02",
+    "mtime": 1796724416.5183754,
+    "seen": 1796725051.9464722,
+    "ast_hash": "c87b02fe076ddd51eea221e187d5a104",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/trianglechain/TriangleChainModels.java": {
@@ -2322,9 +2322,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/trianglechain/TriangleChainTokenTrayView.java": {
-    "mtime": 1796670814.8119648,
-    "seen": 1796670983.9536211,
-    "ast_hash": "fd527cb7d4bcfeb0bb2eeeb6e7ec52a6",
+    "mtime": 1796724387.913319,
+    "seen": 1796725051.9464886,
+    "ast_hash": "6cb1b0d5a5b8510f4fd59d27beae47af",
     "semantic_hash": ""
   },
   "PHASE_UI_2F_IMPLEMENTATION_REPORT.md": {
@@ -3087,6 +3087,78 @@
     "mtime": 1796723079.2795286,
     "seen": 1796723123.5914557,
     "ast_hash": "df5eb4b4b33289895918bc19abbf797a",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/java/com/zez/app/games/trianglechain/TriangleChainTokenFlightView.java": {
+    "mtime": 1796724448.7998724,
+    "seen": 1796725051.9464862,
+    "ast_hash": "6a13119f4e8e3bae0fe77eaf0c01fdf9",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/test/java/com/zez/app/games/trianglechain/TriangleChainTokenTrayViewTest.java": {
+    "mtime": 1796724546.7923782,
+    "seen": 1796725051.946664,
+    "ast_hash": "f8584e25f497849024be274bd8792452",
+    "semantic_hash": ""
+  },
+  "PHASE_UI_2L_ENDGAME_AND_COMBO_REPORT.md": {
+    "mtime": 1796723144.4321866,
+    "seen": 1796725051.947091,
+    "ast_hash": "93689ce4bf8a1f1c33013ff5d923b993",
+    "semantic_hash": ""
+  },
+  "PHASE_UI_2M_REFERENCE_AUDIT_AND_ROADMAP.md": {
+    "mtime": 1796724176.641013,
+    "seen": 1796725051.9470935,
+    "ast_hash": "389c6a8234a0cbcaa2f629d31896dd3d",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/phase-ui-2n-evidence/01_normal_61_board.png": {
+    "mtime": 1796724722.886631,
+    "seen": 1796725051.9473758,
+    "ast_hash": "ff73cfb7cdb120f2bf129137fcdaaf76",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/phase-ui-2n-evidence/02_normal_37_board.png": {
+    "mtime": 1796724778.853496,
+    "seen": 1796725051.9473774,
+    "ast_hash": "dc70fa607b1382e82522e613326a662c",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/phase-ui-2n-evidence/03_p1_duo_mid_flight.png": {
+    "mtime": 1796724913.1730428,
+    "seen": 1796725051.9473789,
+    "ast_hash": "3f7e911a34786a7627382d4db8329eae",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/phase-ui-2n-evidence/04_p1_duo_arc_approach.png": {
+    "mtime": 1796724913.190311,
+    "seen": 1796725051.9473805,
+    "ast_hash": "5734601729faee7bd30f3999d1cb3934",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/phase-ui-2n-evidence/05_p1_duo_landed_and_bot_waiting.png": {
+    "mtime": 1796724913.2078023,
+    "seen": 1796725051.9473815,
+    "ast_hash": "f68d98cd6bc446bdb69cce8b0a68a2c0",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/phase-ui-2n-evidence/06_p2_apex_depletion_and_bot_move.png": {
+    "mtime": 1796724913.2995005,
+    "seen": 1796725051.9473827,
+    "ast_hash": "3c044a83596de78f6a3a898cc970a292",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/phase-ui-2n-evidence/07_exit_clean.png": {
+    "mtime": 1796725005.344602,
+    "seen": 1796725051.9473839,
+    "ast_hash": "f0322894c45a0b5d5c24410406e12592",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/phase-ui-2n-evidence/duo_flight.mp4": {
+    "mtime": 1796724888.2892742,
+    "seen": 1796725051.9474041,
+    "ast_hash": "fffa8edf01bf53bc77e8ad4c9e1d72c2",
     "semantic_hash": ""
   },
   "Zez-Backend/package-lock.json": {

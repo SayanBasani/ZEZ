@@ -56,6 +56,7 @@ public class TriangleChainBoardView extends View {
 
     // Animation state (purely visual, driven by authoritative diffs)
     private final Set<Integer> animatingTriangleIds = new HashSet<>();
+    private final Set<Integer> inFlightHiddenTriangleIds = new HashSet<>();
     private float triAnimProgress = 1f;
     private ValueAnimator claimAnimator;
     private int animatingBandIndex = -1;
@@ -244,6 +245,40 @@ public class TriangleChainBoardView extends View {
         invalidate();
     }
 
+    public void setInFlightHiddenTriangles(@Nullable Set<Integer> hiddenIds) {
+        inFlightHiddenTriangleIds.clear();
+        if (hiddenIds != null && !hiddenIds.isEmpty()) {
+            inFlightHiddenTriangleIds.addAll(hiddenIds);
+        }
+        invalidate();
+    }
+
+    public boolean getTriangleCenterInWindow(int triangleId, int[] outXY) {
+        if (outXY == null || outXY.length < 2 || pegScreenX == null || topology == null) return false;
+        if (triangleId < 0 || triangleId >= topology.triangles.size()) return false;
+        TriangleChainBoardConfig.Triangle tri = topology.triangles.get(triangleId);
+        float cx = (pegScreenX[tri.p0] + pegScreenX[tri.p1] + pegScreenX[tri.p2]) / 3f;
+        float cy = (pegScreenY[tri.p0] + pegScreenY[tri.p1] + pegScreenY[tri.p2]) / 3f;
+        int[] winLoc = new int[2];
+        getLocationInWindow(winLoc);
+        outXY[0] = Math.round(winLoc[0] + cx);
+        outXY[1] = Math.round(winLoc[1] + cy);
+        return true;
+    }
+
+    public float getTriangleTokenArmPx() {
+        if (pegScreenX == null || topology == null || topology.triangles.isEmpty()) {
+            return Math.max(10f, pegRadiusPx * 1.1f);
+        }
+        TriangleChainBoardConfig.Triangle tri = topology.triangles.get(0);
+        float x0 = pegScreenX[tri.p0], y0 = pegScreenY[tri.p0];
+        float x1 = pegScreenX[tri.p1], y1 = pegScreenY[tri.p1];
+        float x2 = pegScreenX[tri.p2], y2 = pegScreenY[tri.p2];
+        float cx = (x0 + x1 + x2) / 3f;
+        float cy = (y0 + y1 + y2) / 3f;
+        return (float) Math.hypot(x0 - cx, y0 - cy) * 0.42f;
+    }
+
     /**
      * Triggers non-blocking visual animations for newly claimed triangles and latest placed band
      * when authoritative state advances.
@@ -419,7 +454,7 @@ public class TriangleChainBoardView extends View {
         if (sessionState != null && !sessionState.triangleOwners.isEmpty()) {
             for (TriangleChainBoardConfig.Triangle tri : topology.triangles) {
                 Integer owner = sessionState.triangleOwners.get(tri.id);
-                if (owner == null) continue;
+                if (owner == null || inFlightHiddenTriangleIds.contains(tri.id)) continue;
                 float x0 = pegScreenX[tri.p0], y0 = pegScreenY[tri.p0];
                 float x1 = pegScreenX[tri.p1], y1 = pegScreenY[tri.p1];
                 float x2 = pegScreenX[tri.p2], y2 = pegScreenY[tri.p2];

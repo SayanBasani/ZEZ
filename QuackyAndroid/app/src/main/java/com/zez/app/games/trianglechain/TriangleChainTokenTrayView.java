@@ -11,21 +11,27 @@ import android.view.View;
 
 import androidx.annotation.Nullable;
 
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
+
 /**
  * Tilted corner triangular token rack matching the Triango reference:
  * - Top-left tray (pointRight = true): vertical left edge, apex pointing right.
  * - Bottom-right tray (pointRight = false): vertical right edge, apex pointing left.
- * Displays 21 Y-shaped wedge token slots (6 columns: 6+5+4+3+2+1) that deplete as triangles are claimed.
+ * Displays 21 Y-shaped wedge token slots (6 columns: 6+5+4+3+2+1 or 1+2+3+4+5+6)
+ * that deplete from the apex inward for both players.
  */
 public class TriangleChainTokenTrayView extends View {
 
-    private static final int TOTAL_TOKENS = TriangleChainBoardConfig.TARGET_SCORE; // 21
+    public static final int TOTAL_TOKENS = TriangleChainBoardConfig.TARGET_SCORE; // 21
     private static final float COS_60 = 0.5f;
     private static final float SIN_60 = 0.8660254f;
 
     private int accentColor = Color.parseColor("#22B8FF");
     private int remainingCount = TOTAL_TOKENS;
     private boolean pointRight = true;
+    private final Set<Integer> inFlightHiddenSlots = new HashSet<>();
 
     private final Paint trayShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint trayBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -109,6 +115,90 @@ public class TriangleChainTokenTrayView extends View {
         }
     }
 
+    public int getRemainingCount() {
+        return remainingCount;
+    }
+
+    public void setInFlightHiddenSlots(@Nullable Set<Integer> hiddenSlots) {
+        inFlightHiddenSlots.clear();
+        if (hiddenSlots != null && !hiddenSlots.isEmpty()) {
+            inFlightHiddenSlots.addAll(hiddenSlots);
+        }
+        invalidate();
+    }
+
+    /**
+     * Pure-Java slot fill rule ensuring BOTH Player 1 (pointRight = true) and Player 2
+     * (pointRight = false) deplete from their apex inward toward the base.
+     */
+    public static boolean isSlotFilled(int slotIndex, int remainingCount, boolean pointRight) {
+        int clamped = Math.max(0, Math.min(TOTAL_TOKENS, remainingCount));
+        if (slotIndex < 0 || slotIndex >= TOTAL_TOKENS) return false;
+        if (pointRight) {
+            return slotIndex < clamped;
+        } else {
+            int consumed = TOTAL_TOKENS - clamped;
+            return slotIndex >= consumed;
+        }
+    }
+
+    /**
+     * Returns the slot index of the next apex-most token consumed when transitioning from
+     * previousRemaining to (previousRemaining - stepOffset - 1).
+     */
+    public static int getConsumedSlotIndex(int previousRemaining, int stepOffset, boolean pointRight) {
+        int targetRemaining = Math.max(1, Math.min(TOTAL_TOKENS, previousRemaining - stepOffset));
+        if (pointRight) {
+            return targetRemaining - 1;
+        } else {
+            return TOTAL_TOKENS - targetRemaining;
+        }
+    }
+
+    public float getTokenArmPx() {
+        float w = getWidth();
+        float h = getHeight();
+        if (w <= 4f || h <= 4f) return 10f;
+        float pad = Math.min(w, h) * 0.06f;
+        float innerW = w - pad * 2f - w * 0.14f;
+        float colStep = innerW / 6f;
+        return Math.min(colStep * 0.25f, h / 23f);
+    }
+
+    public boolean getSlotCenterInWindow(int slotIndex, int[] outXY) {
+        if (outXY == null || outXY.length < 2) return false;
+        float w = getWidth();
+        float h = getHeight();
+        if (w <= 4f || h <= 4f || slotIndex < 0 || slotIndex >= TOTAL_TOKENS) return false;
+
+        float pad = Math.min(w, h) * 0.06f;
+        int cols = 6;
+        float innerW = w - pad * 2f - w * 0.14f;
+        float innerLeft = pointRight ? (pad + w * 0.04f) : (pad + w * 0.10f);
+        float colStep = innerW / cols;
+        float tokArm = Math.min(colStep * 0.25f, h / 23f);
+        float rowStep = tokArm * 2.85f;
+
+        int index = 0;
+        for (int c = 0; c < cols; c++) {
+            int countInCol = pointRight ? (cols - c) : (c + 1);
+            float cx = innerLeft + (c + 0.5f) * colStep;
+            float colHeight = (countInCol - 1) * rowStep;
+            float startY = (h - colHeight) * 0.5f;
+            for (int r = 0; r < countInCol; r++) {
+                if (index == slotIndex) {
+                    int[] winLoc = new int[2];
+                    getLocationInWindow(winLoc);
+                    outXY[0] = Math.round(winLoc[0] + cx);
+                    outXY[1] = Math.round(winLoc[1] + startY + r * rowStep);
+                    return true;
+                }
+                index++;
+            }
+        }
+        return false;
+    }
+
     private void applyAccentColor(int color) {
         trayBorderPaint.setColor(Color.argb(175, Color.red(color), Color.green(color), Color.blue(color)));
         tokenFillPaint.setColor(color);
@@ -153,7 +243,8 @@ public class TriangleChainTokenTrayView extends View {
 
             for (int r = 0; r < countInCol; r++) {
                 float cy = startY + r * rowStep;
-                boolean filled = index < remainingCount;
+                boolean filled = isSlotFilled(index, remainingCount, pointRight)
+                        && !inFlightHiddenSlots.contains(index);
                 if (filled) {
                     drawYToken(canvas, cx, cy + 1.5f, tokArm, tokenShadowPaint);
                     drawYToken(canvas, cx, cy, tokArm, tokenFillPaint);
