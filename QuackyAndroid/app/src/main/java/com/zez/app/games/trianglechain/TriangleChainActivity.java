@@ -27,8 +27,13 @@ public class TriangleChainActivity extends AppCompatActivity {
     public static final String EXTRA_INVITATION_ID = "extra_tc_invitation_id";
     public static final String EXTRA_GAME_ID = "extra_tc_game_id";
     public static final String EXTRA_MY_USER_ID = "extra_tc_my_user_id";
+    public static final String EXTRA_MY_NAME = "extra_tc_my_name";
     public static final String EXTRA_PEER_NAME = "extra_tc_peer_name";
     public static final String EXTRA_BOARD_SIZE = "extra_tc_board_size";
+    public static final String EXTRA_GAME_MODE = "extra_tc_game_mode";
+    public static final String EXTRA_BOT_DIFFICULTY = "extra_tc_bot_difficulty";
+
+    private static final long BOT_MOVE_DELAY_MS = 650L;
 
     private ImageButton btnBack;
     private ImageButton btnSound;
@@ -68,8 +73,18 @@ public class TriangleChainActivity extends AppCompatActivity {
     private String invitationId;
     private String gameId;
     private String myUserId;
+    private String myName;
     private String peerName;
     private String initialBoardSize;
+    private TriangleChainLocalEngine.GameMode gameMode = TriangleChainLocalEngine.GameMode.MULTIPLAYER;
+    private TriangleChainLocalEngine.BotDifficulty botDifficulty = TriangleChainLocalEngine.BotDifficulty.MEDIUM;
+
+    private final TriangleChainBotEngine botEngine = new TriangleChainBotEngine();
+    private final java.util.concurrent.ExecutorService botExecutor =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+    private volatile boolean isActivityActive = true;
+    private volatile boolean isBotThinking = false;
+    private Runnable pendingBotRunnable;
 
     private volatile TriangleChainModels.SessionState currentSession;
     private volatile int currentVersion = 0;
@@ -93,8 +108,18 @@ public class TriangleChainActivity extends AppCompatActivity {
         invitationId = intent.getStringExtra(EXTRA_INVITATION_ID);
         gameId = intent.getStringExtra(EXTRA_GAME_ID);
         myUserId = intent.getStringExtra(EXTRA_MY_USER_ID);
+        myName = intent.getStringExtra(EXTRA_MY_NAME);
         peerName = intent.getStringExtra(EXTRA_PEER_NAME);
         initialBoardSize = TriangleChainBoardConfig.normalizeBoardSize(intent.getStringExtra(EXTRA_BOARD_SIZE));
+        String rawMode = intent.getStringExtra(EXTRA_GAME_MODE);
+        if (TriangleChainLocalEngine.GameMode.BOT.name().equalsIgnoreCase(rawMode)) {
+            gameMode = TriangleChainLocalEngine.GameMode.BOT;
+        }
+        botDifficulty = TriangleChainLocalEngine.BotDifficulty.fromString(
+                intent.getStringExtra(EXTRA_BOT_DIFFICULTY));
+        if (myUserId == null || myUserId.trim().isEmpty()) {
+            myUserId = "local_player";
+        }
 
         bindViews();
         audioManager = new TriangleChainAudioManager(this);
@@ -192,6 +217,10 @@ public class TriangleChainActivity extends AppCompatActivity {
         }
 
         boardView.setOnBandSelectedListener((startPegId, endPegId) -> {
+            if (gameMode == TriangleChainLocalEngine.GameMode.BOT) {
+                handleLocalBotHumanMove(startPegId, endPegId);
+                return;
+            }
             if (isActionInFlight || gameId == null || myUserId == null) return;
             isActionInFlight = true;
             boardView.setInteractionEnabled(false);
@@ -219,6 +248,10 @@ public class TriangleChainActivity extends AppCompatActivity {
     }
 
     private void initializeSession() {
+        if (gameMode == TriangleChainLocalEngine.GameMode.BOT) {
+            startNewLocalBotMatch();
+            return;
+        }
         if (gameId != null && !gameId.trim().isEmpty()) {
             loadAndReconnectSession(gameId);
             return;
@@ -374,8 +407,13 @@ public class TriangleChainActivity extends AppCompatActivity {
             TriangleChainModels.PlayerState p2 = session.players.get(1);
             p1ScoreVal = p1.score;
             p2ScoreVal = p2.score;
-            p1Label = p1.userId.equals(myUserId) ? p1.name + " (You)" : p1.name;
-            p2Label = p2.userId.equals(myUserId) ? p2.name + " (You)" : p2.name;
+            if (gameMode == TriangleChainLocalEngine.GameMode.BOT) {
+                p1Label = "You";
+                p2Label = "AI Bot (" + botDifficulty.displayName + ")";
+            } else {
+                p1Label = p1.userId.equals(myUserId) ? p1.name + " (You)" : p1.name;
+                p2Label = p2.userId.equals(myUserId) ? p2.name + " (You)" : p2.name;
+            }
 
             int[] ranks = TriangleChainFeedbackEngine.computeRanks(p1ScoreVal, p2ScoreVal);
             tvP1Name.setText(p1Label);
@@ -408,6 +446,9 @@ public class TriangleChainActivity extends AppCompatActivity {
             if (isMyTurn) {
                 tvTurnBanner.setText("Your Turn — Stretch a 4-Peg Band");
                 tvSubstatus.setText("Tap or drag 2 pegs 3 steps apart (must cover >= 1 new segment)");
+            } else if (gameMode == TriangleChainLocalEngine.GameMode.BOT) {
+                tvTurnBanner.setText("AI Bot Thinking...");
+                tvSubstatus.setText("Difficulty: " + botDifficulty.displayName);
             } else {
                 tvTurnBanner.setText("Opponent's Turn");
                 tvSubstatus.setText("Waiting for opponent's move...");
@@ -506,7 +547,90 @@ public class TriangleChainActivity extends AppCompatActivity {
                 .show();
     }
 
+    private void startNewLocalBotMatch() {
+        cancelPendingBotTurn();
+        isActionInFlight = false;
+        isBotThinking = false;
+        currentVersion = 0;
+        TriangleChainModels.SessionState fresh = TriangleChainLocalEngine.createBotSession(
+                myUserId,
+                myName != null ? myName : "You",
+                botDifficulty,
+                initialBoardSize);
+        gameId = fresh.id;
+        feedbackEngine.resetForNewSession(fresh.id);
+        if (layoutResultOverlay != null) layoutResultOverlay.setVisibility(View.GONE);
+        if (tvComboBanner != null) tvComboBanner.setVisibility(View.GONE);
+        tvConnStatus.setText("Offline Bot · " + botDifficulty.displayName);
+        tvConnStatus.setTextColor(Color.parseColor("#38BDF8"));
+        applySessionSnapshot(fresh);
+    }
+
+    private void handleLocalBotHumanMove(int startPegId, int endPegId) {
+        if (isActionInFlight || isBotThinking || currentSession == null) return;
+        if (!"ACTIVE".equals(currentSession.status)) return;
+        if (!myUserId.equals(currentSession.currentTurnPlayerId)) return;
+
+        TriangleChainModels.SessionState next = TriangleChainLocalEngine.applyMove(
+                currentSession, myUserId, startPegId, endPegId);
+        if (next == null) {
+            Toast.makeText(this, "Invalid move — pick 2 pegs 3 steps apart covering a new segment", Toast.LENGTH_SHORT).show();
+            applySessionSnapshot(currentSession);
+            return;
+        }
+        applySessionSnapshot(next);
+        if ("ACTIVE".equals(next.status)
+                && TriangleChainLocalEngine.BOT_USER_ID.equals(next.currentTurnPlayerId)) {
+            scheduleBotTurn(next.id, next.stateVersion);
+        }
+    }
+
+    private void scheduleBotTurn(String expectedSessionId, int expectedVersion) {
+        cancelPendingBotTurn();
+        if (!isActivityActive || isFinishing() || isDestroyed()) return;
+        isBotThinking = true;
+        final TriangleChainModels.SessionState snapshot = TriangleChainLocalEngine.copySession(currentSession);
+        final long startMs = android.os.SystemClock.uptimeMillis();
+
+        botExecutor.execute(() -> {
+            TriangleChainBotEngine.BotMove move = botEngine.chooseMove(snapshot, botDifficulty);
+            long elapsed = android.os.SystemClock.uptimeMillis() - startMs;
+            long remainingDelay = Math.max(0L, BOT_MOVE_DELAY_MS - elapsed);
+
+            Runnable applyRunnable = () -> {
+                pendingBotRunnable = null;
+                isBotThinking = false;
+                if (!isActivityActive || isFinishing() || isDestroyed()) return;
+                if (gameMode != TriangleChainLocalEngine.GameMode.BOT) return;
+                if (currentSession == null || !"ACTIVE".equals(currentSession.status)) return;
+                if (!expectedSessionId.equals(currentSession.id) || currentSession.stateVersion != expectedVersion) return;
+                if (!TriangleChainLocalEngine.BOT_USER_ID.equals(currentSession.currentTurnPlayerId)) return;
+                if (move == null) return;
+
+                TriangleChainModels.SessionState afterBot = TriangleChainLocalEngine.applyMove(
+                        currentSession, TriangleChainLocalEngine.BOT_USER_ID, move.startPegId, move.endPegId);
+                if (afterBot != null) {
+                    applySessionSnapshot(afterBot);
+                }
+            };
+            pendingBotRunnable = applyRunnable;
+            mainHandler.postDelayed(applyRunnable, remainingDelay);
+        });
+    }
+
+    private void cancelPendingBotTurn() {
+        isBotThinking = false;
+        if (pendingBotRunnable != null) {
+            mainHandler.removeCallbacks(pendingBotRunnable);
+            pendingBotRunnable = null;
+        }
+    }
+
     private void triggerRematch() {
+        if (gameMode == TriangleChainLocalEngine.GameMode.BOT) {
+            startNewLocalBotMatch();
+            return;
+        }
         if (gameId == null || myUserId == null) return;
         btnRematch.setEnabled(false);
         if (btnOverlayRematch != null) btnOverlayRematch.setEnabled(false);
@@ -548,6 +672,18 @@ public class TriangleChainActivity extends AppCompatActivity {
             finish();
             return;
         }
+        if (gameMode == TriangleChainLocalEngine.GameMode.BOT) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Exit AI Bot Match?")
+                    .setMessage("Leaving now ends your current AI Bot match and returns to chat.")
+                    .setPositiveButton("Exit Match", (d, w) -> {
+                        cancelPendingBotTurn();
+                        finish();
+                    })
+                    .setNegativeButton("Keep Playing", null)
+                    .show();
+            return;
+        }
         new AlertDialog.Builder(this)
                 .setTitle("End Triangle Chain Match?")
                 .setMessage("Leaving an active match forfeits the game to your opponent.")
@@ -562,8 +698,16 @@ public class TriangleChainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        isActivityActive = true;
+    }
+
+    @Override
     protected void onStop() {
         super.onStop();
+        isActivityActive = false;
+        cancelPendingBotTurn();
         isSyncActive = false;
         if (audioManager != null) {
             audioManager.stopPlayback();
@@ -572,7 +716,8 @@ public class TriangleChainActivity extends AppCompatActivity {
             syncThread.interrupt();
             syncThread = null;
         }
-        if (gameId != null && currentSession != null && "ACTIVE".equals(currentSession.status)) {
+        if (gameMode == TriangleChainLocalEngine.GameMode.MULTIPLAYER
+                && gameId != null && currentSession != null && "ACTIVE".equals(currentSession.status)) {
             TriangleChainApiClient.notifyDisconnectBestEffort(getApplicationContext(), gameId, myUserId);
         }
     }
@@ -580,6 +725,15 @@ public class TriangleChainActivity extends AppCompatActivity {
     @Override
     protected void onRestart() {
         super.onRestart();
+        isActivityActive = true;
+        if (gameMode == TriangleChainLocalEngine.GameMode.BOT) {
+            if (currentSession != null && "ACTIVE".equals(currentSession.status)
+                    && TriangleChainLocalEngine.BOT_USER_ID.equals(currentSession.currentTurnPlayerId)
+                    && !isBotThinking) {
+                scheduleBotTurn(currentSession.id, currentSession.stateVersion);
+            }
+            return;
+        }
         if (gameId != null) {
             loadAndReconnectSession(gameId);
         } else if (invitationId != null) {
@@ -590,6 +744,9 @@ public class TriangleChainActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        isActivityActive = false;
+        cancelPendingBotTurn();
+        botExecutor.shutdownNow();
         isSyncActive = false;
         if (audioManager != null) {
             audioManager.release();

@@ -148,6 +148,7 @@ public class ChatActivity extends AppCompatActivity {
     private ActivityResultLauncher<String> pickAvatarLauncher;
 
     private View layoutChatRoot;
+    private ChatApiClient.PeerStatus latestPeerStatus;
     private ImageView ivChatWallpaper;
     private View viewChatWallpaperDim;
     private ImageButton btnVideocall;
@@ -1970,6 +1971,9 @@ public class ChatActivity extends AppCompatActivity {
     }
 
     private void updatePeerStatus(ChatApiClient.PeerStatus peerStatus) {
+        if (peerStatus != null) {
+            latestPeerStatus = peerStatus;
+        }
         if (tvHeaderStatus == null) return;
         if (otherUserId != null && otherUserId.equals(currentUserId)) {
             String selfText = "Message yourself · Notes, links, drafts";
@@ -2620,7 +2624,7 @@ public class ChatActivity extends AppCompatActivity {
 
         View.OnClickListener startTc = v -> {
             sheet.dismiss();
-            showTriangleChainBoardPicker();
+            handleTriangleChainEntry();
         };
         if (cardTc != null) cardTc.setOnClickListener(startTc);
         if (btnPlayTc != null) btnPlayTc.setOnClickListener(startTc);
@@ -2685,8 +2689,64 @@ public class ChatActivity extends AppCompatActivity {
         }
     }
 
-    private void showTriangleChainBoardPicker() {
+    private void handleTriangleChainEntry() {
         if (currentUserId == null || otherUserId == null) {
+            Toast.makeText(this, "Unable to open Triangle Chain in this chat", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (latestPeerStatus == null) {
+            String peer = (otherUserName != null && !otherUserName.trim().isEmpty()) ? otherUserName : "your opponent";
+            new androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle("Unable to Check Opponent Status")
+                    .setMessage("Could not confirm whether " + peer + " is currently online. You can retry or play locally against the AI Bot.")
+                    .setPositiveButton("Play with Bot", (d, w) -> showTriangleChainDifficultyPicker())
+                    .setNeutralButton("Retry", (d, w) -> {
+                        loadMessages();
+                        Toast.makeText(this, "Refreshing status...", Toast.LENGTH_SHORT).show();
+                    })
+                    .setNegativeButton("Exit", null)
+                    .show();
+            return;
+        }
+        if (!latestPeerStatus.isOnline && !latestPeerStatus.isTyping) {
+            String peer = (otherUserName != null && !otherUserName.trim().isEmpty()) ? otherUserName : "Opponent";
+            new androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle("Opponent is currently offline")
+                    .setMessage(peer + " is offline right now. Would you like to play locally against the AI Bot instead?")
+                    .setPositiveButton("Play with Bot", (d, w) -> showTriangleChainDifficultyPicker())
+                    .setNegativeButton("Exit", null)
+                    .show();
+            return;
+        }
+        showTriangleChainBoardPicker(false, null);
+    }
+
+    private void showTriangleChainDifficultyPicker() {
+        String[] labels = {
+                "Easy — Chooses from valid legal moves (great for casual play)",
+                "Medium — Evaluates immediate scoring & avoids obvious setups",
+                "High — Strategic 2-ply lookahead & defensive play"
+        };
+        com.zez.app.games.trianglechain.TriangleChainLocalEngine.BotDifficulty[] diffs = {
+                com.zez.app.games.trianglechain.TriangleChainLocalEngine.BotDifficulty.EASY,
+                com.zez.app.games.trianglechain.TriangleChainLocalEngine.BotDifficulty.MEDIUM,
+                com.zez.app.games.trianglechain.TriangleChainLocalEngine.BotDifficulty.HIGH
+        };
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Choose AI Bot Difficulty")
+                .setItems(labels, (d, which) -> showTriangleChainBoardPicker(true, diffs[which]))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void showTriangleChainBoardPicker() {
+        showTriangleChainBoardPicker(false, null);
+    }
+
+    private void showTriangleChainBoardPicker(
+            boolean isBotMode,
+            com.zez.app.games.trianglechain.TriangleChainLocalEngine.BotDifficulty botDifficulty) {
+        if (!isBotMode && (currentUserId == null || otherUserId == null)) {
             Toast.makeText(this, "Unable to send Triangle Chain challenge in this chat", Toast.LENGTH_SHORT).show();
             return;
         }
@@ -2700,10 +2760,32 @@ public class ChatActivity extends AppCompatActivity {
                     String boardSize = (which == 1)
                             ? com.zez.app.games.trianglechain.TriangleChainBoardConfig.BOARD_COMPACT_37
                             : com.zez.app.games.trianglechain.TriangleChainBoardConfig.BOARD_STANDARD_61;
-                    startNewTriangleChainChallenge(boardSize);
+                    if (isBotMode) {
+                        openLocalBotTriangleChainActivity(
+                                boardSize,
+                                botDifficulty != null ? botDifficulty : com.zez.app.games.trianglechain.TriangleChainLocalEngine.BotDifficulty.MEDIUM);
+                    } else {
+                        startNewTriangleChainChallenge(boardSize);
+                    }
                 })
                 .setNegativeButton("Cancel", null)
                 .show();
+    }
+
+    private void openLocalBotTriangleChainActivity(
+            String boardSize,
+            com.zez.app.games.trianglechain.TriangleChainLocalEngine.BotDifficulty difficulty) {
+        String myName = ChatPreferencesHelper.getUserName(this);
+        if (myName == null || myName.trim().isEmpty()) myName = "You";
+        Intent intent = new Intent(this, com.zez.app.games.trianglechain.TriangleChainActivity.class);
+        intent.putExtra(com.zez.app.games.trianglechain.TriangleChainActivity.EXTRA_GAME_MODE,
+                com.zez.app.games.trianglechain.TriangleChainLocalEngine.GameMode.BOT.name());
+        intent.putExtra(com.zez.app.games.trianglechain.TriangleChainActivity.EXTRA_BOT_DIFFICULTY, difficulty.name());
+        intent.putExtra(com.zez.app.games.trianglechain.TriangleChainActivity.EXTRA_MY_USER_ID,
+                currentUserId != null ? currentUserId : "local_player");
+        intent.putExtra(com.zez.app.games.trianglechain.TriangleChainActivity.EXTRA_MY_NAME, myName);
+        intent.putExtra(com.zez.app.games.trianglechain.TriangleChainActivity.EXTRA_BOARD_SIZE, boardSize);
+        startActivity(intent);
     }
 
     private void startNewTriangleChainChallenge(String boardSize) {
