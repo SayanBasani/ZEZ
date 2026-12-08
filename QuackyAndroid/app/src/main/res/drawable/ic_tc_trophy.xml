@@ -1,0 +1,42 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="72dp"
+    android:height="72dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+    <!-- Trophy Handles -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M18,16 H10 C8,16 7,17.5 7,20 C7,27 12,32 18,33"
+        android:strokeWidth="4"
+        android:strokeColor="#D97706"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,16 H62 C64,16 65,17.5 65,20 C65,27 60,32 54,33"
+        android:strokeWidth="4"
+        android:strokeColor="#D97706"
+        android:strokeLineCap="round" />
+    <!-- Trophy Cup Body -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M18,12 H54 V24 C54,35 46,44 36,44 C26,44 18,35 18,24 Z" />
+    <!-- Highlight Sheen -->
+    <path
+        android:fillColor="#FDE68A"
+        android:pathData="M23,15 H29 V24 C29,31 32,37 35,40 C28,39 23,32 23,24 Z" />
+    <!-- Top Rim -->
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M15,10 H57 A2,2 0 0 1 59,12 V14 A2,2 0 0 1 57,16 H15 A2,2 0 0 1 13,14 V12 A2,2 0 0 1 15,10 Z" />
+    <!-- Stem -->
+    <path
+        android:fillColor="#D97706"
+        android:pathData="M31,43 H41 V54 H31 Z" />
+    <!-- Base Pedestal -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M22,54 H50 A3,3 0 0 1 53,57 V61 A2,2 0 0 1 51,63 H21 A2,2 0 0 1 19,61 V57 A3,3 0 0 1 22,54 Z" />
+    <path
+        android:fillColor="#B45309"
+        android:pathData="M19,60 H53 V63 H19 Z" />
+</vector>

@@ -111,4 +111,19 @@ public class TriangleChainFeedbackEngineTest {
         assertArrayEquals(new int[]{2, 1}, TriangleChainFeedbackEngine.computeRanks(3, 7));
         assertArrayEquals(new int[]{1, 1}, TriangleChainFeedbackEngine.computeRanks(4, 4));
     }
+
+    @Test
+    public void abandonedResignation_emitsResignedOnceNotTriango() {
+        TriangleChainFeedbackEngine engine = new TriangleChainFeedbackEngine();
+        engine.evaluateSnapshot(makeSession("g1", 1, "ACTIVE", 4, 2, 5, 6, null, false));
+
+        TriangleChainFeedbackEngine.EvaluationResult resigned =
+                engine.evaluateSnapshot(makeSession("g1", 2, "ABANDONED", 4, 2, 5, 6, "u1", false));
+        assertEquals(TriangleChainFeedbackEngine.FeedbackEvent.RESIGNED, resigned.event);
+        assertTrue(engine.hasHandledFinish());
+
+        TriangleChainFeedbackEngine.EvaluationResult dup =
+                engine.evaluateSnapshot(makeSession("g1", 3, "ABANDONED", 4, 2, 5, 6, "u1", false));
+        assertEquals(TriangleChainFeedbackEngine.FeedbackEvent.NONE, dup.event);
+    }
 }

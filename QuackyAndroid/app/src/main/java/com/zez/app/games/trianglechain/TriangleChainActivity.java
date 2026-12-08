@@ -59,10 +59,16 @@ public class TriangleChainActivity extends AppCompatActivity {
     private TextView tvP2Remaining;
     private TextView tvTurnBanner;
     private TextView tvSubstatus;
-    private TextView tvComboBanner;
+    private TriangleChainComboView comboView;
+    private android.widget.ImageView ivResultTrophy;
+    private com.google.android.material.card.MaterialCardView cardResultWinner;
     private TextView tvResultBadge;
+    private TextView tvResultRank;
     private TextView tvResultTitle;
     private TextView tvResultScores;
+    private TextView tvResultSubtitle;
+    private boolean isRematchInFlight = false;
+    private boolean isHomeExitTriggered = false;
     private TriangleChainBoardView boardView;
     private TriangleChainTokenTrayView p1TrayView;
     private TriangleChainTokenTrayView p2TrayView;
@@ -153,10 +159,14 @@ public class TriangleChainActivity extends AppCompatActivity {
         tvP2Remaining = findViewById(R.id.tv_tc_p2_remaining);
         tvTurnBanner = findViewById(R.id.tv_tc_turn_banner);
         tvSubstatus = findViewById(R.id.tv_tc_substatus);
-        tvComboBanner = findViewById(R.id.tv_tc_combo_banner);
+        comboView = findViewById(R.id.tc_combo_view);
+        ivResultTrophy = findViewById(R.id.iv_tc_result_trophy);
+        cardResultWinner = findViewById(R.id.card_tc_result_winner);
         tvResultBadge = findViewById(R.id.tv_tc_result_badge);
+        tvResultRank = findViewById(R.id.tv_tc_result_rank);
         tvResultTitle = findViewById(R.id.tv_tc_result_title);
         tvResultScores = findViewById(R.id.tv_tc_result_scores);
+        tvResultSubtitle = findViewById(R.id.tv_tc_result_subtitle);
         boardView = findViewById(R.id.tc_board_view);
         p1TrayView = findViewById(R.id.tc_p1_tray);
         p2TrayView = findViewById(R.id.tc_p2_tray);
@@ -199,8 +209,8 @@ public class TriangleChainActivity extends AppCompatActivity {
 
     private void setupListeners() {
         btnBack.setOnClickListener(v -> handleLeaveAttempt());
-        btnBackChat.setOnClickListener(v -> finish());
-        if (btnOverlayHome != null) btnOverlayHome.setOnClickListener(v -> finish());
+        btnBackChat.setOnClickListener(v -> finishOnce());
+        if (btnOverlayHome != null) btnOverlayHome.setOnClickListener(v -> finishOnce());
         btnEndGame.setOnClickListener(v -> confirmResign());
         btnRematch.setOnClickListener(v -> triggerRematch());
         if (btnOverlayRematch != null) btnOverlayRematch.setOnClickListener(v -> triggerRematch());
@@ -456,41 +466,72 @@ public class TriangleChainActivity extends AppCompatActivity {
         } else {
             boardView.setInteractionEnabled(false);
             btnEndGame.setVisibility(View.GONE);
-            layoutBottomActions.setVisibility(View.VISIBLE);
+            // Keep bottom action bar hidden when result overlay is present so Replay/Home are never duplicated
+            layoutBottomActions.setVisibility(layoutResultOverlay != null ? View.GONE : View.VISIBLE);
             btnRematch.setVisibility(View.VISIBLE);
 
+            boolean isAbandoned = "ABANDONED".equals(session.status);
             String titleText;
             String badgeText;
+            String rankText = "#1 PLACE";
+            String subtitleText;
+            boolean showTrophy = false;
+            int strokeAccent = TriangleChainBoardView.COLOR_P1_CYAN;
+
             if (session.isDraw) {
-                badgeText = "🤝 MATCH DRAW";
+                badgeText = "MATCH DRAW";
+                rankText = "TIED";
                 titleText = "Match Draw!";
+                subtitleText = "No more valid moves remaining.";
+                strokeAccent = Color.parseColor("#64748B");
                 tvTurnBanner.setText("Match Draw!");
-                tvSubstatus.setText("No more valid moves remaining.");
+                tvSubstatus.setText(subtitleText);
             } else if (session.winnerId != null) {
                 boolean iWon = session.winnerId.equals(myUserId);
-                badgeText = iWon ? "🏆 WINNER" : "MATCH COMPLETE";
-                titleText = iWon ? "You Won!" : "Opponent Won";
+                boolean p1Won = !session.players.isEmpty() && session.winnerId.equals(session.players.get(0).userId);
+                strokeAccent = p1Won ? TriangleChainBoardView.COLOR_P1_CYAN : TriangleChainBoardView.COLOR_P2_CORAL;
+                showTrophy = true;
+                badgeText = iWon ? "WINNER" : "OPPONENT WON";
+                titleText = iWon ? "You Won!" : ((p1Won ? p1Label : p2Label) + " Won");
+                subtitleText = isAbandoned
+                        ? "Match ended by resignation"
+                        : ("First to " + session.targetScore + " triangles");
                 tvTurnBanner.setText(titleText);
-                tvSubstatus.setText("ABANDONED".equals(session.status) ? "Match ended by resignation."
+                tvSubstatus.setText(isAbandoned ? "Match ended by resignation."
                         : "First to " + session.targetScore + " triangles!");
                 GameUiHelper.pulseWin(tvTurnBanner);
             } else {
                 badgeText = "MATCH ENDED";
+                rankText = "FINISHED";
                 titleText = "Match Ended";
+                subtitleText = "Session closed.";
+                strokeAccent = Color.parseColor("#64748B");
                 tvTurnBanner.setText("Match Ended");
                 tvSubstatus.setText("Session closed.");
             }
 
             if (layoutResultOverlay != null) {
-                if (tvResultBadge != null) tvResultBadge.setText(badgeText);
+                if (tvResultBadge != null) {
+                    tvResultBadge.setText(badgeText);
+                    tvResultBadge.setTextColor(showTrophy ? Color.parseColor("#FBBF24") : Color.parseColor("#CBD5E1"));
+                }
+                if (ivResultTrophy != null) {
+                    ivResultTrophy.setVisibility(showTrophy ? View.VISIBLE : View.GONE);
+                }
+                if (cardResultWinner != null) {
+                    cardResultWinner.setStrokeColor(strokeAccent);
+                }
+                if (tvResultRank != null) tvResultRank.setText(rankText);
                 if (tvResultTitle != null) tvResultTitle.setText(titleText);
                 if (tvResultScores != null) {
                     tvResultScores.setText(p1Label + ": " + p1ScoreVal + "  ·  " + p2Label + ": " + p2ScoreVal);
                 }
+                if (tvResultSubtitle != null) tvResultSubtitle.setText(subtitleText);
+
                 if (layoutResultOverlay.getVisibility() != View.VISIBLE) {
                     layoutResultOverlay.setAlpha(0f);
-                    layoutResultOverlay.setScaleX(0.9f);
-                    layoutResultOverlay.setScaleY(0.9f);
+                    layoutResultOverlay.setScaleX(0.92f);
+                    layoutResultOverlay.setScaleY(0.92f);
                     layoutResultOverlay.setVisibility(View.VISIBLE);
                     layoutResultOverlay.animate()
                             .alpha(1f).scaleX(1f).scaleY(1f)
@@ -502,37 +543,55 @@ public class TriangleChainActivity extends AppCompatActivity {
     }
 
     private void showComboFeedback(TriangleChainFeedbackEngine.EvaluationResult eval) {
-        if (tvComboBanner == null || eval == null) return;
+        if (comboView == null || eval == null) return;
         String text = null;
-        int bgTint = TriangleChainBoardView.COLOR_P1_CYAN;
+        boolean isTriango = false;
+        int accent = TriangleChainBoardView.COLOR_P1_CYAN;
         if (eval.event == TriangleChainFeedbackEngine.FeedbackEvent.COMBO_DUO) {
-            text = "DUO! +2";
-            bgTint = eval.scoringPlayerIndex == 1 ? TriangleChainBoardView.COLOR_P2_CORAL : TriangleChainBoardView.COLOR_P1_CYAN;
+            text = "DUO";
+            accent = eval.scoringPlayerIndex == 1 ? TriangleChainBoardView.COLOR_P2_CORAL : TriangleChainBoardView.COLOR_P1_CYAN;
         } else if (eval.event == TriangleChainFeedbackEngine.FeedbackEvent.COMBO_TRIO) {
-            text = "TRIO! +3";
-            bgTint = eval.scoringPlayerIndex == 1 ? TriangleChainBoardView.COLOR_P2_CORAL : TriangleChainBoardView.COLOR_P1_CYAN;
+            text = "TRIO";
+            accent = eval.scoringPlayerIndex == 1 ? TriangleChainBoardView.COLOR_P2_CORAL : TriangleChainBoardView.COLOR_P1_CYAN;
         } else if (eval.event == TriangleChainFeedbackEngine.FeedbackEvent.WIN_TRIANGO) {
-            text = "TRIANGO!";
-            bgTint = Color.parseColor("#F59E0B");
+            text = "TRIANGO";
+            isTriango = true;
+            accent = eval.scoringPlayerIndex == 1 ? TriangleChainBoardView.COLOR_P2_CORAL : TriangleChainBoardView.COLOR_P1_CYAN;
         }
         if (text == null) return;
 
-        tvComboBanner.animate().cancel();
-        tvComboBanner.setText(text);
-        tvComboBanner.setBackgroundTintList(android.content.res.ColorStateList.valueOf(bgTint));
-        tvComboBanner.setAlpha(0f);
-        tvComboBanner.setScaleX(0.65f);
-        tvComboBanner.setScaleY(0.65f);
-        tvComboBanner.setVisibility(View.VISIBLE);
-        tvComboBanner.animate()
+        // Position near the scoring player's tray sloped edge so the center board remains unobstructed
+        float d = getResources().getDisplayMetrics().density;
+        android.widget.FrameLayout.LayoutParams lp = (android.widget.FrameLayout.LayoutParams) comboView.getLayoutParams();
+        if (eval.scoringPlayerIndex == 1) {
+            lp.gravity = android.view.Gravity.BOTTOM | android.view.Gravity.END;
+            lp.setMargins(0, 0, Math.round(18f * d), Math.round(190f * d));
+        } else {
+            lp.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
+            lp.setMargins(Math.round(14f * d), Math.round(225f * d), 0, 0);
+        }
+        comboView.setLayoutParams(lp);
+        comboView.configure(text, accent, isTriango);
+
+        comboView.animate().cancel();
+        comboView.setAlpha(0f);
+        comboView.setScaleX(0.6f);
+        comboView.setScaleY(0.6f);
+        comboView.setVisibility(View.VISIBLE);
+        comboView.animate()
                 .alpha(1f).scaleX(1.08f).scaleY(1.08f)
                 .setDuration(220)
-                .withEndAction(() -> tvComboBanner.animate()
-                        .alpha(0f).scaleX(0.95f).scaleY(0.95f)
-                        .setStartDelay(750)
-                        .setDuration(260)
-                        .withEndAction(() -> tvComboBanner.setVisibility(View.GONE))
-                        .start())
+                .withEndAction(() -> {
+                    if (comboView == null) return;
+                    comboView.animate()
+                            .alpha(0f).scaleX(0.95f).scaleY(0.95f)
+                            .setStartDelay(1200)
+                            .setDuration(260)
+                            .withEndAction(() -> {
+                                if (comboView != null) comboView.setVisibility(View.GONE);
+                            })
+                            .start();
+                })
                 .start();
     }
 
@@ -560,7 +619,10 @@ public class TriangleChainActivity extends AppCompatActivity {
         gameId = fresh.id;
         feedbackEngine.resetForNewSession(fresh.id);
         if (layoutResultOverlay != null) layoutResultOverlay.setVisibility(View.GONE);
-        if (tvComboBanner != null) tvComboBanner.setVisibility(View.GONE);
+        if (comboView != null) {
+            comboView.animate().cancel();
+            comboView.setVisibility(View.GONE);
+        }
         tvConnStatus.setText("Offline Bot · " + botDifficulty.displayName);
         tvConnStatus.setTextColor(Color.parseColor("#38BDF8"));
         applySessionSnapshot(fresh);
@@ -626,17 +688,33 @@ public class TriangleChainActivity extends AppCompatActivity {
         }
     }
 
+    private void finishOnce() {
+        if (isHomeExitTriggered || isFinishing() || isDestroyed()) return;
+        isHomeExitTriggered = true;
+        cancelPendingBotTurn();
+        finish();
+    }
+
     private void triggerRematch() {
+        if (isRematchInFlight || isHomeExitTriggered || isFinishing() || isDestroyed()) return;
         if (gameMode == TriangleChainLocalEngine.GameMode.BOT) {
+            isRematchInFlight = true;
+            if (btnOverlayRematch != null) btnOverlayRematch.setEnabled(false);
+            btnRematch.setEnabled(false);
             startNewLocalBotMatch();
+            isRematchInFlight = false;
+            if (btnOverlayRematch != null) btnOverlayRematch.setEnabled(true);
+            btnRematch.setEnabled(true);
             return;
         }
         if (gameId == null || myUserId == null) return;
+        isRematchInFlight = true;
         btnRematch.setEnabled(false);
         if (btnOverlayRematch != null) btnOverlayRematch.setEnabled(false);
         TriangleChainApiClient.rematch(this, gameId, myUserId, new TriangleChainApiClient.ApiCallback<TriangleChainModels.SessionState>() {
             @Override
             public void onSuccess(TriangleChainModels.SessionState data) {
+                isRematchInFlight = false;
                 btnRematch.setEnabled(true);
                 if (btnOverlayRematch != null) btnOverlayRematch.setEnabled(true);
                 if (data != null && data.id != null) {
@@ -644,7 +722,10 @@ public class TriangleChainActivity extends AppCompatActivity {
                     currentVersion = 0;
                     feedbackEngine.resetForNewSession(data.id);
                     if (layoutResultOverlay != null) layoutResultOverlay.setVisibility(View.GONE);
-                    if (tvComboBanner != null) tvComboBanner.setVisibility(View.GONE);
+                    if (comboView != null) {
+                        comboView.animate().cancel();
+                        comboView.setVisibility(View.GONE);
+                    }
                     applySessionSnapshot(data);
                     startLiveSessionLoop();
                 }
@@ -652,6 +733,7 @@ public class TriangleChainActivity extends AppCompatActivity {
 
             @Override
             public void onError(String message, int httpCode, String code) {
+                isRematchInFlight = false;
                 btnRematch.setEnabled(true);
                 if (btnOverlayRematch != null) btnOverlayRematch.setEnabled(true);
                 Toast.makeText(TriangleChainActivity.this, message, Toast.LENGTH_SHORT).show();

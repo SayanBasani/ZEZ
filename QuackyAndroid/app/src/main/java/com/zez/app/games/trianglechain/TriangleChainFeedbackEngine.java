@@ -22,7 +22,8 @@ public final class TriangleChainFeedbackEngine {
         COMBO_TRIO,
         CLAIM_MULTI_SILENT,
         WIN_TRIANGO,
-        DRAW
+        DRAW,
+        RESIGNED
     }
 
     public static final class EvaluationResult {
@@ -128,6 +129,9 @@ public final class TriangleChainFeedbackEngine {
             hasHandledFinish = true;
             if (session.isDraw) {
                 return new EvaluationResult(FeedbackEvent.DRAW, -1, 0, newlyClaimed, newBand);
+            }
+            if ("ABANDONED".equals(session.status)) {
+                return new EvaluationResult(FeedbackEvent.RESIGNED, scoringIdx, delta, newlyClaimed, newBand);
             }
             return new EvaluationResult(FeedbackEvent.WIN_TRIANGO, scoringIdx, delta, newlyClaimed, newBand);
         }
