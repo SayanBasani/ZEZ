@@ -91,15 +91,18 @@ Before downloading or installing any local AI/STT/wake-word model package, `Mode
 com.zez.manager.ZezManagerApplication  ──▶  AssistantModule.init(this)
                                                  │
 com.zez.manager.assistant.*  (self-contained)    ▼
-  ├── api/          (AssistantEntryPoint, NoOpAssistantEntryPoint, AssistantEngine, AssistantModule)
-  ├── config/       (AssistantConfig)
-  ├── storage/      (ModelStoragePreflightManager, AndroidStatFsStorageProvider, AssistantStoragePaths)
-  ├── history/      (AssistantHistoryStore, HistoryStorageBackend, SqliteAssistantHistoryBackend,
-  │                  AssistantConversation, AssistantMessage — zez_assistant_history.db, 30-day retention)
-  ├── voice/        (Planned: WakeWordService, Enrollment, Multilingual STT/TTS)
-  ├── context/      (Planned: AssistantAccessibilityService, ScreenCaptureController)
-  ├── actions/      (Planned: StructuredActionValidator, ActionExecutor, Receipt)
-  └── vault/        (Planned: RecentlyDeletedManager)
+  ├── api/           (AssistantEntryPoint, NoOpAssistantEntryPoint, AssistantEngine, AssistantModule)
+  ├── config/        (AssistantConfig)
+  ├── storage/       (ModelStoragePreflightManager, AndroidStatFsStorageProvider, AssistantStoragePaths)
+  ├── history/       (AssistantHistoryStore, HistoryStorageBackend, SqliteAssistantHistoryBackend,
+  │                   AssistantConversation, AssistantMessage — zez_assistant_history.db, 30-day retention)
+  ├── runtime/       (LocalLlmRuntime, UnavailableLocalLlmRuntime, InferenceConfig, DeviceProfile, ModelDescriptor)
+  ├── reasoning/     (AssistantReasoningEngine, StructuredResponseValidator, PromptBuilder, AssistantResponse, ActionProposal)
+  ├── orchestration/ (AssistantOrchestrator — conversation, context-window, and fallback coordination)
+  ├── voice/         (Planned: WakeWordService, Enrollment, Multilingual STT/TTS)
+  ├── context/       (Planned: AssistantAccessibilityService, ScreenCaptureController)
+  ├── actions/       (Planned: StructuredActionValidator, ActionExecutor, Receipt)
+  └── vault/         (Planned: RecentlyDeletedManager)
 ```
 
 - **Strict Dependency Rule:** Existing packages (`music`, `alarm`, `gallery`, `location`, `controller`, `service`, `observer`, `receiver`, `util`, `theme`) **must never** import `com.zez.manager.assistant.*`. All integration happens through a thin adapter/interface (`AssistantEntryPoint` / `AssistantModule.init(this)`) registered in `ZezManagerApplication` (and future `MainActivity` when UI is added).
