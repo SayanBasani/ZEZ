@@ -24,36 +24,24 @@ const triangleChainModule = require("../games/triangle-chain");
 const locationRouter = require("./routes/location");
 const { attachRealtimeWebSockets, closeRealtimeWebSockets } = require("./services/callRelayWs");
 const { redactSensitiveText, validateRuntimeConfig } = require("./config/runtimeConfig");
+const { isOriginAllowed } = require("./config/corsConfig");
 const path = require('path');
 const fs = require('fs');
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
 const host = '0.0.0.0';
+app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use(securityHeaders);
 app.use(globalApiRateLimiter);
-const DEFAULT_ALLOWED_ORIGINS = [
-  'https://zez-backend.sayanbasani1.workers.dev',
-];
-const envAllowedOrigins = (process.env.CORS_ALLOWED_ORIGINS || '')
-  .split(',')
-  .map((s) => s.trim())
-  .filter(Boolean);
-const allowedOrigins = new Set([...DEFAULT_ALLOWED_ORIGINS, ...envAllowedOrigins]);
-
-function isOriginAllowed(origin) {
-  if (!origin) return true; // Native Android OkHttp / same-origin / server-to-server requests
-  if (allowedOrigins.has(origin)) return true;
-  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
-  return false;
-}
 
 app.use(cors({
   origin(origin, callback) {
     if (isOriginAllowed(origin)) {
       return callback(null, true);
     }
+    console.warn(`[CORS] Rejected origin: ${redactSensitiveText(origin)}`);
     const err = new Error('Origin not allowed by CORS policy.');
     err.statusCode = 403;
     err.code = 'CORS_FORBIDDEN';

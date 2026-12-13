@@ -1,0 +1,105 @@
+# ZEZ Assistant Architecture Specification
+
+**Target Application:** Zez (`Zez/` — `com.zez.manager`)  
+**Scope:** Architecture & design specification only (no implementation in Phase 1).  
+**Isolation Guarantee:** `QuackyAndroid` (`com.zez.app`) is untouched; all existing Zez features remain independent and fully functional without the assistant.
+
+---
+
+## 1. Approved Product Decisions
+
+- **Exclusive Host App:** Built exclusively inside `Zez` (`com.zez.manager`, native Android Java, `compileSdk 34`, `targetSdk 34`, `minSdk 26`).
+- **API-Level Compatibility Gate:** App `minSdk` remains `26`; advanced assistant capabilities (Accessibility context + MediaProjection screen capture, modern scoped-storage Recently Deleted trash, low-latency audio/wake-word foreground service types) gate cleanly at **Android 10 / API 29+** with graceful feature degradation on API 26–28.
+- **Wake-Word & Custom Identity:** Continuous wake-word listening (foreground service with explicit microphone indicator) supporting a custom user-defined assistant name, voice enrollment, and compatibility test.
+- **Multilingual Voice I/O:** Supports **English**, **Hindi**, and **Bengali** with automatic language detection, responding in the user's detected language, and selectable male/female offline TTS voices where available on-device.
+- **Offline-First Execution:** Core NLU/inference, TTS, STT, and local device actions run offline-first. Any online operation requires **explicit per-operation user authorization** before network egress.
+- **Screen Understanding:** Combines Accessibility node-tree context and opt-in screen capture (subject to Android `AccessibilityService` and `MediaProjection` consent rules).
+- **Risk-Tiered Confirmation:** Sensitive or destructive actions require explicit confirmation proportional to risk; ambiguous requests require clarification.
+- **History & Broad Recently Deleted:**
+  - Assistant conversation history retained locally for **30 days** (auto-pruned).
+  - Broad **Recently Deleted** recovery vault covering photos, videos, documents, and user-selected folders (where Android storage permissions permit).
+- **Independent Removability:** Packaged under an isolated boundary so the entire assistant can be removed cleanly without affecting existing Zez features.
+
+---
+
+## 2. Mandatory Model Storage Preflight Specification
+
+Before downloading or installing any local AI/STT/wake-word model package, `ModelStoragePreflightManager` **must** execute this 15-step gate:
+
+1. Identify exact model ID, variant, and version.
+2. Display compressed download size.
+3. Display expected unpacked/installed size.
+4. Calculate temporary extraction/verification overhead (`tempOverheadBytes`).
+5. Calculate total required free internal storage: `installedSize + tempOverheadBytes + safetyReserve`.
+6. Query live available internal storage via `StatFs` on `context.getFilesDir()`.
+7. Account for all other model files already installed in the assistant model directory.
+8. Account for existing app data and user media/vault data.
+9. **Hard-block** download/installation if `availableBytes < totalRequiredBytes`.
+10. Present a clear, itemized storage-shortage explanation in the UI:
+    - Model name & version
+    - Download size
+    - Expected installed size
+    - Temporary installation requirement
+    - Total estimated free-space requirement
+    - Currently available internal storage
+    - Result: `Installation blocked` (or `Ready to install`)
+11. **Never** silently delete personal files, media, or Recently Deleted items to create space.
+12. **Never** automatically delete another installed model to make room.
+13. Verify downloaded archive SHA-256 checksum before extraction/activation.
+14. Handle interrupted/cancelled downloads atomically in a staging folder and clean up incomplete temp files safely.
+15. Re-run the `StatFs` storage check immediately before final extraction/activation.
+
+- **Low-Storage Devices (64 GB / 128 GB):** Enforce a non-negotiable system safety floor (e.g., preserve at least 2 GB free internal storage post-install) and warn early when device storage is tight.
+
+---
+
+## 3. Resource Management & Lifecycle
+
+- **Honest Standby Power Disclosure:** Continuous wake-word listening consumes measurable battery and CPU; the assistant **never** claims zero-power standby.
+- **Wake-Word vs. Heavy Inference Separation:**
+  - *Standby:* Lightweight wake-word detector only (~small fixed audio ring buffer, no LLM loaded in RAM).
+  - *Active Turn:* Load STT/LLM only on wake/invocation; unload or demote on inactivity timeout (`onTrimMemory` / thermal warning / idle timer).
+- **RAM, CPU & Thermal Controls:** Monitor `PowerManager.getCurrentThermalStatus()` (API 29+) and `ActivityManager.MemoryInfo`; throttle or fall back to lighter/compact responses under `THERMAL_STATUS_MODERATE+` or low-memory pressure.
+- **Background & Reboot Lifecycle:** Foreground service with `microphone` type (and `mediaProjection` only during active screen-capture turns), user-visible pause/mute toggle, Doze/battery-optimization guidance, and `BOOT_COMPLETED` opt-in restoration only if continuous listening was explicitly enabled by the user.
+
+---
+
+## 4. Security & Privacy Architecture
+
+- **No Arbitrary Execution:** Zero `Runtime.exec`, shell invocation, reflection-based arbitrary Java calls, or dynamic code loading from model output.
+- **Validated Structured Action Schema:** Model output must parse into a strict allowlisted `AssistantAction` (`type`, typed parameters, `riskTier`), validated against permissions and bounds before execution.
+- **Confirmation & Clarification:** High-risk actions (deletes, sending messages/calls, modifying alarms/settings, online requests) require explicit UI/voice confirmation; ambiguous targets trigger clarification.
+- **Recoverable Deletion:** File deletions route through the local Recently Deleted vault where Android Scoped Storage / SAF permits, never silent permanent wipes.
+- **Zero Automatic Upload:** Microphone audio, screen captures, contacts, and files remain strictly local by default; no background telemetry or cloud upload.
+- **Log Redaction:** Diagnostic logs strip PII, transcripts, file paths, and tokens.
+- **Verifiable Receipts:** Every executed action returns a structured result receipt (`success`, `affectedItems`, `undoAvailable`).
+
+---
+
+## 5. Independent Module Design & Removal Strategy
+
+### Package & Dependency Direction
+
+```text
+com.zez.manager.MainActivity  ──(optional)──▶  AssistantEntryPoint (interface)
+                                                     ▲
+com.zez.manager.assistant.*  (self-contained)  ──────┘
+  ├── api/          (AssistantEntryPoint, NoOpAssistantEntryPoint)
+  ├── voice/        (WakeWordService, Enrollment, Multilingual STT/TTS)
+  ├── model/        (ModelCatalog, ModelStoragePreflightManager, InferenceRuntime)
+  ├── context/      (AssistantAccessibilityService, ScreenCaptureController)
+  ├── actions/      (StructuredActionValidator, ActionExecutor, Receipt)
+  ├── history/      (30-day local encrypted/scoped store)
+  └── vault/        (RecentlyDeletedManager)
+```
+
+- **Strict Dependency Rule:** Existing packages (`music`, `alarm`, `gallery`, `location`, `controller`, `service`, `observer`, `receiver`, `util`, `theme`) **must never** import `com.zez.manager.assistant.*`. All integration happens through a thin adapter/interface (`AssistantEntryPoint`) registered in one place (`MainActivity` / `ZezManagerApplication`).
+
+### Complete Removal Strategy
+
+To remove the assistant cleanly in the future without touching existing Zez functionality:
+1. Delete `Zez/app/src/main/java/com/zez/manager/assistant/`.
+2. Remove assistant XML layouts/strings (`res/layout/assistant_*`, `res/xml/assistant_accessibility_config.xml`) and assistant `<service>` / `<activity>` entries from `Zez/app/src/main/AndroidManifest.xml`.
+3. Swap `AssistantEntryPoint` binding in `MainActivity` / `ZezManagerApplication` to `NoOpAssistantEntryPoint` (or remove the single menu/button hook).
+4. Remove assistant-only Gradle dependencies (if any were added in future phases).
+- **Guarantee:** `music`, `alarm`, `gallery`, `location`, `contacts`, `call-log`, `backend sync`, existing navigation, and existing notifications continue compiling and running with zero behavioral impact.

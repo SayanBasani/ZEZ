@@ -2,6 +2,7 @@ const crypto = require("node:crypto");
 const { URL } = require("node:url");
 const { pool } = require("../db");
 const realtimeEvents = require("./realtimeEvents");
+const { isOriginAllowed } = require("../config/corsConfig");
 
 const WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
@@ -22,11 +23,7 @@ const MAX_CALL_PKTS_PER_SEC = 200;
 const WS_IDLE_TIMEOUT_MS = 60 * 1000;
 
 function isWsOriginAllowed(origin) {
-  if (!origin) return true; // Native Android OkHttp clients omit Origin
-  if (origin === "https://zez-backend.sayanbasani1.workers.dev") return true;
-  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
-  const extra = (process.env.CORS_ALLOWED_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean);
-  return extra.includes(origin);
+  return isOriginAllowed(origin);
 }
 
 // Active call rooms: callId -> Map<userId, WebSocketClient>
