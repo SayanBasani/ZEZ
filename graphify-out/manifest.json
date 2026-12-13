@@ -108,9 +108,9 @@
     "semantic_hash": "7f61bd088b75b880b2b93c9849d977b8"
   },
   "README.md": {
-    "mtime": 1796643556.6757228,
-    "seen": 1796643583.672217,
-    "ast_hash": "c65ecf7db9d63a352fe9a09ff3a93e3f",
+    "mtime": 1797166783.3071437,
+    "seen": 1797171653.4233975,
+    "ast_hash": "49b18bcb188d9ef6b9fa8769325640a1",
     "semantic_hash": ""
   },
   "Zez-Backend/src/public/admin/index.html": {
@@ -1248,9 +1248,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/ZezManagerApplication.java": {
-    "mtime": 1796200124.0631166,
-    "seen": 1796201081.825387,
-    "ast_hash": "b99d06e38221d91b816488a44c3a800a",
+    "mtime": 1797171557.6146636,
+    "seen": 1797171653.4229622,
+    "ast_hash": "bf37f25e6356a8e60c2a2a781bb0a4eb",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/adapter/CallLogAdapter.java": {
@@ -3462,9 +3462,9 @@
     "semantic_hash": ""
   },
   "docs/ZEZ_ASSISTANT_ARCHITECTURE.md": {
-    "mtime": 1797165497.0174897,
-    "seen": 1797165540.6137717,
-    "ast_hash": "d329ae4cf97583179737acb8d710bc3b",
+    "mtime": 1797171606.1347227,
+    "seen": 1797171653.423456,
+    "ast_hash": "4fc8adb15a78d53be537f600d6f8d3b3",
     "semantic_hash": ""
   },
   "QuackyAndroid/final-regression-evidence/02_tc_bot_active.png": {
@@ -3537,6 +3537,126 @@
     "mtime": 1796738803.395811,
     "seen": 1797165540.6141777,
     "ast_hash": "8eb59dca98ad95ff535291649475cdb9",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/api/AssistantEngine.java": {
+    "mtime": 1797171439.6779227,
+    "seen": 1797171653.4229991,
+    "ast_hash": "92ea51fd7776abde69f976205f1962ec",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/api/AssistantEntryPoint.java": {
+    "mtime": 1797171438.9824505,
+    "seen": 1797171653.4230032,
+    "ast_hash": "8dfc6394998a5fddadd217ba24b64a87",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/api/AssistantModule.java": {
+    "mtime": 1797171439.9668152,
+    "seen": 1797171653.4230068,
+    "ast_hash": "3803d2e69d2bf914d6238daa2490cdfd",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/api/NoOpAssistantEntryPoint.java": {
+    "mtime": 1797171439.3195884,
+    "seen": 1797171653.4230108,
+    "ast_hash": "9d3c6b963f46b9fc5918159a1f833d69",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/config/AssistantConfig.java": {
+    "mtime": 1797171438.666609,
+    "seen": 1797171653.4230154,
+    "ast_hash": "8ad3490bca158029eae30a60b4fa706d",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/history/AssistantConversation.java": {
+    "mtime": 1797171517.3934367,
+    "seen": 1797171653.4230185,
+    "ast_hash": "208f2b666046fc5ba81cd53d82e07730",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/history/AssistantHistoryStore.java": {
+    "mtime": 1797171518.585183,
+    "seen": 1797171653.4230218,
+    "ast_hash": "6325258b75759abb4404b6549f5aff44",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/history/AssistantMessage.java": {
+    "mtime": 1797171517.7130435,
+    "seen": 1797171653.4230251,
+    "ast_hash": "73198955053d20912a289c17e4948067",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/history/HistoryStorageBackend.java": {
+    "mtime": 1797171518.0238502,
+    "seen": 1797171653.4230287,
+    "ast_hash": "e0084489a59574233143049be9340fe4",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/history/SqliteAssistantHistoryBackend.java": {
+    "mtime": 1797171518.2938633,
+    "seen": 1797171653.4230323,
+    "ast_hash": "54ca9d0c156c11535897b50633e2ef24",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/storage/AndroidStatFsStorageProvider.java": {
+    "mtime": 1797171473.5645409,
+    "seen": 1797171653.4230354,
+    "ast_hash": "0f6e3586fc1eb57c521a501c10a16f2a",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/storage/ModelStoragePreflightManager.java": {
+    "mtime": 1797171473.2521574,
+    "seen": 1797171653.4230373,
+    "ast_hash": "554511375452c0c910ca0525c15fee26",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/test/java/com/zez/manager/assistant/api/AssistantModuleTest.java": {
+    "mtime": 1797171557.9343162,
+    "seen": 1797171653.4232297,
+    "ast_hash": "a9e294de9f67eb6c8714115ecffbd530",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/test/java/com/zez/manager/assistant/history/AssistantHistoryStoreTest.java": {
+    "mtime": 1797171518.854352,
+    "seen": 1797171653.423233,
+    "ast_hash": "33c60afd00095cef3dc620a12ffad497",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/test/java/com/zez/manager/assistant/storage/ModelStoragePreflightManagerTest.java": {
+    "mtime": 1797171473.886428,
+    "seen": 1797171653.4232368,
+    "ast_hash": "3a651de35e1c20cc349d148976fe90e1",
+    "semantic_hash": ""
+  },
+  "docs/ASSISTANT_REMOVAL_GUIDE.md": {
+    "mtime": 1797171606.7696807,
+    "seen": 1797171653.4234135,
+    "ast_hash": "771961edd078ceb91ed75ea409c3f55d",
+    "semantic_hash": ""
+  },
+  "docs/PHASE_2_REPOSITORY_CLEANUP_REPORT.md": {
+    "mtime": 1797166783.670149,
+    "seen": 1797171653.4234338,
+    "ast_hash": "78607b06c42024350f4cf28229885bc5",
+    "semantic_hash": ""
+  },
+  "docs/PHASE_3_ANDROID_FEASIBILITY_REPORT.md": {
+    "mtime": 1797167476.3699405,
+    "seen": 1797171653.4234364,
+    "ast_hash": "40e9f097a59747629572dd05701d5219",
+    "semantic_hash": ""
+  },
+  "docs/PHASE_4_IMPLEMENTATION_REPORT.md": {
+    "mtime": 1797171630.05638,
+    "seen": 1797171653.4234388,
+    "ast_hash": "a263002ff3f4a536ead1ce86021fc6a4",
+    "semantic_hash": ""
+  },
+  "docs/ZEZ_BACKUP_MANIFEST.md": {
+    "mtime": 1797166698.992143,
+    "seen": 1797171653.423459,
+    "ast_hash": "653a21315a1a6954b9c3baf1ffa07733",
     "semantic_hash": ""
   },
   "Zez-Backend/package-lock.json": {

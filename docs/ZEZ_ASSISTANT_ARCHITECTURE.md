@@ -1,7 +1,7 @@
 # ZEZ Assistant Architecture Specification
 
 **Target Application:** Zez (`Zez/` — `com.zez.manager`)  
-**Scope:** Architecture & design specification only (no implementation in Phase 1).  
+**Scope:** Architecture & Phase 4 isolated foundation specification (no AI models, voice, wake-word, or action execution in Phase 4).  
 **Isolation Guarantee:** `QuackyAndroid` (`com.zez.app`) is untouched; all existing Zez features remain independent and fully functional without the assistant.
 
 ---
@@ -86,19 +86,21 @@ Before downloading or installing any local AI/STT/wake-word model package, `Mode
 ### Package & Dependency Direction
 
 ```text
-com.zez.manager.MainActivity  ──(optional)──▶  AssistantEntryPoint (interface)
-                                                     ▲
-com.zez.manager.assistant.*  (self-contained)  ──────┘
-  ├── api/          (AssistantEntryPoint, NoOpAssistantEntryPoint)
-  ├── voice/        (WakeWordService, Enrollment, Multilingual STT/TTS)
-  ├── model/        (ModelCatalog, ModelStoragePreflightManager, InferenceRuntime)
-  ├── context/      (AssistantAccessibilityService, ScreenCaptureController)
-  ├── actions/      (StructuredActionValidator, ActionExecutor, Receipt)
-  ├── history/      (30-day local encrypted/scoped store)
-  └── vault/        (RecentlyDeletedManager)
+com.zez.manager.ZezManagerApplication  ──▶  AssistantModule.init(this)
+                                                 │
+com.zez.manager.assistant.*  (self-contained)    ▼
+  ├── api/          (AssistantEntryPoint, NoOpAssistantEntryPoint, AssistantEngine, AssistantModule)
+  ├── config/       (AssistantConfig)
+  ├── storage/      (ModelStoragePreflightManager, AndroidStatFsStorageProvider)
+  ├── history/      (AssistantHistoryStore, HistoryStorageBackend, SqliteAssistantHistoryBackend,
+  │                  AssistantConversation, AssistantMessage — zez_assistant_history.db, 30-day retention)
+  ├── voice/        (Planned: WakeWordService, Enrollment, Multilingual STT/TTS)
+  ├── context/      (Planned: AssistantAccessibilityService, ScreenCaptureController)
+  ├── actions/      (Planned: StructuredActionValidator, ActionExecutor, Receipt)
+  └── vault/        (Planned: RecentlyDeletedManager)
 ```
 
-- **Strict Dependency Rule:** Existing packages (`music`, `alarm`, `gallery`, `location`, `controller`, `service`, `observer`, `receiver`, `util`, `theme`) **must never** import `com.zez.manager.assistant.*`. All integration happens through a thin adapter/interface (`AssistantEntryPoint`) registered in one place (`MainActivity` / `ZezManagerApplication`).
+- **Strict Dependency Rule:** Existing packages (`music`, `alarm`, `gallery`, `location`, `controller`, `service`, `observer`, `receiver`, `util`, `theme`) **must never** import `com.zez.manager.assistant.*`. All integration happens through a thin adapter/interface (`AssistantEntryPoint` / `AssistantModule.init(this)`) registered in `ZezManagerApplication` (and future `MainActivity` when UI is added).
 
 ### Complete Removal Strategy
 

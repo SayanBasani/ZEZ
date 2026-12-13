@@ -1,7 +1,7 @@
 # ZEZ Assistant Removal Guide
 
 **Target Application:** Zez (`Zez/` — `com.zez.manager`)  
-**Status:** Pre-implementation removal blueprint (must be tested on a disposable project copy once assistant implementation exists before guaranteeing removal).
+**Status:** Updated for Phase 4 isolated foundation (must be tested on a disposable project copy when removing).
 
 ---
 
@@ -11,15 +11,15 @@ All future ZEZ Assistant code must be strictly confined to these assistant-owned
 
 | # | Category | Assistant-Owned Targets | Shared File Edits Required? |
 | :-: | :--- | :--- | :--- |
-| 1 | **Source Packages** | `Zez/app/src/main/java/com/zez/manager/assistant/**` | Delete directory; keep `NoOpAssistantEntryPoint` or remove single hook in `MainActivity.java`. |
-| 2 | **Gradle Dependencies** | Marked `// BEGIN ZEZ ASSISTANT` … `// END ZEZ ASSISTANT` block in `Zez/app/build.gradle` | Remove only that marked dependency block. |
-| 3 | **Resources** | `res/layout/assistant_*.xml`, `res/drawable/ic_assistant_*`, `res/xml/assistant_*.xml`, `res/values/assistant_strings.xml` | Delete assistant-prefixed files only. |
-| 4 | **Services** | `AssistantWakeWordService`, `AssistantAccessibilityService` | Remove `<service>` entries inside marked `AndroidManifest.xml` block. |
-| 5 | **Receivers** | `AssistantBootReceiver` | Remove `<receiver>` entry inside marked `AndroidManifest.xml` block. |
+| 1 | **Source Packages** | `Zez/app/src/main/java/com/zez/manager/assistant/**` (`api/`, `config/`, `storage/`, `history/`) | Delete directory; remove single `AssistantModule.init(this)` call in `ZezManagerApplication.java`. |
+| 2 | **Gradle Dependencies** | Marked `// BEGIN ZEZ ASSISTANT` … `// END ZEZ ASSISTANT` block in `Zez/app/build.gradle` (none added in Phase 4) | Remove only that marked dependency block if added in later phases. |
+| 3 | **Resources** | `res/layout/assistant_*.xml`, `res/drawable/ic_assistant_*`, `res/xml/assistant_*.xml`, `res/values/assistant_strings.xml` (none added in Phase 4) | Delete assistant-prefixed files only. |
+| 4 | **Services** | `AssistantWakeWordService`, `AssistantAccessibilityService` (none added in Phase 4) | Remove `<service>` entries inside marked `AndroidManifest.xml` block. |
+| 5 | **Receivers** | `AssistantBootReceiver` (none added in Phase 4) | Remove `<receiver>` entry inside marked `AndroidManifest.xml` block. |
 | 6 | **Permissions** | `RECORD_AUDIO`, `FOREGROUND_SERVICE_MICROPHONE`, `FOREGROUND_SERVICE_MEDIA_PROJECTION` (if screen capture enabled), `BIND_ACCESSIBILITY_SERVICE`, `CALL_PHONE` (optional; `ACTION_DIAL` needs none) (currently **not** present in `Zez/app/src/main/AndroidManifest.xml`) | Remove only assistant-added `<uses-permission>` lines; keep all existing Zez permissions (`READ_CALL_LOG`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, etc.). |
-| 7 | **Manifest Declarations** | Marked `<!-- BEGIN ZEZ ASSISTANT -->` … `<!-- END ZEZ ASSISTANT -->` in `Zez/app/src/main/AndroidManifest.xml` | Delete marked block only. |
-| 8 | **Database / Storage** | Local `assistant_history.db`, `files/assistant_models/`, `files/recently_deleted/` | Uninstalled with app or cleared via `AssistantStorageCleaner` if desired. |
-| 9 | **Navigation & Init Entries** | Single `AssistantEntryPoint` menu/button hook in `MainActivity.java` and single `AssistantModule.init(this)` hook in `ZezManagerApplication.java` | Remove single hooks (or bind `NoOpAssistantEntryPoint`). |
+| 7 | **Manifest Declarations** | Marked `<!-- BEGIN ZEZ ASSISTANT -->` … `<!-- END ZEZ ASSISTANT -->` in `Zez/app/src/main/AndroidManifest.xml` (none added in Phase 4) | Delete marked block only. |
+| 8 | **Database / Storage** | Local `zez_assistant_history.db` (created by `SqliteAssistantHistoryBackend`), `files/assistant_models/`, `files/recently_deleted/` | Uninstalled with app or cleared via `context.deleteDatabase("zez_assistant_history.db")`. |
+| 9 | **Navigation & Init Entries** | Single `com.zez.manager.assistant.api.AssistantModule.init(this);` hook in `ZezManagerApplication.java` (no `MainActivity.java` UI hook in Phase 4) | Remove single hook (or bind `NoOpAssistantEntryPoint`). |
 | 10 | **Settings** | `assistant_prefs` (`SharedPreferences`) & assistant settings fragment/dialog | Delete assistant settings class/layout; leave `Zez` settings intact. |
 | 11 | **Model Files** | Downloaded GGUF/ONNX/wake-word binaries in `context.getFilesDir()/assistant_models/` | Never bundled in APK; removed on uninstall or directory delete. |
 | 12 | **Background Jobs** | `AssistantHistoryCleanupWorker` (`WorkManager` unique tag `assistant_cleanup`) | Cancel unique work tag and delete worker class. |
