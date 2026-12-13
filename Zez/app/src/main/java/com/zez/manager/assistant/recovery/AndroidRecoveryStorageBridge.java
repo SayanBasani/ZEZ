@@ -52,13 +52,31 @@ public final class AndroidRecoveryStorageBridge implements RecoveryStorageBridge
             return ContextCompat.checkSelfPermission(appContext, Manifest.permission.READ_EXTERNAL_STORAGE)
                     == PackageManager.PERMISSION_GRANTED;
         }
-        return true; // Content/SAF URIs are enforced by ContentResolver SecurityException
+        try {
+            Uri uri = Uri.parse(uriOrPath);
+            DocumentFile tree = DocumentFile.fromTreeUri(appContext, uri);
+            if (tree != null && tree.exists()) {
+                return tree.canWrite();
+            }
+        } catch (Exception ignored) {}
+        try (InputStream is = appContext.getContentResolver().openInputStream(Uri.parse(uriOrPath))) {
+            return is != null;
+        } catch (Exception ex) {
+            return false;
+        }
     }
 
     @Override
     public boolean isVaultStorageAvailable() {
         File vault = AssistantStoragePaths.getRecentlyDeletedDir(appContext);
         return vault.exists() || vault.mkdirs();
+    }
+
+    @Override
+    public boolean hasSufficientVaultSpace(long requiredBytes) {
+        File vault = AssistantStoragePaths.getRecentlyDeletedDir(appContext);
+        File checkDir = vault.exists() ? vault : appContext.getFilesDir();
+        return checkDir.getUsableSpace() >= Math.max(0L, requiredBytes);
     }
 
     @Override

@@ -9,6 +9,10 @@ public interface RecoveryStorageBridge {
 
     boolean isVaultStorageAvailable();
 
+    default boolean hasSufficientVaultSpace(long requiredBytes) {
+        return true;
+    }
+
     boolean exists(String uriOrPath);
 
     long getFileSize(String uriOrPath);

@@ -155,6 +155,46 @@ public class RecoveryManagerTest {
         assertTrue(reloaded.listActiveTrashItems().isEmpty());
     }
 
+    @Test
+    public void recoversFromCorruptedMetadataViaBackupAndHandlesInsufficientSpaceAndVaultCorruption() throws Exception {
+        File f1 = createFile(sourceDir, "first.txt", "one");
+        File f2 = createFile(sourceDir, "second.txt", "two");
+        TrashItemMetadata m1 = manager.moveToTrash(f1.getAbsolutePath(), "first.txt", "text/plain", "Src", 10L).item;
+        TrashItemMetadata m2 = manager.moveToTrash(f2.getAbsolutePath(), "second.txt", "text/plain", "Src", 20L).item;
+        assertNotNull(m1);
+        assertNotNull(m2);
+
+        // Corrupt primary metadata file; .bak from previous save should still hold m1
+        try (FileOutputStream fos = new FileOutputStream(metaFile, false)) {
+            fos.write("{corrupt-json".getBytes(StandardCharsets.UTF_8));
+        }
+        JsonFileTrashRepository recoveredRepo = new JsonFileTrashRepository(metaFile);
+        List<TrashItemMetadata> recovered = recoveredRepo.listActive();
+        assertEquals(1, recovered.size());
+        assertEquals(m1.itemId, recovered.get(0).itemId);
+        assertTrue("Corrupt file preserved for inspection", new File(metaFile.getAbsolutePath() + ".corrupt").exists());
+
+        // Insufficient vault space rejects moveToTrash and preserves original
+        File f3 = createFile(sourceDir, "big.bin", "bigdata");
+        bridge.sufficientSpace = false;
+        assertEquals(RecoveryOperationResult.Status.STORAGE_UNAVAILABLE,
+                manager.moveToTrash(f3.getAbsolutePath(), "big.bin", "application/octet-stream", "Src", 30L).status);
+        assertTrue(f3.exists());
+        bridge.sufficientSpace = true;
+
+        // Restore checksum mismatch deletes destination and preserves vault copy
+        bridge.corruptCopiedChecksum = true;
+        RecoveryOperationResult restoreMismatch = manager.restoreItem(m1.itemId, null);
+        assertEquals(RecoveryOperationResult.Status.CHECKSUM_MISMATCH, restoreMismatch.status);
+        assertTrue(new File(m1.vaultFilePath).exists());
+        bridge.corruptCopiedChecksum = false;
+
+        // Missing vault content
+        new File(m1.vaultFilePath).delete();
+        assertEquals(RecoveryOperationResult.Status.SOURCE_NOT_FOUND,
+                manager.restoreItem(m1.itemId, null).status);
+    }
+
     private File createFile(File dir, String name, String content) throws Exception {
         File f = new File(dir, name);
         try (FileOutputStream fos = new FileOutputStream(f, false)) {
@@ -178,6 +218,7 @@ public class RecoveryManagerTest {
         boolean failCopy = false;
         boolean failDelete = false;
         boolean corruptCopiedChecksum = false;
+        boolean sufficientSpace = true;
 
         TestStorageBridge(File vaultDir) {
             this.vaultDir = vaultDir;
@@ -185,6 +226,7 @@ public class RecoveryManagerTest {
 
         @Override public boolean hasStorageAccess(String uriOrPath) { return allowAccess; }
         @Override public boolean isVaultStorageAvailable() { return vaultDir.exists(); }
+        @Override public boolean hasSufficientVaultSpace(long requiredBytes) { return sufficientSpace; }
         @Override public boolean exists(String uriOrPath) { return new File(uriOrPath).exists(); }
         @Override public long getFileSize(String uriOrPath) { return new File(uriOrPath).length(); }
 

@@ -316,14 +316,35 @@ public class GalleryViewController {
         List<MediaItem> selected = galleryAdapter.getSelectedItems();
         if (selected.isEmpty()) return;
 
-        for (MediaItem item : selected) {
-            RecycleBinHelper.addToRecycleBin(activity, item.getId(), item.getUri().toString(), item.getName());
-        }
-        Toast.makeText(activity, selected.size() + " item(s) moved to Recycle Bin", Toast.LENGTH_SHORT).show();
-        galleryAdapter.exitSelectMode();
-        activity.resetHeaderTitle();
-        if (galleryActionBar != null) galleryActionBar.setVisibility(View.GONE);
-        loadGalleryData();
+        new Thread(() -> {
+            com.zez.manager.assistant.recovery.RecoveryManager rm =
+                    com.zez.manager.assistant.api.AssistantModule.getRecoveryManager();
+            int moved = 0;
+            for (MediaItem item : selected) {
+                if (rm != null && item.getUri() != null) {
+                    com.zez.manager.assistant.recovery.RecoveryOperationResult res = rm.moveToTrash(
+                            item.getUri().toString(),
+                            item.getName(),
+                            item.isVideo() ? "video/mp4" : "image/jpeg",
+                            "Gallery",
+                            System.currentTimeMillis());
+                    if (res.isSuccess()) {
+                        moved++;
+                    }
+                }
+                RecycleBinHelper.addToRecycleBin(activity, item.getId(), item.getUri().toString(), item.getName());
+            }
+            int finalMoved = moved;
+            activity.runOnUiThread(() -> {
+                Toast.makeText(activity,
+                        (finalMoved > 0 ? finalMoved : selected.size()) + " item(s) moved to Recently Deleted",
+                        Toast.LENGTH_SHORT).show();
+                galleryAdapter.exitSelectMode();
+                activity.resetHeaderTitle();
+                if (galleryActionBar != null) galleryActionBar.setVisibility(View.GONE);
+                loadGalleryData();
+            });
+        }).start();
     }
 
     private void showGalleryMorePopup(View anchor) {

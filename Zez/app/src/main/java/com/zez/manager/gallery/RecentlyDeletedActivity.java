@@ -66,11 +66,16 @@ public class RecentlyDeletedActivity extends AppCompatActivity implements Recent
         safRestoreLauncher = registerForActivityResult(
                 new ActivityResultContracts.OpenDocumentTree(),
                 uri -> {
-                    if (uri != null && pendingSafRestoreItemId != null && recoveryManager != null) {
+                    String targetId = pendingSafRestoreItemId;
+                    pendingSafRestoreItemId = null;
+                    if (uri == null) {
+                        Toast.makeText(this, "Folder selection cancelled; item kept in vault.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    if (targetId != null && recoveryManager != null) {
                         RecoveryOperationResult res =
-                                recoveryManager.restoreItem(pendingSafRestoreItemId, uri.toString());
-                        Toast.makeText(this, res.message, Toast.LENGTH_SHORT).show();
-                        pendingSafRestoreItemId = null;
+                                recoveryManager.restoreItem(targetId, uri.toString());
+                        Toast.makeText(this, res.message, Toast.LENGTH_LONG).show();
                         refreshList();
                     }
                 });

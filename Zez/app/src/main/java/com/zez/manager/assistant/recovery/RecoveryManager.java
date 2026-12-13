@@ -50,6 +50,12 @@ public final class RecoveryManager {
             return RecoveryOperationResult.fail(
                     RecoveryOperationResult.Status.FAILED, null, "Could not verify source file checksum.");
         }
+        if (!bridge.hasSufficientVaultSpace(size)) {
+            return RecoveryOperationResult.fail(
+                    RecoveryOperationResult.Status.STORAGE_UNAVAILABLE,
+                    null,
+                    "Insufficient storage in ZEZ vault; original preserved.");
+        }
 
         String itemId = "trash_" + UUID.randomUUID().toString();
         String safeName = (fileName != null && !fileName.trim().isEmpty()) ? fileName.trim() : "recovered_file";

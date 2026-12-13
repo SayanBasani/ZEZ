@@ -105,15 +105,33 @@ public final class JsonFileTrashRepository implements TrashRepository {
     }
 
     private List<TrashItemMetadata> loadAllInternal() {
-        if (metadataFile == null || !metadataFile.exists()) {
+        if (metadataFile == null) {
             return new ArrayList<>();
         }
-        try (FileReader reader = new FileReader(metadataFile)) {
-            List<TrashItemMetadata> parsed = gson.fromJson(reader, LIST_TYPE);
-            return parsed != null ? new ArrayList<>(parsed) : new ArrayList<>();
-        } catch (Exception ex) {
-            return new ArrayList<>();
+        if (metadataFile.exists()) {
+            try (FileReader reader = new FileReader(metadataFile)) {
+                List<TrashItemMetadata> parsed = gson.fromJson(reader, LIST_TYPE);
+                if (parsed != null) {
+                    return new ArrayList<>(parsed);
+                }
+            } catch (Exception ex) {
+                // Preserve corrupted file for inspection before falling back to backup
+                File corruptCopy = new File(metadataFile.getAbsolutePath() + ".corrupt");
+                if (!corruptCopy.exists()) {
+                    metadataFile.renameTo(corruptCopy);
+                }
+            }
         }
+        File backup = new File(metadataFile.getAbsolutePath() + ".bak");
+        if (backup.exists()) {
+            try (FileReader reader = new FileReader(backup)) {
+                List<TrashItemMetadata> parsed = gson.fromJson(reader, LIST_TYPE);
+                if (parsed != null) {
+                    return new ArrayList<>(parsed);
+                }
+            } catch (Exception ignored) {}
+        }
+        return new ArrayList<>();
     }
 
     private boolean saveAllInternal(List<TrashItemMetadata> items) {
@@ -130,8 +148,12 @@ public final class JsonFileTrashRepository implements TrashRepository {
             tmp.delete();
             return false;
         }
-        if (metadataFile.exists() && !metadataFile.delete()) {
-            // Fall through to renameTo/overwrite attempt
+        if (metadataFile.exists()) {
+            File backup = new File(metadataFile.getAbsolutePath() + ".bak");
+            if (backup.exists()) {
+                backup.delete();
+            }
+            metadataFile.renameTo(backup);
         }
         if (!tmp.renameTo(metadataFile)) {
             try (FileWriter direct = new FileWriter(metadataFile, false)) {

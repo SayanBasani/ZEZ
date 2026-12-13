@@ -1494,9 +1494,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/gallery/GalleryViewController.java": {
-    "mtime": 1797177762.8308766,
-    "seen": 1797177910.50963,
-    "ast_hash": "18be028a60c585684478b44b584fd4fb",
+    "mtime": 1797179774.158993,
+    "seen": 1797179915.6776505,
+    "ast_hash": "7192b9ffdd20867265149984f5410ae9",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/gallery/ImageEditActivity.java": {
@@ -4032,21 +4032,21 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/assistant/recovery/AndroidRecoveryStorageBridge.java": {
-    "mtime": 1797177608.700733,
-    "seen": 1797177910.5095708,
-    "ast_hash": "5a0cd1719da3713957b4d5475722811a",
+    "mtime": 1797179773.2972634,
+    "seen": 1797179915.6775513,
+    "ast_hash": "d14d81d7833c8a1a17809fa41c914bd4",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/assistant/recovery/JsonFileTrashRepository.java": {
-    "mtime": 1797177579.6567826,
-    "seen": 1797177910.5095732,
-    "ast_hash": "7cd77149106deea1d0592ca6e245ecfd",
+    "mtime": 1797179771.9043434,
+    "seen": 1797179915.6775565,
+    "ast_hash": "f5a735ce17859d9aa8ac685b7023934e",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/assistant/recovery/RecoveryManager.java": {
-    "mtime": 1797177608.3240354,
-    "seen": 1797177910.509575,
-    "ast_hash": "0b5077167ea38555b3369a6081f80c67",
+    "mtime": 1797179772.8278499,
+    "seen": 1797179915.6775596,
+    "ast_hash": "014eaab63e2d3f844582afd7c023724b",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/assistant/recovery/RecoveryOperationResult.java": {
@@ -4062,9 +4062,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/assistant/recovery/RecoveryStorageBridge.java": {
-    "mtime": 1797177607.5401063,
-    "seen": 1797177910.5095797,
-    "ast_hash": "51915a1e6efdc09138f5f2509ad9902a",
+    "mtime": 1797179772.3989837,
+    "seen": 1797179915.6775694,
+    "ast_hash": "4585e3289717ce560c3efde2abefdd9b",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/assistant/recovery/TrashItemMetadata.java": {
@@ -4080,9 +4080,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/gallery/RecentlyDeletedActivity.java": {
-    "mtime": 1797177680.008421,
-    "seen": 1797177910.5096374,
-    "ast_hash": "70166dcd8b8d212e36f289c772a8652e",
+    "mtime": 1797179773.708182,
+    "seen": 1797179915.677663,
+    "ast_hash": "187b212c9603c22ebb0c92c934341326",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/gallery/RecentlyDeletedAdapter.java": {
@@ -4092,9 +4092,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/test/java/com/zez/manager/assistant/recovery/RecoveryManagerTest.java": {
-    "mtime": 1797177681.1481092,
-    "seen": 1797177910.5097547,
-    "ast_hash": "23fe5dbe37faae7ae6916c7afa2ee49d",
+    "mtime": 1797179788.9916615,
+    "seen": 1797179915.6778426,
+    "ast_hash": "5ea674db869f87b8b721fdd263ce0bb2",
     "semantic_hash": ""
   },
   "docs/PHASE_11_1_SCREEN_CAPTURE_VALIDATION_REPORT.md": {
@@ -4107,6 +4107,12 @@
     "mtime": 1797177887.0810726,
     "seen": 1797177910.509892,
     "ast_hash": "e142675bbad2c3200e82c329d15325f2",
+    "semantic_hash": ""
+  },
+  "docs/PHASE_12_1_STORAGE_COMPATIBILITY_VALIDATION_REPORT.md": {
+    "mtime": 1797179891.9097514,
+    "seen": 1797179915.6780431,
+    "ast_hash": "100780298fb59c51a53a1d096ce6b67a",
     "semantic_hash": ""
   },
   "Zez-Backend/package-lock.json": {
