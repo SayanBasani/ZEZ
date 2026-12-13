@@ -91,7 +91,7 @@ Before downloading or installing any local AI/STT/wake-word model package, `Mode
 com.zez.manager.ZezManagerApplication  ──▶  AssistantModule.init(this)
                                                  │
 com.zez.manager.assistant.*  (self-contained)    ▼
-  ├── api/           (AssistantEntryPoint, NoOpAssistantEntryPoint, AssistantEngine, AssistantModule)
+  ├── api/           (AssistantEntryPoint, NoOpAssistantEntryPoint, AssistantEngine, AssistantModule, AssistantNavigationRouter)
   ├── config/        (AssistantConfig)
   ├── storage/       (ModelStoragePreflightManager, AndroidStatFsStorageProvider, AssistantStoragePaths)
   ├── history/       (AssistantHistoryStore, HistoryStorageBackend, SqliteAssistantHistoryBackend,
@@ -101,6 +101,7 @@ com.zez.manager.assistant.*  (self-contained)    ▼
   ├── orchestration/ (AssistantOrchestrator — conversation, context-window, and fallback coordination)
   ├── actions/       (ActionRegistry, ActionValidator, ActionConfirmationManager, ActionExecutor,
   │                   ContactResolver, AndroidActionPlatformBridge, ActionAuditLog)
+  ├── ui/            (AssistantActivity, AssistantChatController, AssistantChatAdapter)
   ├── voice/         (Planned: WakeWordService, Enrollment, Multilingual STT/TTS)
   ├── context/       (Planned: AssistantAccessibilityService, ScreenCaptureController)
   └── vault/         (Planned: RecentlyDeletedManager)

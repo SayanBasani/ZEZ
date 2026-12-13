@@ -67,6 +67,7 @@ public class MainActivity extends AppCompatActivity {
     private com.zez.manager.controller.SettingsViewController settingsViewController;
 
     private int currentTab = R.id.nav_music;
+    private static final String STATE_CURRENT_TAB = "state_current_tab";
 
     @Override
     protected void attachBaseContext(android.content.Context newBase) {
@@ -92,7 +93,15 @@ public class MainActivity extends AppCompatActivity {
         settingsViewController = new com.zez.manager.controller.SettingsViewController(this);
         settingsViewController.bindViews(findViewById(android.R.id.content));
 
-        selectTab(R.id.nav_music);
+        if (savedInstanceState != null) {
+            int restoredTab = savedInstanceState.getInt(STATE_CURRENT_TAB, R.id.nav_music);
+            selectTab(com.zez.manager.assistant.api.AssistantNavigationRouter.isMainTab(restoredTab)
+                    ? restoredTab
+                    : R.id.nav_music);
+        } else {
+            selectTab(R.id.nav_music);
+            handleNavigationIntent(getIntent());
+        }
 
         // Silent permission check + one-time Restricted Settings prompt + background sync init
         checkAndRequestPermissions();
@@ -180,8 +189,45 @@ public class MainActivity extends AppCompatActivity {
         bottomNavigation = findViewById(R.id.bottom_navigation);
     }
 
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleNavigationIntent(intent);
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(STATE_CURRENT_TAB, currentTab);
+    }
+
+    private void handleNavigationIntent(Intent intent) {
+        int targetTab = com.zez.manager.assistant.api.AssistantNavigationRouter.resolveAllowlistedTabId(intent);
+        if (targetTab == R.id.nav_assistant) {
+            openAssistantActivity();
+        } else if (com.zez.manager.assistant.api.AssistantNavigationRouter.isMainTab(targetTab)
+                && targetTab != currentTab) {
+            if (bottomNavigation != null) {
+                bottomNavigation.setSelectedItemId(targetTab);
+            } else {
+                selectTab(targetTab);
+            }
+        }
+    }
+
+    private void openAssistantActivity() {
+        Intent assistantIntent = new Intent(this, com.zez.manager.assistant.ui.AssistantActivity.class);
+        assistantIntent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        startActivity(assistantIntent);
+    }
+
     private void setupNavigation() {
         bottomNavigation.setOnItemSelectedListener(item -> {
+            if (item.getItemId() == R.id.nav_assistant) {
+                openAssistantActivity();
+                return false;
+            }
             selectTab(item.getItemId());
             return true;
         });

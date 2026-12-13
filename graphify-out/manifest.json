@@ -1242,9 +1242,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/MainActivity.java": {
-    "mtime": 1796228442.0006552,
-    "seen": 1796228631.1719186,
-    "ast_hash": "91a7ef071376a71b33da193f321c31da",
+    "mtime": 1797176051.4736114,
+    "seen": 1797176460.465589,
+    "ast_hash": "d4bb84aa7fa3f35cdde24470d221645c",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/ZezManagerApplication.java": {
@@ -3462,9 +3462,9 @@
     "semantic_hash": ""
   },
   "docs/ZEZ_ASSISTANT_ARCHITECTURE.md": {
-    "mtime": 1797175637.6190085,
-    "seen": 1797175663.809438,
-    "ast_hash": "077e9a0dafa92b6c833b8b7e615c13ee",
+    "mtime": 1797176427.650231,
+    "seen": 1797176460.4660552,
+    "ast_hash": "4409f9b497a3a19a9782df14ae2d45cc",
     "semantic_hash": ""
   },
   "QuackyAndroid/final-regression-evidence/02_tc_bot_active.png": {
@@ -3909,6 +3909,42 @@
     "mtime": 1797175637.2893772,
     "seen": 1797175663.8094249,
     "ast_hash": "4342ec33f778bcd2721552df4ec5e60e",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/api/AssistantNavigationRouter.java": {
+    "mtime": 1797176050.0217533,
+    "seen": 1797176460.465657,
+    "ast_hash": "dd59432395b77cc092794d3f7a080b47",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/ui/AssistantActivity.java": {
+    "mtime": 1797176087.098989,
+    "seen": 1797176460.4657261,
+    "ast_hash": "048f49d752d8b43c21f8cf5cb71d038e",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/ui/AssistantChatAdapter.java": {
+    "mtime": 1797176085.3730936,
+    "seen": 1797176460.4657285,
+    "ast_hash": "d2365d8c13bafe4b829e642538a1c4d3",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/ui/AssistantChatController.java": {
+    "mtime": 1797176085.0178459,
+    "seen": 1797176460.465731,
+    "ast_hash": "33b198a9da2c38b3b8b495a8fa9e5afb",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/test/java/com/zez/manager/assistant/ui/AssistantChatControllerTest.java": {
+    "mtime": 1797176105.0035028,
+    "seen": 1797176460.4658875,
+    "ast_hash": "605962a9dbc4081c9636a49b304c3105",
+    "semantic_hash": ""
+  },
+  "docs/PHASE_10_ASSISTANT_UI_IMPLEMENTATION_REPORT.md": {
+    "mtime": 1797176427.1220028,
+    "seen": 1797176460.4660237,
+    "ast_hash": "1297e98eae1c8a10f0224127a3523a6d",
     "semantic_hash": ""
   },
   "Zez-Backend/package-lock.json": {

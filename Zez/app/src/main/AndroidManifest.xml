@@ -180,5 +180,12 @@
             android:exported="false"
             android:theme="@style/Theme.ZezManager" />
 
+        <activity
+            android:name=".assistant.ui.AssistantActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.ZezManager"
+            android:windowSoftInputMode="adjustResize" />
+
     </application>
 </manifest>
