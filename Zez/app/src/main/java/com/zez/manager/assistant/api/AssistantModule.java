@@ -16,11 +16,15 @@ import com.zez.manager.assistant.history.AssistantHistoryStore;
 import com.zez.manager.assistant.history.SqliteAssistantHistoryBackend;
 import com.zez.manager.assistant.orchestration.AssistantOrchestrator;
 import com.zez.manager.assistant.reasoning.AssistantReasoningEngine;
+import com.zez.manager.assistant.recovery.AndroidRecoveryStorageBridge;
+import com.zez.manager.assistant.recovery.JsonFileTrashRepository;
+import com.zez.manager.assistant.recovery.RecoveryManager;
 import com.zez.manager.assistant.runtime.DeviceProfile;
 import com.zez.manager.assistant.runtime.InferenceConfig;
 import com.zez.manager.assistant.runtime.UnavailableLocalLlmRuntime;
 import com.zez.manager.assistant.screen.AndroidScreenCaptureBridge;
 import com.zez.manager.assistant.screen.ScreenCaptureCoordinator;
+import com.zez.manager.assistant.storage.AssistantStoragePaths;
 
 /**
  * Failure-tolerant, single-entry lifecycle bridge for the isolated ZEZ Assistant foundation.
@@ -35,6 +39,7 @@ public final class AssistantModule {
     private static volatile AndroidScreenCaptureBridge screenCaptureBridge;
     private static volatile ScreenCaptureCoordinator screenCaptureCoordinator;
     private static volatile AccessibilityContextProvider accessibilityContextProvider;
+    private static volatile RecoveryManager recoveryManager;
 
     private AssistantModule() {}
 
@@ -64,6 +69,9 @@ public final class AssistantModule {
             screenCaptureBridge = new AndroidScreenCaptureBridge(appContext);
             screenCaptureCoordinator = new ScreenCaptureCoordinator(screenCaptureBridge);
             accessibilityContextProvider = new DefaultAccessibilityContextProvider(appContext);
+            recoveryManager = new RecoveryManager(
+                    new JsonFileTrashRepository(AssistantStoragePaths.getRecentlyDeletedMetadataFile(appContext)),
+                    new AndroidRecoveryStorageBridge(appContext));
             historyStore = store;
             entryPoint = new DefaultAssistantEntryPoint(config);
             Log.i(TAG, "Assistant foundation initialized cleanly");
@@ -73,6 +81,7 @@ public final class AssistantModule {
             screenCaptureBridge = null;
             screenCaptureCoordinator = null;
             accessibilityContextProvider = null;
+            recoveryManager = null;
             entryPoint = new NoOpAssistantEntryPoint("init_failed");
             Log.w(TAG, "Assistant foundation init isolated failure: " + e.getClass().getSimpleName());
         }
@@ -102,12 +111,17 @@ public final class AssistantModule {
         return accessibilityContextProvider;
     }
 
+    public static RecoveryManager getRecoveryManager() {
+        return recoveryManager;
+    }
+
     static synchronized void resetForTesting() {
         historyStore = null;
         orchestrator = null;
         screenCaptureBridge = null;
         screenCaptureCoordinator = null;
         accessibilityContextProvider = null;
+        recoveryManager = null;
         entryPoint = new NoOpAssistantEntryPoint("reset");
     }
 

@@ -205,6 +205,13 @@ public final class AndroidActionPlatformBridge implements ActionPlatformBridge {
         return true;
     }
 
+    @Override
+    public boolean openRecentlyDeletedScreen() {
+        Intent intent = new Intent(appContext, com.zez.manager.gallery.RecentlyDeletedActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return startSafely(intent);
+    }
+
     private boolean startSafely(Intent intent) {
         if (intent.resolveActivity(appContext.getPackageManager()) == null) {
             return false;

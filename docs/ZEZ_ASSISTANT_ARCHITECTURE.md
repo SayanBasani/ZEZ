@@ -105,8 +105,8 @@ com.zez.manager.assistant.*  (self-contained)    ▼
   ├── screen/        (ScreenCaptureCoordinator, AndroidScreenCaptureBridge, AssistantScreenCaptureService, ScreenCaptureState)
   ├── privacy/       (ScreenPrivacyFilter, ScreenContextSession — ephemeral fail-closed context)
   ├── accessibility/ (AccessibilityContextProvider, DefaultAccessibilityContextProvider, ScreenNodeInfo)
-  ├── voice/         (Planned: WakeWordService, Enrollment, Multilingual STT/TTS)
-  └── vault/         (Planned: RecentlyDeletedManager)
+  ├── recovery/      (RecoveryManager, TrashRepository, JsonFileTrashRepository, AndroidRecoveryStorageBridge)
+  └── voice/         (Planned: WakeWordService, Enrollment, Multilingual STT/TTS)
 ```
 
 - **Strict Dependency Rule:** Existing packages (`music`, `alarm`, `gallery`, `location`, `controller`, `service`, `observer`, `receiver`, `util`, `theme`) **must never** import `com.zez.manager.assistant.*`. All integration happens through a thin adapter/interface (`AssistantEntryPoint` / `AssistantModule.init(this)`) registered in `ZezManagerApplication` (and future `MainActivity` when UI is added).

@@ -17,6 +17,8 @@ public final class AssistantStoragePaths {
     public static final String TEMP_DOWNLOADS_SUBDIR = "downloads_tmp";
     public static final String RUNTIME_SUBDIR = "runtime";
     public static final String LOGS_SUBDIR = "logs";
+    public static final String RECENTLY_DELETED_SUBDIR = "recently_deleted";
+    public static final String RECENTLY_DELETED_META_FILE = "recently_deleted_meta.json";
     public static final String EXTERNAL_MODELS_DIR_NAME = "assistant_models";
     public static final String PREFS_NAME = "assistant_prefs";
     public static final String HISTORY_DB_NAME = "zez_assistant_history.db";
@@ -41,6 +43,14 @@ public final class AssistantStoragePaths {
 
     public static File getLogsDir(Context context) {
         return new File(getAssistantRootDir(context), LOGS_SUBDIR);
+    }
+
+    public static File getRecentlyDeletedDir(Context context) {
+        return new File(getAssistantRootDir(context), RECENTLY_DELETED_SUBDIR);
+    }
+
+    public static File getRecentlyDeletedMetadataFile(Context context) {
+        return new File(getAssistantRootDir(context), RECENTLY_DELETED_META_FILE);
     }
 
     public static File getAssistantCacheDir(Context context) {

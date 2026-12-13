@@ -122,6 +122,10 @@ public final class ActionValidator {
                 params.put("query", query.trim());
                 return ValidationResult.valid(new ValidatedAction(
                         ActionType.SEARCH_HISTORY, tier, query.trim(), params, nowMs, 120_000L));
+            case VIEW_RECENTLY_DELETED:
+                params.put("zezScreen", "RECENTLY_DELETED");
+                return ValidationResult.valid(new ValidatedAction(
+                        ActionType.VIEW_RECENTLY_DELETED, tier, "Recently Deleted", params, nowMs, 120_000L));
             default:
                 return ValidationResult.unsupported("Unsupported action type.");
         }

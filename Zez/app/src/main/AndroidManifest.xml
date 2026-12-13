@@ -182,6 +182,11 @@
             android:theme="@style/Theme.ZezManager" />
 
         <activity
+            android:name=".gallery.RecentlyDeletedActivity"
+            android:exported="false"
+            android:theme="@style/Theme.ZezManager" />
+
+        <activity
             android:name=".assistant.ui.AssistantActivity"
             android:exported="false"
             android:launchMode="singleTop"

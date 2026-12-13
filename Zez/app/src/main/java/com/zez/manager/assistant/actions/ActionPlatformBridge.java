@@ -43,4 +43,8 @@ public interface ActionPlatformBridge {
     boolean openAndroidSettings(String settingsKey);
 
     boolean createZezAlarm(int hour, int minute, String label);
+
+    default boolean openRecentlyDeletedScreen() {
+        return false;
+    }
 }

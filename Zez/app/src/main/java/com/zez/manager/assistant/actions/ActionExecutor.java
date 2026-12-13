@@ -126,6 +126,8 @@ public final class ActionExecutor {
                 return platformBridge.createZezAlarm(hour, minute, p.get("alarmLabel"));
             case SEARCH_HISTORY:
                 return true;
+            case VIEW_RECENTLY_DELETED:
+                return platformBridge.openRecentlyDeletedScreen();
             default:
                 return false;
         }

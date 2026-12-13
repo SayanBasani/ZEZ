@@ -23,6 +23,9 @@ public final class ActionRegistry {
         map.put(ActionType.DRAFT_SMS, ConfirmationTier.SENSITIVE_EXPLICIT_CONFIRM);
         map.put(ActionType.DRAFT_WHATSAPP, ConfirmationTier.SENSITIVE_EXPLICIT_CONFIRM);
         map.put(ActionType.CREATE_ALARM, ConfirmationTier.SENSITIVE_EXPLICIT_CONFIRM);
+        map.put(ActionType.VIEW_RECENTLY_DELETED, ConfirmationTier.LOW_IMPACT_SAFE);
+        map.put(ActionType.RESTORE_TRASH_ITEM, ConfirmationTier.SENSITIVE_EXPLICIT_CONFIRM);
+        map.put(ActionType.PERMANENTLY_DELETE_TRASH_ITEM, ConfirmationTier.SENSITIVE_EXPLICIT_CONFIRM);
         ALLOWLIST = Collections.unmodifiableMap(map);
     }
 
@@ -43,6 +46,9 @@ public final class ActionRegistry {
         if (intentType == null) return null;
         switch (intentType) {
             case OPEN_APP:
+                if (parameters != null && "RECENTLY_DELETED".equalsIgnoreCase(parameters.get("zezScreen"))) {
+                    return ActionType.VIEW_RECENTLY_DELETED;
+                }
                 if (parameters != null && parameters.containsKey("zezScreen")) {
                     return ActionType.ZEZ_NAVIGATE;
                 }
