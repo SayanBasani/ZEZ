@@ -33,10 +33,10 @@ public final class AssistantModule {
             historyStore = store;
             entryPoint = new DefaultAssistantEntryPoint(config);
             Log.i(TAG, "Assistant foundation initialized cleanly");
-        } catch (Throwable t) {
+        } catch (Exception e) {
             historyStore = null;
             entryPoint = new NoOpAssistantEntryPoint("init_failed");
-            Log.w(TAG, "Assistant foundation init isolated failure: " + t.getClass().getSimpleName());
+            Log.w(TAG, "Assistant foundation init isolated failure: " + e.getClass().getSimpleName());
         }
     }
 

@@ -91,7 +91,7 @@ com.zez.manager.ZezManagerApplication  ──▶  AssistantModule.init(this)
 com.zez.manager.assistant.*  (self-contained)    ▼
   ├── api/          (AssistantEntryPoint, NoOpAssistantEntryPoint, AssistantEngine, AssistantModule)
   ├── config/       (AssistantConfig)
-  ├── storage/      (ModelStoragePreflightManager, AndroidStatFsStorageProvider)
+  ├── storage/      (ModelStoragePreflightManager, AndroidStatFsStorageProvider, AssistantStoragePaths)
   ├── history/      (AssistantHistoryStore, HistoryStorageBackend, SqliteAssistantHistoryBackend,
   │                  AssistantConversation, AssistantMessage — zez_assistant_history.db, 30-day retention)
   ├── voice/        (Planned: WakeWordService, Enrollment, Multilingual STT/TTS)

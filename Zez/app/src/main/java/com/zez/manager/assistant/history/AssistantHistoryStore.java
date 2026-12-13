@@ -33,7 +33,7 @@ public final class AssistantHistoryStore {
             String safeTitle = (title != null && !title.trim().isEmpty()) ? title.trim() : "New Conversation";
             AssistantConversation conv = new AssistantConversation(id, safeTitle, nowMs, nowMs);
             return backend.insertConversation(conv) ? conv : null;
-        } catch (Throwable t) {
+        } catch (Exception e) {
             return null;
         }
     }
@@ -66,7 +66,7 @@ public final class AssistantHistoryStore {
             long updatedActivity = Math.max(existing.lastActivityAtMs, nowMs);
             backend.updateConversationLastActivity(conversationId, updatedActivity);
             return msg;
-        } catch (Throwable t) {
+        } catch (Exception e) {
             return null;
         }
     }
@@ -75,7 +75,7 @@ public final class AssistantHistoryStore {
         if (backend == null || conversationId == null) return null;
         try {
             return backend.getConversation(conversationId);
-        } catch (Throwable t) {
+        } catch (Exception e) {
             return null;
         }
     }
@@ -85,7 +85,7 @@ public final class AssistantHistoryStore {
         try {
             List<AssistantConversation> list = backend.listConversations();
             return list != null ? list : Collections.emptyList();
-        } catch (Throwable t) {
+        } catch (Exception e) {
             return Collections.emptyList();
         }
     }
@@ -95,7 +95,7 @@ public final class AssistantHistoryStore {
         try {
             List<AssistantMessage> msgs = backend.getMessages(conversationId);
             return msgs != null ? msgs : Collections.emptyList();
-        } catch (Throwable t) {
+        } catch (Exception e) {
             return Collections.emptyList();
         }
     }
@@ -104,7 +104,7 @@ public final class AssistantHistoryStore {
         if (backend == null || conversationId == null) return false;
         try {
             return backend.deleteConversation(conversationId);
-        } catch (Throwable t) {
+        } catch (Exception e) {
             return false;
         }
     }
@@ -113,7 +113,7 @@ public final class AssistantHistoryStore {
         if (backend == null || messageId == null) return false;
         try {
             return backend.deleteMessage(messageId);
-        } catch (Throwable t) {
+        } catch (Exception e) {
             return false;
         }
     }
@@ -127,7 +127,7 @@ public final class AssistantHistoryStore {
         try {
             long cutoffMs = nowMs - retentionPeriodMs;
             return backend.pruneBefore(cutoffMs);
-        } catch (Throwable t) {
+        } catch (Exception e) {
             return 0;
         }
     }

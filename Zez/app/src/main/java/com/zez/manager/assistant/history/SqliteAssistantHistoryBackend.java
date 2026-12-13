@@ -85,8 +85,8 @@ public final class SqliteAssistantHistoryBackend extends SQLiteOpenHelper implem
             cv.put("created_at_ms", conversation.createdAtMs);
             cv.put("last_activity_at_ms", conversation.lastActivityAtMs);
             return getWritableDatabase().insertOrThrow(TABLE_CONVERSATIONS, null, cv) != -1;
-        } catch (Throwable t) {
-            Log.w(TAG, "insertConversation failed: " + t.getClass().getSimpleName());
+        } catch (Exception e) {
+            Log.w(TAG, "insertConversation failed: " + e.getClass().getSimpleName());
             return false;
         }
     }
@@ -102,8 +102,8 @@ public final class SqliteAssistantHistoryBackend extends SQLiteOpenHelper implem
                 return new AssistantConversation(
                         c.getString(0), c.getString(1), c.getLong(2), c.getLong(3));
             }
-        } catch (Throwable t) {
-            Log.w(TAG, "getConversation failed: " + t.getClass().getSimpleName());
+        } catch (Exception e) {
+            Log.w(TAG, "getConversation failed: " + e.getClass().getSimpleName());
         }
         return null;
     }
@@ -119,8 +119,8 @@ public final class SqliteAssistantHistoryBackend extends SQLiteOpenHelper implem
                 out.add(new AssistantConversation(
                         c.getString(0), c.getString(1), c.getLong(2), c.getLong(3)));
             }
-        } catch (Throwable t) {
-            Log.w(TAG, "listConversations failed: " + t.getClass().getSimpleName());
+        } catch (Exception e) {
+            Log.w(TAG, "listConversations failed: " + e.getClass().getSimpleName());
         }
         return out;
     }
@@ -133,8 +133,8 @@ public final class SqliteAssistantHistoryBackend extends SQLiteOpenHelper implem
             int rows = getWritableDatabase().update(
                     TABLE_CONVERSATIONS, cv, "conversation_id = ?", new String[]{conversationId});
             return rows > 0;
-        } catch (Throwable t) {
-            Log.w(TAG, "updateConversationLastActivity failed: " + t.getClass().getSimpleName());
+        } catch (Exception e) {
+            Log.w(TAG, "updateConversationLastActivity failed: " + e.getClass().getSimpleName());
             return false;
         }
     }
@@ -146,8 +146,8 @@ public final class SqliteAssistantHistoryBackend extends SQLiteOpenHelper implem
             int rows = getWritableDatabase().delete(
                     TABLE_CONVERSATIONS, "conversation_id = ?", new String[]{conversationId});
             return rows > 0;
-        } catch (Throwable t) {
-            Log.w(TAG, "deleteConversation failed: " + t.getClass().getSimpleName());
+        } catch (Exception e) {
+            Log.w(TAG, "deleteConversation failed: " + e.getClass().getSimpleName());
             return false;
         }
     }
@@ -160,8 +160,8 @@ public final class SqliteAssistantHistoryBackend extends SQLiteOpenHelper implem
             if (c.moveToFirst()) {
                 return Math.max(1L, c.getLong(0));
             }
-        } catch (Throwable t) {
-            Log.w(TAG, "nextSequenceNumber failed: " + t.getClass().getSimpleName());
+        } catch (Exception e) {
+            Log.w(TAG, "nextSequenceNumber failed: " + e.getClass().getSimpleName());
         }
         return 1L;
     }
@@ -178,8 +178,8 @@ public final class SqliteAssistantHistoryBackend extends SQLiteOpenHelper implem
             cv.put("created_at_ms", message.createdAtMs);
             cv.put("sequence_number", message.sequenceNumber);
             return getWritableDatabase().insertOrThrow(TABLE_MESSAGES, null, cv) != -1;
-        } catch (Throwable t) {
-            Log.w(TAG, "insertMessage failed: " + t.getClass().getSimpleName());
+        } catch (Exception e) {
+            Log.w(TAG, "insertMessage failed: " + e.getClass().getSimpleName());
             return false;
         }
     }
@@ -197,8 +197,8 @@ public final class SqliteAssistantHistoryBackend extends SQLiteOpenHelper implem
                         c.getString(0), c.getString(1), c.getString(2),
                         c.getString(3), c.getString(4), c.getLong(5), c.getLong(6)));
             }
-        } catch (Throwable t) {
-            Log.w(TAG, "getMessages failed: " + t.getClass().getSimpleName());
+        } catch (Exception e) {
+            Log.w(TAG, "getMessages failed: " + e.getClass().getSimpleName());
         }
         return out;
     }
@@ -210,8 +210,8 @@ public final class SqliteAssistantHistoryBackend extends SQLiteOpenHelper implem
             int rows = getWritableDatabase().delete(
                     TABLE_MESSAGES, "message_id = ?", new String[]{messageId});
             return rows > 0;
-        } catch (Throwable t) {
-            Log.w(TAG, "deleteMessage failed: " + t.getClass().getSimpleName());
+        } catch (Exception e) {
+            Log.w(TAG, "deleteMessage failed: " + e.getClass().getSimpleName());
             return false;
         }
     }
@@ -225,8 +225,8 @@ public final class SqliteAssistantHistoryBackend extends SQLiteOpenHelper implem
             db.delete(TABLE_MESSAGES, "created_at_ms < ? AND conversation_id NOT IN (SELECT conversation_id FROM "
                     + TABLE_CONVERSATIONS + ")", new String[]{String.valueOf(cutoffMs)});
             return prunedConvs;
-        } catch (Throwable t) {
-            Log.w(TAG, "pruneBefore failed: " + t.getClass().getSimpleName());
+        } catch (Exception e) {
+            Log.w(TAG, "pruneBefore failed: " + e.getClass().getSimpleName());
             return 0;
         }
     }

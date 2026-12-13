@@ -3462,9 +3462,9 @@
     "semantic_hash": ""
   },
   "docs/ZEZ_ASSISTANT_ARCHITECTURE.md": {
-    "mtime": 1797171606.1347227,
-    "seen": 1797171653.423456,
-    "ast_hash": "4fc8adb15a78d53be537f600d6f8d3b3",
+    "mtime": 1797172172.8632288,
+    "seen": 1797172192.8894658,
+    "ast_hash": "6acc7f31e8b9c117efb59209811cac7b",
     "semantic_hash": ""
   },
   "QuackyAndroid/final-regression-evidence/02_tc_bot_active.png": {
@@ -3552,9 +3552,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/assistant/api/AssistantModule.java": {
-    "mtime": 1797171439.9668152,
-    "seen": 1797171653.4230068,
-    "ast_hash": "3803d2e69d2bf914d6238daa2490cdfd",
+    "mtime": 1797172055.9931831,
+    "seen": 1797172192.88927,
+    "ast_hash": "914050796ef39407e931bdcd27a6040d",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/assistant/api/NoOpAssistantEntryPoint.java": {
@@ -3576,9 +3576,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/assistant/history/AssistantHistoryStore.java": {
-    "mtime": 1797171518.585183,
-    "seen": 1797171653.4230218,
-    "ast_hash": "6325258b75759abb4404b6549f5aff44",
+    "mtime": 1797172056.2986288,
+    "seen": 1797172192.8892763,
+    "ast_hash": "2c25c9c0c70388f08ac6581e13e27b82",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/assistant/history/AssistantMessage.java": {
@@ -3594,9 +3594,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/assistant/history/SqliteAssistantHistoryBackend.java": {
-    "mtime": 1797171518.2938633,
-    "seen": 1797171653.4230323,
-    "ast_hash": "54ca9d0c156c11535897b50633e2ef24",
+    "mtime": 1797172056.5962355,
+    "seen": 1797172192.8892803,
+    "ast_hash": "665dab5d5a2ece55f9e0de9df921865d",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/assistant/storage/AndroidStatFsStorageProvider.java": {
@@ -3630,9 +3630,9 @@
     "semantic_hash": ""
   },
   "docs/ASSISTANT_REMOVAL_GUIDE.md": {
-    "mtime": 1797171606.7696807,
-    "seen": 1797171653.4234135,
-    "ast_hash": "771961edd078ceb91ed75ea409c3f55d",
+    "mtime": 1797172173.214928,
+    "seen": 1797172192.8894475,
+    "ast_hash": "c4def4b5bb3cc32024324ff969f77848",
     "semantic_hash": ""
   },
   "docs/PHASE_2_REPOSITORY_CLEANUP_REPORT.md": {
@@ -3657,6 +3657,24 @@
     "mtime": 1797166698.992143,
     "seen": 1797171653.423459,
     "ast_hash": "653a21315a1a6954b9c3baf1ffa07733",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/storage/AssistantStoragePaths.java": {
+    "mtime": 1797172056.917529,
+    "seen": 1797172192.8892837,
+    "ast_hash": "9cd44d4c80c6341b5fdf118cc5f6cded",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/test/java/com/zez/manager/assistant/storage/AssistantStoragePathsTest.java": {
+    "mtime": 1797172057.8237867,
+    "seen": 1797172192.8893702,
+    "ast_hash": "e5481bd984b690095508ae6ca3dcd7f7",
+    "semantic_hash": ""
+  },
+  "docs/PHASE_5_UNINSTALL_AND_LIFECYCLE_REPORT.md": {
+    "mtime": 1797172173.5494561,
+    "seen": 1797172192.8894591,
+    "ast_hash": "9ff7ac349353a8085de79edc220707f3",
     "semantic_hash": ""
   },
   "Zez-Backend/package-lock.json": {
