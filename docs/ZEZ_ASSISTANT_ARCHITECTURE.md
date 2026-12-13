@@ -13,6 +13,7 @@
 - **Wake-Word & Custom Identity:** Continuous wake-word listening (foreground service with explicit microphone indicator) supporting a custom user-defined assistant name, voice enrollment, and compatibility test.
 - **Multilingual Voice I/O:** Supports **English**, **Hindi**, and **Bengali** with automatic language detection, responding in the user's detected language, and selectable male/female offline TTS voices where available on-device.
 - **Offline-First Execution:** Core NLU/inference, TTS, STT, and local device actions run offline-first. Any online operation requires **explicit per-operation user authorization** before network egress.
+- **Selected Local AI Runtime (Phase 6 Evaluation):** **`llama.cpp` with Android JNI (`arm64-v8a`, MIT)** is the recommended primary runtime (compatible with `minSdk 26`, Java 17, and GGUF `Q4_K_M` models), with **MediaPipe LLM Inference (`tasks-genai`, Apache-2.0, API 28+)** as a gated fallback. Initial target models: `Qwen2.5-0.5B-Instruct` (4 GB RAM), `Qwen2.5-1.5B-Instruct` (6 GB RAM), and `Qwen2.5-1.5B/3B-Instruct` (8 GB RAM) for Apache-2.0 English/Hindi/Bengali support (see `docs/PHASE_6_LOCAL_AI_RUNTIME_EVALUATION.md`).
 - **Screen Understanding:** Combines Accessibility node-tree context and opt-in screen capture (subject to Android `AccessibilityService` and `MediaProjection` consent rules).
 - **Risk-Tiered Confirmation:** Sensitive or destructive actions require explicit confirmation proportional to risk; ambiguous requests require clarification.
 - **History & Broad Recently Deleted:**
