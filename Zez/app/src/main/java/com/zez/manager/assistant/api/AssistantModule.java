@@ -3,6 +3,12 @@ package com.zez.manager.assistant.api;
 import android.content.Context;
 import android.util.Log;
 
+import com.zez.manager.assistant.actions.ActionAuditLog;
+import com.zez.manager.assistant.actions.ActionConfirmationManager;
+import com.zez.manager.assistant.actions.ActionExecutor;
+import com.zez.manager.assistant.actions.ActionValidator;
+import com.zez.manager.assistant.actions.AndroidActionPlatformBridge;
+import com.zez.manager.assistant.actions.ContactResolver;
 import com.zez.manager.assistant.config.AssistantConfig;
 import com.zez.manager.assistant.history.AssistantHistoryStore;
 import com.zez.manager.assistant.history.SqliteAssistantHistoryBackend;
@@ -37,10 +43,17 @@ public final class AssistantModule {
             AssistantHistoryStore store = new AssistantHistoryStore(dbBackend, config.getRetentionPeriodMs());
             store.pruneExpired(System.currentTimeMillis());
             AssistantReasoningEngine reasoningEngine = new AssistantReasoningEngine(new UnavailableLocalLlmRuntime());
+            AndroidActionPlatformBridge platformBridge = new AndroidActionPlatformBridge(appContext);
+            ActionValidator actionValidator = new ActionValidator(platformBridge, new ContactResolver(platformBridge));
+            ActionConfirmationManager confirmationManager = new ActionConfirmationManager();
+            ActionExecutor actionExecutor = new ActionExecutor(platformBridge, confirmationManager, new ActionAuditLog());
             orchestrator = new AssistantOrchestrator(
                     store,
                     reasoningEngine,
-                    InferenceConfig.forDeviceProfile(DeviceProfile.LOW_4GB));
+                    InferenceConfig.forDeviceProfile(DeviceProfile.LOW_4GB),
+                    actionValidator,
+                    confirmationManager,
+                    actionExecutor);
             historyStore = store;
             entryPoint = new DefaultAssistantEntryPoint(config);
             Log.i(TAG, "Assistant foundation initialized cleanly");

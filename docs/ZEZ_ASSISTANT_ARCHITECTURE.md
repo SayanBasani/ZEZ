@@ -99,9 +99,10 @@ com.zez.manager.assistant.*  (self-contained)    ▼
   ├── runtime/       (LocalLlmRuntime, UnavailableLocalLlmRuntime, InferenceConfig, DeviceProfile, ModelDescriptor)
   ├── reasoning/     (AssistantReasoningEngine, StructuredResponseValidator, PromptBuilder, AssistantResponse, ActionProposal)
   ├── orchestration/ (AssistantOrchestrator — conversation, context-window, and fallback coordination)
+  ├── actions/       (ActionRegistry, ActionValidator, ActionConfirmationManager, ActionExecutor,
+  │                   ContactResolver, AndroidActionPlatformBridge, ActionAuditLog)
   ├── voice/         (Planned: WakeWordService, Enrollment, Multilingual STT/TTS)
   ├── context/       (Planned: AssistantAccessibilityService, ScreenCaptureController)
-  ├── actions/       (Planned: StructuredActionValidator, ActionExecutor, Receipt)
   └── vault/         (Planned: RecentlyDeletedManager)
 ```
 
