@@ -59,8 +59,13 @@ Before downloading or installing any local AI/STT/wake-word model package, `Mode
 - **Wake-Word vs. Heavy Inference Separation:**
   - *Standby:* Lightweight wake-word detector only (~small fixed audio ring buffer, no LLM loaded in RAM).
   - *Active Turn:* Load STT/LLM only on wake/invocation; unload or demote on inactivity timeout (`onTrimMemory` / thermal warning / idle timer).
-- **RAM, CPU & Thermal Controls:** Monitor `PowerManager.getCurrentThermalStatus()` (API 29+) and `ActivityManager.MemoryInfo`; throttle or fall back to lighter/compact responses under `THERMAL_STATUS_MODERATE+` or low-memory pressure.
-- **Background & Reboot Lifecycle:** Foreground service with `microphone` type (and `mediaProjection` only during active screen-capture turns), user-visible pause/mute toggle, Doze/battery-optimization guidance, and `BOOT_COMPLETED` opt-in restoration only if continuous listening was explicitly enabled by the user.
+- **RAM, CPU & Device Tier Controls (4 GB / 6 GB / 8 GB RAM):**
+  - **4 GB RAM devices:** Only lightweight wake-word + compact quantized models allowed; aggressive unload immediately after each turn or on `TRIM_MEMORY_RUNNING_LOW`; concurrent media/camera/heavy apps pause inference cleanly.
+  - **6 GB RAM devices:** Standard quantized offline model with short idle unload timeout (e.g., 60–120s).
+  - **8 GB+ RAM devices:** Full supported offline model tier with thermal/memory guardrails.
+  - Monitor `PowerManager.getCurrentThermalStatus()` (API 29+) and `ActivityManager.MemoryInfo`; throttle or fall back to lighter/compact responses under `THERMAL_STATUS_MODERATE+` or low-memory pressure.
+- **Storage Pressure (64 GB / 128 GB Storage):** Enforce the 15-step `ModelStoragePreflightManager` gate before any download, preserve a non-negotiable free-space floor, and auto-evict only expired 30-day assistant cache (never user media or other models) under OS storage pressure.
+- **Background, Reboot & Concurrent App Usage:** Foreground service with `microphone` type (and `mediaProjection` only during active screen-capture turns), user-visible pause/mute toggle, Doze/battery-optimization guidance, audio-focus ducking/yield when YMusic or phone/VoIP calls become active, and `BOOT_COMPLETED` opt-in restoration only if continuous listening was explicitly enabled by the user.
 
 ---
 

@@ -158,4 +158,9 @@ Both apps share one permanent PKCS12 keystore (`D:\AndroidSigning\zez-production
 | [PROJECT_DOCUMENTATION.md](PROJECT_DOCUMENTATION.md) | Detailed legacy API & 20-table PostgreSQL reference |
 | [Companion-App-Spec/README.md](Companion-App-Spec/README.md) | Zez companion module design specifications |
 | [docs/DOCUMENTATION_INVENTORY_AND_CLEANUP_REPORT.md](docs/DOCUMENTATION_INVENTORY_AND_CLEANUP_REPORT.md) | Full Markdown audit, archiving summary & link verification |
+| [docs/ZEZ_ASSISTANT_ARCHITECTURE.md](docs/ZEZ_ASSISTANT_ARCHITECTURE.md) | Zez-only AI Assistant architecture, storage preflight & security spec |
+| [docs/ASSISTANT_REMOVAL_GUIDE.md](docs/ASSISTANT_REMOVAL_GUIDE.md) | Blueprint for clean removal of the ZEZ Assistant module |
+| [docs/ZEZ_BACKUP_MANIFEST.md](docs/ZEZ_BACKUP_MANIFEST.md) | Verified local ZEZ backup inventory & restoration guide |
+| [docs/PHASE_1_CORS_REPOSITORY_AND_ARCHITECTURE_REPORT.md](docs/PHASE_1_CORS_REPOSITORY_AND_ARCHITECTURE_REPORT.md) | Phase 1 Render CORS fix, web routes & repository audit |
+| [docs/PHASE_2_REPOSITORY_CLEANUP_REPORT.md](docs/PHASE_2_REPOSITORY_CLEANUP_REPORT.md) | Phase 2 ZEZ backup, cleanup & assistant preparation report |
 | [docs/archive/](docs/archive/) | Retained historical Phase 13–28 reports & checklists |
