@@ -81,6 +81,54 @@
             android:textSize="13sp" />
     </LinearLayout>
 
+    <!-- Consent-Based Screen Understanding Strip -->
+    <LinearLayout
+        android:id="@+id/layout_screen_strip"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/colorThemeSurfaceVariant"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="6dp">
+
+        <TextView
+            android:id="@+id/tv_screen_status"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:text="Screen capture inactive."
+            android:textColor="?attr/colorThemeTextSecondary"
+            android:textSize="11sp" />
+
+        <Button
+            android:id="@+id/btn_assistant_screen"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:contentDescription="Screen Understanding"
+            android:minWidth="48dp"
+            android:paddingHorizontal="10dp"
+            android:text="Screen"
+            android:textColor="?attr/colorThemePrimary"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btn_assistant_screen_stop"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:contentDescription="Stop screen capture and dispose context"
+            android:minWidth="48dp"
+            android:paddingHorizontal="8dp"
+            android:text="Stop"
+            android:textColor="?attr/colorThemeTextPrimary"
+            android:textSize="12sp"
+            android:visibility="gone" />
+    </LinearLayout>
+
     <!-- Message List & Empty State -->
     <FrameLayout
         android:layout_width="match_parent"

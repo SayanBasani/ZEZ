@@ -102,8 +102,10 @@ com.zez.manager.assistant.*  (self-contained)    ▼
   ├── actions/       (ActionRegistry, ActionValidator, ActionConfirmationManager, ActionExecutor,
   │                   ContactResolver, AndroidActionPlatformBridge, ActionAuditLog)
   ├── ui/            (AssistantActivity, AssistantChatController, AssistantChatAdapter)
+  ├── screen/        (ScreenCaptureCoordinator, AndroidScreenCaptureBridge, AssistantScreenCaptureService, ScreenCaptureState)
+  ├── privacy/       (ScreenPrivacyFilter, ScreenContextSession — ephemeral fail-closed context)
+  ├── accessibility/ (AccessibilityContextProvider, DefaultAccessibilityContextProvider, ScreenNodeInfo)
   ├── voice/         (Planned: WakeWordService, Enrollment, Multilingual STT/TTS)
-  ├── context/       (Planned: AssistantAccessibilityService, ScreenCaptureController)
   └── vault/         (Planned: RecentlyDeletedManager)
 ```
 

@@ -164,6 +164,39 @@ public class AssistantChatControllerTest {
         assertFalse(AssistantNavigationRouter.isMainTab(999999));
     }
 
+    @Test
+    public void syntheticDebugPendingActionUsesRealConfirmationManager() {
+        AssistantOrchestrator orchestrator = new AssistantOrchestrator(
+                historyStore,
+                new AssistantReasoningEngine(new UnavailableLocalLlmRuntime()),
+                InferenceConfig.forDeviceProfile(DeviceProfile.LOW_4GB),
+                new ActionValidator(bridge, new ContactResolver(bridge)),
+                confirmationManager,
+                executor);
+        AssistantChatController controller = new AssistantChatController(
+                new NoOpAssistantEntryPoint("test"), historyStore, orchestrator);
+
+        Map<String, String> params = new LinkedHashMap<>();
+        params.put("zezScreen", "ALARMS");
+        com.zez.manager.assistant.actions.ValidatedAction synthetic =
+                new com.zez.manager.assistant.actions.ValidatedAction(
+                        com.zez.manager.assistant.actions.ActionType.ZEZ_NAVIGATE,
+                        com.zez.manager.assistant.actions.ConfirmationTier.SENSITIVE_EXPLICIT_CONFIRM,
+                        "Alarms (Debug Synthetic Test)",
+                        params,
+                        1000L,
+                        120_000L);
+
+        controller.presentSyntheticPendingActionForDebug(synthetic);
+        assertNotNull(controller.getPendingAction());
+        ActionExecutionResult ok = controller.confirmPendingAction(1500L);
+        assertTrue(ok.executed);
+        assertNull(controller.getPendingAction());
+
+        // Duplicate confirm fails
+        assertFalse(controller.confirmPendingAction(1600L).executed);
+    }
+
     private static final class FakePlatformBridge implements ActionPlatformBridge {
         final List<ContactCandidate> contacts = new ArrayList<>();
         String lastSmsBody;

@@ -1,5 +1,8 @@
 package com.zez.manager.assistant.ui;
 
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -9,6 +12,8 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -16,24 +21,30 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.zez.manager.R;
+import com.zez.manager.assistant.accessibility.AccessibilityContextProvider;
 import com.zez.manager.assistant.actions.ActionExecutionResult;
 import com.zez.manager.assistant.actions.ActionType;
+import com.zez.manager.assistant.actions.ConfirmationTier;
 import com.zez.manager.assistant.actions.ValidatedAction;
 import com.zez.manager.assistant.api.AssistantModule;
 import com.zez.manager.assistant.history.AssistantConversation;
 import com.zez.manager.assistant.reasoning.AssistantResponse;
+import com.zez.manager.assistant.screen.AndroidScreenCaptureBridge;
+import com.zez.manager.assistant.screen.ScreenCaptureCoordinator;
+import com.zez.manager.assistant.screen.ScreenCaptureState;
 import com.zez.manager.theme.ThemeManager;
 import com.zez.manager.util.PreferencesHelper;
 
 import java.text.DateFormat;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Isolated native Android chat & action-confirmation screen for the ZEZ Assistant.
+ * Isolated native Android chat, screen-understanding consent, and action-confirmation screen.
  */
 public class AssistantActivity extends AppCompatActivity {
     private static final String STATE_CONVERSATION_ID = "state_assistant_conv_id";
@@ -41,12 +52,18 @@ public class AssistantActivity extends AppCompatActivity {
 
     private AssistantChatController controller;
     private AssistantChatAdapter adapter;
+    private ScreenCaptureCoordinator screenCoordinator;
+    private AndroidScreenCaptureBridge screenBridge;
+    private AccessibilityContextProvider accessibilityProvider;
+    private ActivityResultLauncher<Intent> screenConsentLauncher;
     private final ExecutorService backgroundExecutor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     private RecyclerView rvMessages;
     private LinearLayout layoutEmpty;
     private TextView tvStatus;
+    private TextView tvScreenStatus;
+    private Button btnScreenStop;
     private LinearLayout cardConfirmation;
     private TextView tvConfirmCategory;
     private TextView tvConfirmDetails;
@@ -75,6 +92,21 @@ public class AssistantActivity extends AppCompatActivity {
                 AssistantModule.getEntryPoint(),
                 AssistantModule.getHistoryStore(),
                 AssistantModule.getOrchestrator());
+        screenCoordinator = AssistantModule.getScreenCaptureCoordinator();
+        screenBridge = AssistantModule.getScreenCaptureBridge();
+        accessibilityProvider = AssistantModule.getAccessibilityContextProvider();
+
+        screenConsentLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (screenCoordinator != null) {
+                        boolean granted = result.getResultCode() == Activity.RESULT_OK && result.getData() != null;
+                        screenCoordinator.onConsentResult(
+                                granted, result.getResultCode(), result.getData(), System.currentTimeMillis());
+                        renderState();
+                        mainHandler.postDelayed(this::renderState, 500);
+                    }
+                });
 
         bindViews();
 
@@ -107,6 +139,9 @@ public class AssistantActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (isFinishing() && screenCoordinator != null) {
+            screenCoordinator.onLifecycleTerminated();
+        }
         backgroundExecutor.shutdownNow();
         super.onDestroy();
     }
@@ -115,6 +150,8 @@ public class AssistantActivity extends AppCompatActivity {
         rvMessages = findViewById(R.id.rv_assistant_messages);
         layoutEmpty = findViewById(R.id.layout_assistant_empty);
         tvStatus = findViewById(R.id.tv_assistant_status);
+        tvScreenStatus = findViewById(R.id.tv_screen_status);
+        btnScreenStop = findViewById(R.id.btn_assistant_screen_stop);
         cardConfirmation = findViewById(R.id.card_action_confirmation);
         tvConfirmCategory = findViewById(R.id.tv_confirm_category);
         tvConfirmDetails = findViewById(R.id.tv_confirm_details);
@@ -137,6 +174,20 @@ public class AssistantActivity extends AppCompatActivity {
             renderState();
         });
         findViewById(R.id.btn_assistant_history).setOnClickListener(v -> showHistoryDialog());
+        findViewById(R.id.btn_assistant_screen).setOnClickListener(v -> showScreenConsentDialog());
+        btnScreenStop.setOnClickListener(v -> {
+            if (screenCoordinator != null) {
+                screenCoordinator.stopCapture();
+                renderState();
+            }
+        });
+
+        if (isDebuggableBuild()) {
+            findViewById(R.id.tv_assistant_title).setOnLongClickListener(v -> {
+                triggerDebugSyntheticConfirmation();
+                return true;
+            });
+        }
 
         btnSend.setOnClickListener(v -> {
             if (controller.isProcessing()) {
@@ -205,8 +256,68 @@ public class AssistantActivity extends AppCompatActivity {
                 .show();
     }
 
+    private void showScreenConsentDialog() {
+        String accStatus = accessibilityProvider != null
+                ? accessibilityProvider.getAccessibilityState().name()
+                : "UNAVAILABLE";
+        new AlertDialog.Builder(this)
+                .setTitle("Consent-Based Screen Understanding")
+                .setMessage("ZEZ will ask Android for one-time screen capture consent.\n\n"
+                        + "• Captures one temporary in-memory frame only.\n"
+                        + "• Passwords, sensitive fields, and FLAG_SECURE windows are excluded.\n"
+                        + "• No screenshots are saved or uploaded.\n"
+                        + "• Optional Accessibility status: " + accStatus + "\n"
+                        + "• Note: Local AI interpretation is unavailable until a model is installed.")
+                .setPositiveButton("Continue", (d, w) -> {
+                    if (screenCoordinator != null && screenBridge != null && screenCoordinator.beginConsentRequest()) {
+                        Intent consentIntent = screenBridge.createConsentIntent();
+                        if (consentIntent != null) {
+                            screenConsentLauncher.launch(consentIntent);
+                        } else {
+                            renderState();
+                        }
+                    } else {
+                        renderState();
+                    }
+                })
+                .setNeutralButton("Accessibility Settings", (d, w) -> {
+                    if (accessibilityProvider != null) {
+                        accessibilityProvider.openAccessibilitySettings();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private boolean isDebuggableBuild() {
+        return (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+    }
+
+    private void triggerDebugSyntheticConfirmation() {
+        if (!isDebuggableBuild()) return;
+        Map<String, String> params = new LinkedHashMap<>();
+        params.put("zezScreen", "ALARMS");
+        ValidatedAction synthetic = new ValidatedAction(
+                ActionType.ZEZ_NAVIGATE,
+                ConfirmationTier.SENSITIVE_EXPLICIT_CONFIRM,
+                "Alarms (Debug Synthetic Test)",
+                params,
+                System.currentTimeMillis(),
+                120_000L);
+        controller.presentSyntheticPendingActionForDebug(synthetic);
+        renderState();
+    }
+
     private void renderState() {
         tvStatus.setText(controller.getRuntimeStatusBannerText());
+        if (screenCoordinator != null) {
+            ScreenCaptureState sState = screenCoordinator.getState();
+            tvScreenStatus.setText(sState.name() + " · " + screenCoordinator.getStatusMessage());
+            btnScreenStop.setVisibility(
+                    sState == ScreenCaptureState.CAPTURE_IN_PROGRESS || sState == ScreenCaptureState.CAPTURE_COMPLETED
+                            ? View.VISIBLE
+                            : View.GONE);
+        }
         btnSend.setText(controller.isProcessing() ? "Cancel" : "Send");
 
         List<AssistantChatController.ChatUiMessage> msgs = controller.getVisibleMessages();

@@ -3462,9 +3462,9 @@
     "semantic_hash": ""
   },
   "docs/ZEZ_ASSISTANT_ARCHITECTURE.md": {
-    "mtime": 1797176427.650231,
-    "seen": 1797176460.4660552,
-    "ast_hash": "4409f9b497a3a19a9782df14ae2d45cc",
+    "mtime": 1797176887.05405,
+    "seen": 1797176915.0883443,
+    "ast_hash": "574d52601c71cf1fa43998b03d3d947a",
     "semantic_hash": ""
   },
   "QuackyAndroid/final-regression-evidence/02_tc_bot_active.png": {
@@ -3552,9 +3552,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/assistant/api/AssistantModule.java": {
-    "mtime": 1797175545.9277954,
-    "seen": 1797175663.8089917,
-    "ast_hash": "8eb49b0d8e662ca2c37c678f3079cf4b",
+    "mtime": 1797176703.443114,
+    "seen": 1797176915.0880933,
+    "ast_hash": "7098a919d5acdd344afe0a6235d81451",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/assistant/api/NoOpAssistantEntryPoint.java": {
@@ -3630,9 +3630,9 @@
     "semantic_hash": ""
   },
   "docs/ASSISTANT_REMOVAL_GUIDE.md": {
-    "mtime": 1797172173.214928,
-    "seen": 1797172192.8894475,
-    "ast_hash": "c4def4b5bb3cc32024324ff969f77848",
+    "mtime": 1797176903.5890288,
+    "seen": 1797176915.0883172,
+    "ast_hash": "4c595aa2b0a7c35ebecc478dd84e8175",
     "semantic_hash": ""
   },
   "docs/PHASE_2_REPOSITORY_CLEANUP_REPORT.md": {
@@ -3678,9 +3678,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/assistant/orchestration/AssistantOrchestrator.java": {
-    "mtime": 1797175545.2188895,
-    "seen": 1797175663.8090155,
-    "ast_hash": "976fd6f34a42841663368e65827fa779",
+    "mtime": 1797176703.8334818,
+    "seen": 1797176915.088106,
+    "ast_hash": "3feecac59d21ace0b2dcf95be9d9848f",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/assistant/reasoning/ActionProposal.java": {
@@ -3918,9 +3918,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/assistant/ui/AssistantActivity.java": {
-    "mtime": 1797176087.098989,
-    "seen": 1797176460.4657261,
-    "ast_hash": "048f49d752d8b43c21f8cf5cb71d038e",
+    "mtime": 1797176760.6644688,
+    "seen": 1797176915.0881453,
+    "ast_hash": "8ae86725b73ad843e5fb20eb7bdc6063",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/assistant/ui/AssistantChatAdapter.java": {
@@ -3930,21 +3930,105 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/assistant/ui/AssistantChatController.java": {
-    "mtime": 1797176085.0178459,
-    "seen": 1797176460.465731,
-    "ast_hash": "33b198a9da2c38b3b8b495a8fa9e5afb",
+    "mtime": 1797176704.1220949,
+    "seen": 1797176915.0881479,
+    "ast_hash": "556d93a9a3e586c07c28ab77c13885ea",
     "semantic_hash": ""
   },
   "Zez/app/src/test/java/com/zez/manager/assistant/ui/AssistantChatControllerTest.java": {
-    "mtime": 1797176105.0035028,
-    "seen": 1797176460.4658875,
-    "ast_hash": "605962a9dbc4081c9636a49b304c3105",
+    "mtime": 1797176727.5298567,
+    "seen": 1797176915.0882416,
+    "ast_hash": "65f1a407880b7bb1c42ab60520b5e4e4",
     "semantic_hash": ""
   },
   "docs/PHASE_10_ASSISTANT_UI_IMPLEMENTATION_REPORT.md": {
     "mtime": 1797176427.1220028,
     "seen": 1797176460.4660237,
     "ast_hash": "1297e98eae1c8a10f0224127a3523a6d",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/accessibility/AccessibilityContextProvider.java": {
+    "mtime": 1797176645.549245,
+    "seen": 1797176915.0880635,
+    "ast_hash": "756d456ea26cb8183092b1d2a397be3b",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/accessibility/AccessibilityState.java": {
+    "mtime": 1797176645.1722338,
+    "seen": 1797176915.0880659,
+    "ast_hash": "43fd02c4f2b36b0bac2d1a56a4a09cfa",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/accessibility/DefaultAccessibilityContextProvider.java": {
+    "mtime": 1797176645.928682,
+    "seen": 1797176915.088067,
+    "ast_hash": "e7195aadf8ccf9adb70129465e8b4089",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/accessibility/ScreenNodeInfo.java": {
+    "mtime": 1797176644.8124673,
+    "seen": 1797176915.088068,
+    "ast_hash": "a3f7b46b5933da594bf32a8a940e8112",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/privacy/ScreenContextSession.java": {
+    "mtime": 1797176646.732198,
+    "seen": 1797176915.0881076,
+    "ast_hash": "9c6c5775383d3b75b8f250aecf0caf0c",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/privacy/ScreenPrivacyFilter.java": {
+    "mtime": 1797176646.3662655,
+    "seen": 1797176915.088109,
+    "ast_hash": "9c60ba617db661af1f2ffc38c16218b6",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/screen/AndroidScreenCaptureBridge.java": {
+    "mtime": 1797176672.6337123,
+    "seen": 1797176915.0881333,
+    "ast_hash": "834b99e7811d81b5b57f00940e446daf",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/screen/AssistantScreenCaptureService.java": {
+    "mtime": 1797176672.3137395,
+    "seen": 1797176915.0881348,
+    "ast_hash": "cb245d81c96e7bebbefd8669f10271a0",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/screen/ScreenCaptureBridge.java": {
+    "mtime": 1797176671.6275227,
+    "seen": 1797176915.088136,
+    "ast_hash": "50e309ef7028a6848b32f14d9e5d5b41",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/screen/ScreenCaptureCoordinator.java": {
+    "mtime": 1797176671.9647293,
+    "seen": 1797176915.0881371,
+    "ast_hash": "107fcd3f30423f5d31104514232435f4",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/screen/ScreenCaptureResult.java": {
+    "mtime": 1797176671.2590234,
+    "seen": 1797176915.0881388,
+    "ast_hash": "c674cf8e583b2741fa188161db73867a",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/assistant/screen/ScreenCaptureState.java": {
+    "mtime": 1797176670.9148717,
+    "seen": 1797176915.0881398,
+    "ast_hash": "9a32d9400d488e29da309dd0c87f556f",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/test/java/com/zez/manager/assistant/screen/ScreenUnderstandingTest.java": {
+    "mtime": 1797176719.0403376,
+    "seen": 1797176915.0882373,
+    "ast_hash": "affd5dc677036cc29177b8ac10baa948",
+    "semantic_hash": ""
+  },
+  "docs/PHASE_11_SCREEN_UNDERSTANDING_IMPLEMENTATION_REPORT.md": {
+    "mtime": 1797176886.6621692,
+    "seen": 1797176915.0883253,
+    "ast_hash": "7282a3eb5e84dd6b1dcc54948691341a",
     "semantic_hash": ""
   },
   "Zez-Backend/package-lock.json": {

@@ -162,6 +162,16 @@ public final class AssistantOrchestrator {
         return confirmationManager.cancel(actionHash);
     }
 
+    /**
+     * Registers a synthetic {@link ValidatedAction} through the real {@link ActionConfirmationManager}
+     * for debug-only UI confirmation verification. Does not bypass confirmation or auto-execute.
+     */
+    public synchronized void registerPendingActionForDebugVerification(ValidatedAction action) {
+        if (action == null || confirmationManager == null) return;
+        confirmationManager.registerPending(action);
+        pendingValidatedActions.put(action.actionHash, action);
+    }
+
     private AssistantResponse handleProposedAction(AssistantResponse response, long nowMs) {
         ActionValidator.ValidationResult validation = actionValidator.validate(response.proposal, nowMs);
         if (validation.status == ActionValidator.ValidationResult.Status.NEEDS_CLARIFICATION) {

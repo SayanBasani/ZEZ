@@ -3,6 +3,8 @@ package com.zez.manager.assistant.api;
 import android.content.Context;
 import android.util.Log;
 
+import com.zez.manager.assistant.accessibility.AccessibilityContextProvider;
+import com.zez.manager.assistant.accessibility.DefaultAccessibilityContextProvider;
 import com.zez.manager.assistant.actions.ActionAuditLog;
 import com.zez.manager.assistant.actions.ActionConfirmationManager;
 import com.zez.manager.assistant.actions.ActionExecutor;
@@ -17,6 +19,8 @@ import com.zez.manager.assistant.reasoning.AssistantReasoningEngine;
 import com.zez.manager.assistant.runtime.DeviceProfile;
 import com.zez.manager.assistant.runtime.InferenceConfig;
 import com.zez.manager.assistant.runtime.UnavailableLocalLlmRuntime;
+import com.zez.manager.assistant.screen.AndroidScreenCaptureBridge;
+import com.zez.manager.assistant.screen.ScreenCaptureCoordinator;
 
 /**
  * Failure-tolerant, single-entry lifecycle bridge for the isolated ZEZ Assistant foundation.
@@ -28,6 +32,9 @@ public final class AssistantModule {
     private static volatile AssistantEntryPoint entryPoint = new NoOpAssistantEntryPoint("not_initialized");
     private static volatile AssistantHistoryStore historyStore;
     private static volatile AssistantOrchestrator orchestrator;
+    private static volatile AndroidScreenCaptureBridge screenCaptureBridge;
+    private static volatile ScreenCaptureCoordinator screenCaptureCoordinator;
+    private static volatile AccessibilityContextProvider accessibilityContextProvider;
 
     private AssistantModule() {}
 
@@ -54,12 +61,18 @@ public final class AssistantModule {
                     actionValidator,
                     confirmationManager,
                     actionExecutor);
+            screenCaptureBridge = new AndroidScreenCaptureBridge(appContext);
+            screenCaptureCoordinator = new ScreenCaptureCoordinator(screenCaptureBridge);
+            accessibilityContextProvider = new DefaultAccessibilityContextProvider(appContext);
             historyStore = store;
             entryPoint = new DefaultAssistantEntryPoint(config);
             Log.i(TAG, "Assistant foundation initialized cleanly");
         } catch (Exception e) {
             historyStore = null;
             orchestrator = null;
+            screenCaptureBridge = null;
+            screenCaptureCoordinator = null;
+            accessibilityContextProvider = null;
             entryPoint = new NoOpAssistantEntryPoint("init_failed");
             Log.w(TAG, "Assistant foundation init isolated failure: " + e.getClass().getSimpleName());
         }
@@ -77,9 +90,24 @@ public final class AssistantModule {
         return orchestrator;
     }
 
+    public static AndroidScreenCaptureBridge getScreenCaptureBridge() {
+        return screenCaptureBridge;
+    }
+
+    public static ScreenCaptureCoordinator getScreenCaptureCoordinator() {
+        return screenCaptureCoordinator;
+    }
+
+    public static AccessibilityContextProvider getAccessibilityContextProvider() {
+        return accessibilityContextProvider;
+    }
+
     static synchronized void resetForTesting() {
         historyStore = null;
         orchestrator = null;
+        screenCaptureBridge = null;
+        screenCaptureCoordinator = null;
+        accessibilityContextProvider = null;
         entryPoint = new NoOpAssistantEntryPoint("reset");
     }
 

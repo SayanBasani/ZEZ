@@ -248,4 +248,14 @@ public final class AssistantChatController {
                 ActionExecutionResult.Outcome.CANCELLED, null, "Action cancelled by user.");
         return cancelled;
     }
+
+    public synchronized void presentSyntheticPendingActionForDebug(ValidatedAction action) {
+        if (action == null || orchestrator == null) return;
+        orchestrator.registerPendingActionForDebugVerification(action);
+        pendingAction = action;
+        lastExecutionResult = ActionExecutionResult.failure(
+                ActionExecutionResult.Outcome.CONFIRMATION_REQUIRED,
+                action.actionType,
+                "User confirmation required.");
+    }
 }
