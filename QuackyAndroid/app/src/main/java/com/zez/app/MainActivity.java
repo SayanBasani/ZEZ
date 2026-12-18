@@ -653,8 +653,18 @@ public class MainActivity extends AppCompatActivity {
                             etSettingBackendUrl.setText(activeUrl);
                         }
                         if (tvSettingServerCurrent != null) {
-                            tvSettingServerCurrent.setText("Active: " + activeUrl);
+                            tvSettingServerCurrent.setText("Active: " + activeUrl + " (checking...)");
                         }
+                        com.zez.app.util.BackendFailoverManager.probeAndSelectHealthyBackendAsync(this, () -> runOnUiThread(() -> {
+                            String healthyUrl = PreferencesHelper.getApiUrl(this);
+                            refreshBackendUrlSpinnerSelection(healthyUrl);
+                            if (etSettingBackendUrl != null) {
+                                etSettingBackendUrl.setText(healthyUrl);
+                            }
+                            if (tvSettingServerCurrent != null) {
+                                tvSettingServerCurrent.setText("Active (Verified): " + healthyUrl);
+                            }
+                        }));
                         Toast.makeText(this, "Developer endpoint settings unlocked", Toast.LENGTH_SHORT).show();
                     }
                 }

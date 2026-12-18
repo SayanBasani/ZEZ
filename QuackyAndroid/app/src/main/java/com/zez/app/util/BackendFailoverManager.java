@@ -51,6 +51,10 @@ public class BackendFailoverManager {
     private static volatile String activeBackendUrl = BACKEND_URLS.get(0);
     private static volatile boolean initialized = false;
     private static volatile OkHttpClient sharedClient;
+    private static final long UNHEALTHY_COOLDOWN_MS = 90_000L;
+    private static final long PROBE_INTERVAL_MS = 60_000L;
+    private static volatile long lastProbeTimestampMs = 0L;
+    private static final ConcurrentHashMap<String, Long> unhealthyUntilMs = new ConcurrentHashMap<>();
 
     public static class EndpointOption {
         public final String label;
@@ -129,6 +133,7 @@ public class BackendFailoverManager {
         } else {
             activeBackendUrl = BACKEND_URLS.get(0);
         }
+        probeAndSelectHealthyBackendAsync(appCtx, null);
     }
 
     private static SharedPreferences getPrefs(Context context) {
@@ -209,20 +214,110 @@ public class BackendFailoverManager {
         return opts;
     }
 
+    public static boolean addCustomUrl(Context context, String url) {
+        if (context == null || url == null) return false;
+        String clean = cleanUrl(url);
+        if (clean.isEmpty()) return false;
+        if (!clean.startsWith("http://") && !clean.startsWith("https://")) {
+            clean = "https://" + clean;
+        }
+        if (HttpUrl.parse(clean) == null) return false;
+        saveCustomUrl(context, clean);
+        return true;
+    }
+
+    public static void markBackendUnhealthy(String url) {
+        String clean = cleanUrl(url);
+        if (!clean.isEmpty()) {
+            unhealthyUntilMs.put(clean.toLowerCase(), System.currentTimeMillis() + UNHEALTHY_COOLDOWN_MS);
+        }
+    }
+
+    public static void markBackendHealthy(String url) {
+        String clean = cleanUrl(url);
+        if (!clean.isEmpty()) {
+            unhealthyUntilMs.remove(clean.toLowerCase());
+        }
+    }
+
+    public static boolean isBackendInCooldown(String url) {
+        String clean = cleanUrl(url);
+        if (clean.isEmpty()) return false;
+        Long until = unhealthyUntilMs.get(clean.toLowerCase());
+        if (until == null) return false;
+        if (System.currentTimeMillis() >= until) {
+            unhealthyUntilMs.remove(clean.toLowerCase());
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Proactively probes candidate backends in the background and promotes the first healthy one
+     * if the currently active backend is down, rate-limited, or returning errors.
+     */
+    public static void probeAndSelectHealthyBackendAsync(Context context, final Runnable onComplete) {
+        if (context == null) return;
+        long now = System.currentTimeMillis();
+        if (onComplete == null && (now - lastProbeTimestampMs) < PROBE_INTERVAL_MS) {
+            return;
+        }
+        lastProbeTimestampMs = now;
+        final Context appCtx = context.getApplicationContext();
+        new Thread(() -> {
+            OkHttpClient probeClient = new OkHttpClient.Builder()
+                    .dns(getResilientDns())
+                    .connectTimeout(5, TimeUnit.SECONDS)
+                    .readTimeout(5, TimeUnit.SECONDS)
+                    .build();
+            List<String> candidates = getCandidateUrls(appCtx);
+            for (String candidate : candidates) {
+                String clean = cleanUrl(candidate);
+                if (clean.isEmpty()) continue;
+                try {
+                    Request req = new Request.Builder().url(clean + "/health").get().build();
+                    try (Response resp = probeClient.newCall(req).execute()) {
+                        if (resp.isSuccessful()) {
+                            markBackendHealthy(clean);
+                            promoteHealthyBackend(appCtx, clean);
+                            break;
+                        } else {
+                            markBackendUnhealthy(clean);
+                        }
+                    }
+                } catch (Exception e) {
+                    markBackendUnhealthy(clean);
+                }
+            }
+            if (onComplete != null) {
+                try {
+                    onComplete.run();
+                } catch (Exception ignored) {}
+            }
+        }, "BackendHealthProbe").start();
+    }
+
     public static List<String> getCandidateUrls(Context context) {
         if (!initialized && context != null) {
             init(context);
         }
-        Set<String> ordered = new LinkedHashSet<>();
+        Set<String> all = new LinkedHashSet<>();
         String current = cleanUrl(activeBackendUrl);
         if (!current.isEmpty()) {
-            ordered.add(current);
+            all.add(current);
         }
-        ordered.addAll(BACKEND_URLS);
+        all.addAll(BACKEND_URLS);
         if (context != null) {
-            ordered.addAll(getCustomUrls(context));
+            all.addAll(getCustomUrls(context));
         }
-        return new ArrayList<>(ordered);
+        List<String> healthy = new ArrayList<>();
+        List<String> cooledDown = new ArrayList<>();
+        for (String url : all) {
+            if (isBackendInCooldown(url)) cooledDown.add(url);
+            else healthy.add(url);
+        }
+        healthy.addAll(cooledDown);
+        return healthy;
     }
 
     public static List<String> getWebSocketCandidateUrls(Context context) {
@@ -506,16 +601,19 @@ public class BackendFailoverManager {
 
                         if (!isLastAttempt && (serverUnhealthy || nonJsonErrorPage || appChannelMismatch)) {
                             Log.w(TAG, "Backend " + candidateUrl + " unhealthy (HTTP " + code + "), failing over...");
+                            markBackendUnhealthy(candidateUrl);
                             response.close();
                             continue;
                         }
 
                         if (response.isSuccessful() && !appChannelMismatch) {
+                            markBackendHealthy(candidateUrl);
                             promoteHealthyBackend(appContext, candidateUrl);
                         }
                         return response;
                     } catch (IOException e) {
                         Log.w(TAG, "Backend " + candidateUrl + " network failure (" + e.getMessage() + "), failing over...");
+                        markBackendUnhealthy(candidateUrl);
                         lastException = e;
                     }
                 }

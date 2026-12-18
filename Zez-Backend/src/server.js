@@ -34,24 +34,27 @@ const host = '0.0.0.0';
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use(securityHeaders);
-app.use(globalApiRateLimiter);
 
-app.use(cors({
-  origin(origin, callback) {
-    if (isOriginAllowed(origin)) {
-      return callback(null, true);
-    }
-    console.warn(`[CORS] Rejected origin: ${redactSensitiveText(origin)}`);
-    const err = new Error('Origin not allowed by CORS policy.');
-    err.statusCode = 403;
-    err.code = 'CORS_FORBIDDEN';
-    return callback(err);
-  },
-  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-User-Id', 'Cache-Control'],
-  credentials: true,
-  maxAge: 86400,
+// Evaluate CORS before rate limiting so 429/error responses still carry valid CORS headers,
+// and pass `req` so same-origin Render/custom-domain requests are always recognized.
+app.use(cors((req, callback) => {
+  const origin = req.headers && req.headers.origin;
+  if (isOriginAllowed(origin, process.env, req)) {
+    return callback(null, {
+      origin: true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-User-Id', 'Cache-Control'],
+      credentials: true,
+      maxAge: 86400,
+    });
+  }
+  console.warn(`[CORS] Rejected origin: ${redactSensitiveText(origin)}`);
+  const err = new Error('Origin not allowed by CORS policy.');
+  err.statusCode = 403;
+  err.code = 'CORS_FORBIDDEN';
+  return callback(err);
 }));
+app.use(globalApiRateLimiter);
 app.use(express.json({ limit: '10mb' }));
 app.use(sanitizePrototypePollution);
 

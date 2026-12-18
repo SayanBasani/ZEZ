@@ -836,8 +836,18 @@ public class SettingsViewController {
                             etSettingBackendUrl.setText(activeUrl);
                         }
                         if (tvHardwareServerCurrent != null) {
-                            tvHardwareServerCurrent.setText("Active: " + activeUrl);
+                            tvHardwareServerCurrent.setText("Active: " + activeUrl + " (checking...)");
                         }
+                        BackendFailoverManager.probeAndSelectHealthyBackendAsync(activity, () -> activity.runOnUiThread(() -> {
+                            String healthyUrl = PreferencesHelper.getApiUrl(activity);
+                            refreshBackendUrlSpinnerSelection(healthyUrl);
+                            if (etSettingBackendUrl != null) {
+                                etSettingBackendUrl.setText(healthyUrl);
+                            }
+                            if (tvHardwareServerCurrent != null) {
+                                tvHardwareServerCurrent.setText("Active (Verified): " + healthyUrl);
+                            }
+                        }));
                         Toast.makeText(activity, "Developer endpoint settings unlocked", Toast.LENGTH_SHORT).show();
                     }
                 }

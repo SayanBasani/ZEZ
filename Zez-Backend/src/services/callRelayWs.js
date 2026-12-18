@@ -22,8 +22,8 @@ const WS_MAX_UPGRADES_PER_WINDOW = 30;
 const MAX_CALL_PKTS_PER_SEC = 200;
 const WS_IDLE_TIMEOUT_MS = 60 * 1000;
 
-function isWsOriginAllowed(origin) {
-  return isOriginAllowed(origin);
+function isWsOriginAllowed(origin, req = null) {
+  return isOriginAllowed(origin, process.env, req);
 }
 
 // Active call rooms: callId -> Map<userId, WebSocketClient>
@@ -527,7 +527,7 @@ function attachRealtimeWebSockets(server, options = {}) {
         return;
       }
 
-      if (!isWsOriginAllowed(req.headers && req.headers.origin)) {
+      if (!isWsOriginAllowed(req.headers && req.headers.origin, req)) {
         rejectUpgrade(socket, 403, "Forbidden");
         return;
       }

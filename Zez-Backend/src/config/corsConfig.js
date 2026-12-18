@@ -53,10 +53,24 @@ function getAllowedOrigins(env = process.env) {
 }
 
 /**
+ * Computes the effective request origin (scheme + host) from proxy/request headers
+ * so same-origin browser requests on Render or custom domains are always recognized.
+ */
+function getRequestOrigin(req) {
+  if (!req || !req.headers) return null;
+  const rawHost = (req.headers["x-forwarded-host"] || req.headers.host || "").toString().split(",")[0].trim();
+  if (!rawHost) return null;
+  const rawProto = (req.headers["x-forwarded-proto"] || req.protocol || "https").toString().split(",")[0].trim().toLowerCase();
+  const proto = rawProto === "http" || rawProto === "https" ? rawProto : "https";
+  return normalizeOrigin(`${proto}://${rawHost}`);
+}
+
+/**
  * Evaluates whether an incoming Origin header is permitted.
  * Missing Origin headers remain allowed for native mobile clients and server-to-server requests.
+ * Same-origin requests matching the request's own Host/X-Forwarded-Host are also permitted.
  */
-function isOriginAllowed(origin, env = process.env) {
+function isOriginAllowed(origin, env = process.env, req = null) {
   if (origin === undefined || origin === null || origin === "") {
     return true;
   }
@@ -67,6 +81,10 @@ function isOriginAllowed(origin, env = process.env) {
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(normalized)) {
     return true;
   }
+  const requestOrigin = getRequestOrigin(req);
+  if (requestOrigin && normalized === requestOrigin) {
+    return true;
+  }
   return getAllowedOrigins(env).has(normalized);
 }
 
@@ -74,5 +92,6 @@ module.exports = {
   DEFAULT_ALLOWED_ORIGINS,
   normalizeOrigin,
   getAllowedOrigins,
+  getRequestOrigin,
   isOriginAllowed,
 };
