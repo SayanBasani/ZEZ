@@ -53,8 +53,15 @@ const uploadAvatar = multer({
   limits: { fileSize: 10 * 1024 * 1024 } // 10MB max avatar
 });
 
-// In-memory typing tracker: key = `${conversationId}:${userId}`, val = expiryTimestamp
+// In-memory typing & peer caches (only used on long-lived Node hosts)
 const typingUsers = new Map();
+const conversationPeers = new Map();
+
+function rememberConversationPeers(conversationId, userA, userB) {
+  if (!conversationId || !userA || !userB) return;
+  if (conversationPeers.size > 5000) conversationPeers.clear();
+  conversationPeers.set(String(conversationId), [String(userA), String(userB)]);
+}
 
 // Periodic purge of expired typing states (every 10s on long-lived Node host)
 if (!isCfWorker) {
@@ -1028,33 +1035,33 @@ router.post(["/messages/send", "/messages"], requireChatUserAuth, async (req, re
     ]);
 
     const sentMessage = msgRes.rows[0];
+    rememberConversationPeers(conversation.id, sender_id, receiver_id);
 
-    // For normal messages, update conversation snippet and revive conversation if previously deleted
-    if (finalMode === "normal") {
-      await pool.query(
-        `UPDATE public.chat_conversations 
-         SET last_message_text = $1, last_message_time = $2,
-             deleted_for_users = '[]'::jsonb
-         WHERE id = $3`,
-        [sentMessage.message_text, sentMessage.created_at, conversation.id]
-      );
-    }
+    // Parallelize conversation snippet update + sender info lookup to minimize DB round-trips
+    const convUpdatePromise = (finalMode === "normal")
+      ? pool.query(
+          `UPDATE public.chat_conversations 
+           SET last_message_text = $1, last_message_time = $2,
+               deleted_for_users = '[]'::jsonb
+           WHERE id = $3`,
+          [sentMessage.message_text, sentMessage.created_at, conversation.id]
+        )
+      : Promise.resolve();
 
-    // Fetch sender info for instant push notification display
-    let enrichedMessage = { ...sentMessage };
-    try {
-      const senderRes = await pool.query(
-        "SELECT name, phone_number FROM public.chat_users WHERE id = $1",
-        [sender_id]
-      );
-      if (senderRes.rows.length > 0) {
-        enrichedMessage.sender_name = senderRes.rows[0].name;
-        enrichedMessage.sender_phone = senderRes.rows[0].phone_number;
-      }
-    } catch (_) {}
+    const senderLookupPromise = pool.query(
+      "SELECT name, phone_number FROM public.chat_users WHERE id = $1",
+      [sender_id]
+    ).catch(() => ({ rows: [] }));
 
-    // Update sender last_seen
+    // Update sender last_seen non-blocking
     pool.query("UPDATE public.chat_users SET last_seen = NOW() WHERE id = $1", [sender_id]).catch(() => {});
+
+    const [, senderRes] = await Promise.all([convUpdatePromise, senderLookupPromise]);
+    let enrichedMessage = { ...sentMessage };
+    if (senderRes && senderRes.rows && senderRes.rows.length > 0) {
+      enrichedMessage.sender_name = senderRes.rows[0].name;
+      enrichedMessage.sender_phone = senderRes.rows[0].phone_number;
+    }
 
     // Immediately dispatch real-time event to wake receiver's live connection (<1ms)
     chatEventEmitter.emit(`message:${receiver_id}`, enrichedMessage);
@@ -1221,6 +1228,18 @@ router.post("/typing", requireChatUserAuth, (req, res) => {
       typingUsers.set(key, Date.now() + 4000); // active for 4 seconds
     } else {
       typingUsers.delete(key);
+    }
+    const peers = conversationPeers.get(String(conversationId));
+    if (peers) {
+      for (const pId of peers) {
+        if (String(pId) !== String(userId)) {
+          chatEventEmitter.emit(`typing:${pId}`, {
+            conversation_id: String(conversationId),
+            sender_id: String(userId),
+            is_typing: !!isTyping,
+          });
+        }
+      }
     }
     return res.json({ success: true, isTyping: !!isTyping });
   } catch (err) {
@@ -1409,12 +1428,31 @@ router.post("/messages/status", requireChatUserAuth, async (req, res) => {
       return res.status(400).json({ error: "conversation_id and receiver_id required." });
     }
 
-    await pool.query(
+    const updRes = await pool.query(
       `UPDATE public.chat_messages 
        SET status = $1, updated_at = NOW() 
-       WHERE conversation_id = $2 AND receiver_id = $3 AND status != $1`,
+       WHERE conversation_id = $2 AND receiver_id = $3 AND status != $1
+       RETURNING id, conversation_id, sender_id, status`,
       [status, conversation_id, receiver_id]
     );
+
+    if (updRes.rows.length > 0) {
+      const senderIds = new Set();
+      for (const row of updRes.rows) {
+        if (row.sender_id && String(row.sender_id) !== String(receiver_id)) {
+          senderIds.add(String(row.sender_id));
+        }
+      }
+      const messageIds = updRes.rows.map(r => r.id);
+      for (const sid of senderIds) {
+        rememberConversationPeers(conversation_id, sid, receiver_id);
+        chatEventEmitter.emit(`status:${sid}`, {
+          conversation_id: String(conversation_id),
+          status,
+          messageIds,
+        });
+      }
+    }
 
     return res.json({ success: true });
   } catch (err) {
@@ -1443,7 +1481,17 @@ router.post("/messages/:id/react", requireChatUserAuth, async (req, res) => {
       return res.status(404).json({ error: "Message not found." });
     }
 
-    return res.json({ success: true, message: result.rows[0] });
+    const updated = result.rows[0];
+    const targetId = (userId && String(updated.sender_id) === String(userId)) ? updated.receiver_id : updated.sender_id;
+    if (targetId) {
+      chatEventEmitter.emit(`status:${targetId}`, {
+        id: updated.id,
+        conversation_id: updated.conversation_id,
+        reaction: updated.reaction,
+      });
+    }
+
+    return res.json({ success: true, message: updated });
   } catch (err) {
     console.error("Error in /api/chat/messages/:id/react:", err);
     return res.status(500).json({ error: "Failed to set reaction." });
@@ -1484,6 +1532,13 @@ router.post("/messages/:id/delete", requireChatUserAuth, async (req, res) => {
          WHERE id = $1`,
         [messageId]
       );
+      if (msg.receiver_id) {
+        chatEventEmitter.emit(`status:${msg.receiver_id}`, {
+          id: messageId,
+          conversation_id: msg.conversation_id,
+          is_deleted_for_everyone: true,
+        });
+      }
       return res.json({ success: true, type: "for_everyone", id: messageId });
     } else {
       // Delete for me

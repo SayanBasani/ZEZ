@@ -28,23 +28,23 @@
         android:orientation="vertical"
         android:background="@drawable/bg_chat_theme_default">
 
-    <!-- Top WhatsApp-Style Action Bar & Selection Action Bar -->
+    <!-- Top Material 3 Chat Bar & Selection Action Bar -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:minHeight="60dp"
-        android:elevation="3dp">
+        android:minHeight="56dp"
+        android:elevation="0dp">
 
         <LinearLayout
             android:id="@+id/layout_chat_normal_header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="60dp"
+            android:minHeight="56dp"
             android:orientation="horizontal"
             android:gravity="center_vertical"
             android:paddingHorizontal="6dp"
-            android:paddingVertical="6dp"
-            android:background="?attr/colorThemeSurface">
+            android:paddingVertical="4dp"
+            android:background="?attr/colorThemeBackground">
 
             <ImageButton
                 android:id="@+id/btn_chat_back"
@@ -483,20 +483,16 @@
             android:contentDescription="Cancel reply" />
     </LinearLayout>
 
-    <!-- Bottom Message Input Bar (Modern Pill Composer) -->
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="?attr/colorThemeBorder" />
-
+    <!-- Bottom Message Input Bar (Modern Floating Pill Composer) -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="bottom"
         android:paddingHorizontal="10dp"
-        android:paddingVertical="8dp"
-        android:background="?attr/colorThemeSurface">
+        android:paddingTop="4dp"
+        android:paddingBottom="10dp"
+        android:background="@android:color/transparent">
 
         <LinearLayout
             android:layout_width="0dp"

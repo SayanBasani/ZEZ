@@ -33,6 +33,11 @@ public class ChatNotificationManager {
     private Thread realtimeWorkerThread;
     private volatile boolean isRunning = false;
     private volatile okhttp3.WebSocket notifyWebSocket;
+    private volatile boolean notifyWebSocketConnected = false;
+    private volatile okhttp3.OkHttpClient sharedWsClient;
+    private final com.google.gson.Gson wsGson = new com.google.gson.GsonBuilder()
+            .setFieldNamingPolicy(com.google.gson.FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
+            .create();
     private volatile String notifyWsUserId = null;
     private volatile String activeBgCallId = null;
     private final Map<String, String> lastNotifiedMsgTimeMap = new ConcurrentHashMap<>();
@@ -51,8 +56,14 @@ public class ChatNotificationManager {
         void onMessagesReceived(List<ChatMessage> messages);
     }
 
+    public interface LiveChatEventListener {
+        void onTypingEvent(String conversationId, String senderId, boolean isTyping);
+        void onChatStatusEvent(com.google.gson.JsonObject payload);
+    }
+
     private OnChatsUpdateListener chatsUpdateListener;
     private volatile LiveMessageListener liveMessageListener;
+    private volatile LiveChatEventListener liveChatEventListener;
 
     private ChatNotificationManager() {}
 
@@ -122,26 +133,49 @@ public class ChatNotificationManager {
                 : (baseUrl.startsWith("http://") ? "ws://" + baseUrl.substring(7) : "ws://" + baseUrl);
         String wsUrl = wsBase + "/ws/notify?userId=" + android.net.Uri.encode(userId);
 
-        okhttp3.OkHttpClient wsClient = new okhttp3.OkHttpClient.Builder()
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(0, TimeUnit.SECONDS)
-                .pingInterval(20, TimeUnit.SECONDS)
-                .build();
+        okhttp3.OkHttpClient wsClient = getWsClient();
 
         okhttp3.Request req = ChatApiClient.authedBuilder(appContext, wsUrl).build();
         notifyWebSocket = wsClient.newWebSocket(req, new okhttp3.WebSocketListener() {
             @Override
+            public void onOpen(okhttp3.WebSocket webSocket, okhttp3.Response response) {
+                if (notifyWebSocket == webSocket) {
+                    notifyWebSocketConnected = true;
+                }
+            }
+
+            @Override
             public void onMessage(okhttp3.WebSocket webSocket, String text) {
                 try {
+                    if ("pong".equals(text)) return;
                     com.google.gson.JsonObject obj = com.google.gson.JsonParser.parseString(text).getAsJsonObject();
                     String type = obj.has("type") ? obj.get("type").getAsString() : "";
                     if ("message".equals(type) && obj.has("message") && obj.get("message").isJsonObject()) {
-                        ChatMessage msg = new com.google.gson.GsonBuilder()
-                                .setFieldNamingPolicy(com.google.gson.FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
-                                .create()
-                                .fromJson(obj.getAsJsonObject("message"), ChatMessage.class);
+                        ChatMessage msg = wsGson.fromJson(obj.getAsJsonObject("message"), ChatMessage.class);
                         if (msg != null) {
                             deliverLiveMessages(Collections.singletonList(msg));
+                            if (chatsUpdateListener != null) {
+                                scheduler.execute(() -> pollSync(appContext));
+                            }
+                        }
+                    } else if ("typing".equals(type)) {
+                        String convId = obj.has("conversation_id") && !obj.get("conversation_id").isJsonNull() ? obj.get("conversation_id").getAsString() : null;
+                        String sId = obj.has("sender_id") && !obj.get("sender_id").isJsonNull() ? obj.get("sender_id").getAsString() : null;
+                        boolean typing = obj.has("is_typing") && !obj.get("is_typing").isJsonNull() && obj.get("is_typing").getAsBoolean();
+                        LiveChatEventListener cel = liveChatEventListener;
+                        if (cel != null && convId != null) {
+                            mainHandler.post(() -> {
+                                LiveChatEventListener active = liveChatEventListener;
+                                if (active != null) active.onTypingEvent(convId, sId, typing);
+                            });
+                        }
+                    } else if ("chat_status".equals(type)) {
+                        LiveChatEventListener cel = liveChatEventListener;
+                        if (cel != null) {
+                            mainHandler.post(() -> {
+                                LiveChatEventListener active = liveChatEventListener;
+                                if (active != null) active.onChatStatusEvent(obj);
+                            });
                         }
                     } else if ("call_incoming".equals(type) && obj.has("call") && obj.get("call").isJsonObject()) {
                         com.google.gson.JsonObject c = obj.getAsJsonObject("call");
@@ -167,9 +201,10 @@ public class ChatNotificationManager {
             public void onClosed(okhttp3.WebSocket webSocket, int code, String reason) {
                 if (notifyWebSocket == webSocket) {
                     notifyWebSocket = null;
+                    notifyWebSocketConnected = false;
                 }
                 if (isRunning) {
-                    scheduler.schedule(ChatNotificationManager.this::connectNotifyWebSocket, 3, TimeUnit.SECONDS);
+                    scheduler.schedule(ChatNotificationManager.this::connectNotifyWebSocket, 2, TimeUnit.SECONDS);
                 }
             }
 
@@ -177,13 +212,33 @@ public class ChatNotificationManager {
             public void onFailure(okhttp3.WebSocket webSocket, Throwable t, okhttp3.Response response) {
                 if (notifyWebSocket == webSocket) {
                     notifyWebSocket = null;
+                    notifyWebSocketConnected = false;
                 }
                 wsCandidateOffset.incrementAndGet();
                 if (isRunning) {
-                    scheduler.schedule(ChatNotificationManager.this::connectNotifyWebSocket, 3, TimeUnit.SECONDS);
+                    scheduler.schedule(ChatNotificationManager.this::connectNotifyWebSocket, 2, TimeUnit.SECONDS);
                 }
             }
         });
+    }
+
+    private okhttp3.OkHttpClient getWsClient() {
+        if (sharedWsClient == null) {
+            synchronized (this) {
+                if (sharedWsClient == null) {
+                    sharedWsClient = ChatApiClient.getOkHttpClient().newBuilder()
+                            .connectTimeout(8, TimeUnit.SECONDS)
+                            .readTimeout(0, TimeUnit.SECONDS)
+                            .pingInterval(20, TimeUnit.SECONDS)
+                            .build();
+                }
+            }
+        }
+        return sharedWsClient;
+    }
+
+    public boolean isNotifyWebSocketConnected() {
+        return notifyWebSocket != null && notifyWebSocketConnected;
     }
 
     private ChatApiClient.IncomingCallInfo parseIncomingCallJson(com.google.gson.JsonObject ic) {
@@ -357,6 +412,7 @@ public class ChatNotificationManager {
 
     public synchronized void stop() {
         isRunning = false;
+        notifyWebSocketConnected = false;
         if (notifyWebSocket != null) {
             try { notifyWebSocket.close(1000, "stop"); } catch (Exception ignored) {}
             notifyWebSocket = null;
@@ -383,6 +439,10 @@ public class ChatNotificationManager {
 
     public void setLiveMessageListener(LiveMessageListener listener) {
         this.liveMessageListener = listener;
+    }
+
+    public void setLiveChatEventListener(LiveChatEventListener listener) {
+        this.liveChatEventListener = listener;
     }
 
     public void pollOnce(Context context) {

@@ -100,6 +100,7 @@ public class ChatActivity extends AppCompatActivity {
     private TextView tvHeaderName;
     private TextView tvHeaderStatus;
     private ImageView ivChatHeaderAvatar;
+    private TextView tvChatHeaderInitials;
     private ImageButton btnBack;
     private RecyclerView recyclerView;
     private EditText etInput;
@@ -383,6 +384,7 @@ public class ChatActivity extends AppCompatActivity {
         tvHeaderName = findViewById(R.id.tv_chat_header_name);
         tvHeaderStatus = findViewById(R.id.tv_chat_header_status);
         ivChatHeaderAvatar = findViewById(R.id.iv_chat_header_avatar);
+        tvChatHeaderInitials = findViewById(R.id.tv_chat_header_initials);
         btnBack = findViewById(R.id.btn_chat_back);
         recyclerView = findViewById(R.id.recycler_chat_messages);
         etInput = findViewById(R.id.et_chat_message_input);
@@ -469,7 +471,7 @@ public class ChatActivity extends AppCompatActivity {
                 public void afterTextChanged(android.text.Editable s) {
                     if (btnSendContainer != null) {
                         boolean hasText = s != null && !s.toString().trim().isEmpty();
-                        btnSendContainer.setAlpha(hasText ? 1.0f : 0.75f);
+                        btnSendContainer.setAlpha(hasText ? 1.0f : 0.45f);
                     }
                 }
             });
@@ -493,7 +495,8 @@ public class ChatActivity extends AppCompatActivity {
         int accentColor = com.zez.app.util.PreferencesHelper.getAccentColorInt(this);
         if (btnSendContainer != null) {
             androidx.core.view.ViewCompat.setBackgroundTintList(btnSendContainer, android.content.res.ColorStateList.valueOf(accentColor));
-            btnSendContainer.setAlpha(0.75f);
+            boolean hasTextNow = etInput != null && etInput.getText() != null && !etInput.getText().toString().trim().isEmpty();
+            btnSendContainer.setAlpha(hasTextNow ? 1.0f : 0.45f);
         }
 
         if (recyclerView != null) {
@@ -531,7 +534,7 @@ public class ChatActivity extends AppCompatActivity {
                 public void afterTextChanged(android.text.Editable s) {
                     if (btnSendContainer != null) {
                         boolean hasText = s != null && !s.toString().trim().isEmpty();
-                        btnSendContainer.setAlpha(hasText ? 1.0f : 0.75f);
+                        btnSendContainer.setAlpha(hasText ? 1.0f : 0.45f);
                     }
                 }
             });
@@ -1443,24 +1446,29 @@ public class ChatActivity extends AppCompatActivity {
         boolean isSelfChat = otherUserId != null && otherUserId.equals(currentUserId);
         String avatarToLoad = isSelfChat ? ChatPreferencesHelper.getUserAvatar(this) : otherUserAvatar;
 
+        final String displayForInitials = isSelfChat ? "You" : (otherUserName != null ? otherUserName : otherUserPhone);
+        com.zez.app.adapter.ConversationsAdapter.ViewHolder.bindInitialsAvatar(ivChatHeaderAvatar, tvChatHeaderInitials, displayForInitials);
         if (avatarToLoad != null && !avatarToLoad.trim().isEmpty()) {
             String fullUrl = ChatApiClient.getAbsoluteMediaUrl(this, avatarToLoad);
-            ivChatHeaderAvatar.setImageTintList(null);
-            ivChatHeaderAvatar.clearColorFilter();
-            ivChatHeaderAvatar.setPadding(0, 0, 0, 0);
             Glide.with(this)
                     .load(fullUrl)
                     .circleCrop()
                     .diskCacheStrategy(DiskCacheStrategy.ALL)
-                    .placeholder(R.drawable.bg_circle_glass)
-                    .error(R.drawable.ic_person)
+                    .listener(new com.bumptech.glide.request.RequestListener<android.graphics.drawable.Drawable>() {
+                        @Override
+                        public boolean onLoadFailed(@androidx.annotation.Nullable com.bumptech.glide.load.engine.GlideException e, Object model, com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable> target, boolean isFirstResource) {
+                            com.zez.app.adapter.ConversationsAdapter.ViewHolder.bindInitialsAvatar(ivChatHeaderAvatar, tvChatHeaderInitials, displayForInitials);
+                            return true;
+                        }
+
+                        @Override
+                        public boolean onResourceReady(android.graphics.drawable.Drawable resource, Object model, com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable> target, com.bumptech.glide.load.DataSource dataSource, boolean isFirstResource) {
+                            if (tvChatHeaderInitials != null) tvChatHeaderInitials.setVisibility(View.GONE);
+                            ivChatHeaderAvatar.setBackground(null);
+                            return false;
+                        }
+                    })
                     .into(ivChatHeaderAvatar);
-        } else {
-            ivChatHeaderAvatar.clearColorFilter();
-            ivChatHeaderAvatar.setImageResource(R.drawable.ic_person);
-            ivChatHeaderAvatar.setImageTintList(ContextCompat.getColorStateList(this, R.color.theme_text_secondary));
-            int pad = (int) (6 * getResources().getDisplayMetrics().density);
-            ivChatHeaderAvatar.setPadding(pad, pad, pad, pad);
         }
     }
 
@@ -2383,10 +2391,13 @@ public class ChatActivity extends AppCompatActivity {
             @Override
             public void onError(String errorMessage) {
                 isDrainingQueue = false;
-                // Retain in pending queue to auto-retry as soon as network returns
+                // Retain in pending queue to auto-retry promptly
                 if (task.optimisticMsg != null) {
                     task.optimisticMsg.setStatus(ChatMessage.STATUS_PENDING);
                     adapter.updateMessageStatus(task.optimisticMsg.getId(), ChatMessage.STATUS_PENDING);
+                }
+                if (!pendingMessagesQueue.isEmpty() && !isFinishing() && !isDestroyed()) {
+                    pollHandler.postDelayed(() -> drainPendingQueue(), 2000);
                 }
             }
         });
@@ -3333,9 +3344,71 @@ public class ChatActivity extends AppCompatActivity {
                 ChatApiClient.markMessagesAsRead(ChatActivity.this, conversationId, currentUserId);
             }
         }
-        if (isPollingActive && isPollInFlight.compareAndSet(false, true)) {
-            pollHandler.removeCallbacks(pollRunnable);
-            executePollNow();
+    };
+
+    private final ChatNotificationManager.LiveChatEventListener liveChatEventListener = new ChatNotificationManager.LiveChatEventListener() {
+        @Override
+        public void onTypingEvent(String convId, String senderId, boolean isTyping) {
+            if (isFinishing() || isDestroyed()) return;
+            if (conversationId != null && conversationId.equals(convId) && !isSecretMode) {
+                if (otherUserId == null || otherUserId.equals(senderId)) {
+                    if (latestPeerStatus == null) {
+                        latestPeerStatus = new ChatApiClient.PeerStatus();
+                    }
+                    latestPeerStatus.isTyping = isTyping;
+                    updatePeerStatus(latestPeerStatus);
+                }
+            }
+        }
+
+        @Override
+        public void onChatStatusEvent(com.google.gson.JsonObject payload) {
+            if (payload == null || isFinishing() || isDestroyed()) return;
+            String convId = payload.has("conversation_id") && !payload.get("conversation_id").isJsonNull() ? payload.get("conversation_id").getAsString() : null;
+            if (conversationId != null && convId != null && !conversationId.equals(convId)) return;
+
+            if (payload.has("status") && !payload.get("status").isJsonNull() && payload.has("messageIds") && payload.get("messageIds").isJsonArray()) {
+                String newStatus = payload.get("status").getAsString();
+                com.google.gson.JsonArray ids = payload.getAsJsonArray("messageIds");
+                for (int i = 0; i < ids.size(); i++) {
+                    String msgId = ids.get(i).getAsString();
+                    if (chatDb != null) chatDb.updateMessageStatus(msgId, newStatus);
+                    adapter.updateMessageStatus(msgId, newStatus);
+                    for (ChatMessage nm : normalMessages) {
+                        if (msgId.equals(nm.getId())) {
+                            nm.setStatus(newStatus);
+                            break;
+                        }
+                    }
+                }
+            }
+            if (payload.has("id") && !payload.get("id").isJsonNull()) {
+                String msgId = payload.get("id").getAsString();
+                if (payload.has("reaction")) {
+                    String rx = payload.get("reaction").isJsonNull() ? null : payload.get("reaction").getAsString();
+                    if (chatDb != null) chatDb.updateMessageReaction(msgId, rx);
+                    adapter.updateMessageReaction(msgId, rx);
+                    for (ChatMessage nm : normalMessages) {
+                        if (msgId.equals(nm.getId())) {
+                            nm.setReaction(rx);
+                            break;
+                        }
+                    }
+                }
+                if (payload.has("is_deleted_for_everyone") && payload.get("is_deleted_for_everyone").getAsBoolean()) {
+                    if (chatDb != null) chatDb.markDeletedForEveryone(msgId);
+                    adapter.markMessageDeleted(msgId);
+                    for (ChatMessage nm : normalMessages) {
+                        if (msgId.equals(nm.getId())) {
+                            nm.setDeletedForEveryone(true);
+                            nm.setMessageText("🚫 This message was deleted");
+                            nm.setMediaUrl(null);
+                            nm.setReaction(null);
+                            break;
+                        }
+                    }
+                }
+            }
         }
     };
 
@@ -3455,8 +3528,9 @@ public class ChatActivity extends AppCompatActivity {
                         }
                     }
                     if (isPollingActive) {
+                        long nextDelay = ChatNotificationManager.getInstance().isNotifyWebSocketConnected() ? 1800L : 450L;
                         pollHandler.removeCallbacks(pollRunnable);
-                        pollHandler.postDelayed(pollRunnable, 450);
+                        pollHandler.postDelayed(pollRunnable, nextDelay);
                     }
                 }
 
@@ -3478,7 +3552,8 @@ public class ChatActivity extends AppCompatActivity {
         int accentColor = com.zez.app.util.PreferencesHelper.getAccentColorInt(this);
         if (btnSendContainer != null) {
             androidx.core.view.ViewCompat.setBackgroundTintList(btnSendContainer, android.content.res.ColorStateList.valueOf(accentColor));
-            btnSendContainer.setAlpha(0.75f);
+            boolean hasTextNow = etInput != null && etInput.getText() != null && !etInput.getText().toString().trim().isEmpty();
+            btnSendContainer.setAlpha(hasTextNow ? 1.0f : 0.45f);
         }
 
         if (recyclerView != null) {
@@ -3499,9 +3574,10 @@ public class ChatActivity extends AppCompatActivity {
         isPollInFlight.set(false);
         ChatNotificationManager.getInstance().start(getApplicationContext());
         ChatNotificationManager.getInstance().setLiveMessageListener(liveMessageListener);
+        ChatNotificationManager.getInstance().setLiveChatEventListener(liveChatEventListener);
         updateModeUi();
         pollHandler.removeCallbacks(pollRunnable);
-        pollHandler.postDelayed(pollRunnable, 300);
+        pollHandler.postDelayed(pollRunnable, 150);
         if (!pendingMessagesQueue.isEmpty()) {
             drainPendingQueue();
         }
@@ -3515,6 +3591,7 @@ public class ChatActivity extends AppCompatActivity {
         isPollingActive = false;
         isPollInFlight.set(false);
         ChatNotificationManager.getInstance().setLiveMessageListener(null);
+        ChatNotificationManager.getInstance().setLiveChatEventListener(null);
         pollHandler.removeCallbacks(pollRunnable);
         typingHandler.removeCallbacks(stopTypingRunnable);
         if (isCurrentlyTyping) {

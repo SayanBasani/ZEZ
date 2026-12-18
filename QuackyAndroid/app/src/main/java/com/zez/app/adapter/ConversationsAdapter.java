@@ -221,7 +221,7 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
         return conversations.size();
     }
 
-    static class ViewHolder extends RecyclerView.ViewHolder {
+    public static class ViewHolder extends RecyclerView.ViewHolder {
         View layoutRoot;
         View layoutAvatar;
         ImageView ivAvatar;
@@ -282,28 +282,29 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
                     avatarUrl = com.zez.app.util.ChatPreferencesHelper.getUserAvatar(itemView.getContext());
                 }
             }
+            bindInitialsAvatar(ivAvatar, tvInitials, displayName);
             if (avatarUrl != null && !avatarUrl.trim().isEmpty()) {
                 String fullUrl = com.zez.app.util.ChatApiClient.getAbsoluteMediaUrl(itemView.getContext(), avatarUrl);
-                ivAvatar.setImageTintList(null);
-                ivAvatar.clearColorFilter();
-                ivAvatar.setPadding(0, 0, 0, 0);
+                final String fallbackName = displayName;
+                final TextView initialsRef = tvInitials;
                 com.bumptech.glide.Glide.with(itemView.getContext())
                         .load(fullUrl)
                         .circleCrop()
-                        .placeholder(R.drawable.bg_circle_glass)
-                        .error(R.drawable.bg_circle_glass)
+                        .listener(new com.bumptech.glide.request.RequestListener<android.graphics.drawable.Drawable>() {
+                            @Override
+                            public boolean onLoadFailed(@androidx.annotation.Nullable com.bumptech.glide.load.engine.GlideException e, Object model, com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable> target, boolean isFirstResource) {
+                                bindInitialsAvatar(ivAvatar, initialsRef, fallbackName);
+                                return true;
+                            }
+
+                            @Override
+                            public boolean onResourceReady(android.graphics.drawable.Drawable resource, Object model, com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable> target, com.bumptech.glide.load.DataSource dataSource, boolean isFirstResource) {
+                                if (initialsRef != null) initialsRef.setVisibility(View.GONE);
+                                ivAvatar.setBackground(null);
+                                return false;
+                            }
+                        })
                         .into(ivAvatar);
-                if (tvInitials != null) tvInitials.setVisibility(View.GONE);
-            } else {
-                ivAvatar.clearColorFilter();
-                int p = (int) (10 * itemView.getContext().getResources().getDisplayMetrics().density);
-                ivAvatar.setPadding(p, p, p, p);
-                ivAvatar.setImageTintList(androidx.core.content.ContextCompat.getColorStateList(itemView.getContext(), R.color.theme_text_secondary));
-                ivAvatar.setImageResource(R.drawable.ic_person);
-                if (tvInitials != null) {
-                    tvInitials.setVisibility(View.VISIBLE);
-                    tvInitials.setText(displayName != null && !displayName.isEmpty() ? String.valueOf(displayName.charAt(0)).toUpperCase(java.util.Locale.ROOT) : "?");
-                }
             }
 
             String rawLastMsg = item.getLastMessageText();
@@ -401,6 +402,35 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
                     listener.onConversationClick(item);
                 }
             });
+        }
+
+        public static void bindInitialsAvatar(ImageView ivAvatar, TextView tvInitials, String name) {
+            if (ivAvatar != null) {
+                ivAvatar.setImageDrawable(null);
+                ivAvatar.clearColorFilter();
+                ivAvatar.setPadding(0, 0, 0, 0);
+                int primary = com.zez.app.theme.ThemeManager.getPrimaryColor(ivAvatar.getContext());
+                android.graphics.drawable.GradientDrawable bgCircle = new android.graphics.drawable.GradientDrawable();
+                bgCircle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                bgCircle.setColor(primary);
+                androidx.core.view.ViewCompat.setBackgroundTintList(ivAvatar, null);
+                ivAvatar.setBackground(bgCircle);
+            }
+            if (tvInitials != null) {
+                String trimmed = name != null ? name.trim() : "";
+                String initials = "?";
+                if (!trimmed.isEmpty()) {
+                    String[] parts = trimmed.split("\\s+");
+                    if (parts.length >= 2 && !parts[0].isEmpty() && !parts[1].isEmpty()) {
+                        initials = ("" + parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase(java.util.Locale.ROOT);
+                    } else {
+                        initials = String.valueOf(trimmed.charAt(0)).toUpperCase(java.util.Locale.ROOT);
+                    }
+                }
+                tvInitials.setVisibility(View.VISIBLE);
+                tvInitials.setText(initials);
+                tvInitials.setTextColor(Color.WHITE);
+            }
         }
     }
 }

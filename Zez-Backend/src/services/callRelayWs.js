@@ -440,6 +440,12 @@ function handleNotifySocket(urlObj, client, authenticatedUserId) {
   const onMessageEvent = (msg) => {
     client.sendText(JSON.stringify({ type: "message", message: msg }));
   };
+  const onStatusEvent = (payload) => {
+    client.sendText(JSON.stringify({ type: "chat_status", ...payload }));
+  };
+  const onTypingEvent = (payload) => {
+    client.sendText(JSON.stringify({ type: "typing", ...payload }));
+  };
   const onCallEvent = (call) => {
     client.sendText(JSON.stringify({ type: "call_incoming", call }));
   };
@@ -448,6 +454,8 @@ function handleNotifySocket(urlObj, client, authenticatedUserId) {
   };
 
   realtimeEvents.on(`message:${userId}`, onMessageEvent);
+  realtimeEvents.on(`status:${userId}`, onStatusEvent);
+  realtimeEvents.on(`typing:${userId}`, onTypingEvent);
   realtimeEvents.on(`call_incoming:${userId}`, onCallEvent);
   realtimeEvents.on(`call_ended:${userId}`, onCallEndedEvent);
 
@@ -484,6 +492,8 @@ function handleNotifySocket(urlObj, client, authenticatedUserId) {
   client.onClose = () => {
     clearInterval(pingInterval);
     realtimeEvents.removeListener(`message:${userId}`, onMessageEvent);
+    realtimeEvents.removeListener(`status:${userId}`, onStatusEvent);
+    realtimeEvents.removeListener(`typing:${userId}`, onTypingEvent);
     realtimeEvents.removeListener(`call_incoming:${userId}`, onCallEvent);
     realtimeEvents.removeListener(`call_ended:${userId}`, onCallEndedEvent);
     const set = notifySubscribers.get(userId);
