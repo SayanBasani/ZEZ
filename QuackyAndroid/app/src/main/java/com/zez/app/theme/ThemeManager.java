@@ -55,9 +55,9 @@ public final class ThemeManager {
             activity.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(bg));
 
             if (!isFullscreen) {
-                int surface = resolveThemeColor(activity, R.attr.colorThemeSurface);
-                activity.getWindow().setStatusBarColor(surface);
-                activity.getWindow().setNavigationBarColor(surface);
+                int navBg = resolveThemeColor(activity, R.attr.colorThemeNavBg);
+                activity.getWindow().setStatusBarColor(bg);
+                activity.getWindow().setNavigationBarColor(navBg);
 
                 boolean isDark = isDarkMode(activity);
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {

@@ -6,17 +6,18 @@
     android:background="?attr/colorThemeBackground"
     android:orientation="vertical">
 
-    <!-- Shared Top Bar (Hidden when YMusic renders its own header in Step 3; clean title for utility tabs) -->
+    <!-- Shared Top Bar (Slim Material 3 Header) -->
     <LinearLayout
         android:id="@+id/layout_app_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?attr/colorThemeAppBar"
-        android:elevation="2dp"
+        android:minHeight="48dp"
+        android:background="?attr/colorThemeBackground"
+        android:elevation="0dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingHorizontal="18dp"
-        android:paddingVertical="14dp">
+        android:paddingVertical="8dp">
 
         <LinearLayout
             android:layout_width="0dp"
@@ -31,16 +32,18 @@
                 android:text="YMusic"
                 android:textColor="?attr/colorThemeTextPrimary"
                 android:textSize="22sp"
-                android:textStyle="bold" />
+                android:textStyle="bold"
+                android:letterSpacing="-0.02" />
 
             <TextView
                 android:id="@+id/tv_header_subtitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="1dp"
                 android:text="Stream, Search &amp; Download"
                 android:textColor="?attr/colorThemeTextSecondary"
-                android:textSize="12sp" />
+                android:textSize="12sp"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 
@@ -109,9 +112,10 @@
         android:id="@+id/bottom_navigation"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:minHeight="68dp"
         android:background="?attr/colorThemeNavBg"
-        app:itemIconTint="?attr/colorThemePrimary"
-        app:itemTextColor="?attr/colorThemePrimary"
+        app:elevation="0dp"
+        app:itemIconSize="22dp"
         app:labelVisibilityMode="labeled"
         app:menu="@menu/bottom_nav_menu" />
 

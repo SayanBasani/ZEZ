@@ -194,24 +194,21 @@ public class MainActivity extends AppCompatActivity {
         viewGalleryContainer.setVisibility(tabId == R.id.nav_gallery ? View.VISIBLE : View.GONE);
         viewSettingsContainer.setVisibility(tabId == R.id.nav_settings ? View.VISIBLE : View.GONE);
 
+        if (tvHeaderSubtitle != null) tvHeaderSubtitle.setVisibility(View.GONE);
         if (tabId == R.id.nav_music) {
             if (layoutAppBar != null) layoutAppBar.setVisibility(View.GONE);
             tvHeaderTitle.setText("YMusic");
-            tvHeaderSubtitle.setText("Stream, Search & Download");
         } else if (tabId == R.id.nav_alarms) {
             if (layoutAppBar != null) layoutAppBar.setVisibility(View.VISIBLE);
             tvHeaderTitle.setText("Alarms");
-            tvHeaderSubtitle.setText("Smart schedules & Jit Mode");
             if (alarmsViewController != null) alarmsViewController.loadAlarmsData();
         } else if (tabId == R.id.nav_gallery) {
             if (layoutAppBar != null) layoutAppBar.setVisibility(View.VISIBLE);
             tvHeaderTitle.setText("Gallery");
-            tvHeaderSubtitle.setText("Photos, Albums & PDF/PPT Studio");
             if (galleryViewController != null) galleryViewController.onTabSelected();
         } else if (tabId == R.id.nav_settings) {
             if (layoutAppBar != null) layoutAppBar.setVisibility(View.VISIBLE);
             tvHeaderTitle.setText("Settings");
-            tvHeaderSubtitle.setText("Appearance, Backup & Updates");
             if (settingsViewController != null) settingsViewController.loadSettingsData();
         }
     }

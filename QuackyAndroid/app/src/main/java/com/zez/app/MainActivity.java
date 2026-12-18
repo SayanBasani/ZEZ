@@ -1128,36 +1128,31 @@ public class MainActivity extends AppCompatActivity {
         }
         if (tabId == R.id.nav_chats) {
             tvTitle.setText("Chats");
-            if (tvSubtitle != null) tvSubtitle.setText("Messages & encrypted conversations");
-            if (tvTopBadge != null) {
-                tvTopBadge.setVisibility(View.VISIBLE);
-                tvTopBadge.setText("Live");
-            }
+            if (tvSubtitle != null) tvSubtitle.setVisibility(View.GONE);
+            if (tvTopBadge != null) tvTopBadge.setVisibility(View.GONE);
             if (viewChatsContainer != null) viewChatsContainer.setVisibility(View.VISIBLE);
             loadChatsData();
             startChatListPolling();
         } else if (tabId == R.id.nav_calls) {
             if (tvTopBadge != null) tvTopBadge.setVisibility(View.GONE);
+            if (tvSubtitle != null) tvSubtitle.setVisibility(View.GONE);
             tvTitle.setText("Calls");
-            if (tvSubtitle != null) tvSubtitle.setText("Recent calls & call history");
             if (viewCallsContainer != null) viewCallsContainer.setVisibility(View.VISIBLE);
             if (swipeCalls != null) swipeCalls.setVisibility(View.VISIBLE);
             loadCallsData();
         } else {
             if (tvTopBadge != null) tvTopBadge.setVisibility(View.GONE);
+            if (tvSubtitle != null) tvSubtitle.setVisibility(View.GONE);
             if (tabId == R.id.nav_alarms) {
                 tvTitle.setText("Alarms");
-                if (tvSubtitle != null) tvSubtitle.setText("Smart wakeups & scheduled timers");
                 layoutAlarmsContainer.setVisibility(View.VISIBLE);
                 loadAlarmsData();
             } else if (tabId == R.id.nav_gallery) {
                 tvTitle.setText("Gallery");
-                if (tvSubtitle != null) tvSubtitle.setText("Protected photos, videos & albums");
                 viewGalleryContainer.setVisibility(View.VISIBLE);
                 loadGalleryData();
             } else if (tabId == R.id.nav_settings) {
                 tvTitle.setText("Settings");
-                if (tvSubtitle != null) tvSubtitle.setText("Preferences & Server controls");
                 scrollSettings.setVisibility(View.VISIBLE);
                 loadSettingsData();
             }
@@ -1177,7 +1172,10 @@ public class MainActivity extends AppCompatActivity {
         layoutEmpty.setVisibility(View.GONE);
 
         tvTitle.setText("Recycle Bin");
-        if (tvSubtitle != null) tvSubtitle.setText("Items deleted within 30 days");
+        if (tvSubtitle != null) {
+            tvSubtitle.setText("Items deleted within 30 days");
+            tvSubtitle.setVisibility(View.VISIBLE);
+        }
         if (tvTopBadge != null) tvTopBadge.setVisibility(View.GONE);
         swipeBin.setVisibility(View.VISIBLE);
         loadBinData();

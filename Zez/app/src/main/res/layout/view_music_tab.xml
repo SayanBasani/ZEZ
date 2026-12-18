@@ -11,16 +11,16 @@
         android:layout_height="match_parent"
         android:background="?attr/colorThemeBackground">
 
-        <!-- Top App Bar for YMusic -->
+        <!-- Slim Top App Bar for YMusic -->
         <LinearLayout
             android:id="@+id/app_bar_music"
             android:layout_width="match_parent"
-            android:layout_height="64dp"
+            android:layout_height="52dp"
             android:orientation="horizontal"
             android:gravity="center_vertical"
             android:paddingHorizontal="12dp"
-            android:background="?attr/colorThemeSurface"
-            android:elevation="3dp"
+            android:background="?attr/colorThemeBackground"
+            android:elevation="0dp"
             app:layout_constraintTop_toTopOf="parent">
 
             <ImageButton
@@ -37,7 +37,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:orientation="vertical"
-                android:layout_marginStart="10dp">
+                android:layout_marginStart="8dp">
 
                 <LinearLayout
                     android:layout_width="wrap_content"
@@ -50,8 +50,9 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="YMusic"
-                        android:textSize="19sp"
+                        android:textSize="21sp"
                         android:textStyle="bold"
+                        android:letterSpacing="-0.02"
                         android:textColor="?attr/colorThemeTextPrimary" />
 
                     <TextView
@@ -66,7 +67,8 @@
                         android:background="@drawable/bg_mode_toggle_active"
                         android:backgroundTint="#FF0000"
                         android:paddingHorizontal="6dp"
-                        android:paddingVertical="1dp" />
+                        android:paddingVertical="1dp"
+                        android:visibility="gone" />
                 </LinearLayout>
 
                 <TextView
@@ -75,7 +77,7 @@
                     android:text="Stream, Search &amp; Download"
                     android:textSize="11sp"
                     android:textColor="?attr/colorThemeTextMuted"
-                    android:layout_marginTop="1dp" />
+                    android:visibility="gone" />
             </LinearLayout>
 
             <ImageButton

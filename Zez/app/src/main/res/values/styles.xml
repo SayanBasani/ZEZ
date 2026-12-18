@@ -1,12 +1,15 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Base Theme -->
-    <style name="Theme.Zez" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+    <style name="Theme.Zez" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/primary</item>
         <item name="colorPrimaryDark">@color/primary_dark</item>
         <item name="colorAccent">@color/accent</item>
+        <item name="colorSecondary">@color/accent</item>
+        <item name="colorSecondaryContainer">@color/theme_surface_variant</item>
+        <item name="colorOnSecondaryContainer">@color/primary</item>
         <item name="android:windowBackground">@color/theme_background</item>
         <item name="colorSurface">@color/theme_surface</item>
-        <item name="android:statusBarColor">@color/theme_surface</item>
+        <item name="android:statusBarColor">@color/theme_background</item>
         <item name="android:windowLightStatusBar" tools:targetApi="m">true</item>
 
         <!-- Semantic Theme Attributes (Default: Graphite Light) -->
@@ -248,7 +251,7 @@
     </style>
 
     <!-- Fullscreen style -->
-    <style name="Theme.Zez.Fullscreen" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+    <style name="Theme.Zez.Fullscreen" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="android:windowFullscreen">true</item>
         <item name="android:windowBackground">#000000</item>
     </style>
@@ -256,10 +259,10 @@
     <style name="Theme.ZezManager.Fullscreen" parent="Theme.Zez.Fullscreen" />
 
     <!-- Bottom sheet styles -->
-    <style name="Theme.Zez.BottomSheetDialog" parent="Theme.MaterialComponents.DayNight.BottomSheetDialog">
+    <style name="Theme.Zez.BottomSheetDialog" parent="Theme.Material3.DayNight.BottomSheetDialog">
         <item name="bottomSheetStyle">@style/Theme.Zez.BottomSheetModal</item>
     </style>
-    <style name="Theme.Zez.BottomSheetModal" parent="Widget.Design.BottomSheet.Modal">
+    <style name="Theme.Zez.BottomSheetModal" parent="Widget.Material3.BottomSheet.Modal">
         <item name="android:background">@android:color/transparent</item>
     </style>
 
