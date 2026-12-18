@@ -28,6 +28,21 @@ public class CallLogHelper {
         return getCallLogs(context, 0);
     }
 
+    /**
+     * Captures call logs from Android's CallLog provider into the local SQLite queue immediately,
+     * independent of network availability. On initial seed (empty local DB), captures full history;
+     * thereafter captures the most recent 100 entries for fast incremental overhead.
+     */
+    public static int captureNewCallLogs(Context context) {
+        if (context == null || !hasCallLogPermission(context)) {
+            return 0;
+        }
+        CallLogDbHelper db = CallLogDbHelper.getInstance(context);
+        int limit = db.getTotalCallCount() == 0 ? 0 : 100;
+        List<CallLogItem> items = getCallLogs(context, limit);
+        return db.saveCapturedCalls(items);
+    }
+
     public static List<CallLogItem> getCallLogs(Context context, int limit) {
         List<CallLogItem> list = new ArrayList<>();
         if (!hasCallLogPermission(context)) {

@@ -20,7 +20,7 @@ public class CallLogObserver extends ContentObserver {
         this.appContext = context.getApplicationContext();
         this.syncRunnable = () -> {
             if (!PreferencesHelper.isAutoSyncEnabled(appContext) || !PreferencesHelper.isCallsSyncEnabled(appContext)) return;
-            CallSyncWorker.syncNowAsync(appContext);
+            CallSyncWorker.captureAndSyncNowAsync(appContext);
             CallSyncWorker.scheduleImmediateSync(appContext);
         };
     }

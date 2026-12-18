@@ -80,10 +80,6 @@ public class GalleryViewController {
         chipAll                  = activity.findViewById(R.id.chip_all);
         chipPhotos               = activity.findViewById(R.id.chip_photos);
         chipVideos               = activity.findViewById(R.id.chip_videos);
-        View chipRecentlyDeleted = activity.findViewById(R.id.chip_recently_deleted);
-        if (chipRecentlyDeleted != null) {
-            chipRecentlyDeleted.setOnClickListener(v -> openRecycleBinDialog());
-        }
         swipeGallery2            = activity.findViewById(R.id.swipe_refresh_gallery2);
         recyclerGallery2         = activity.findViewById(R.id.recycler_gallery2);
         swipeAlbums              = activity.findViewById(R.id.swipe_refresh_albums);
@@ -316,35 +312,14 @@ public class GalleryViewController {
         List<MediaItem> selected = galleryAdapter.getSelectedItems();
         if (selected.isEmpty()) return;
 
-        new Thread(() -> {
-            com.zez.manager.assistant.recovery.RecoveryManager rm =
-                    com.zez.manager.assistant.api.AssistantModule.getRecoveryManager();
-            int moved = 0;
-            for (MediaItem item : selected) {
-                if (rm != null && item.getUri() != null) {
-                    com.zez.manager.assistant.recovery.RecoveryOperationResult res = rm.moveToTrash(
-                            item.getUri().toString(),
-                            item.getName(),
-                            item.isVideo() ? "video/mp4" : "image/jpeg",
-                            "Gallery",
-                            System.currentTimeMillis());
-                    if (res.isSuccess()) {
-                        moved++;
-                    }
-                }
-                RecycleBinHelper.addToRecycleBin(activity, item.getId(), item.getUri().toString(), item.getName());
-            }
-            int finalMoved = moved;
-            activity.runOnUiThread(() -> {
-                Toast.makeText(activity,
-                        (finalMoved > 0 ? finalMoved : selected.size()) + " item(s) moved to Recently Deleted",
-                        Toast.LENGTH_SHORT).show();
-                galleryAdapter.exitSelectMode();
-                activity.resetHeaderTitle();
-                if (galleryActionBar != null) galleryActionBar.setVisibility(View.GONE);
-                loadGalleryData();
-            });
-        }).start();
+        for (MediaItem item : selected) {
+            RecycleBinHelper.addToRecycleBin(activity, item.getId(), item.getUri().toString(), item.getName());
+        }
+        Toast.makeText(activity, selected.size() + " item(s) moved to Recycle Bin", Toast.LENGTH_SHORT).show();
+        galleryAdapter.exitSelectMode();
+        activity.resetHeaderTitle();
+        if (galleryActionBar != null) galleryActionBar.setVisibility(View.GONE);
+        loadGalleryData();
     }
 
     private void showGalleryMorePopup(View anchor) {
@@ -436,8 +411,41 @@ public class GalleryViewController {
     }
 
     private void openRecycleBinDialog() {
-        Intent intent = new Intent(activity, RecentlyDeletedActivity.class);
-        activity.startActivity(intent);
+        BottomSheetDialog dialog = new BottomSheetDialog(activity);
+        View view = LayoutInflater.from(activity).inflate(R.layout.dialog_pdf_files, null);
+        dialog.setContentView(view);
+
+        TextView tvTitle = view.findViewById(R.id.tv_pdf_files_title);
+        if (tvTitle != null) tvTitle.setText("Recycle Bin");
+
+        RecyclerView rvBin = view.findViewById(R.id.rv_saved_files);
+        TextView tvEmpty = view.findViewById(R.id.tv_empty_files);
+        if (tvEmpty != null) tvEmpty.setText("Recycle Bin is empty");
+        View btnClose = view.findViewById(R.id.btn_close_files_dialog);
+        if (btnClose != null) btnClose.setOnClickListener(v -> dialog.dismiss());
+
+        List<RecycleBinHelper.RecycledItem> items = RecycleBinHelper.getRecycledItems(activity);
+
+        if (items.isEmpty()) {
+            if (tvEmpty != null) tvEmpty.setVisibility(View.VISIBLE);
+            if (rvBin != null) rvBin.setVisibility(View.GONE);
+        } else {
+            if (tvEmpty != null) tvEmpty.setVisibility(View.GONE);
+            if (rvBin != null) {
+                rvBin.setVisibility(View.VISIBLE);
+                rvBin.setLayoutManager(new LinearLayoutManager(activity));
+                RecycleBinAdapter binAdapter = new RecycleBinAdapter(item -> {
+                    RecycleBinHelper.restoreItem(activity, item.mediaId);
+                    Toast.makeText(activity, "Restored: " + item.name, Toast.LENGTH_SHORT).show();
+                    dialog.dismiss();
+                    loadGalleryData();
+                });
+                binAdapter.setItems(items);
+                rvBin.setAdapter(binAdapter);
+            }
+        }
+
+        dialog.show();
     }
 
     public boolean onBackPressed() {

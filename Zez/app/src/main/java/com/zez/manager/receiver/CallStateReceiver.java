@@ -23,7 +23,7 @@ public class CallStateReceiver extends BroadcastReceiver {
             final PendingResult pendingResult = goAsync();
             new Handler(Looper.getMainLooper()).postDelayed(() -> {
                 try {
-                    CallSyncWorker.syncNowAsync(appCtx);
+                    CallSyncWorker.captureAndSyncNowAsync(appCtx);
                     CallSyncWorker.scheduleImmediateSync(appCtx);
                 } finally {
                     try {

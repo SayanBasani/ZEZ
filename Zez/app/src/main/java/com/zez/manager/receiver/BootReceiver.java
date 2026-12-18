@@ -25,6 +25,7 @@ public class BootReceiver extends BroadcastReceiver {
         Context appCtx = context.getApplicationContext();
         schedulePeriodicSync(appCtx);
         if (PreferencesHelper.isAutoSyncEnabled(appCtx)) {
+            CallSyncWorker.captureAndSyncNowAsync(appCtx);
             CallSyncWorker.scheduleImmediateSync(appCtx);
         }
         NotificationCaptureService.ensureServiceBound(appCtx);

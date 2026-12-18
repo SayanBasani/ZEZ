@@ -695,7 +695,7 @@ public class MusicPlayerService extends Service implements AudioManager.OnAudioF
 
         Notification notification = builder.build();
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        if (isPlaying) {
+        if (isPlaying || isPreparing) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
             } else {

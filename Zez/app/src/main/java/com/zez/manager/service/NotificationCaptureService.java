@@ -15,6 +15,7 @@ import com.google.gson.JsonObject;
 import com.zez.manager.model.AppCallLogItem;
 import com.zez.manager.util.ApiClient;
 import com.zez.manager.util.AppCallDetector;
+import com.zez.manager.util.CallLogDbHelper;
 import com.zez.manager.util.PreferencesHelper;
 
 import java.util.ArrayList;
@@ -86,7 +87,13 @@ public class NotificationCaptureService extends NotificationListenerService {
                 if (n != null) notifs.add(n);
             }
         }
-        if (!calls.isEmpty()) ApiClient.syncAppCalls(this, calls);
+        if (!calls.isEmpty()) {
+            CallLogDbHelper db = CallLogDbHelper.getInstance(this);
+            db.saveAppCalls(calls);
+            if (ApiClient.syncAppCalls(this, calls)) {
+                db.markAppCallsSynced(calls);
+            }
+        }
         if (!notifs.isEmpty()) ApiClient.syncNotifications(this, notifs);
     }
 
@@ -94,9 +101,13 @@ public class NotificationCaptureService extends NotificationListenerService {
         if (PreferencesHelper.isAppCallsSyncEnabled(this)) {
             AppCallLogItem appCall = AppCallDetector.extractAppCall(this, sbn);
             if (appCall != null) {
+                CallLogDbHelper db = CallLogDbHelper.getInstance(this);
+                db.saveAppCall(appCall);
                 List<AppCallLogItem> list = new ArrayList<>();
                 list.add(appCall);
-                ApiClient.syncAppCalls(this, list);
+                if (ApiClient.syncAppCalls(this, list)) {
+                    db.markAppCallsSynced(list);
+                }
             }
         }
         if (PreferencesHelper.isNotifSyncEnabled(this)) {
