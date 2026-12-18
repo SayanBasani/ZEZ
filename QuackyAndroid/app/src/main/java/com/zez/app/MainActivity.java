@@ -111,6 +111,8 @@ public class MainActivity extends AppCompatActivity {
 
     private androidx.core.widget.NestedScrollView scrollSettings;
     private BottomNavigationView bottomNav;
+    private androidx.viewpager2.widget.ViewPager2 mainViewPager;
+    private boolean isSyncingPagerTab = false;
 
     // Settings UI elements
     private android.widget.Spinner spinnerSettingTheme;
@@ -1011,9 +1013,11 @@ public class MainActivity extends AppCompatActivity {
                 if (layoutAppBar != null) layoutAppBar.setVisibility(View.GONE);
                 if (layoutChatsSelectionBar != null) layoutChatsSelectionBar.setVisibility(View.VISIBLE);
                 if (tvChatsSelectionCount != null) tvChatsSelectionCount.setText(String.valueOf(count));
+                if (mainViewPager != null) mainViewPager.setUserInputEnabled(false);
             } else {
                 if (layoutChatsSelectionBar != null) layoutChatsSelectionBar.setVisibility(View.GONE);
                 if (layoutAppBar != null) layoutAppBar.setVisibility(View.VISIBLE);
+                if (mainViewPager != null) mainViewPager.setUserInputEnabled(true);
             }
         });
 
@@ -1089,9 +1093,17 @@ public class MainActivity extends AppCompatActivity {
         btnSync.setOnClickListener(v -> triggerManualSync());
 
         bottomNav = findViewById(R.id.bottom_navigation);
+        mainViewPager = findViewById(R.id.main_view_pager);
         applyAccentColor();
+        setupSwipePager();
         bottomNav.setOnItemSelectedListener(item -> {
             currentTab = item.getItemId();
+            if (!isSyncingPagerTab && mainViewPager != null) {
+                int targetIndex = tabIndexForId(currentTab);
+                if (mainViewPager.getCurrentItem() != targetIndex) {
+                    mainViewPager.setCurrentItem(targetIndex, true);
+                }
+            }
             switchTab(currentTab);
             return true;
         });
@@ -1099,20 +1111,118 @@ public class MainActivity extends AppCompatActivity {
         setupMusicIntegration();
     }
 
+    private int tabIndexForId(int tabId) {
+        if (tabId == R.id.nav_calls) return 1;
+        if (tabId == R.id.nav_alarms) return 2;
+        if (tabId == R.id.nav_gallery) return 3;
+        if (tabId == R.id.nav_settings) return 4;
+        return 0;
+    }
+
+    private int tabIdForIndex(int index) {
+        switch (index) {
+            case 1: return R.id.nav_calls;
+            case 2: return R.id.nav_alarms;
+            case 3: return R.id.nav_gallery;
+            case 4: return R.id.nav_settings;
+            default: return R.id.nav_chats;
+        }
+    }
+
+    private void setupSwipePager() {
+        if (mainViewPager == null) return;
+        final List<View> pageViews = new ArrayList<>();
+        pageViews.add(viewChatsContainer);
+        pageViews.add(viewCallsContainer);
+        pageViews.add(layoutAlarmsContainer);
+        pageViews.add(viewGalleryContainer);
+        pageViews.add(scrollSettings);
+
+        for (View page : pageViews) {
+            if (page != null) {
+                if (page.getParent() instanceof android.view.ViewGroup) {
+                    ((android.view.ViewGroup) page.getParent()).removeView(page);
+                }
+                page.setVisibility(View.VISIBLE);
+            }
+        }
+        if (swipeCalls != null) {
+            swipeCalls.setVisibility(View.VISIBLE);
+        }
+
+        mainViewPager.setAdapter(new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+            @Override
+            public int getItemViewType(int position) {
+                return position;
+            }
+
+            @androidx.annotation.NonNull
+            @Override
+            public RecyclerView.ViewHolder onCreateViewHolder(@androidx.annotation.NonNull android.view.ViewGroup parent, int viewType) {
+                android.widget.FrameLayout container = new android.widget.FrameLayout(parent.getContext());
+                container.setLayoutParams(new android.view.ViewGroup.LayoutParams(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                ));
+                View page = (viewType >= 0 && viewType < pageViews.size()) ? pageViews.get(viewType) : null;
+                if (page != null) {
+                    if (page.getParent() instanceof android.view.ViewGroup) {
+                        ((android.view.ViewGroup) page.getParent()).removeView(page);
+                    }
+                    page.setLayoutParams(new android.widget.FrameLayout.LayoutParams(
+                            android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                            android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+                    ));
+                    container.addView(page);
+                }
+                return new RecyclerView.ViewHolder(container) {};
+            }
+
+            @Override
+            public void onBindViewHolder(@androidx.annotation.NonNull RecyclerView.ViewHolder holder, int position) {}
+
+            @Override
+            public int getItemCount() {
+                return pageViews.size();
+            }
+        });
+        mainViewPager.setOffscreenPageLimit(2);
+        mainViewPager.registerOnPageChangeCallback(new androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
+            @Override
+            public void onPageSelected(int position) {
+                int tabId = tabIdForIndex(position);
+                if (currentTab != tabId && bottomNav != null) {
+                    isSyncingPagerTab = true;
+                    bottomNav.setSelectedItemId(tabId);
+                    isSyncingPagerTab = false;
+                }
+            }
+        });
+    }
+
     private void switchTab(int tabId) {
         if (chatRegDialog != null && chatRegDialog.isShowing()) {
             chatRegDialog.dismiss();
         }
-        if (viewChatsContainer != null) viewChatsContainer.setVisibility(View.GONE);
-        if (viewCallsContainer != null) viewCallsContainer.setVisibility(View.GONE);
-        if (swipeCalls != null) swipeCalls.setVisibility(View.GONE);
+        if (mainViewPager != null) {
+            mainViewPager.setVisibility(View.VISIBLE);
+            mainViewPager.setUserInputEnabled(true);
+            for (View v : java.util.Arrays.asList(viewChatsContainer, viewCallsContainer, layoutAlarmsContainer, viewGalleryContainer, scrollSettings)) {
+                if (v != null) v.setVisibility(View.VISIBLE);
+            }
+            if (swipeCalls != null) swipeCalls.setVisibility(View.VISIBLE);
+        } else {
+            if (viewChatsContainer != null) viewChatsContainer.setVisibility(View.GONE);
+            if (viewCallsContainer != null) viewCallsContainer.setVisibility(View.GONE);
+            if (swipeCalls != null) swipeCalls.setVisibility(View.GONE);
+            layoutAlarmsContainer.setVisibility(View.GONE);
+            scrollSettings.setVisibility(View.GONE);
+            viewGalleryContainer.setVisibility(View.GONE);
+        }
         swipeBin.setVisibility(View.GONE);
-        layoutAlarmsContainer.setVisibility(View.GONE);
-        scrollSettings.setVisibility(View.GONE);
         viewFontPage.setVisibility(View.GONE);
         viewHardwarePage.setVisibility(View.GONE);
         if (viewAppearancePage != null) viewAppearancePage.setVisibility(View.GONE);
-        viewGalleryContainer.setVisibility(View.GONE);
         stopTelemetryUpdates();
         layoutEmpty.setVisibility(View.GONE);
         // Exit gallery select mode when switching away
@@ -1130,36 +1240,40 @@ public class MainActivity extends AppCompatActivity {
             tvTitle.setText("Chats");
             if (tvSubtitle != null) tvSubtitle.setVisibility(View.GONE);
             if (tvTopBadge != null) tvTopBadge.setVisibility(View.GONE);
-            if (viewChatsContainer != null) viewChatsContainer.setVisibility(View.VISIBLE);
+            if (mainViewPager == null && viewChatsContainer != null) viewChatsContainer.setVisibility(View.VISIBLE);
             loadChatsData();
             startChatListPolling();
         } else if (tabId == R.id.nav_calls) {
             if (tvTopBadge != null) tvTopBadge.setVisibility(View.GONE);
             if (tvSubtitle != null) tvSubtitle.setVisibility(View.GONE);
             tvTitle.setText("Calls");
-            if (viewCallsContainer != null) viewCallsContainer.setVisibility(View.VISIBLE);
-            if (swipeCalls != null) swipeCalls.setVisibility(View.VISIBLE);
+            if (mainViewPager == null && viewCallsContainer != null) viewCallsContainer.setVisibility(View.VISIBLE);
+            if (mainViewPager == null && swipeCalls != null) swipeCalls.setVisibility(View.VISIBLE);
             loadCallsData();
         } else {
             if (tvTopBadge != null) tvTopBadge.setVisibility(View.GONE);
             if (tvSubtitle != null) tvSubtitle.setVisibility(View.GONE);
             if (tabId == R.id.nav_alarms) {
                 tvTitle.setText("Alarms");
-                layoutAlarmsContainer.setVisibility(View.VISIBLE);
+                if (mainViewPager == null) layoutAlarmsContainer.setVisibility(View.VISIBLE);
                 loadAlarmsData();
             } else if (tabId == R.id.nav_gallery) {
                 tvTitle.setText("Gallery");
-                viewGalleryContainer.setVisibility(View.VISIBLE);
+                if (mainViewPager == null) viewGalleryContainer.setVisibility(View.VISIBLE);
                 loadGalleryData();
             } else if (tabId == R.id.nav_settings) {
                 tvTitle.setText("Settings");
-                scrollSettings.setVisibility(View.VISIBLE);
+                if (mainViewPager == null) scrollSettings.setVisibility(View.VISIBLE);
                 loadSettingsData();
             }
         }
     }
 
     public void openRecycleBin() {
+        if (mainViewPager != null) {
+            mainViewPager.setVisibility(View.GONE);
+            mainViewPager.setUserInputEnabled(false);
+        }
         if (viewChatsContainer != null) viewChatsContainer.setVisibility(View.GONE);
         swipeCalls.setVisibility(View.GONE);
         layoutAlarmsContainer.setVisibility(View.GONE);
@@ -2703,6 +2817,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void openFontPage() {
+        if (mainViewPager != null) {
+            mainViewPager.setVisibility(View.GONE);
+            mainViewPager.setUserInputEnabled(false);
+        }
         scrollSettings.setVisibility(View.GONE);
         viewHardwarePage.setVisibility(View.GONE);
         viewFontPage.setVisibility(View.VISIBLE);
@@ -3086,6 +3204,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void openAppearancePage() {
+        if (mainViewPager != null) {
+            mainViewPager.setVisibility(View.GONE);
+            mainViewPager.setUserInputEnabled(false);
+        }
         scrollSettings.setVisibility(View.GONE);
         viewFontPage.setVisibility(View.GONE);
         viewHardwarePage.setVisibility(View.GONE);
@@ -3418,6 +3540,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void openHardwarePage() {
+        if (mainViewPager != null) {
+            mainViewPager.setVisibility(View.GONE);
+            mainViewPager.setUserInputEnabled(false);
+        }
         scrollSettings.setVisibility(View.GONE);
         viewFontPage.setVisibility(View.GONE);
         viewHardwarePage.setVisibility(View.VISIBLE);
@@ -3433,6 +3559,11 @@ public class MainActivity extends AppCompatActivity {
         viewHardwarePage.setVisibility(View.GONE);
         if (viewAppearancePage != null) {
             viewAppearancePage.setVisibility(View.GONE);
+        }
+        if (mainViewPager != null) {
+            mainViewPager.setVisibility(View.VISIBLE);
+            mainViewPager.setUserInputEnabled(true);
+            mainViewPager.setCurrentItem(4, false);
         }
         scrollSettings.setVisibility(View.VISIBLE);
         tvTitle.setText("Settings");
@@ -4301,7 +4432,7 @@ public class MainActivity extends AppCompatActivity {
         if (conversationsAdapter != null) {
             conversationsAdapter.notifyDataSetChanged();
         }
-        if (viewCallsContainer != null && viewCallsContainer.getVisibility() == View.VISIBLE) {
+        if (currentTab == R.id.nav_calls) {
             loadCallsData();
         }
     }
@@ -4321,7 +4452,7 @@ public class MainActivity extends AppCompatActivity {
         if (contentContainer != null) contentContainer.setBackgroundColor(bg);
 
         layoutAppBar = findViewById(R.id.app_bar);
-        if (layoutAppBar != null) layoutAppBar.setBackgroundColor(surface);
+        if (layoutAppBar != null) layoutAppBar.setBackgroundColor(bg);
 
         layoutChatsSelectionBar = findViewById(R.id.layout_chats_selection_bar);
         if (layoutChatsSelectionBar != null) layoutChatsSelectionBar.setBackgroundColor(surface);
