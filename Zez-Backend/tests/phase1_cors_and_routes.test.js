@@ -87,14 +87,27 @@ test("HTTP CORS allows Render & Cloudflare origins, handles OPTIONS preflight, a
   });
 });
 
-test("Public, admin, auth, and invalid routes behave safely", async () => {
+test("Public, home, chat, admin, auth, and invalid routes behave safely", async () => {
   await withServer(async (baseUrl) => {
-    // Root route redirects to /admin (no separate web chat SPA exists in backend)
+    // Root route redirects unauthenticated visitors to public /home landing page (never /admin)
     const rootRes = await fetch(`${baseUrl}/`, { redirect: "manual" });
     assert.equal(rootRes.status, 302);
-    assert.equal(rootRes.headers.get("location"), "/admin");
+    assert.equal(rootRes.headers.get("location"), "/home");
 
-    // Admin portal routes serve HTML
+    // Public /home landing page serves Quacky dashboard without Zez or Admin links
+    for (const homePath of ["/home", "/home/"]) {
+      const homeRes = await fetch(`${baseUrl}${homePath}`);
+      assert.equal(homeRes.status, 200);
+      const html = await homeRes.text();
+      assert.ok(html.includes("Quacky"));
+      assert.ok(!html.includes("/admin"));
+    }
+
+    // /chat web login placeholder serves 200
+    const chatRes = await fetch(`${baseUrl}/chat`);
+    assert.equal(chatRes.status, 200);
+
+    // Admin portal routes continue serving Admin HTML cleanly
     for (const adminPath of ["/admin", "/admin/"]) {
       const adminRes = await fetch(`${baseUrl}${adminPath}`);
       assert.equal(adminRes.status, 200);

@@ -1,18 +1,18 @@
 # Graph Report - Call Log Mannager  (2026-12-20)
 
 ## Corpus Check
-- 354 files · ~441,771 words
+- 354 files · ~444,300 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 452 file(s) not represented in the graph (top: .xml 431, .properties 8, (none) 5)
-- WARNING: 452 of 994 files seen (45%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
+- WARNING: 452 of 997 files seen (45%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
 
 ## Summary
-- 8816 nodes · 23213 edges · 483 communities (132 shown, 351 thin omitted)
+- 8816 nodes · 23212 edges · 483 communities (132 shown, 351 thin omitted)
 - Extraction: 92% EXTRACTED · 8% INFERRED · 0% AMBIGUOUS · INFERRED: 1882 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `1d5c989a`
+- Built from commit: `7a62abf2`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -371,14 +371,14 @@
 ## Surprising Connections (you probably didn't know these)
 - `4. Consolidated Milestone History` --references--> `GameSetupActivity`  [INFERRED]
   docs/PROJECT_ARCHIVE.md → QuackyAndroid/app/src/main/java/com/zez/app/games/GameSetupActivity.java
-- `MainActivity` --references--> `AppCallAdapter`  [EXTRACTED]
-  QuackyAndroid/app/src/main/java/com/zez/app/MainActivity.java → QuackyAndroid/app/src/main/java/com/zez/app/adapter/AppCallAdapter.java
-- `MainActivity` --references--> `AppCallItem`  [EXTRACTED]
-  QuackyAndroid/app/src/main/java/com/zez/app/MainActivity.java → QuackyAndroid/app/src/main/java/com/zez/app/model/AppCallItem.java
-- `MainActivity` --references--> `ChatLocalDbHelper`  [EXTRACTED]
-  QuackyAndroid/app/src/main/java/com/zez/app/MainActivity.java → QuackyAndroid/app/src/main/java/com/zez/app/util/ChatLocalDbHelper.java
-- `MainActivity` --references--> `GalleryViewController`  [EXTRACTED]
-  Zez/app/src/main/java/com/zez/manager/MainActivity.java → Zez/app/src/main/java/com/zez/manager/gallery/GalleryViewController.java
+- `handleReadinessCheck()` --calls--> `redactSensitiveText()`  [EXTRACTED]
+  Zez-Backend/src/server.js → Zez-Backend/src/config/runtimeConfig.js
+- `startServer()` --calls--> `attachRealtimeWebSockets()`  [EXTRACTED]
+  Zez-Backend/src/server.js → Zez-Backend/src/services/callRelayWs.js
+- `startServer()` --calls--> `startLifecycleCleanupScheduler()`  [EXTRACTED]
+  Zez-Backend/src/server.js → Zez-Backend/src/services/gameLifecycle.js
+- `GalleryAdapter` --references--> `MediaItem`  [EXTRACTED]
+  QuackyAndroid/app/src/main/java/com/zez/app/util/GalleryPopupHelper.java → QuackyAndroid/app/src/main/java/com/zez/app/model/MediaItem.java
 
 ## Import Cycles
 - None detected.
@@ -438,8 +438,8 @@ Cohesion: 0.18
 Nodes (3): AppCallLogItem, AppCallDetector, AppCallDetectorTest
 
 ### Community 17 - "db.js"
-Cohesion: 0.07
-Nodes (8): crypto, connectionString, crypto, hashPassword(), isCfWorker, http, makeRequest(), runChatTestSuite()
+Cohesion: 0.06
+Nodes (11): crypto, fs, os, path, connectionString, crypto, hashPassword(), isCfWorker (+3 more)
 
 ### Community 18 - "ActiveCallManager"
 Cohesion: 0.08
@@ -627,7 +627,7 @@ Nodes (4): AlarmAdapter, AlarmViewHolder, OnAlarmClickListener, AlarmItem
 
 ### Community 108 - "chat.js"
 Cohesion: 0.05
-Nodes (40): assert, test, content, fs, lines, navMatch, fs, os (+32 more)
+Nodes (37): assert, test, content, fs, lines, navMatch, avatarUploadDir, BLOCKED_UPLOAD_EXTENSIONS (+29 more)
 
 ### Community 111 - "Override"
 Cohesion: 0.14
@@ -914,16 +914,16 @@ Cohesion: 0.42
 Nodes (9): SnakesLaddersModels, InvitationEventsResult, InvitationResult, InvitationState, MoveRecord, PlayerState, RollResult, SessionEventsResult (+1 more)
 
 ## Knowledge Gaps
-- **63 isolated node(s):** `EASY`, `HIGH`, `MEDIUM`, `BOT`, `MULTIPLAYER` (+58 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2704 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **63 isolated node(s):** `BL_TR`, `LEFT_RIGHT`, `TL_BR`, `TOP_BOTTOM`, `EASY` (+58 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2705 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **351 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `URL` connect `URL` to `phase13_db_integration.test.js`, `worker-configuration.d.ts`?**
-  _High betweenness centrality (0.043) - this node is a cross-community bridge._
-- **What connects `EASY`, `HIGH`, `MEDIUM` to the rest of the system?**
+  _High betweenness centrality (0.042) - this node is a cross-community bridge._
+- **What connects `BL_TR`, `LEFT_RIGHT`, `TL_BR` to the rest of the system?**
   _63 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `b2StorageService.js` be split into smaller, more focused modules?**
   _Cohesion score 0.08521870286576169 - nodes in this community are weakly interconnected._
@@ -931,7 +931,7 @@ _Questions this graph is uniquely positioned to answer:_
   _High betweenness centrality (0.042) - this node is a cross-community bridge._
 - **Should `ChatWallpaperModel` be split into smaller, more focused modules?**
   _Cohesion score 0.1164021164021164 - nodes in this community are weakly interconnected._
-- **Why does `MusicPlayerService` connect `.getInstance` to `ChatActivity.java`, `app/music/player/MusicPlayerService.java`, `android.graphics.Bitmap`, `MusicViewController`, `.updateFullPlayerUI`, `MusicViewController.java`, `YouTubeApiHelper`, `app/MainActivity.java`?**
-  _High betweenness centrality (0.014) - this node is a cross-community bridge._
+- **Why does `MainActivity` connect `MainActivity` to `ChatNotificationManager`, `ChatActivity.java`, `AlarmItem`, `ChatLocalDbHelper`, `MusicViewController`, `TriangleChainActivity`, `.registerDeviceSync`, `ConversationsAdapter`, `android.widget.SeekBar`, `ChatApiClient`, `GalleryAdapter`, `AppCallItem`, `ChatPreferencesHelper`, `PreferencesHelper`, `android.view.View`, `MusicViewController.java`, `.loadChatsData`, `ImageViewerActivity`, `Override`, `app/music/player/MusicPlayerService.java`, `AlarmAdapter`, `app/MainActivity.java`, `app/MainActivity.java`?**
+  _High betweenness centrality (0.019) - this node is a cross-community bridge._
 - **Should `worker-configuration.d.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.002012072434607646 - nodes in this community are weakly interconnected._

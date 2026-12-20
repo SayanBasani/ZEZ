@@ -66,9 +66,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/server.js": {
-    "mtime": 1797587082.4175286,
-    "seen": 1797747746.970656,
-    "ast_hash": "87195389d2b62c60692b0a2a61de2a45",
+    "mtime": 1797780141.3240373,
+    "seen": 1797780364.148118,
+    "ast_hash": "98ade600f6ada79f12e9f286b1b6a151",
     "semantic_hash": ""
   },
   "Zez-Backend/test_backend_suite.js": {
@@ -3036,9 +3036,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/tests/phase1_cors_and_routes.test.js": {
-    "mtime": 1797165401.8986733,
-    "seen": 1797165540.6134412,
-    "ast_hash": "2130c9c070e2a19198d0864b1a846397",
+    "mtime": 1797780141.760729,
+    "seen": 1797780364.1481943,
+    "ast_hash": "bae73ff8740c4259ca6a140dfc8e77b3",
     "semantic_hash": ""
   },
   "QuackyAndroid/final-regression-evidence/02_tc_bot_active.png": {
@@ -3249,6 +3249,24 @@
     "mtime": 1797778763.1995952,
     "seen": 1797778990.4288301,
     "ast_hash": "d765cde3c9b456db48ae0553fee5b7ae",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/src/public/chat/index.html": {
+    "mtime": 1797780122.6878889,
+    "seen": 1797780364.1489582,
+    "ast_hash": "a7b12bb5d114aef0cb19591a3d32f03f",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/src/public/home/index.html": {
+    "mtime": 1797780270.4005651,
+    "seen": 1797780364.1489623,
+    "ast_hash": "f5f50137dce88418b6e6a244f2aa936f",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/src/public/home/images/quacky-logo.png": {
+    "mtime": 1795632498.274133,
+    "seen": 1797780364.150119,
+    "ast_hash": "b669b97aeb126db35c90a3a6f34a96e1",
     "semantic_hash": ""
   },
   "Zez-Backend/package-lock.json": {

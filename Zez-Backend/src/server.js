@@ -178,6 +178,10 @@ app.post('/api/ping', async (req, res) => {
 
 const serverBaseDir = typeof __dirname !== "undefined" ? __dirname : (process.cwd ? process.cwd() : ".");
 
+// Public Quacky Home & Web Chat Entry (Static UI)
+app.use('/home', express.static(path.join(serverBaseDir, 'public/home')));
+app.use('/chat', express.static(path.join(serverBaseDir, 'public/chat')));
+
 // Admin Web Portal (Static UI)
 app.use('/admin', express.static(path.join(serverBaseDir, 'public/admin')));
 
@@ -226,7 +230,7 @@ if (globalThis.__CF_WORKER__) {
   app.use('/downloads', express.static(path.join(serverBaseDir, 'public/downloads')));
   app.use('/uploads', express.static(path.join(serverBaseDir, 'public/uploads')));
 }
-app.get('/', (_req, res) => res.redirect('/admin'));
+app.get('/', (_req, res) => res.redirect('/home'));
 
 // API Routes
 app.use('/api/admin', adminRouter);
