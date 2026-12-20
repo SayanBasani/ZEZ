@@ -1514,6 +1514,158 @@ public class ChatApiClient {
         executeGameCall(request, callback);
     }
 
+    // ==================== Web QR Login & Linked Devices ====================
+
+    public static class QrPairChallenge {
+        public final String challengeId;
+        public final String nonce;
+
+        public QrPairChallenge(String challengeId, String nonce) {
+            this.challengeId = challengeId;
+            this.nonce = nonce;
+        }
+    }
+
+    public static class LinkedWebDevice {
+        public String id;
+        public String browserLabel;
+        public String ipAddress;
+        public String createdAt;
+        public String lastActiveAt;
+        public String expiresAt;
+    }
+
+    public static QrPairChallenge parseWebQrPayload(String rawQr) {
+        WebQrPayloadParser.QrPairChallenge parsed = WebQrPayloadParser.parse(rawQr);
+        return parsed == null ? null : new QrPairChallenge(parsed.challengeId, parsed.nonce);
+    }
+
+    public static void approveWebQrChallenge(Context context, String challengeId, String nonce, ChatCallback<String> callback) {
+        String url = getBaseUrl(context) + "/api/chat/web/qr/approve";
+        JsonObject body = new JsonObject();
+        body.addProperty("challengeId", challengeId);
+        body.addProperty("nonce", nonce);
+        Request request = authedBuilder(context, url)
+                .post(RequestBody.create(body.toString(), JSON))
+                .build();
+        client.newCall(request).enqueue(new Callback() {
+            @Override
+            public void onFailure(Call call, IOException e) {
+                postError(callback, "Network error: " + e.getMessage());
+            }
+
+            @Override
+            public void onResponse(Call call, Response response) throws IOException {
+                String str = response.body() != null ? response.body().string() : "";
+                try {
+                    JsonObject json = JsonParser.parseString(str).getAsJsonObject();
+                    if (response.isSuccessful() && json.has("success") && json.get("success").getAsBoolean()) {
+                        String label = json.has("browserLabel") && !json.get("browserLabel").isJsonNull()
+                                ? json.get("browserLabel").getAsString()
+                                : "Web Browser";
+                        postSuccess(callback, label);
+                    } else {
+                        String err = json.has("error") ? json.get("error").getAsString()
+                                : ("HTTP " + response.code());
+                        postError(callback, err);
+                    }
+                } catch (Exception e) {
+                    postError(callback, "Approval error (HTTP " + response.code() + ")");
+                }
+            }
+        });
+    }
+
+    public static void getLinkedWebDevices(Context context, ChatCallback<List<LinkedWebDevice>> callback) {
+        String url = getBaseUrl(context) + "/api/chat/web/devices";
+        Request request = authedBuilder(context, url).get().build();
+        client.newCall(request).enqueue(new Callback() {
+            @Override
+            public void onFailure(Call call, IOException e) {
+                postError(callback, "Failed to load devices: " + e.getMessage());
+            }
+
+            @Override
+            public void onResponse(Call call, Response response) throws IOException {
+                String str = response.body() != null ? response.body().string() : "";
+                if (!response.isSuccessful()) {
+                    postError(callback, "Linked devices HTTP " + response.code());
+                    return;
+                }
+                try {
+                    JsonObject json = JsonParser.parseString(str).getAsJsonObject();
+                    List<LinkedWebDevice> list = new ArrayList<>();
+                    if (json.has("devices") && json.get("devices").isJsonArray()) {
+                        JsonArray arr = json.getAsJsonArray("devices");
+                        for (int i = 0; i < arr.size(); i++) {
+                            JsonObject obj = arr.get(i).getAsJsonObject();
+                            LinkedWebDevice d = new LinkedWebDevice();
+                            d.id = obj.has("id") ? obj.get("id").getAsString() : "";
+                            d.browserLabel = obj.has("browserLabel") && !obj.get("browserLabel").isJsonNull()
+                                    ? obj.get("browserLabel").getAsString() : "Web Browser";
+                            d.ipAddress = obj.has("ipAddress") && !obj.get("ipAddress").isJsonNull()
+                                    ? obj.get("ipAddress").getAsString() : "";
+                            d.createdAt = obj.has("createdAt") && !obj.get("createdAt").isJsonNull()
+                                    ? obj.get("createdAt").getAsString() : "";
+                            d.lastActiveAt = obj.has("lastActiveAt") && !obj.get("lastActiveAt").isJsonNull()
+                                    ? obj.get("lastActiveAt").getAsString() : "";
+                            d.expiresAt = obj.has("expiresAt") && !obj.get("expiresAt").isJsonNull()
+                                    ? obj.get("expiresAt").getAsString() : "";
+                            list.add(d);
+                        }
+                    }
+                    postSuccess(callback, list);
+                } catch (Exception e) {
+                    postError(callback, "Parse error: " + e.getMessage());
+                }
+            }
+        });
+    }
+
+    public static void revokeLinkedWebDevice(Context context, String sessionId, ChatCallback<Boolean> callback) {
+        String url = getBaseUrl(context) + "/api/chat/web/devices/" + Uri.encode(sessionId) + "/revoke";
+        Request request = authedBuilder(context, url)
+                .post(RequestBody.create("{}", JSON))
+                .build();
+        client.newCall(request).enqueue(new Callback() {
+            @Override
+            public void onFailure(Call call, IOException e) {
+                postError(callback, "Logout failed: " + e.getMessage());
+            }
+
+            @Override
+            public void onResponse(Call call, Response response) {
+                if (response.isSuccessful()) {
+                    postSuccess(callback, true);
+                } else {
+                    postError(callback, "Logout HTTP " + response.code());
+                }
+            }
+        });
+    }
+
+    public static void revokeAllLinkedWebDevices(Context context, ChatCallback<Boolean> callback) {
+        String url = getBaseUrl(context) + "/api/chat/web/devices/revoke-all";
+        Request request = authedBuilder(context, url)
+                .post(RequestBody.create("{}", JSON))
+                .build();
+        client.newCall(request).enqueue(new Callback() {
+            @Override
+            public void onFailure(Call call, IOException e) {
+                postError(callback, "Logout all failed: " + e.getMessage());
+            }
+
+            @Override
+            public void onResponse(Call call, Response response) {
+                if (response.isSuccessful()) {
+                    postSuccess(callback, true);
+                } else {
+                    postError(callback, "Logout all HTTP " + response.code());
+                }
+            }
+        });
+    }
+
     private static <T> void postSuccess(ChatCallback<T> callback, T data) {
         if (callback != null) {
             mainHandler.post(() -> callback.onSuccess(data));

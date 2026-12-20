@@ -150,6 +150,8 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvSettingChatAccountStatus;
     private View rowSettingBgCalls;
     private TextView tvSettingBgCallsStatus;
+    private View rowSettingLinkedDevices;
+    private TextView tvSettingLinkedDevicesStatus;
 
     // Protected Developer / Admin Controls
     private View rowSettingServer;
@@ -408,6 +410,12 @@ public class MainActivity extends AppCompatActivity {
         tvSettingBgCallsStatus = findViewById(R.id.tv_setting_bg_calls_status);
         if (rowSettingBgCalls != null) {
             rowSettingBgCalls.setOnClickListener(v -> showBackgroundCallDeliveryDialog());
+        }
+        rowSettingLinkedDevices = findViewById(R.id.row_setting_linked_devices);
+        tvSettingLinkedDevicesStatus = findViewById(R.id.tv_setting_linked_devices_status);
+        if (rowSettingLinkedDevices != null) {
+            rowSettingLinkedDevices.setOnClickListener(v ->
+                    startActivity(new Intent(MainActivity.this, LinkedDevicesActivity.class)));
         }
         rowSettingDeleteChatAccount = findViewById(R.id.row_setting_delete_chat_account);
         if (rowSettingDeleteChatAccount != null) {
@@ -1918,6 +1926,7 @@ public class MainActivity extends AppCompatActivity {
         android.widget.PopupMenu popup = new android.widget.PopupMenu(this, anchor);
         popup.getMenu().add(0, 1, 0, "Profile & Settings");
         popup.getMenu().add(0, 2, 1, "Refresh Chats");
+        popup.getMenu().add(0, 3, 2, "Linked Devices (Web)");
         popup.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case 1:
@@ -1926,6 +1935,9 @@ public class MainActivity extends AppCompatActivity {
                 case 2:
                     loadChatsData();
                     syncCallsSilently();
+                    return true;
+                case 3:
+                    startActivity(new Intent(MainActivity.this, LinkedDevicesActivity.class));
                     return true;
             }
             return false;

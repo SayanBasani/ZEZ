@@ -376,6 +376,39 @@ async function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS idx_chat_games_players ON public.chat_games(host_id, guest_id, updated_at DESC);
     CREATE INDEX IF NOT EXISTS idx_chat_games_status_updated ON public.chat_games(status, updated_at DESC);
     CREATE INDEX IF NOT EXISTS idx_chat_games_conv ON public.chat_games(conversation_id, updated_at DESC);
+
+    -- Web Chat rotating QR login challenges & HttpOnly linked browser sessions (Phase 13.0)
+    CREATE TABLE IF NOT EXISTS public.web_qr_challenges (
+      challenge_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      nonce_hash VARCHAR(64) NOT NULL,
+      browser_poll_hash VARCHAR(64) NOT NULL,
+      status VARCHAR(24) NOT NULL DEFAULT 'pending',
+      user_agent TEXT,
+      ip_address VARCHAR(128),
+      approved_user_id UUID REFERENCES public.chat_users(id) ON DELETE CASCADE,
+      approved_device_id UUID REFERENCES public.devices(id) ON DELETE CASCADE,
+      session_id UUID,
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      expires_at TIMESTAMPTZ NOT NULL,
+      approved_at TIMESTAMPTZ
+    );
+    CREATE INDEX IF NOT EXISTS idx_web_qr_challenges_expires ON public.web_qr_challenges(expires_at DESC);
+
+    CREATE TABLE IF NOT EXISTS public.web_chat_sessions (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id UUID NOT NULL REFERENCES public.chat_users(id) ON DELETE CASCADE,
+      phone_device_id UUID NOT NULL REFERENCES public.devices(id) ON DELETE CASCADE,
+      token_hash VARCHAR(64) UNIQUE NOT NULL,
+      browser_label VARCHAR(128),
+      user_agent TEXT,
+      ip_address VARCHAR(128),
+      is_revoked BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      last_active_at TIMESTAMPTZ DEFAULT NOW(),
+      expires_at TIMESTAMPTZ NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_web_chat_sessions_user ON public.web_chat_sessions(user_id, is_revoked, last_active_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_web_chat_sessions_token ON public.web_chat_sessions(token_hash);
   `);
 
   // Seed default admin if table is empty

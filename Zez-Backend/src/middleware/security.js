@@ -127,6 +127,7 @@ if (!globalThis.__CF_WORKER__) {
 }
 
 module.exports = {
+  getClientIp,
   adminLoginRateLimiter,
   globalApiRateLimiter,
   securityHeaders,

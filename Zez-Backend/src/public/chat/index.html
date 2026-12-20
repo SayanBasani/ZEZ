@@ -2,91 +2,1426 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Quacky Web — Log In</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Quacky Web — Messages &amp; QR Login</title>
   <link rel="icon" type="image/png" href="/home/images/quacky-logo.png" />
   <style>
     :root {
       --bg: #f8fafc;
       --surface: #ffffff;
       --surface-subtle: #f1f5f9;
+      --surface-hover: #e2e8f0;
       --ink: #0f172a;
       --ink-secondary: #475569;
+      --ink-muted: #64748b;
       --border: #e2e8f0;
       --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --ok: #16a34a;
+      --ok-soft: #dcfce7;
+      --danger: #dc2626;
+      --danger-soft: #fee2e2;
+      --bubble-out: #2563eb;
+      --bubble-in: #ffffff;
+      --shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 12px 32px rgba(15, 23, 42, 0.08);
       --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow-x: hidden;
       font-family: var(--font);
       background: var(--bg);
       color: var(--ink);
-      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, textarea { font-family: inherit; }
+
+    /* ===== AUTH / QR LOGIN GATE ===== */
+    .auth-shell {
+      min-height: 100dvh;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 20px 16px;
     }
-    .card {
+    .auth-topbar {
+      width: 100%;
+      max-width: 920px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+      gap: 12px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: -0.02em;
+    }
+    .brand img {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 920px;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 18px;
+      border-radius: 22px;
+      box-shadow: var(--shadow-md);
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: 28px;
       padding: 32px;
-      max-width: 440px;
-      width: 100%;
-      text-align: center;
+      align-items: center;
     }
-    .logo {
-      width: 48px;
-      height: 48px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      margin-bottom: 14px;
+    .auth-copy h1 {
+      font-size: clamp(24px, 3vw, 30px);
+      letter-spacing: -0.03em;
+      margin-bottom: 10px;
     }
-    h1 {
-      font-size: 22px;
-      letter-spacing: -0.02em;
-      margin-bottom: 8px;
-    }
-    p {
+    .auth-copy p {
       font-size: 14.5px;
       color: var(--ink-secondary);
-      line-height: 1.55;
-      margin-bottom: 20px;
+      line-height: 1.6;
+      margin-bottom: 18px;
     }
-    .qr-placeholder {
+    .steps {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .steps li {
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      font-size: 14px;
+      color: var(--ink-secondary);
+      line-height: 1.45;
+    }
+    .step-num {
+      flex: 0 0 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .qr-panel {
       background: var(--surface-subtle);
-      border: 1px dashed #cbd5e1;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      min-width: 0;
+    }
+    .qr-frame {
+      width: 220px;
+      max-width: 100%;
+      aspect-ratio: 1 / 1;
+      background: #ffffff;
+      border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 28px 18px;
-      margin-bottom: 22px;
-      font-size: 13.5px;
+      padding: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+    .qr-frame svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .qr-status-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--surface);
+      border: 1px solid var(--border);
       color: var(--ink-secondary);
     }
+    .pill.ok { background: var(--ok-soft); color: #166534; border-color: #bbf7d0; }
+    .pill.warn { background: #fef3c7; color: #92400e; border-color: #fde68a; }
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      padding: 10px 18px;
+      gap: 6px;
+      padding: 9px 15px;
       border-radius: 999px;
+      border: 1px solid transparent;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-ghost { background: var(--surface); color: var(--ink); border-color: var(--border); }
+    .btn-ghost:hover { background: var(--surface-subtle); }
+    .btn-danger { background: var(--danger-soft); color: var(--danger); border-color: #fecaca; }
+    .btn-sm { padding: 6px 12px; font-size: 12.5px; }
+
+    .manual-pair-toggle {
+      margin-top: 8px;
+      background: none;
+      border: none;
+      color: var(--primary);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .manual-pair-box {
+      display: none;
+      margin-top: 10px;
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      gap: 6px;
+      align-items: center;
+    }
+    .manual-pair-box.open { display: flex; }
+    .manual-pair-code {
+      flex: 1;
+      min-width: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ===== WEB CHAT WORKSPACE ===== */
+    .chat-app {
+      display: none;
+      height: 100dvh;
+      width: 100%;
+      background: var(--surface);
+      overflow: hidden;
+    }
+    .chat-app.active {
+      display: grid;
+      grid-template-columns: 340px minmax(0, 1fr);
+    }
+
+    /* Left Sidebar */
+    .sidebar {
+      border-right: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      height: 100%;
+      overflow: hidden;
+    }
+    .sidebar-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .me-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+    .avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 15px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .me-text { min-width: 0; }
+    .me-name {
+      font-size: 14.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .me-sub {
+      font-size: 12px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .icon-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 15px;
+    }
+    .icon-btn:hover { background: var(--surface-subtle); color: var(--ink); }
+
+    .search-wrap {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .search-input {
+      flex: 1;
+      min-width: 0;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      padding: 0 12px;
+      font-size: 13.5px;
+      color: var(--ink);
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--primary); background: var(--surface); }
+
+    .conv-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px;
+    }
+    .conv-item {
+      width: 100%;
+      border: none;
+      background: transparent;
+      text-align: left;
+      padding: 11px 10px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+    .conv-item:hover { background: var(--surface-subtle); }
+    .conv-item.active { background: var(--primary-soft); }
+    .conv-body { flex: 1; min-width: 0; }
+    .conv-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+    .conv-name {
       font-size: 14px;
       font-weight: 600;
-      text-decoration: none;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .conv-time { font-size: 11.5px; color: var(--ink-muted); flex-shrink: 0; }
+    .conv-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .conv-preview {
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .unread-badge {
       background: var(--primary);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      min-width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      padding: 0 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* Right Active Thread */
+    .thread {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      height: 100%;
+      background: #f1f5f9;
+      position: relative;
+      overflow: hidden;
+    }
+    .thread-empty {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 32px;
+      color: var(--ink-secondary);
+    }
+    .thread-empty img { width: 56px; height: 56px; border-radius: 14px; margin-bottom: 14px; opacity: 0.9; }
+    .thread-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .back-btn { display: none; }
+    .peer-meta { flex: 1; min-width: 0; }
+    .peer-name {
+      font-size: 15px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .peer-status {
+      font-size: 12px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .peer-status.online { color: var(--ok); font-weight: 600; }
+
+    .messages-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .msg-row {
+      display: flex;
+      flex-direction: column;
+      max-width: min(76%, 540px);
+    }
+    .msg-row.out { align-self: flex-end; align-items: flex-end; }
+    .msg-row.in { align-self: flex-start; align-items: flex-start; }
+    .bubble {
+      padding: 9px 13px;
+      border-radius: 16px;
+      font-size: 14px;
+      line-height: 1.45;
+      word-break: break-word;
+      box-shadow: var(--shadow-sm);
+      position: relative;
+    }
+    .msg-row.out .bubble {
+      background: var(--bubble-out);
       color: #ffffff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg-row.in .bubble {
+      background: var(--bubble-in);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+    .bubble img.msg-media, .bubble video.msg-media {
+      max-width: 260px;
+      max-height: 240px;
+      border-radius: 10px;
+      display: block;
+      margin-bottom: 6px;
+    }
+    .msg-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 3px;
+      font-size: 11px;
+      color: var(--ink-muted);
+      padding: 0 4px;
+    }
+    .msg-actions {
+      display: inline-flex;
+      gap: 4px;
+      margin-left: 4px;
+      opacity: 0.7;
+    }
+    .msg-actions button {
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      font-size: 11px;
+      color: var(--ink-secondary);
+      padding: 1px 4px;
+    }
+    .msg-actions button:hover { color: var(--ink); }
+
+    .composer {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .composer-input {
+      flex: 1;
+      min-width: 0;
+      min-height: 42px;
+      max-height: 120px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      padding: 9px 16px;
+      font-size: 14px;
+      color: var(--ink);
+      outline: none;
+    }
+    .composer-input:focus { border-color: var(--primary); background: var(--surface); }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      width: 100%;
+      max-width: 460px;
+      padding: 22px;
+      box-shadow: var(--shadow-md);
+      max-height: 85dvh;
+      overflow-y: auto;
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      gap: 10px;
+    }
+    .device-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 8px;
+    }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #ffffff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      z-index: 80;
+      display: none;
+      max-width: calc(100vw - 32px);
+    }
+    .toast.show { display: block; }
+
+    /* Responsive Mobile Layout */
+    @media (max-width: 860px) {
+      .auth-card {
+        grid-template-columns: 1fr;
+        padding: 22px 18px;
+        gap: 20px;
+      }
+      .chat-app.active {
+        grid-template-columns: 1fr;
+      }
+      .chat-app[data-mobile-view="list"] .thread { display: none; }
+      .chat-app[data-mobile-view="thread"] .sidebar { display: none; }
+      .back-btn { display: inline-flex; }
+      .msg-row { max-width: 86%; }
     }
   </style>
 </head>
 <body>
-  <main class="card">
-    <img class="logo" src="/home/images/quacky-logo.png" alt="Quacky" />
-    <h1>Quacky Web</h1>
-    <p>Link your browser securely by scanning a one-time QR code from <strong>Quacky → Chats → Web Login</strong> on your Android phone.</p>
-    <div class="qr-placeholder">
-      QR Web Login &amp; Web Chat are scheduled for <strong>Phase 13.0</strong>.
+
+  <!-- ===== UNAUTHENTICATED QR LOGIN GATE ===== -->
+  <section class="auth-shell" id="auth-shell">
+    <div class="auth-topbar">
+      <a class="brand" href="/home">
+        <img src="/home/images/quacky-logo.png" alt="Quacky" />
+        <span>Quacky Web</span>
+      </a>
+      <a class="btn btn-ghost btn-sm" href="/home">Back to Home</a>
     </div>
-    <a class="btn" href="/home">Back to Quacky Home</a>
-  </main>
+
+    <div class="auth-card">
+      <div class="auth-copy">
+        <h1>Sign in to Quacky on the web</h1>
+        <p>
+          Your phone remains the primary key for your account. Scan the rotating QR code below using
+          Quacky on Android to open your chats directly in this browser.
+        </p>
+        <ol class="steps">
+          <li><span class="step-num">1</span><span>Open <strong>Quacky</strong> on your Android phone.</span></li>
+          <li><span class="step-num">2</span><span>Tap <strong>Chats ⋮ → Linked Devices</strong> or open <strong>Settings → Linked Devices</strong>.</span></li>
+          <li><span class="step-num">3</span><span>Tap <strong>Link a Device</strong> and point your camera at this QR code.</span></li>
+        </ol>
+        <div class="qr-status-row" style="justify-content:flex-start;">
+          <span class="pill ok" id="qr-security-pill">One-time 60s QR · HttpOnly session</span>
+        </div>
+      </div>
+
+      <div class="qr-panel">
+        <div class="qr-frame" id="qr-frame">
+          <span style="font-size:13px;color:var(--ink-muted);">Generating QR code…</span>
+        </div>
+        <div class="qr-status-row">
+          <span class="pill" id="qr-timer-pill">Loading…</span>
+          <button class="btn btn-ghost btn-sm" type="button" id="btn-refresh-qr">Refresh QR</button>
+        </div>
+        <div style="font-size:12.5px;color:var(--ink-secondary);" id="qr-hint-text">
+          Waiting for phone scan…
+        </div>
+        <button class="manual-pair-toggle" type="button" id="btn-toggle-manual-pair">
+          Camera unavailable? Copy pairing code
+        </button>
+        <div class="manual-pair-box" id="manual-pair-box">
+          <span class="manual-pair-code" id="manual-pair-code">—</span>
+          <button class="btn btn-ghost btn-sm" type="button" id="btn-copy-pair">Copy</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== AUTHENTICATED WEB CHAT APP ===== -->
+  <section class="chat-app" id="chat-app" data-mobile-view="list">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="me-meta">
+          <div class="avatar" id="me-avatar">Q</div>
+          <div class="me-text">
+            <div class="me-name" id="me-name">Quacky User</div>
+            <div class="me-sub" id="me-phone">—</div>
+          </div>
+        </div>
+        <div class="icon-actions">
+          <button class="icon-btn" type="button" id="btn-new-chat" title="New Chat">+</button>
+          <button class="icon-btn" type="button" id="btn-linked-devices" title="Linked Devices">💻</button>
+          <button class="icon-btn" type="button" id="btn-logout" title="Log Out">↪</button>
+        </div>
+      </div>
+
+      <div class="search-wrap">
+        <input class="search-input" id="input-search-convs" type="search" placeholder="Search conversations…" />
+      </div>
+
+      <div class="conv-list" id="conv-list"></div>
+    </aside>
+
+    <main class="thread">
+      <div class="thread-empty" id="thread-empty">
+        <img src="/home/images/quacky-logo.png" alt="Quacky" />
+        <h2 style="font-size:19px;margin-bottom:6px;color:var(--ink);">Quacky Web Ready</h2>
+        <p style="max-width:340px;font-size:13.5px;line-height:1.5;">
+          Select a conversation on the left or click <strong>+</strong> to message a registered Quacky user by phone number.
+        </p>
+      </div>
+
+      <div id="thread-active" style="display:none;flex-direction:column;height:100%;min-width:0;">
+        <div class="thread-header">
+          <button class="icon-btn back-btn" type="button" id="btn-back-list" aria-label="Back to chats">←</button>
+          <div class="avatar" id="peer-avatar">?</div>
+          <div class="peer-meta">
+            <div class="peer-name" id="peer-name">Conversation</div>
+            <div class="peer-status" id="peer-status">Offline</div>
+          </div>
+          <span class="pill warn" id="secret-mode-pill" style="display:none;">Secret Mode</span>
+          <button class="btn btn-ghost btn-sm" type="button" id="btn-clear-chat">Clear</button>
+        </div>
+
+        <div class="messages-scroll" id="messages-scroll"></div>
+
+        <form class="composer" id="composer-form">
+          <input type="file" id="file-attach" style="display:none;" />
+          <button class="icon-btn" type="button" id="btn-attach" title="Send photo or file">📎</button>
+          <input class="composer-input" id="composer-input" type="text" placeholder="Type a message…" autocomplete="off" />
+          <button class="btn btn-primary btn-sm" type="submit" id="btn-send">Send</button>
+        </form>
+      </div>
+    </main>
+  </section>
+
+  <!-- New Chat Modal -->
+  <div class="modal-backdrop" id="modal-new-chat" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 style="font-size:17px;">Start New Chat</h3>
+        <button class="icon-btn" type="button" data-close-modal="modal-new-chat">×</button>
+      </div>
+      <p style="font-size:13.5px;color:var(--ink-secondary);margin-bottom:12px;">
+        Enter the phone number of a registered Quacky user.
+      </p>
+      <form id="form-new-chat" style="display:flex;flex-direction:column;gap:12px;">
+        <input class="search-input" id="input-new-chat-phone" type="tel" placeholder="Phone number (e.g. 9876543210)" required />
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button class="btn btn-ghost btn-sm" type="button" data-close-modal="modal-new-chat">Cancel</button>
+          <button class="btn btn-primary btn-sm" type="submit">Open Chat</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Linked Devices Modal -->
+  <div class="modal-backdrop" id="modal-devices" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 style="font-size:17px;">Linked Web Devices</h3>
+        <button class="icon-btn" type="button" data-close-modal="modal-devices">×</button>
+      </div>
+      <div id="devices-list"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+        <button class="btn btn-danger btn-sm" type="button" id="btn-revoke-all">Log Out All Devices</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="/chat/qr.js"></script>
+  <script>
+    (function () {
+      const authShell = document.getElementById("auth-shell");
+      const chatApp = document.getElementById("chat-app");
+      const qrFrame = document.getElementById("qr-frame");
+      const qrTimerPill = document.getElementById("qr-timer-pill");
+      const qrHintText = document.getElementById("qr-hint-text");
+      const manualPairCode = document.getElementById("manual-pair-code");
+
+      const state = {
+        user: null,
+        session: null,
+        conversations: [],
+        activeConvId: null,
+        activePeerId: null,
+        activeConvObj: null,
+        messages: [],
+        lastPollIso: null,
+        qr: null,
+        qrTickTimer: null,
+        qrPollTimer: null,
+        ws: null,
+        chatPollTimer: null,
+        typingDebounce: null,
+      };
+
+      function showToast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.remove("show"), 2600);
+      }
+
+      async function apiFetch(url, options = {}) {
+        const res = await fetch(url, {
+          credentials: "include",
+          ...options,
+          headers: {
+            ...(options.body && !(options.body instanceof FormData) ? { "Content-Type": "application/json" } : {}),
+            ...(options.headers || {}),
+          },
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401 && url.indexOf("/qr/") === -1 && url.indexOf("/session") === -1) {
+          handleSessionEnded("Your web session was logged out.");
+        }
+        return { res, data };
+      }
+
+      function initials(name) {
+        const clean = String(name || "?").trim();
+        if (!clean) return "?";
+        const parts = clean.split(/\s+/);
+        return (parts[0][0] + (parts[1] ? parts[1][0] : "")).toUpperCase();
+      }
+
+      function renderAvatar(el, url, name) {
+        el.innerHTML = "";
+        if (url) {
+          const img = document.createElement("img");
+          img.src = url;
+          img.alt = name || "";
+          img.onerror = () => { el.textContent = initials(name); };
+          el.appendChild(img);
+        } else {
+          el.textContent = initials(name);
+        }
+      }
+
+      function formatClock(iso) {
+        if (!iso) return "";
+        try {
+          return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        } catch {
+          return "";
+        }
+      }
+
+      /* ===== QR LOGIN FLOW ===== */
+      function stopQrTimers() {
+        clearInterval(state.qrTickTimer);
+        clearInterval(state.qrPollTimer);
+        state.qrTickTimer = null;
+        state.qrPollTimer = null;
+      }
+
+      async function createQrChallenge() {
+        stopQrTimers();
+        qrHintText.textContent = "Waiting for phone scan…";
+        qrTimerPill.textContent = "Refreshing…";
+        const { res, data } = await apiFetch("/api/chat/web/qr/create", { method: "POST" });
+        if (!res.ok || !data.qrPayload) {
+          qrFrame.textContent = "Unable to generate QR code. Tap Refresh QR.";
+          qrTimerPill.textContent = "Offline";
+          return;
+        }
+        state.qr = {
+          challengeId: data.challengeId,
+          pollToken: data.pollToken,
+          qrPayload: data.qrPayload,
+          expiresAtMs: new Date(data.expiresAt).getTime(),
+        };
+        qrFrame.innerHTML = window.QuackyQR.toSvg(data.qrPayload, { quiet: 3 });
+        manualPairCode.textContent = data.qrPayload;
+        updateQrCountdown();
+        state.qrTickTimer = setInterval(updateQrCountdown, 1000);
+        state.qrPollTimer = setInterval(pollQrStatus, 2000);
+      }
+
+      function updateQrCountdown() {
+        if (!state.qr) return;
+        const left = Math.max(0, Math.ceil((state.qr.expiresAtMs - Date.now()) / 1000));
+        qrTimerPill.textContent = left > 0 ? `Expires in ${left}s` : "Expired — refreshing…";
+        if (left <= 0) {
+          createQrChallenge();
+        }
+      }
+
+      async function pollQrStatus() {
+        if (!state.qr) return;
+        const { res, data } = await apiFetch(`/api/chat/web/qr/${state.qr.challengeId}/status`, {
+          headers: { "X-Poll-Token": state.qr.pollToken },
+        });
+        if (!res.ok) return;
+        if (data.status === "authenticated" && data.user) {
+          stopQrTimers();
+          enterChatWorkspace(data.user, data.session);
+        } else if (data.status === "expired" || data.status === "consumed") {
+          createQrChallenge();
+        }
+      }
+
+      document.getElementById("btn-refresh-qr").addEventListener("click", createQrChallenge);
+      document.getElementById("btn-toggle-manual-pair").addEventListener("click", () => {
+        document.getElementById("manual-pair-box").classList.toggle("open");
+      });
+      document.getElementById("btn-copy-pair").addEventListener("click", async () => {
+        if (!state.qr) return;
+        try {
+          await navigator.clipboard.writeText(state.qr.qrPayload);
+          showToast("Pairing code copied");
+        } catch {
+          showToast("Copy failed");
+        }
+      });
+
+      /* ===== WORKSPACE LIFECYCLE ===== */
+      function enterChatWorkspace(user, session) {
+        stopQrTimers();
+        state.user = user;
+        state.session = session || null;
+        authShell.style.display = "none";
+        chatApp.classList.add("active");
+        document.getElementById("me-name").textContent = user.name || "Quacky User";
+        document.getElementById("me-phone").textContent = user.phone_number || "";
+        renderAvatar(document.getElementById("me-avatar"), user.avatar_url, user.name);
+        loadConversations();
+        connectWebSocket();
+        startFallbackPolling();
+      }
+
+      function handleSessionEnded(message) {
+        if (state.ws) { try { state.ws.close(); } catch {} state.ws = null; }
+        clearInterval(state.chatPollTimer);
+        state.chatPollTimer = null;
+        state.user = null;
+        state.activeConvId = null;
+        chatApp.classList.remove("active");
+        authShell.style.display = "flex";
+        if (message) showToast(message);
+        createQrChallenge();
+      }
+
+      /* ===== CONVERSATIONS & MESSAGES ===== */
+      async function loadConversations() {
+        if (!state.user) return;
+        const { res, data } = await apiFetch(`/api/chat/conversations?userId=${encodeURIComponent(state.user.id)}`);
+        if (!res.ok || !Array.isArray(data.conversations)) return;
+        state.conversations = data.conversations;
+        renderConversations();
+      }
+
+      function renderConversations() {
+        const listEl = document.getElementById("conv-list");
+        const filter = (document.getElementById("input-search-convs").value || "").trim().toLowerCase();
+        listEl.innerHTML = "";
+        const items = state.conversations.filter((c) => {
+          if (!filter) return true;
+          return String(c.other_user_name || "").toLowerCase().includes(filter)
+            || String(c.other_user_phone || "").toLowerCase().includes(filter);
+        });
+        if (items.length === 0) {
+          const empty = document.createElement("div");
+          empty.style.cssText = "padding:24px 12px;text-align:center;color:var(--ink-muted);font-size:13px;";
+          empty.textContent = filter ? "No matching chats." : "No conversations yet. Tap + to start a chat.";
+          listEl.appendChild(empty);
+          return;
+        }
+        for (const c of items) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "conv-item" + (state.activeConvId === c.conversation_id ? " active" : "");
+
+          const av = document.createElement("div");
+          av.className = "avatar";
+          renderAvatar(av, c.other_user_avatar, c.other_user_name);
+
+          const body = document.createElement("div");
+          body.className = "conv-body";
+          const top = document.createElement("div");
+          top.className = "conv-top";
+          const name = document.createElement("span");
+          name.className = "conv-name";
+          name.textContent = c.other_user_name || c.other_user_phone || "Chat";
+          const tm = document.createElement("span");
+          tm.className = "conv-time";
+          tm.textContent = formatClock(c.last_message_time);
+          top.append(name, tm);
+
+          const bottom = document.createElement("div");
+          bottom.className = "conv-bottom";
+          const prev = document.createElement("span");
+          prev.className = "conv-preview";
+          prev.textContent = c.last_message_text || "No messages yet";
+          bottom.appendChild(prev);
+          if (c.unread_count > 0 && state.activeConvId !== c.conversation_id) {
+            const badge = document.createElement("span");
+            badge.className = "unread-badge";
+            badge.textContent = c.unread_count > 99 ? "99+" : String(c.unread_count);
+            bottom.appendChild(badge);
+          }
+
+          body.append(top, bottom);
+          btn.append(av, body);
+          btn.addEventListener("click", () => openConversation(c));
+          listEl.appendChild(btn);
+        }
+      }
+
+      async function openConversation(conv) {
+        state.activeConvId = conv.conversation_id;
+        state.activePeerId = conv.other_user_id;
+        state.activeConvObj = conv;
+        conv.unread_count = 0;
+        chatApp.setAttribute("data-mobile-view", "thread");
+        document.getElementById("thread-empty").style.display = "none";
+        document.getElementById("thread-active").style.display = "flex";
+        document.getElementById("peer-name").textContent = conv.other_user_name || conv.other_user_phone || "Chat";
+        renderAvatar(document.getElementById("peer-avatar"), conv.other_user_avatar, conv.other_user_name);
+        document.getElementById("secret-mode-pill").style.display = conv.is_secret_mode ? "inline-flex" : "none";
+        renderConversations();
+
+        const modeParam = conv.is_secret_mode && conv.secret_session_id
+          ? `&mode=secret&secretSessionId=${encodeURIComponent(conv.secret_session_id)}`
+          : "&mode=normal";
+        const url = `/api/chat/messages?conversationId=${encodeURIComponent(conv.conversation_id)}&userId=${encodeURIComponent(state.user.id)}&limit=80${modeParam}`;
+        const { res, data } = await apiFetch(url);
+        if (!res.ok) return;
+        state.messages = Array.isArray(data.messages) ? data.messages : [];
+        state.lastPollIso = data.timestamp || new Date().toISOString();
+        updatePeerStatus(data.peer_status);
+        renderMessages(true);
+      }
+
+      function updatePeerStatus(ps) {
+        const el = document.getElementById("peer-status");
+        if (!ps) {
+          el.textContent = state.activeConvObj ? (state.activeConvObj.other_user_phone || "") : "";
+          el.classList.remove("online");
+          return;
+        }
+        if (ps.isTyping) {
+          el.textContent = "Typing…";
+          el.classList.add("online");
+        } else if (ps.isOnline) {
+          el.textContent = "Online";
+          el.classList.add("online");
+        } else if (ps.lastSeen) {
+          el.textContent = "Last seen " + formatClock(ps.lastSeen);
+          el.classList.remove("online");
+        } else {
+          el.textContent = "Offline";
+          el.classList.remove("online");
+        }
+      }
+
+      function renderMessages(scrollBottom) {
+        const wrap = document.getElementById("messages-scroll");
+        wrap.innerHTML = "";
+        for (const m of state.messages) {
+          const isOut = state.user && String(m.sender_id) === String(state.user.id);
+          const row = document.createElement("div");
+          row.className = "msg-row " + (isOut ? "out" : "in");
+
+          const bubble = document.createElement("div");
+          bubble.className = "bubble";
+
+          if (m.media_url && !m.is_deleted_for_everyone) {
+            if (m.media_type === "image") {
+              const img = document.createElement("img");
+              img.className = "msg-media";
+              img.src = m.media_url;
+              img.alt = m.file_name || "Photo";
+              bubble.appendChild(img);
+            } else if (m.media_type === "video") {
+              const vid = document.createElement("video");
+              vid.className = "msg-media";
+              vid.src = m.media_url;
+              vid.controls = true;
+              bubble.appendChild(vid);
+            } else {
+              const link = document.createElement("a");
+              link.href = m.media_url;
+              link.target = "_blank";
+              link.rel = "noopener";
+              link.style.color = isOut ? "#ffffff" : "var(--primary)";
+              link.textContent = m.file_name || "Download attachment";
+              bubble.appendChild(link);
+            }
+          }
+
+          if (m.message_text) {
+            const txt = document.createElement("div");
+            txt.textContent = m.message_text;
+            bubble.appendChild(txt);
+          }
+
+          const meta = document.createElement("div");
+          meta.className = "msg-meta";
+          const tm = document.createElement("span");
+          tm.textContent = formatClock(m.created_at);
+          meta.appendChild(tm);
+          if (m.reaction) {
+            const rSpan = document.createElement("span");
+            rSpan.textContent = m.reaction;
+            meta.appendChild(rSpan);
+          }
+          if (isOut) {
+            const tick = document.createElement("span");
+            tick.textContent = m.status === "read" ? "✓✓" : (m.status === "delivered" ? "✓✓" : "✓");
+            if (m.status === "read") tick.style.color = "var(--primary)";
+            meta.appendChild(tick);
+          }
+
+          if (!m.is_deleted_for_everyone) {
+            const actions = document.createElement("span");
+            actions.className = "msg-actions";
+            const reactBtn = document.createElement("button");
+            reactBtn.type = "button";
+            reactBtn.title = "React 👍";
+            reactBtn.textContent = "👍";
+            reactBtn.addEventListener("click", () => reactToMessage(m.id, m.reaction === "👍" ? "" : "👍"));
+            actions.appendChild(reactBtn);
+
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.title = "Delete";
+            delBtn.textContent = "🗑";
+            delBtn.addEventListener("click", () => deleteMessage(m.id, isOut ? "for_everyone" : "for_me"));
+            actions.appendChild(delBtn);
+            meta.appendChild(actions);
+          }
+
+          row.append(bubble, meta);
+          wrap.appendChild(row);
+        }
+        if (scrollBottom) {
+          wrap.scrollTop = wrap.scrollHeight;
+        }
+      }
+
+      async function sendTextMessage(text) {
+        if (!state.user || !state.activePeerId || !text.trim()) return;
+        const payload = {
+          sender_id: state.user.id,
+          receiver_id: state.activePeerId,
+          message_text: text.trim(),
+          mode: state.activeConvObj && state.activeConvObj.is_secret_mode ? "secret" : "normal",
+          secret_session_id: state.activeConvObj ? state.activeConvObj.secret_session_id : null,
+        };
+        const { res, data } = await apiFetch("/api/chat/messages/send", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        if (res.ok && data.message) {
+          appendOrUpdateMessage(data.message);
+          loadConversations();
+        } else {
+          showToast(data.error || "Could not send message");
+        }
+      }
+
+      function appendOrUpdateMessage(msg) {
+        if (!msg || !msg.id) return;
+        if (state.activeConvId && String(msg.conversation_id) !== String(state.activeConvId)) return;
+        const idx = state.messages.findIndex((x) => String(x.id) === String(msg.id));
+        if (idx >= 0) {
+          state.messages[idx] = { ...state.messages[idx], ...msg };
+          renderMessages(false);
+        } else {
+          state.messages.push(msg);
+          renderMessages(true);
+        }
+      }
+
+      async function reactToMessage(msgId, reaction) {
+        const { res, data } = await apiFetch(`/api/chat/messages/${msgId}/react`, {
+          method: "POST",
+          body: JSON.stringify({ userId: state.user.id, reaction }),
+        });
+        if (res.ok && data.message) appendOrUpdateMessage(data.message);
+      }
+
+      async function deleteMessage(msgId, type) {
+        const { res } = await apiFetch(`/api/chat/messages/${msgId}/delete`, {
+          method: "POST",
+          body: JSON.stringify({ userId: state.user.id, type }),
+        });
+        if (res.ok) {
+          if (type === "for_everyone") {
+            appendOrUpdateMessage({ id: msgId, is_deleted_for_everyone: true, message_text: "🚫 This message was deleted", media_url: null });
+          } else {
+            state.messages = state.messages.filter((x) => String(x.id) !== String(msgId));
+            renderMessages(false);
+          }
+          loadConversations();
+        }
+      }
+
+      /* ===== REAL-TIME WEBSOCKET + POLLING FALLBACK ===== */
+      function connectWebSocket() {
+        if (!state.user || state.ws) return;
+        try {
+          const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+          const wsUrl = `${proto}//${window.location.host}/ws/notify?userId=${encodeURIComponent(state.user.id)}`;
+          const ws = new WebSocket(wsUrl);
+          state.ws = ws;
+          ws.onmessage = (ev) => {
+            try {
+              const pkt = JSON.parse(ev.data);
+              if (pkt.type === "message" && pkt.message) {
+                if (state.activeConvId && String(pkt.message.conversation_id) === String(state.activeConvId)) {
+                  appendOrUpdateMessage(pkt.message);
+                }
+                loadConversations();
+              } else if (pkt.type === "chat_status") {
+                appendOrUpdateMessage(pkt);
+              } else if (pkt.type === "typing" && String(pkt.conversationId) === String(state.activeConvId)) {
+                updatePeerStatus({ isTyping: true });
+                clearTimeout(state.typingDebounce);
+                state.typingDebounce = setTimeout(() => updatePeerStatus({ isOnline: true }), 2600);
+              } else if (pkt.type === "web_session_revoked") {
+                if (!pkt.sessionId || (state.session && String(pkt.sessionId) === String(state.session.id))) {
+                  handleSessionEnded("Logged out from phone Linked Devices.");
+                }
+              }
+            } catch {}
+          };
+          ws.onclose = () => {
+            state.ws = null;
+            if (state.user) setTimeout(connectWebSocket, 4000);
+          };
+        } catch {}
+      }
+
+      function startFallbackPolling() {
+        clearInterval(state.chatPollTimer);
+        state.chatPollTimer = setInterval(async () => {
+          if (!state.user) return;
+          const convParam = state.activeConvId ? `&conversationId=${encodeURIComponent(state.activeConvId)}` : "";
+          const sinceParam = state.lastPollIso ? `&since=${encodeURIComponent(state.lastPollIso)}` : "";
+          const { res, data } = await apiFetch(`/api/chat/poll?userId=${encodeURIComponent(state.user.id)}${convParam}${sinceParam}`);
+          if (!res.ok) return;
+          state.lastPollIso = data.timestamp || new Date().toISOString();
+          if (Array.isArray(data.messages)) {
+            for (const m of data.messages) appendOrUpdateMessage(m);
+            if (data.messages.length > 0) loadConversations();
+          }
+          if (Array.isArray(data.statusUpdates)) {
+            for (const st of data.statusUpdates) appendOrUpdateMessage(st);
+          }
+          if (data.peerStatus) updatePeerStatus(data.peerStatus);
+        }, 3500);
+      }
+
+      /* ===== COMPOSER, MODALS & LINKED DEVICES ===== */
+      document.getElementById("composer-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const input = document.getElementById("composer-input");
+        const val = input.value;
+        if (!val.trim()) return;
+        input.value = "";
+        await sendTextMessage(val);
+      });
+
+      document.getElementById("composer-input").addEventListener("input", () => {
+        if (!state.user || !state.activeConvId) return;
+        apiFetch("/api/chat/typing", {
+          method: "POST",
+          body: JSON.stringify({ userId: state.user.id, conversationId: state.activeConvId }),
+        }).catch(() => {});
+      });
+
+      document.getElementById("btn-attach").addEventListener("click", () => {
+        document.getElementById("file-attach").click();
+      });
+
+      document.getElementById("file-attach").addEventListener("change", async (e) => {
+        const file = e.target.files && e.target.files[0];
+        e.target.value = "";
+        if (!file || !state.user || !state.activePeerId) return;
+        const fd = new FormData();
+        fd.append("file", file);
+        showToast("Uploading attachment…");
+        const { res, data } = await apiFetch("/api/chat/upload", { method: "POST", body: fd });
+        if (!res.ok || !data.url) {
+          showToast(data.error || "Upload failed");
+          return;
+        }
+        const sendRes = await apiFetch("/api/chat/messages/send", {
+          method: "POST",
+          body: JSON.stringify({
+            sender_id: state.user.id,
+            receiver_id: state.activePeerId,
+            message_text: "",
+            media_url: data.url,
+            media_type: data.mediaType,
+            file_name: data.fileName,
+            file_size: data.fileSize,
+          }),
+        });
+        if (sendRes.res.ok && sendRes.data.message) {
+          appendOrUpdateMessage(sendRes.data.message);
+          loadConversations();
+        }
+      });
+
+      document.getElementById("btn-back-list").addEventListener("click", () => {
+        chatApp.setAttribute("data-mobile-view", "list");
+      });
+
+      document.getElementById("input-search-convs").addEventListener("input", renderConversations);
+
+      document.getElementById("btn-clear-chat").addEventListener("click", async () => {
+        if (!state.user || !state.activeConvId) return;
+        const { res } = await apiFetch(`/api/chat/conversations/${state.activeConvId}/clear`, {
+          method: "POST",
+          body: JSON.stringify({ userId: state.user.id }),
+        });
+        if (res.ok) {
+          state.messages = [];
+          renderMessages(false);
+          showToast("Chat cleared");
+        }
+      });
+
+      document.getElementById("btn-new-chat").addEventListener("click", () => {
+        document.getElementById("modal-new-chat").classList.add("open");
+      });
+
+      document.getElementById("form-new-chat").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const phone = document.getElementById("input-new-chat-phone").value.trim();
+        const { res, data } = await apiFetch("/api/chat/web/start-chat", {
+          method: "POST",
+          body: JSON.stringify({ phoneNumber: phone }),
+        });
+        if (!res.ok || !data.conversationId) {
+          showToast(data.error || "User not found");
+          return;
+        }
+        document.getElementById("modal-new-chat").classList.remove("open");
+        document.getElementById("input-new-chat-phone").value = "";
+        await loadConversations();
+        openConversation({
+          conversation_id: data.conversationId,
+          other_user_id: data.peer.id,
+          other_user_name: data.peer.name,
+          other_user_phone: data.peer.phone_number,
+          other_user_avatar: data.peer.avatar_url,
+        });
+      });
+
+      async function openLinkedDevicesModal() {
+        document.getElementById("modal-devices").classList.add("open");
+        const listEl = document.getElementById("devices-list");
+        listEl.innerHTML = '<div style="font-size:13px;color:var(--ink-muted);">Loading active sessions…</div>';
+        const { res, data } = await apiFetch("/api/chat/web/devices");
+        if (!res.ok || !Array.isArray(data.devices)) {
+          listEl.textContent = "Unable to load linked devices.";
+          return;
+        }
+        if (data.devices.length === 0) {
+          listEl.textContent = "No active linked browsers.";
+          return;
+        }
+        listEl.innerHTML = "";
+        for (const d of data.devices) {
+          const row = document.createElement("div");
+          row.className = "device-row";
+          const info = document.createElement("div");
+          info.style.minWidth = "0";
+          const title = document.createElement("div");
+          title.style.cssText = "font-size:13.5px;font-weight:700;";
+          title.textContent = d.browserLabel + (d.isCurrent ? " (This browser)" : "");
+          const sub = document.createElement("div");
+          sub.style.cssText = "font-size:12px;color:var(--ink-muted);";
+          sub.textContent = "Last active " + formatClock(d.lastActiveAt || d.createdAt);
+          info.append(title, sub);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn btn-danger btn-sm";
+          btn.textContent = "Log out";
+          btn.addEventListener("click", async () => {
+            await apiFetch(`/api/chat/web/devices/${d.id}/revoke`, { method: "POST" });
+            if (d.isCurrent) {
+              document.getElementById("modal-devices").classList.remove("open");
+              handleSessionEnded("Logged out.");
+            } else {
+              openLinkedDevicesModal();
+            }
+          });
+          row.append(info, btn);
+          listEl.appendChild(row);
+        }
+      }
+
+      document.getElementById("btn-linked-devices").addEventListener("click", openLinkedDevicesModal);
+      document.getElementById("btn-revoke-all").addEventListener("click", async () => {
+        await apiFetch("/api/chat/web/devices/revoke-all", { method: "POST" });
+        document.getElementById("modal-devices").classList.remove("open");
+        handleSessionEnded("All linked web sessions logged out.");
+      });
+
+      document.getElementById("btn-logout").addEventListener("click", async () => {
+        await apiFetch("/api/chat/web/logout", { method: "POST" });
+        handleSessionEnded("Logged out of Quacky Web.");
+      });
+
+      document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.getElementById(btn.getAttribute("data-close-modal")).classList.remove("open");
+        });
+      });
+
+      /* ===== BOOTSTRAP ===== */
+      async function boot() {
+        const { res, data } = await apiFetch("/api/chat/web/session");
+        if (res.ok && data.authenticated && data.user) {
+          enterChatWorkspace(data.user, data.session);
+        } else {
+          createQrChallenge();
+        }
+      }
+      boot();
+    })();
+  </script>
 </body>
 </html>

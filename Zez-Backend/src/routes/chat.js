@@ -7,6 +7,7 @@ const b2Storage = require("../services/b2StorageService");
 const { saveToStorageCache } = require("./storage");
 const chatEventEmitter = require("../services/realtimeEvents");
 const { deviceAuth } = require("../middleware/deviceAuth");
+const { resolveWebSession, webSessionAuth } = require("../middleware/webSessionAuth");
 const { mapChatGameLifecycle, recordGameFailure } = require("../services/gameLifecycle");
 
 const router = express.Router();
@@ -90,43 +91,74 @@ function normalizePhone(raw) {
   return digits;
 }
 
-// Enforce verified device authentication and prevent caller-supplied userId impersonation
+// Enforce verified device OR HttpOnly web-session authentication and prevent caller-supplied userId impersonation
 function requireChatUserAuth(req, res, next) {
-  return deviceAuth(req, res, async (authErr) => {
-    if (authErr) return next(authErr);
-    try {
-      const userRes = await pool.query(
-        "SELECT id FROM public.chat_users WHERE device_id = $1 ORDER BY last_seen DESC LIMIT 1",
-        [req.deviceId]
-      );
-      const resolvedUserId = userRes.rows[0] ? userRes.rows[0].id : null;
-      if (!resolvedUserId) {
-        return res.status(401).json({
-          success: false,
-          code: "CHAT_PROFILE_NOT_LINKED",
-          error: "Register your chat profile with device authentication first."
-        });
-      }
-      const claimedIds = [
-        req.header("X-User-Id"),
-        req.body && (req.body.userId || req.body.senderId),
-        req.query && req.query.userId
-      ].filter(Boolean);
-      for (const claimed of claimedIds) {
-        if (String(claimed) !== String(resolvedUserId)) {
-          return res.status(403).json({
+  const authHeader = req.get("authorization") || "";
+  if (/^Bearer\s+\S+/i.test(authHeader)) {
+    return deviceAuth(req, res, async (authErr) => {
+      if (authErr) return next(authErr);
+      try {
+        const userRes = await pool.query(
+          "SELECT id FROM public.chat_users WHERE device_id = $1 ORDER BY last_seen DESC LIMIT 1",
+          [req.deviceId]
+        );
+        const resolvedUserId = userRes.rows[0] ? userRes.rows[0].id : null;
+        if (!resolvedUserId) {
+          return res.status(401).json({
             success: false,
-            code: "FORBIDDEN",
-            error: "Authenticated user identity mismatch."
+            code: "CHAT_PROFILE_NOT_LINKED",
+            error: "Register your chat profile with device authentication first."
           });
         }
+        const claimedIds = [
+          req.header("X-User-Id"),
+          req.body && (req.body.userId || req.body.senderId),
+          req.query && req.query.userId
+        ].filter(Boolean);
+        for (const claimed of claimedIds) {
+          if (String(claimed) !== String(resolvedUserId)) {
+            return res.status(403).json({
+              success: false,
+              code: "FORBIDDEN",
+              error: "Authenticated user identity mismatch."
+            });
+          }
+        }
+        req.authenticatedChatUserId = resolvedUserId;
+        return next();
+      } catch (err) {
+        return next(err);
       }
-      req.authenticatedChatUserId = resolvedUserId;
-      return next();
-    } catch (err) {
-      return next(err);
+    });
+  }
+
+  return webSessionAuth(req, res, (webErr) => {
+    if (webErr) return next(webErr);
+    const resolvedUserId = req.authenticatedChatUserId;
+    const claimedIds = [
+      req.header("X-User-Id"),
+      req.body && (req.body.userId || req.body.senderId),
+      req.query && req.query.userId
+    ].filter(Boolean);
+    for (const claimed of claimedIds) {
+      if (String(claimed) !== String(resolvedUserId)) {
+        return res.status(403).json({
+          success: false,
+          code: "FORBIDDEN",
+          error: "Authenticated user identity mismatch."
+        });
+      }
     }
+    return next();
   });
+}
+
+function deviceOrWebAuth(req, res, next) {
+  const authHeader = req.get("authorization") || "";
+  if (/^Bearer\s+\S+/i.test(authHeader)) {
+    return deviceAuth(req, res, next);
+  }
+  return webSessionAuth(req, res, next);
 }
 
 // 1. Register or update chat user
@@ -213,7 +245,7 @@ router.post("/register", async (req, res) => {
 
 // 2. Get user profile (authenticated)
 // GET /api/chat/profile/:idOrPhone
-router.get("/profile/:idOrPhone", deviceAuth, async (req, res) => {
+router.get("/profile/:idOrPhone", deviceOrWebAuth, async (req, res) => {
   try {
     const { idOrPhone } = req.params;
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idOrPhone);
@@ -382,7 +414,7 @@ function validateChatUpload(file, { imagesOnly = false } = {}) {
 
 // 3b. Upload Chat Media (Images, Videos, Files, Audio) - Backblaze B2 Object Storage
 // POST /api/chat/upload
-router.post("/upload", deviceAuth, uploadMedia.single("file"), async (req, res) => {
+router.post("/upload", deviceOrWebAuth, uploadMedia.single("file"), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: "No file uploaded." });
@@ -552,7 +584,7 @@ router.post("/upload-avatar", requireChatUserAuth, uploadAvatar.single("avatar")
 
 // 3d. Direct Contact lookup or placeholder creation
 // POST /api/chat/direct-contact
-router.post("/direct-contact", deviceAuth, async (req, res) => {
+router.post("/direct-contact", deviceOrWebAuth, async (req, res) => {
   try {
     const { phone_number, name } = req.body;
     if (!phone_number) {

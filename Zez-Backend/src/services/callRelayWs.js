@@ -3,6 +3,7 @@ const { URL } = require("node:url");
 const { pool } = require("../db");
 const realtimeEvents = require("./realtimeEvents");
 const { isOriginAllowed } = require("../config/corsConfig");
+const { resolveWebSession } = require("../middleware/webSessionAuth");
 
 const WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
@@ -64,7 +65,16 @@ function checkUpgradeRateLimit(ip) {
 async function defaultAuthenticateUpgrade(req) {
   const authorization = (req.headers && req.headers.authorization) || "";
   const match = String(authorization).match(/^Bearer\s+(\S+)$/i);
-  if (!match) return { ok: false, status: 401, reason: "Unauthorized" };
+  if (!match) {
+    // Allow browser Web Chat sessions authenticated via HttpOnly session cookie
+    try {
+      const webSess = await resolveWebSession(req);
+      if (webSess && webSess.userId) {
+        return { ok: true, deviceId: webSess.phoneDeviceId, userId: String(webSess.userId), webSessionId: String(webSess.sessionId) };
+      }
+    } catch {}
+    return { ok: false, status: 401, reason: "Unauthorized" };
+  }
 
   const tokenHash = crypto.createHash("sha256").update(match[1]).digest("hex");
   const devRes = await pool.query(
@@ -483,12 +493,16 @@ function handleNotifySocket(urlObj, client, authenticatedUserId, options = {}) {
   const onCallEndedEvent = (payload) => {
     client.sendText(JSON.stringify({ type: "call_ended", ...payload }));
   };
+  const onWebSessionRevoked = (payload) => {
+    client.sendText(JSON.stringify({ type: "web_session_revoked", ...payload }));
+  };
 
   realtimeEvents.on(`message:${userId}`, onMessageEvent);
   realtimeEvents.on(`status:${userId}`, onStatusEvent);
   realtimeEvents.on(`typing:${userId}`, onTypingEvent);
   realtimeEvents.on(`call_incoming:${userId}`, onCallEvent);
   realtimeEvents.on(`call_ended:${userId}`, onCallEndedEvent);
+  realtimeEvents.on(`web_session_revoked:${userId}`, onWebSessionRevoked);
 
   const queryPendingCall = typeof options.queryPendingCall === "function"
     ? options.queryPendingCall
@@ -540,6 +554,7 @@ function handleNotifySocket(urlObj, client, authenticatedUserId, options = {}) {
     realtimeEvents.removeListener(`typing:${userId}`, onTypingEvent);
     realtimeEvents.removeListener(`call_incoming:${userId}`, onCallEvent);
     realtimeEvents.removeListener(`call_ended:${userId}`, onCallEndedEvent);
+    realtimeEvents.removeListener(`web_session_revoked:${userId}`, onWebSessionRevoked);
     const set = notifySubscribers.get(userId);
     if (set) {
       set.delete(client);

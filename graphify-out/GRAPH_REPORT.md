@@ -1,18 +1,18 @@
 # Graph Report - Call Log Mannager  (2026-12-20)
 
 ## Corpus Check
-- 354 files · ~446,938 words
+- 361 files · ~459,590 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 460 file(s) not represented in the graph (top: .xml 439, .properties 8, (none) 5)
-- WARNING: 460 of 1005 files seen (46%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
+- Unclassified: 464 file(s) not represented in the graph (top: .xml 443, .properties 8, (none) 5)
+- WARNING: 464 of 1016 files seen (46%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
 
 ## Summary
-- 8873 nodes · 23461 edges · 475 communities (134 shown, 341 thin omitted)
-- Extraction: 92% EXTRACTED · 8% INFERRED · 0% AMBIGUOUS · INFERRED: 1923 edges (avg confidence: 0.85)
+- 9013 nodes · 23887 edges · 479 communities (133 shown, 346 thin omitted)
+- Extraction: 92% EXTRACTED · 8% INFERRED · 0% AMBIGUOUS · INFERRED: 1939 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `2904ef19`
+- Built from commit: `e14e6385`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -27,7 +27,7 @@
 - ChatMessageAdapter
 - phase13_db_integration.test.js
 - Event
-- BuiltinSceneDrawable
+- LinkedDevicesActivity
 - ChatLocalDbHelper
 - compilerOptions
 - MusicViewController
@@ -42,13 +42,13 @@
 - .registerDeviceSync
 - Override
 - SnakesAndLaddersActivity
-- log
-- .getAbsoluteMediaUrl
+- uri
+- ChatMessage
 - Console
 - Override
 - android.graphics.Canvas
 - TransformStream
-- callRelayWs.js
+- phase12_security.test.js
 - CallLogDbHelper
 - server.js
 - URLSearchParams
@@ -64,17 +64,19 @@
 - BrowserRun
 - ChatApiClient
 - Element
+- android.app.Activity
 - MusicPlayerManager
 - Headers
 - SubtleCrypto
-- ChatMessage
-- ZoomImageView
+- com.zez.app.model.ChatMessage
+- android.util.AttributeSet
 - YouTubeApiHelper
 - Override
 - okhttp3.Call
 - AppCallItem
 - steps
 - AlbumDetailActivity
+- AlarmHelper
 - YMusicDialogs
 - MediaItem
 - GalleryAdapter
@@ -94,7 +96,7 @@
 - GameSetupStateMachine
 - Flagship
 - SnakesLaddersBoardView
-- AlarmHelper
+- com.zez.app.model.AlarmItem
 - .getInstance
 - CallActivity
 - adminAuth.js
@@ -103,9 +105,9 @@
 - RecycleBinHelper
 - IncomingCallActivity
 - QuickCameraActivity
-- MainActivity
+- assertequals
 - StreamError
-- PdfGeneratorActivity
+- Override
 - MusicActivity
 - WorkerEntrypoint
 - com.zez.app.model.MediaItem
@@ -116,21 +118,20 @@
 - chat.js
 - FavoritesHelper
 - R2ObjectBody
-- Override
+- QuackyBackgroundService
 - MusicPlayerManager
-- MediaItem
 - app/MainActivity.java
 - NativeVideoPlayerController
 - BackendFailoverManager
 - AppUpdateHelper
 - .showMediaLinksDocsDialog
-- android.app.Activity
+- AppUpdateHelper
 - service.js
 - android.graphics.drawable.Drawable
 - RecycleBinAdapter
 - AlarmHelper
 - TriangleChainBoardView
-- app/MainActivity.java
+- android.net.Uri
 - SettingsViewController
 - PdfGeneratorActivity
 - .handleMediaSelection
@@ -139,20 +140,22 @@
 - TriangleChainRepository
 - AgentMemoryProfile
 - ByteLengthQueuingStrategy
+- ZoomImageView
 - BotDifficulty
 - SnakesLaddersRepository
 - WritableStream
 - .getTopology
 - MusicSuggestionAdapter
-- .ensureDeviceLinkedSync
+- Override
 - DurableObjectTransaction
 - ReadableStream
 - app/music/util/YMusicGlideModule.java
 - Socket
-- index.d.ts
+- PdfGeneratorActivity
 - .applyMove
 - WorkflowInstance
-- phase13_db_integration.test.js
+- callSignaling.js
+- phase16_game_lifecycle.test.js
 - HardwareInfoHelper
 - WritableStreamDefaultWriter
 - SnakesLaddersDiceView
@@ -167,18 +170,18 @@
 - WallpaperAdapter
 - TriangleChainTokenFlightView
 - android.widget.SeekBar
-- .applyWallpaper
+- qr.js
 - MusicSuggestionAdapter
 - Vectorize
 - MediaPagerAdapter
 - AlbumsAdapter
-- .enqueueJsonCall
+- android.graphics.Bitmap
 - AiSearchNamespace
 - ReadableStreamBYOBReader
 - android.graphics.Bitmap
-- TriangleChainModels
+- .onMessage
 - VectorizeIndex
-- .showDownloadDialog
+- ReleaseInfo
 - MediaPagerAdapter
 - services
 - SnakesLaddersAnimationController
@@ -197,7 +200,7 @@
 - .applyModeState
 - tracing
 - BackgroundCallHelper
-- SnakesLaddersBoardConfig
+- .loadHardwarePageData
 - AiGateway
 - Comment
 - DurableObjectFacets
@@ -242,11 +245,11 @@
 - StreamScopedDownloads
 - Module
 - WebSocketRequestResponsePair
-- CallLogAdapter
+- .onResume
 - GalleryAdapter.Listener
 - AgentMemoryNamespace
 - BasicImageTransformations
-- SnakesLaddersCoordinates
+- LinkTouchMovementMethod.java
 - NodeStyleServer
 - PipelineTransformationEntrypoint
 - WorkflowEntrypoint
@@ -269,7 +272,7 @@
 - AnalyticsEngineDataset
 - AnalyticsSQLBinding
 - __BaseEnv_Env
-- android.hardware.camera2.CameraDevice
+- ChatNotificationHelper
 - CacheStorage
 - WallpaperThemeAdapter
 - .showPlayerBottomSheet
@@ -314,28 +317,33 @@
 - okhttp3.Cookie
 - Override
 - MainActivity
-- GradientDirection
+- .parse
 - WallpaperPreferences
 - FilmstripAdapter
 - .onReceive
 - android.view.View
-- WallpaperCategoryAdapter
+- PlayerListener
 - TriangleChainComboView
 - CallLogItem
 - R2Bucket
-- .onLoadFailed
+- .onSuccess
 - TelemetryGraphView
 - PhoneHelper
+- .getFavoriteIds
 - Override
-- CallMediaEngine
 - ManageStorageActivity
 - appRelease.js
+- .getConsumedSlotIndex
 - android.content.SharedPreferences
-- SessionState
+- AppCallLogItem
 - YMusicDialogs
 - ZezStorageHelper
-- MediaItem
+- .importGalleryImage
+- FilmstripAdapter
 - admin.js
+- .createPresentation
+- PptxGenerator
+- YouTubeApiHelper.Callback<YouTubeApiHelper.LyricsResult>
 - ScaleMode
 - CallSyncWorker
 - CallLogItem
@@ -354,34 +362,38 @@
 5. `MusicPlayerManager` - 79 edges
 6. `ChatWallpaperModel` - 78 edges
 7. `YouTubeApiHelper` - 78 edges
-8. `YouTubeApiHelper` - 77 edges
-9. `MusicActivity` - 73 edges
-10. `MusicViewController` - 69 edges
+8. `ChatApiClient` - 77 edges
+9. `YouTubeApiHelper` - 77 edges
+10. `MusicActivity` - 73 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `4. Consolidated Milestone History` --references--> `GameSetupActivity`  [INFERRED]
   docs/PROJECT_ARCHIVE.md → QuackyAndroid/app/src/main/java/com/zez/app/games/GameSetupActivity.java
-- `MainActivity` --references--> `MusicViewController`  [EXTRACTED]
-  Zez/app/src/main/java/com/zez/manager/MainActivity.java → Zez/app/src/main/java/com/zez/manager/music/MusicViewController.java
-- `GalleryAdapter` --references--> `MediaItem`  [EXTRACTED]
-  QuackyAndroid/app/src/main/java/com/zez/app/util/GalleryPopupHelper.java → QuackyAndroid/app/src/main/java/com/zez/app/model/MediaItem.java
-- `GridRow` --references--> `MediaItem`  [EXTRACTED]
-  QuackyAndroid/app/src/main/java/com/zez/app/util/GalleryPopupHelper.java → QuackyAndroid/app/src/main/java/com/zez/app/model/MediaItem.java
-- `MainActivity` --references--> `GalleryViewController`  [EXTRACTED]
-  Zez/app/src/main/java/com/zez/manager/MainActivity.java → Zez/app/src/main/java/com/zez/manager/gallery/GalleryViewController.java
+- `requireCallUserAuth()` --calls--> `deviceAuth()`  [EXTRACTED]
+  Zez-Backend/src/routes/callSignaling.js → Zez-Backend/src/middleware/deviceAuth.js
+- `MainActivity` --references--> `AppCallAdapter`  [EXTRACTED]
+  QuackyAndroid/app/src/main/java/com/zez/app/MainActivity.java → QuackyAndroid/app/src/main/java/com/zez/app/adapter/AppCallAdapter.java
+- `MainActivity` --references--> `AppCallItem`  [EXTRACTED]
+  QuackyAndroid/app/src/main/java/com/zez/app/MainActivity.java → QuackyAndroid/app/src/main/java/com/zez/app/model/AppCallItem.java
+- `MainActivity` --references--> `ChatLocalDbHelper`  [EXTRACTED]
+  QuackyAndroid/app/src/main/java/com/zez/app/MainActivity.java → QuackyAndroid/app/src/main/java/com/zez/app/util/ChatLocalDbHelper.java
 
 ## Import Cycles
 - None detected.
 
-## Communities (475 total, 341 thin omitted)
+## Communities (479 total, 346 thin omitted)
 
 ### Community 0 - "com.google.gson.JsonObject"
-Cohesion: 0.20
-Nodes (3): SnakesLaddersApiClient, ApiCallback, InvitationState
+Cohesion: 0.14
+Nodes (5): SnakesLaddersApiClient, ApiCallback, Callback, Callback, Parser
 
 ### Community 2 - "b2StorageService.js"
 Cohesion: 0.10
 Nodes (40): buildCanonicalQuery(), buildPresignedS3Url(), CATEGORY_LIMITS, crypto, decodeXmlEntities(), deleteFile(), encodeS3Path(), extractCustomMetadata() (+32 more)
+
+### Community 3 - "ChatWallpaperModel"
+Cohesion: 0.10
+Nodes (7): ChatWallpaperModel, GradientDirection, BL_TR, LEFT_RIGHT, TL_BR, TOP_BOTTOM, WallpaperRepository
 
 ### Community 4 - "e2e_device_test.py"
 Cohesion: 0.19
@@ -396,20 +408,24 @@ Cohesion: 0.04
 Nodes (7): AbortSignal, EventSource, EventTarget, MessagePort, ServiceWorkerGlobalScope, WebSocket, WorkerGlobalScope
 
 ### Community 7 - "ChatNotificationManager"
-Cohesion: 0.05
-Nodes (11): BootReceiver, QuackyRestartReceiver, QuackyBackgroundService, ChatNotificationHelper, ChatNotificationManager, okhttp3.Callback, okhttp3.WebSocketListener, LiveChatEventListener (+3 more)
+Cohesion: 0.14
+Nodes (3): ChatNotificationManager, LiveMessageListener, OnChatsUpdateListener
 
 ### Community 8 - "ChatMessageAdapter"
 Cohesion: 0.06
-Nodes (10): ChatMessageAdapter, ChatRowItem, OnGameDeclineClickListener, OnGameInviteClickListener, OnMediaRetryListener, OnMessageActionListener, OnQuoteClickListener, PendingMediaTask (+2 more)
+Nodes (9): ChatMessageAdapter, ChatRowItem, OnGameDeclineClickListener, OnGameInviteClickListener, OnMediaRetryListener, OnMessageActionListener, OnQuoteClickListener, ChatMessageAdapter.OnMessageActionListener (+1 more)
 
 ### Community 9 - "phase13_db_integration.test.js"
-Cohesion: 0.05
-Nodes (38): crypto, app, api(), assert, crypto, runExtremeTestSuite(), test(), assert (+30 more)
+Cohesion: 0.04
+Nodes (49): crypto, crypto, express, router, app, api(), assert, crypto (+41 more)
 
 ### Community 10 - "Event"
 Cohesion: 0.04
 Nodes (12): CloseEvent, CustomEvent, EmailEvent, ErrorEvent, Event, ExtendableEvent, FetchEvent, MessageEvent (+4 more)
+
+### Community 11 - "LinkedDevicesActivity"
+Cohesion: 0.08
+Nodes (11): LinkedDevicesActivity, ChatApiClient.ChatCallback<String>, LinkedDevicesAdapter, Holder, OnLogoutClick, ChatApiClient.ChatCallback<List<ChatApiClient.LinkedWebDevice>>, CameraDevice.StateCallback, CameraCaptureSession.StateCallback (+3 more)
 
 ### Community 13 - "compilerOptions"
 Cohesion: 0.10
@@ -421,47 +437,47 @@ Nodes (12): MusicViewController, YouTubeApiHelper.Callback<List<String>>, YouTub
 
 ### Community 15 - "package.json"
 Cohesion: 0.04
-Nodes (56): @aws-sdk/client-s3, @aws-sdk/s3-request-presigner, cors, @distube/ytdl-core, dotenv, express, multer, @neondatabase/serverless (+48 more)
+Nodes (59): @aws-sdk/client-s3, @aws-sdk/s3-request-presigner, cors, dotenv, express, multer, @neondatabase/serverless, @noble/ciphers (+51 more)
 
 ### Community 16 - "AppCallLogItem"
 Cohesion: 0.18
 Nodes (3): AppCallLogItem, AppCallDetector, AppCallDetectorTest
 
 ### Community 17 - "db.js"
-Cohesion: 0.05
-Nodes (27): crypto, fs, parseBoolFlag(), parseFlagValue(), path, publish(), crypto, closeDatabase() (+19 more)
+Cohesion: 0.04
+Nodes (29): crypto, fs, parseBoolFlag(), parseFlagValue(), path, publish(), fs, os (+21 more)
 
 ### Community 18 - "ActiveCallManager"
-Cohesion: 0.07
-Nodes (5): ActiveCallManager, CallStateListener, CallStateListener, Callback, CallMediaEngine.MediaListener
+Cohesion: 0.04
+Nodes (10): ActiveCallManager, CallStateListener, CallStateListener, Callback, CallMediaEngine.MediaListener, CallMediaEngine, WebSocketListener, MediaListener (+2 more)
 
 ### Community 19 - "TriangleChainApiClient"
-Cohesion: 0.19
-Nodes (5): TriangleChainApiClient, ApiCallback, Callback, JsonMapper, Invitation
+Cohesion: 0.12
+Nodes (13): TriangleChainApiClient, ApiCallback, Callback, JsonMapper, Callback, TriangleChainModels, Invitation, InvitationEventsResult (+5 more)
 
 ### Community 20 - "MusicTrack"
 Cohesion: 0.07
-Nodes (10): MusicAdapter, OnTrackClickListener, MusicTrack, QueueSheetAdapter, OnIntClick, MusicRecommendationEngine, TypeToken<Map<String, Float>>, TypeToken<LinkedHashMap<String, List<MusicTrack>>> (+2 more)
+Nodes (9): MusicAdapter, OnTrackClickListener, MusicTrack, MusicRecommendationEngine, TypeToken<Map<String, Float>>, TypeToken<LinkedHashMap<String, List<MusicTrack>>>, TypeToken<Set<String>>, ScoredTrack (+1 more)
 
 ### Community 21 - "ArtifactsRepo"
 Cohesion: 0.07
 Nodes (6): ArtifactsRepo, Disposable, HyperdriveDynamic, RealtimeKitMeeting, SqlStorageCursor, WorkflowInstanceSubscription
 
 ### Community 22 - "TriangleChainActivity"
-Cohesion: 0.08
-Nodes (4): TriangleChainActivity, TriangleChainApiClient.ApiCallback<TriangleChainModels.SessionState>, TriangleChainApiClient.ApiCallback<TriangleChainModels.SessionState>, TriangleChainTokenTrayView
+Cohesion: 0.07
+Nodes (7): TriangleChainActivity, TriangleChainApiClient.ApiCallback<TriangleChainModels.SessionState>, TriangleChainApiClient.ApiCallback<TriangleChainModels.SessionState>, GameMode, BOT, MULTIPLAYER, TriangleChainTokenTrayView
 
 ### Community 23 - ".registerDeviceSync"
 Cohesion: 0.11
 Nodes (5): ApiClient, AlarmSyncCallback, ApiCallback, okhttp3.Callback, DeviceHelper
 
 ### Community 24 - "Override"
-Cohesion: 0.04
-Nodes (22): com.zez.app.games.snakesladders.SnakesLaddersApiClient.ApiCallback<com.zez.app.games.snakesladders.SnakesLaddersModels.InvitationResult>, com.zez.app.games.trianglechain.TriangleChainApiClient.ApiCallback<com.zez.app.games.trianglechain.TriangleChainModels.InvitationEventsResult>, ChatApiClient.ChatCallback<Void>, com.zez.app.games.snakesladders.SnakesLaddersApiClient.ApiCallback<com.zez.app.games.snakesladders.SnakesLaddersModels.InvitationState>, com.zez.app.games.trianglechain.TriangleChainApiClient.ApiCallback<com.zez.app.games.trianglechain.TriangleChainModels.Invitation>, ChatApiClient.ChatCallback<Void>, com.zez.app.games.snakesladders.SnakesLaddersApiClient.ApiCallback<com.zez.app.games.snakesladders.SnakesLaddersModels.InvitationResult>, com.zez.app.games.trianglechain.TriangleChainApiClient.ApiCallback<com.zez.app.games.trianglechain.TriangleChainModels.InvitationEventsResult> (+14 more)
+Cohesion: 0.03
+Nodes (23): com.zez.app.games.trianglechain.TriangleChainApiClient.ApiCallback<com.zez.app.games.trianglechain.TriangleChainModels.InvitationEventsResult>, ChatApiClient.ChatCallback<Void>, ChatApiClient.ChatCallback<ChatUser>, com.zez.app.games.snakesladders.SnakesLaddersApiClient.ApiCallback<com.zez.app.games.snakesladders.SnakesLaddersModels.InvitationState>, com.zez.app.games.trianglechain.TriangleChainApiClient.ApiCallback<com.zez.app.games.trianglechain.TriangleChainModels.Invitation>, ChatApiClient.ChatCallback<Void>, com.zez.app.games.trianglechain.TriangleChainApiClient.ApiCallback<com.zez.app.games.trianglechain.TriangleChainModels.InvitationEventsResult>, android.text.TextWatcher (+15 more)
 
-### Community 26 - "log"
-Cohesion: 0.06
-Nodes (3): ImageEditHelper, ImageEditActivity, ImageEditHelper
+### Community 25 - "SnakesAndLaddersActivity"
+Cohesion: 0.09
+Nodes (5): SnakesAndLaddersActivity, SnakesLaddersApiClient.ApiCallback<SnakesLaddersModels.SessionState>, SnakesLaddersApiClient.ApiCallback<SnakesLaddersModels.SessionState>, SnakesLaddersApiClient.ApiCallback<SnakesLaddersModels.RollResult>, SnakesLaddersApiClient.ApiCallback<SnakesLaddersModels.InvitationState>
 
 ### Community 29 - "Override"
 Cohesion: 0.07
@@ -471,180 +487,192 @@ Nodes (5): MusicPlayerService, Player.Listener, CustomTarget<Bitmap>, MediaSessi
 Cohesion: 0.10
 Nodes (7): CompressionStream, DecompressionStream, FixedLengthStream, IdentityTransformStream, TextDecoderStream, TextEncoderStream, TransformStream
 
-### Community 32 - "callRelayWs.js"
+### Community 32 - "phase12_security.test.js"
 Cohesion: 0.08
-Nodes (26): DEFAULT_ALLOWED_ORIGINS, getAllowedOrigins(), getRequestOrigin(), isOriginAllowed(), normalizeOrigin(), acceptUpgrade(), attachRealtimeWebSockets(), callRooms (+18 more)
+Nodes (25): @distube/ytdl-core, @distube/ytdl-core@^5.2.1, adminLoginRateLimiter(), apiRequests, getClientIp(), globalApiRateLimiter(), loginAttempts, sanitizePrototypePollution() (+17 more)
 
 ### Community 34 - "CallLogDbHelper"
-Cohesion: 0.06
-Nodes (9): NotificationCaptureService, NotificationCaptureService, ApiClient, AlarmSyncCallback, CloudBackupStats, CloudRestoreResult, CallLogDbHelper, CallLogHelper (+1 more)
+Cohesion: 0.07
+Nodes (8): NotificationCaptureService, NotificationCaptureService, ApiClient, AlarmSyncCallback, CloudBackupStats, CloudRestoreResult, CallLogDbHelper, CallLogHelper
 
 ### Community 35 - "server.js"
-Cohesion: 0.06
-Nodes (19): redactSensitiveText(), validateRuntimeConfig(), adminLoginRateLimiter(), apiRequests, getClientIp(), globalApiRateLimiter(), loginAttempts, sanitizePrototypePollution() (+11 more)
+Cohesion: 0.04
+Nodes (41): DEFAULT_ALLOWED_ORIGINS, getAllowedOrigins(), getRequestOrigin(), isOriginAllowed(), normalizeOrigin(), redactSensitiveText(), validateRuntimeConfig(), cors (+33 more)
 
 ### Community 37 - "MusicAudioFxController"
 Cohesion: 0.08
-Nodes (3): MusicAudioFxController, Runnable, MusicAudioFxController
+Nodes (3): MusicAudioFxController, MusicAudioFxController, Runnable
 
 ### Community 38 - "Override"
-Cohesion: 0.10
-Nodes (7): SeekBar.OnSeekBarChangeListener, Runnable, SeekBar.OnSeekBarChangeListener, YouTubeApiHelper.Callback<YouTubeApiHelper.LyricsResult>, MusicPlayerManager.PlayerListener, SeekBar.OnSeekBarChangeListener, SeekBar.OnSeekBarChangeListener
+Cohesion: 0.14
+Nodes (6): SeekBar.OnSeekBarChangeListener, SeekBar.OnSeekBarChangeListener, SeekBar.OnSeekBarChangeListener, MusicPlayerManager.PlayerListener, SeekBar.OnSeekBarChangeListener, SeekBar.OnSeekBarChangeListener
 
 ### Community 40 - ".doWork"
-Cohesion: 0.09
+Cohesion: 0.10
 Nodes (7): LocationDbHelper, LocationPoint, LocationModule, LocationSyncWorker, LocationTracker, LocationListener, LocationListener
 
 ### Community 43 - "DownloadTask"
-Cohesion: 0.06
-Nodes (5): ActiveDownloadAdapter, OnCancelClickListener, DownloadTask, MusicDownloadManager, DownloadProgressListener
+Cohesion: 0.05
+Nodes (8): ActiveDownloadAdapter, OnCancelClickListener, DownloadTask, MusicDownloadHelper, DownloadCallback, TypeToken<List<MusicTrack>>, MusicDownloadManager, DownloadProgressListener
 
 ### Community 48 - "org.junit.Test"
-Cohesion: 0.05
-Nodes (11): TriangleChainAudioManagerTest, TriangleChainTokenTrayViewTest, YMusicEngineTest, RecycleBinHelperTest, ColorStudioTest, SecureTokenStoreTest, TypographyPreferencesTest, CallLogDbHelperTest (+3 more)
+Cohesion: 0.06
+Nodes (11): TriangleChainBoardConfigTest, YMusicEngineTest, RecycleBinHelperTest, BackgroundCallHelperTest, ColorStudioTest, SecureTokenStoreTest, TypographyPreferencesTest, CallLogDbHelperTest (+3 more)
 
 ### Community 50 - "ChatApiClient"
-Cohesion: 0.10
-Nodes (12): ChatApiClient.ChatCallback<ChatApiClient.MediaUploadResult>, ChatApiClient, ChatCallback, ContactSyncResult, ConversationModeInfo, Callback, GameEventsResult, GameState (+4 more)
+Cohesion: 0.07
+Nodes (18): ChatApiClient.ChatCallback<ChatMessage>, ChatApiClient.ChatCallback<ChatApiClient.PollResult>, ChatApiClient.ChatCallback<ChatApiClient.MessagesResult>, ChatApiClient.ChatCallback<ChatApiClient.MediaUploadResult>, ChatApiClient, ChatCallback, ContactSyncResult, ConversationModeInfo (+10 more)
+
+### Community 53 - "android.app.Activity"
+Cohesion: 0.12
+Nodes (4): ThemeManager, PaletteTokens, GalleryDeleteSheetHelper, GalleryDeleteSheetHelper
 
 ### Community 54 - "MusicPlayerManager"
-Cohesion: 0.06
-Nodes (4): MusicPlayerManager, YouTubeApiHelper.Callback<List<MusicTrack>>, PlayerListener, Runnable
-
-### Community 58 - "ZoomImageView"
 Cohesion: 0.07
-Nodes (9): LinkTouchMovementMethod, ZoomImageView, GestureListener, OnTapListener, ScaleListener, ZoomImageView, GestureListener, OnTapListener (+1 more)
+Nodes (3): MusicPlayerManager, YouTubeApiHelper.Callback<List<MusicTrack>>, Runnable
+
+### Community 58 - "android.util.AttributeSet"
+Cohesion: 0.10
+Nodes (5): TicTacToeWinningLineView, ZoomImageView, GestureListener, OnTapListener, ScaleListener
 
 ### Community 59 - "YouTubeApiHelper"
-Cohesion: 0.07
-Nodes (8): YouTubeApiHelper, CachedSearch, CachedStream, Callback, com.google.gson.reflect.TypeToken<List<MusicTrack>>, LyricsResult, SearchResult, VideoStreamOption
+Cohesion: 0.06
+Nodes (9): YouTubeApiHelper, CachedSearch, CachedStream, Callback, com.google.gson.reflect.TypeToken<List<MusicTrack>>, SearchResult, Callback<SearchResult>, VideoStreamOption (+1 more)
 
 ### Community 60 - "Override"
-Cohesion: 0.11
-Nodes (6): SeekBar.OnSeekBarChangeListener, SeekBar.OnSeekBarChangeListener, YouTubeApiHelper.Callback<YouTubeApiHelper.LyricsResult>, MusicPlayerManager.PlayerListener, SeekBar.OnSeekBarChangeListener, SeekBar.OnSeekBarChangeListener
+Cohesion: 0.10
+Nodes (7): SeekBar.OnSeekBarChangeListener, Runnable, SeekBar.OnSeekBarChangeListener, YouTubeApiHelper.Callback<YouTubeApiHelper.LyricsResult>, MusicPlayerManager.PlayerListener, SeekBar.OnSeekBarChangeListener, SeekBar.OnSeekBarChangeListener
 
 ### Community 61 - "okhttp3.Call"
-Cohesion: 0.07
-Nodes (22): Callback, Callback, Callback, Callback, Callback, Callback, Callback, Callback (+14 more)
+Cohesion: 0.08
+Nodes (19): Callback, Callback, Callback, Callback, Callback, Callback, Callback, Callback (+11 more)
 
 ### Community 63 - "AppCallItem"
 Cohesion: 0.08
-Nodes (5): AppCallAdapter, CallViewHolder, OnCallActionListener, com.zez.app.adapter.AppCallAdapter.OnCallActionListener, AppCallItem
+Nodes (6): AppCallAdapter, CallViewHolder, OnCallActionListener, com.zez.app.adapter.AppCallAdapter.OnCallActionListener, AppCallItem, Callback
 
 ### Community 64 - "steps"
 Cohesion: 0.06
 Nodes (38): runs-on, steps, if, runs-on, steps, default, description, required (+30 more)
 
+### Community 66 - "AlarmHelper"
+Cohesion: 0.17
+Nodes (4): AlarmHelper, TypeToken<List<AlarmItem>>, TypeToken<List<Long>>, ApiClient.AlarmSyncCallback
+
 ### Community 67 - "YMusicDialogs"
+Cohesion: 0.11
+Nodes (9): YMusicDialogs, IntConsumer, PlaylistSelectionCallback, QueueSheetAdapter, OnIntClick, VH, MusicPlaylistManager, TypeToken<List<MusicPlaylist>> (+1 more)
+
+### Community 68 - "MediaItem"
 Cohesion: 0.13
-Nodes (6): YMusicDialogs, IntConsumer, PlaylistSelectionCallback, MusicPlaylistManager, TypeToken<List<MusicPlaylist>>, MusicPlaylist
+Nodes (4): ImageViewerActivity, ViewPager2.OnPageChangeCallback, GalleryListItem, MediaItem
 
 ### Community 69 - "GalleryAdapter"
-Cohesion: 0.11
-Nodes (3): GalleryAdapter, GridLayoutManager.SpanSizeLookup, Listener
+Cohesion: 0.12
+Nodes (5): GalleryAdapter, GridLayoutManager.SpanSizeLookup, HeaderVH, Listener, MediaVH
 
 ### Community 71 - "Body"
 Cohesion: 0.15
 Nodes (3): Body, Request, Response
 
 ### Community 76 - "ChatActivity"
-Cohesion: 0.06
-Nodes (4): ChatActivity, PendingMessage, com.zez.app.wallpaper.ChatWallpaperManager.ImportCallback, com.zez.app.games.trianglechain.TriangleChainApiClient.ApiCallback<com.zez.app.games.trianglechain.TriangleChainModels.Invitation>
+Cohesion: 0.05
+Nodes (6): ChatActivity, PendingMessage, com.zez.app.wallpaper.ChatWallpaperManager.ImportCallback, SimpleShareContact, com.zez.app.games.snakesladders.SnakesLaddersApiClient.ApiCallback<com.zez.app.games.snakesladders.SnakesLaddersModels.InvitationState>, com.zez.app.games.trianglechain.TriangleChainApiClient.ApiCallback<com.zez.app.games.trianglechain.TriangleChainModels.Invitation>
 
 ### Community 78 - "YouTubeApiHelper"
-Cohesion: 0.06
-Nodes (10): YouTubeApiHelper, CachedSearch, CachedStream, Callback, com.google.gson.reflect.TypeToken<List<MusicTrack>>, LyricsResult, SearchResult, Callback<SearchResult> (+2 more)
+Cohesion: 0.07
+Nodes (8): YouTubeApiHelper, CachedSearch, CachedStream, Callback, com.google.gson.reflect.TypeToken<List<MusicTrack>>, LyricsResult, SearchResult, VideoStreamOption
 
 ### Community 83 - "FeedbackEvent"
 Cohesion: 0.12
 Nodes (14): TriangleChainFeedbackEngine, EvaluationResult, FeedbackEvent, BAND_PLACED, BASELINE_SYNC, CLAIM_MULTI_SILENT, CLAIM_SINGLE, COMBO_DUO (+6 more)
 
 ### Community 84 - "TicTacToeActivity"
-Cohesion: 0.08
-Nodes (8): TicTacToeWinningLineView, TicTacToeActivity, ChatApiClient.ChatCallback<ChatApiClient.GameState>, ChatApiClient.ChatCallback<ChatApiClient.GameState>, ChatApiClient.ChatCallback<ChatApiClient.GameState>, ChatApiClient.ChatCallback<ChatApiClient.GameState>, ChatApiClient.ChatCallback<ChatApiClient.GameState>, ChatApiClient.ChatCallback<ChatApiClient.GameState>
+Cohesion: 0.10
+Nodes (7): TicTacToeActivity, ChatApiClient.ChatCallback<ChatApiClient.GameState>, ChatApiClient.ChatCallback<ChatApiClient.GameState>, ChatApiClient.ChatCallback<ChatApiClient.GameState>, ChatApiClient.ChatCallback<ChatApiClient.GameState>, ChatApiClient.ChatCallback<ChatApiClient.GameState>, ChatApiClient.ChatCallback<ChatApiClient.GameState>
 
 ### Community 85 - "GameSetupStateMachine"
 Cohesion: 0.07
 Nodes (29): 1. Ecosystem Summary, 2. Signing, Release & OTA Reference, 3. Hosting, Database & Testing, 4. Consolidated Milestone History, Project Documentation & Historical Archive, GameSetupActivity, OnBackPressedCallback, GameSetupStateMachine (+21 more)
 
-### Community 88 - "AlarmHelper"
-Cohesion: 0.07
-Nodes (8): AlarmAdapter, OnAlarmClickListener, AlarmItem, AlarmHelper, TypeToken<List<AlarmItem>>, TypeToken<List<Long>>, ApiClient.AlarmSyncCallback, Phase6AlarmHelperTest
+### Community 87 - "SnakesLaddersBoardView"
+Cohesion: 0.08
+Nodes (7): SnakesLaddersBoardConfig, LadderDef, SnakeDef, SnakesLaddersBoardView, AnimatorListenerAdapter, SnakesLaddersCoordinates, GridCoord
+
+### Community 88 - "com.zez.app.model.AlarmItem"
+Cohesion: 0.11
+Nodes (4): AlarmAdapter, OnAlarmClickListener, AlarmItem, Phase6AlarmHelperTest
 
 ### Community 89 - ".getInstance"
 Cohesion: 0.07
 Nodes (5): MusicPlayerService, Player.Listener, CustomTarget<Bitmap>, MediaSessionCompat.Callback, YouTubeApiHelper.Callback<String>
 
 ### Community 90 - "CallActivity"
-Cohesion: 0.07
-Nodes (6): CallActivity, Callback, Callback, ActiveCallManager.CallStateListener, Runnable, Callback
+Cohesion: 0.06
+Nodes (8): CallActivity, Callback, Callback, ActiveCallManager.CallStateListener, CameraDevice.StateCallback, CameraCaptureSession.StateCallback, Runnable, Callback
 
 ### Community 91 - "adminAuth.js"
-Cohesion: 0.05
-Nodes (39): http, run(), http, run(), http, request(), run(), token (+31 more)
+Cohesion: 0.07
+Nodes (29): http, run(), http, run(), http, request(), run(), token (+21 more)
 
 ### Community 92 - "DownloadTask"
 Cohesion: 0.05
 Nodes (8): ActiveDownloadAdapter, OnCancelClickListener, DownloadTask, MusicDownloadHelper, DownloadCallback, TypeToken<List<MusicTrack>>, MusicDownloadManager, DownloadProgressListener
 
 ### Community 94 - "ContactsActivity"
-Cohesion: 0.05
-Nodes (7): ContactsAdapter, ContactViewHolder, DisplayItem, HeaderViewHolder, OnContactClickListener, TextWatcher, ChatContactItem
+Cohesion: 0.06
+Nodes (8): ContactsAdapter, ContactViewHolder, DisplayItem, HeaderViewHolder, OnContactClickListener, ContactsActivity, TextWatcher, ChatContactItem
 
 ### Community 95 - "RecycleBinHelper"
-Cohesion: 0.11
-Nodes (6): FavoritesHelper, MediaHelper, RecycleBinHelper, TypeToken<List<RecycledItem>>, RecycledItem, RecycleBinAdapter.Listener
+Cohesion: 0.17
+Nodes (5): RecycleBinHelper, TypeToken<List<RecycledItem>>, RecycledItem, RecycleBinSheetController, RecycleBinAdapter.Listener
 
 ### Community 96 - "IncomingCallActivity"
-Cohesion: 0.15
+Cohesion: 0.16
 Nodes (5): IncomingCallActivity, Callback, Callback, Callback, android.content.BroadcastReceiver
 
 ### Community 97 - "QuickCameraActivity"
-Cohesion: 0.12
-Nodes (4): CameraCaptureSession.StateCallback, QuickCameraActivity, TextureView.SurfaceTextureListener, CameraCaptureSession.StateCallback
+Cohesion: 0.11
+Nodes (4): QuickCameraActivity, TextureView.SurfaceTextureListener, CameraDevice.StateCallback, CameraCaptureSession.StateCallback
 
 ### Community 99 - "StreamError"
 Cohesion: 0.18
 Nodes (11): AlreadyUploadedError, BadRequestError, ForbiddenError, InternalError, InvalidURLError, MaxFileSizeError, NotFoundError, QuotaReachedError (+3 more)
 
-### Community 100 - "PdfGeneratorActivity"
-Cohesion: 0.08
-Nodes (10): PdfGeneratorActivity, AdjustAdapter, AdjustViewHolder, PreviewAdapter, PreviewViewHolder, SavedFilesAdapter, FileViewHolder, ItemTouchHelper.SimpleCallback (+2 more)
+### Community 100 - "Override"
+Cohesion: 0.17
+Nodes (7): AdjustAdapter, AdjustViewHolder, PreviewAdapter, PreviewViewHolder, SavedFilesAdapter, FileViewHolder, ItemTouchHelper.SimpleCallback
 
 ### Community 101 - "MusicActivity"
-Cohesion: 0.05
-Nodes (12): MusicActivity, YouTubeApiHelper.Callback<List<String>>, YouTubeApiHelper.Callback<YouTubeApiHelper.SearchResult>, YouTubeApiHelper.Callback<YouTubeApiHelper.SearchResult>, YouTubeApiHelper.Callback<YouTubeApiHelper.SearchResult>, RecyclerView.OnScrollListener, TextWatcher, MusicSuggestionAdapter.OnSuggestionClickListener (+4 more)
+Cohesion: 0.06
+Nodes (11): YouTubeApiHelper.Callback<List<String>>, YouTubeApiHelper.Callback<YouTubeApiHelper.SearchResult>, YouTubeApiHelper.Callback<YouTubeApiHelper.SearchResult>, YouTubeApiHelper.Callback<YouTubeApiHelper.SearchResult>, RecyclerView.OnScrollListener, TextWatcher, MusicSuggestionAdapter.OnSuggestionClickListener, SeekBar.OnSeekBarChangeListener (+3 more)
 
 ### Community 105 - "app/music/player/MusicPlayerService.java"
 Cohesion: 0.04
-Nodes (5): AlarmReceiver, AlarmRingingService, AlarmReceiver, AlarmRingingService, CallStateReceiver
+Nodes (8): AlarmReceiver, CallStateReceiver, IncomingCallActionReceiver, AlarmRingingService, AppCallDetector, AlarmReceiver, AlarmRingingService, CallStateReceiver
 
 ### Community 106 - "android.graphics.SurfaceTexture"
 Cohesion: 0.14
 Nodes (5): TextureView.SurfaceTextureListener, SeekBar.OnSeekBarChangeListener, TextureView.SurfaceTextureListener, SeekBar.OnSeekBarChangeListener, TextureView.SurfaceTextureListener
 
 ### Community 108 - "chat.js"
-Cohesion: 0.05
-Nodes (40): assert, test, content, fs, lines, navMatch, fs, os (+32 more)
-
-### Community 111 - "Override"
-Cohesion: 0.14
-Nodes (4): SnakesLaddersApiClient.ApiCallback<SnakesLaddersModels.SessionState>, SnakesLaddersApiClient.ApiCallback<SnakesLaddersModels.SessionState>, SnakesLaddersApiClient.ApiCallback<SnakesLaddersModels.RollResult>, SnakesLaddersApiClient.ApiCallback<SnakesLaddersModels.InvitationState>
+Cohesion: 0.04
+Nodes (54): content, fs, lines, navMatch, crypto, deviceAuth(), buildSessionCookieHeader(), clearWebSessionCookie() (+46 more)
 
 ### Community 112 - "MusicPlayerManager"
 Cohesion: 0.06
-Nodes (4): MusicPlayerManager, YouTubeApiHelper.Callback<List<MusicTrack>>, PlayerListener, Runnable
+Nodes (3): MusicPlayerManager, YouTubeApiHelper.Callback<List<MusicTrack>>, Runnable
 
 ### Community 114 - "app/MainActivity.java"
-Cohesion: 0.06
-Nodes (7): AlarmFiringActivity, ContactsActivity, SnakesLaddersHistoryActivity, AlbumItem, WallpaperPickerActivity, AlarmFiringActivity, AlbumItem
+Cohesion: 0.07
+Nodes (5): AlarmFiringActivity, SnakesLaddersHistoryActivity, ManageStorageActivity, WallpaperPickerActivity, AlarmFiringActivity
 
 ### Community 115 - "NativeVideoPlayerController"
-Cohesion: 0.08
+Cohesion: 0.10
 Nodes (3): NativeVideoPlayerController, FullscreenExitListener, YouTubeApiHelper.Callback<List<YouTubeApiHelper.VideoStreamOption>>
 
 ### Community 116 - "BackendFailoverManager"
-Cohesion: 0.13
+Cohesion: 0.14
 Nodes (4): BackendFailoverManager, BackendChangeListener, Interceptor, EndpointOption
 
 ### Community 117 - "AppUpdateHelper"
@@ -652,40 +680,40 @@ Cohesion: 0.15
 Nodes (4): AppUpdateHelper, DownloadProgressCallback, ReleaseInfo, UpdateCheckCallback
 
 ### Community 118 - ".showMediaLinksDocsDialog"
-Cohesion: 0.12
-Nodes (11): MediaLinksDocsHelper, DocsAdapter, OnDocGoToChatListener, LinkItem, LinksAdapter, OnLinkGoToChatListener, MediaGridAdapter, OnMediaItemClickListener (+3 more)
+Cohesion: 0.14
+Nodes (10): MediaLinksDocsHelper, DocsAdapter, OnDocGoToChatListener, LinkItem, LinksAdapter, OnLinkGoToChatListener, MediaGridAdapter, OnMediaItemClickListener (+2 more)
 
-### Community 119 - "android.app.Activity"
-Cohesion: 0.06
-Nodes (8): ThemeManager, PaletteTokens, GalleryDeleteSheetHelper, GalleryDeleteSheetHelper, AppUpdateHelper, DownloadProgressCallback, ReleaseInfo, UpdateCheckCallback
+### Community 119 - "AppUpdateHelper"
+Cohesion: 0.13
+Nodes (5): AppUpdateHelper.UpdateCheckCallback, AppUpdateHelper, DownloadProgressCallback, ReleaseInfo, UpdateCheckCallback
 
 ### Community 120 - "service.js"
 Cohesion: 0.06
-Nodes (46): BOARD_CONFIGS, DEFAULT_BOARD_CONFIG, getBoardConfig(), createSnakesLaddersController(), express, handleError(), coordinatesToSquare(), squareCenterNormalized() (+38 more)
+Nodes (42): BOARD_CONFIGS, DEFAULT_BOARD_CONFIG, getBoardConfig(), createSnakesLaddersController(), express, handleError(), coordinatesToSquare(), squareCenterNormalized() (+34 more)
 
 ### Community 122 - "RecycleBinAdapter"
-Cohesion: 0.13
-Nodes (5): RecycleBinAdapter, Listener, OnRestoreClickListener, Listener, RecycleBinSheetController
+Cohesion: 0.14
+Nodes (4): RecycleBinAdapter, Listener, OnRestoreClickListener, Listener
 
 ### Community 123 - "AlarmHelper"
 Cohesion: 0.06
 Nodes (10): AlarmAdapter, OnAlarmClickListener, AlarmsViewController, AlarmAdapter.OnAlarmClickListener, AlarmItem, AlarmHelper, TypeToken<List<AlarmItem>>, TypeToken<List<Long>> (+2 more)
 
-### Community 127 - "SettingsViewController"
-Cohesion: 0.07
-Nodes (5): SettingsViewController, HardwareInfoHelper, CpuInfo, RamInfo, StorageInfo
+### Community 125 - "android.net.Uri"
+Cohesion: 0.05
+Nodes (6): AlbumItem, BootReceiver, CallSyncWorker, ZezApplication, AlbumItem, CallLogObserver
 
-### Community 128 - "PdfGeneratorActivity"
-Cohesion: 0.08
-Nodes (9): PdfGeneratorActivity, AdjustAdapter, AdjustViewHolder, PreviewAdapter, PreviewViewHolder, SavedFilesAdapter, ItemTouchHelper.SimpleCallback, PdfDocumentHelper (+1 more)
+### Community 127 - "SettingsViewController"
+Cohesion: 0.06
+Nodes (3): SettingsViewController, MainActivity, ZezManagerApplication
 
 ### Community 131 - "BackendFailoverManager"
-Cohesion: 0.14
+Cohesion: 0.11
 Nodes (4): BackendFailoverManager, BackendChangeListener, Interceptor, EndpointOption
 
 ### Community 132 - "MusicTrack"
-Cohesion: 0.06
-Nodes (11): MusicAdapter, OnTrackClickListener, MusicTrack, QueueSheetAdapter, OnIntClick, MusicRecommendationEngine, TypeToken<Map<String, Float>>, TypeToken<LinkedHashMap<String, List<MusicTrack>>> (+3 more)
+Cohesion: 0.07
+Nodes (8): MusicAdapter, OnTrackClickListener, MusicTrack, MusicRecommendationEngine, TypeToken<Map<String, Float>>, TypeToken<LinkedHashMap<String, List<MusicTrack>>>, TypeToken<Set<String>>, ScoredTrack
 
 ### Community 133 - "TriangleChainRepository"
 Cohesion: 0.05
@@ -695,73 +723,77 @@ Nodes (41): ALL_HEX_DIRS, bandKey(), BOARD_SIZES, BOARD_SPECS, buildTopology(), 
 Cohesion: 0.22
 Nodes (3): ByteLengthQueuingStrategy, CountQueuingStrategy, QueuingStrategy
 
+### Community 136 - "ZoomImageView"
+Cohesion: 0.17
+Nodes (4): ZoomImageView, GestureListener, OnTapListener, ScaleListener
+
 ### Community 137 - "BotDifficulty"
-Cohesion: 0.13
+Cohesion: 0.12
 Nodes (9): SnakesLaddersLocalEngine, BotDifficulty, EASY, HIGH, MEDIUM, GameMode, BOT, MULTIPLAYER (+1 more)
 
+### Community 138 - "SnakesLaddersRepository"
+Cohesion: 0.14
+Nodes (6): initializeSnakesLaddersSchema(), repository, router, service, ensureTables(), SnakesLaddersRepository
+
 ### Community 140 - ".getTopology"
-Cohesion: 0.08
-Nodes (21): TriangleChainBoardConfig, Band, Edge, Peg, Topology, Triangle, TriangleChainBotEngine, BotMove (+13 more)
+Cohesion: 0.09
+Nodes (17): TriangleChainBoardConfig, Band, Edge, Peg, Topology, Triangle, TriangleChainBotEngine, BotMove (+9 more)
 
 ### Community 141 - "MusicSuggestionAdapter"
 Cohesion: 0.22
 Nodes (4): MusicSuggestionAdapter, ClearViewHolder, OnSuggestionClickListener, ViewHolder
 
-### Community 147 - "index.d.ts"
-Cohesion: 0.12
-Nodes (15): AdminCallsQuery, AdminChatExportFormat, AdminUserRecord, ApiResponse, AppReleaseRecord, CallLogRecord, CallSyncBatchPayload, ChatConversationRecord (+7 more)
+### Community 142 - "Override"
+Cohesion: 0.16
+Nodes (7): AdjustAdapter, AdjustViewHolder, PreviewAdapter, PreviewViewHolder, SavedFilesAdapter, FileViewHolder, ItemTouchHelper.SimpleCallback
 
 ### Community 148 - ".applyMove"
 Cohesion: 0.12
 Nodes (7): TicTacToeBotEngine, TicTacToeLocalEngine, GameMode, BOT, MULTIPLAYER, TicTacToeBotEngineTest, TicTacToeLocalEngineTest
 
-### Community 150 - "phase13_db_integration.test.js"
-Cohesion: 0.06
-Nodes (35): crypto, deviceAuth(), cacheCallParticipants(), callAudioCache, callMediaCache, callParticipantsCache, express, getCallParticipants() (+27 more)
+### Community 150 - "callSignaling.js"
+Cohesion: 0.13
+Nodes (12): cacheCallParticipants(), callAudioCache, callMediaCache, callParticipantsCache, express, getCallParticipants(), requireCallUserAuth(), router (+4 more)
+
+### Community 151 - "phase16_game_lifecycle.test.js"
+Cohesion: 0.15
+Nodes (16): assert, test, serializeGame(), getAdminGameMonitoring(), getCleanupTelemetry(), LIFECYCLE_STATE, mapChatGameLifecycle(), mapSlInvitationLifecycle() (+8 more)
 
 ### Community 152 - "HardwareInfoHelper"
 Cohesion: 0.27
 Nodes (4): HardwareInfoHelper, CpuInfo, RamInfo, StorageInfo
 
-### Community 159 - "AlbumsAdapter"
-Cohesion: 0.20
-Nodes (3): AlbumsAdapter, OnAlbumClickListener, MediaHelper
-
 ### Community 161 - "ConversationsAdapter"
-Cohesion: 0.07
-Nodes (8): ConversationsAdapter, OnAvatarClickListener, OnConversationClickListener, OnSelectionListener, androidx.recyclerview.widget.DiffUtil.Callback, ViewHolder, com.bumptech.glide.request.RequestListener<android.graphics.drawable.Drawable>, ChatConversation
+Cohesion: 0.06
+Nodes (9): ConversationsAdapter, OnAvatarClickListener, OnConversationClickListener, OnSelectionListener, androidx.recyclerview.widget.DiffUtil.Callback, ViewHolder, com.bumptech.glide.request.RequestListener<android.graphics.drawable.Drawable>, ChatConversation (+1 more)
 
 ### Community 164 - "TriangleChainTokenFlightView"
-Cohesion: 0.16
+Cohesion: 0.15
 Nodes (4): TriangleChainTokenFlightView, ActiveFlight, FlightSpec, AnimatorListenerAdapter
 
 ### Community 165 - "android.widget.SeekBar"
-Cohesion: 0.13
-Nodes (7): SeekBar.OnSeekBarChangeListener, ChatWallpaperManager.ImportCallback, SeekBar.OnSeekBarChangeListener, SeekBar.OnSeekBarChangeListener, SeekBar.OnSeekBarChangeListener, SeekBar.OnSeekBarChangeListener, SeekBar.OnSeekBarChangeListener
+Cohesion: 0.11
+Nodes (5): ChatWallpaperManager.ImportCallback, SeekBar.OnSeekBarChangeListener, SeekBar.OnSeekBarChangeListener, SeekBar.OnSeekBarChangeListener, SeekBar.OnSeekBarChangeListener
 
-### Community 166 - ".applyWallpaper"
-Cohesion: 0.16
-Nodes (7): Type, BUILTIN_IMAGE, CUSTOM_IMAGE, DOODLE, GRADIENT, SOLID, SYSTEM_DEFAULT
+### Community 166 - "qr.js"
+Cohesion: 0.19
+Nodes (18): applyFormat(), buildCodewords(), drawFunctionPatterns(), encodeMatrix(), encodeUtf8Bytes(), getFormatBits(), getVersionBits(), gfMul() (+10 more)
 
 ### Community 167 - "MusicSuggestionAdapter"
-Cohesion: 0.24
+Cohesion: 0.22
 Nodes (4): MusicSuggestionAdapter, ClearViewHolder, OnSuggestionClickListener, ViewHolder
 
 ### Community 169 - "MediaPagerAdapter"
 Cohesion: 0.35
 Nodes (3): MediaPagerAdapter, OnTapListener, PageVH
 
-### Community 171 - ".enqueueJsonCall"
-Cohesion: 0.26
-Nodes (3): Callback, Callback, Parser
+### Community 171 - "android.graphics.Bitmap"
+Cohesion: 0.22
+Nodes (3): ImageEditActivity, SeekBar.OnSeekBarChangeListener, ImageEditHelper
 
-### Community 175 - "TriangleChainModels"
-Cohesion: 0.43
-Nodes (7): TriangleChainModels, InvitationEventsResult, MoveRecord, PlacedBand, PlayerState, SessionEventsResult, SessionState
-
-### Community 177 - ".showDownloadDialog"
-Cohesion: 0.19
-Nodes (3): MusicDownloadHelper, DownloadCallback, TypeToken<List<MusicTrack>>
+### Community 175 - ".onMessage"
+Cohesion: 0.18
+Nodes (4): okhttp3.Callback, okhttp3.WebSocketListener, LiveChatEventListener, ChatApiClient.ChatCallback<List<ChatConversation>>
 
 ### Community 178 - "MediaPagerAdapter"
 Cohesion: 0.35
@@ -772,32 +804,20 @@ Cohesion: 0.12
 Nodes (15): key, sync, value, services, autoDeploy, buildCommand, envVars, healthCheckPath (+7 more)
 
 ### Community 180 - "SnakesLaddersAnimationController"
-Cohesion: 0.20
-Nodes (4): SnakesLaddersAnimationController, Listener, QueuedMove, SnakesLaddersAnimationTest
+Cohesion: 0.15
+Nodes (7): SnakesLaddersAnimationController, Listener, QueuedMove, SnakesLaddersAnimationTest, SnakesLaddersAnimationController.Listener, SnakesLaddersAnimationController.Listener, SnakesLaddersAnimationController.Listener
 
 ### Community 193 - "HistoryAdapter"
 Cohesion: 0.19
 Nodes (5): HistoryAdapter, VH, SnakesLaddersApiClient.ApiCallback<SnakesLaddersModels.HistoryResponse>, HistoryMatch, HistoryResponse
 
-### Community 194 - ".applyModeState"
-Cohesion: 0.21
-Nodes (4): ChatApiClient.ChatCallback<ChatApiClient.PollResult>, ChatApiClient.ChatCallback<ChatApiClient.MessagesResult>, ChatApiClient.ChatCallback<ChatApiClient.ConversationModeInfo>, ChatApiClient.ChatCallback<ChatApiClient.MessagesResult>
-
-### Community 196 - "BackgroundCallHelper"
-Cohesion: 0.22
-Nodes (3): BackgroundCallHelper, ReadinessStatus, BackgroundCallHelperTest
-
-### Community 199 - "SnakesLaddersBoardConfig"
-Cohesion: 0.33
-Nodes (3): SnakesLaddersBoardConfig, LadderDef, SnakeDef
+### Community 199 - ".loadHardwarePageData"
+Cohesion: 0.28
+Nodes (4): HardwareInfoHelper, CpuInfo, RamInfo, StorageInfo
 
 ### Community 217 - "android.content.Context"
-Cohesion: 0.07
+Cohesion: 0.06
 Nodes (7): BootReceiver, CallSyncWorker, ThemeManager, SyncResult, DeviceHelper, SimInfo, PreferencesHelper
-
-### Community 254 - "CallLogAdapter"
-Cohesion: 0.29
-Nodes (3): CallLogAdapter, OnCallClickListener, ViewHolder
 
 ### Community 257 - "BasicImageTransformations"
 Cohesion: 0.67
@@ -807,129 +827,113 @@ Nodes (3): BasicImageTransformations, RequestInitCfPropertiesImage, RequestInitC
 Cohesion: 0.67
 Nodes (3): RequestInitCfPropertiesVaryAcceptHeader, RequestInitCfPropertiesVaryAcceptLanguageHeader, RequestInitCfPropertiesVaryHeader
 
+### Community 283 - "WallpaperThemeAdapter"
+Cohesion: 0.12
+Nodes (9): Type, BUILTIN_IMAGE, CUSTOM_IMAGE, DOODLE, GRADIENT, SOLID, SYSTEM_DEFAULT, WallpaperThemeAdapter (+1 more)
+
 ### Community 284 - ".showPlayerBottomSheet"
-Cohesion: 0.10
-Nodes (3): NativeVideoPlayerController, FullscreenExitListener, YouTubeApiHelper.Callback<List<YouTubeApiHelper.VideoStreamOption>>
+Cohesion: 0.07
+Nodes (4): MusicActivity, NativeVideoPlayerController, FullscreenExitListener, YouTubeApiHelper.Callback<List<YouTubeApiHelper.VideoStreamOption>>
 
 ### Community 322 - "RecycleBinHelper"
-Cohesion: 0.21
-Nodes (4): RecycleBinHelper, TypeToken<List<RecycledItem>>, RecycledItem, RecycleBinAdapter.Listener
+Cohesion: 0.18
+Nodes (5): RecycleBinHelper, TypeToken<List<RecycledItem>>, RecycledItem, RecycleBinSheetController, RecycleBinAdapter.Listener
 
 ### Community 323 - "okhttp3.Cookie"
 Cohesion: 0.19
-Nodes (4): CookieJar, Callback<SearchResult>, CookieJar, Dns
+Nodes (4): Callback<SearchResult>, CookieJar, Dns, CookieJar
 
 ### Community 324 - "Override"
-Cohesion: 0.07
-Nodes (11): AppUpdateHelper.UpdateCheckCallback, AppUpdateHelper.UpdateCheckCallback, AppUpdateHelper.UpdateCheckCallback, AdapterView.OnItemSelectedListener, SeekBar.OnSeekBarChangeListener, SeekBar.OnSeekBarChangeListener, SeekBar.OnSeekBarChangeListener, TextWatcher (+3 more)
+Cohesion: 0.10
+Nodes (8): AdapterView.OnItemSelectedListener, SeekBar.OnSeekBarChangeListener, SeekBar.OnSeekBarChangeListener, SeekBar.OnSeekBarChangeListener, TextWatcher, AdapterView.OnItemSelectedListener, AppUpdateHelper.DownloadProgressCallback, Runnable
 
 ### Community 327 - "MainActivity"
 Cohesion: 0.04
-Nodes (7): MainActivity, com.zez.app.util.AppUpdateHelper.UpdateCheckCallback, com.zez.app.util.AppUpdateHelper.UpdateCheckCallback, com.zez.app.adapter.AlarmAdapter.OnAlarmClickListener, ChatApiClient.ChatCallback<List<ChatConversation>>, com.zez.app.util.AppUpdateHelper.UpdateCheckCallback, Runnable
+Nodes (3): MainActivity, com.zez.app.adapter.AlarmAdapter.OnAlarmClickListener, Runnable
 
-### Community 328 - "GradientDirection"
-Cohesion: 0.22
-Nodes (5): GradientDirection, BL_TR, LEFT_RIGHT, TL_BR, TOP_BOTTOM
+### Community 328 - ".parse"
+Cohesion: 0.25
+Nodes (3): WebQrPayloadParser, QrPairChallenge, WebQrLoginTest
 
 ### Community 333 - "FilmstripAdapter"
 Cohesion: 0.36
 Nodes (3): FilmstripAdapter, FilmstripVH, OnFilmstripClickListener
 
-### Community 334 - ".onReceive"
-Cohesion: 0.33
-Nodes (3): IncomingCallActionReceiver, Callback, Callback
-
 ### Community 335 - "android.view.View"
 Cohesion: 0.05
-Nodes (29): AlarmViewHolder, AlbumVH, DateHeaderViewHolder, IncomingViewHolder, OutgoingViewHolder, HeaderVH, MediaVH, ViewHolder (+21 more)
+Nodes (28): AlarmViewHolder, AlbumVH, DateHeaderViewHolder, IncomingViewHolder, OutgoingViewHolder, ViewHolder, BinViewHolder, GameUiHelper (+20 more)
 
 ### Community 341 - "CallLogItem"
-Cohesion: 0.21
-Nodes (6): CallLogItem, BackupManager, BackupExportResult, BackupRestoreResult, TypeToken<List<CallLogItem>>, CallLogModelTest
+Cohesion: 0.12
+Nodes (9): CallLogAdapter, OnCallClickListener, ViewHolder, CallLogItem, BackupManager, BackupExportResult, BackupRestoreResult, TypeToken<List<CallLogItem>> (+1 more)
 
 ### Community 360 - "Override"
-Cohesion: 0.04
-Nodes (18): okhttp3.Callback, ChatApiClient.ChatCallback<Boolean>, android.widget.AdapterView.OnItemSelectedListener, android.widget.AdapterView.OnItemSelectedListener, android.text.TextWatcher, android.text.TextWatcher, android.text.TextWatcher, android.widget.SeekBar.OnSeekBarChangeListener (+10 more)
-
-### Community 361 - "CallMediaEngine"
-Cohesion: 0.07
-Nodes (5): CallMediaEngine, WebSocketListener, MediaListener, Callback, Callback
+Cohesion: 0.03
+Nodes (22): com.zez.app.util.AppUpdateHelper.UpdateCheckCallback, okhttp3.Callback, com.zez.app.util.AppUpdateHelper.UpdateCheckCallback, ChatApiClient.ChatCallback<Boolean>, android.widget.AdapterView.OnItemSelectedListener, android.widget.AdapterView.OnItemSelectedListener, android.text.TextWatcher, android.text.TextWatcher (+14 more)
 
 ### Community 362 - "ManageStorageActivity"
-Cohesion: 0.10
-Nodes (4): ManageStorageAdapter, OnSelectionListener, ManageStorageActivity, StorageMediaItem
+Cohesion: 0.09
+Nodes (3): ManageStorageAdapter, OnSelectionListener, StorageMediaItem
 
 ### Community 364 - "appRelease.js"
 Cohesion: 0.11
 Nodes (14): ALLOWED_APP_IDS, crypto, DEFAULT_PACKAGES, diskStorage, downloadsDir, express, fs, isCfWorker (+6 more)
 
 ### Community 371 - "android.content.SharedPreferences"
-Cohesion: 0.13
-Nodes (5): RecycleBinAdapter, Listener, OnRestoreClickListener, Listener, RecycleBinSheetController
-
-### Community 373 - "SessionState"
-Cohesion: 0.32
-Nodes (3): SnakesLaddersAnimationController.Listener, SnakesLaddersAnimationController.Listener, SnakesLaddersAnimationController.Listener
+Cohesion: 0.14
+Nodes (4): RecycleBinAdapter, Listener, OnRestoreClickListener, Listener
 
 ### Community 375 - "YMusicDialogs"
-Cohesion: 0.13
-Nodes (6): YMusicDialogs, IntConsumer, PlaylistSelectionCallback, MusicPlaylistManager, TypeToken<List<MusicPlaylist>>, MusicPlaylist
+Cohesion: 0.11
+Nodes (9): YMusicDialogs, IntConsumer, PlaylistSelectionCallback, QueueSheetAdapter, OnIntClick, VH, MusicPlaylistManager, TypeToken<List<MusicPlaylist>> (+1 more)
 
-### Community 380 - "MediaItem"
-Cohesion: 0.18
-Nodes (4): FilmstripAdapter, OnFilmstripClickListener, GalleryListItem, MediaItem
+### Community 380 - "FilmstripAdapter"
+Cohesion: 0.36
+Nodes (3): FilmstripAdapter, FilmstripVH, OnFilmstripClickListener
 
 ### Community 391 - "admin.js"
 Cohesion: 0.05
 Nodes (35): crypto, decryptJson(), decryptPortableHex(), decryptStoredPayload(), encryptJson(), { gcm }, getKey(), { managedNonce, hexToBytes, bytesToUtf8 } (+27 more)
 
 ### Community 397 - "ScaleMode"
-Cohesion: 0.22
+Cohesion: 0.29
 Nodes (5): ScaleMode, CENTER, CENTER_CROP, FILL, FIT_CENTER
 
-### Community 406 - "CallSyncWorker"
-Cohesion: 0.15
-Nodes (4): CallLogObserver, CallLogListener, CallStateReceiver, CallSyncWorker
-
-### Community 413 - "CallLogItem"
-Cohesion: 0.12
-Nodes (3): AppCallLogItem, CallLogItem, CallLogHelper
-
 ### Community 429 - "MediaItem"
-Cohesion: 0.14
-Nodes (7): GalleryPopupHelper, GalleryAdapter, HeaderVH, GallerySelectionCallback, GridRow, OnTileClickListener, GridLayoutManager.SpanSizeLookup
+Cohesion: 0.11
+Nodes (9): GalleryPopupHelper.GallerySelectionCallback, GalleryListItem, MediaItem, GalleryPopupHelper, GalleryAdapter, GallerySelectionCallback, GridRow, OnTileClickListener (+1 more)
 
 ### Community 430 - "GalleryAdapter"
-Cohesion: 0.11
-Nodes (5): GalleryAdapter, GridLayoutManager.SpanSizeLookup, HeaderVH, Listener, MediaVH
+Cohesion: 0.12
+Nodes (3): GalleryAdapter, GridLayoutManager.SpanSizeLookup, Listener
 
-### Community 440 - "MarkdownRenderer.java"
-Cohesion: 0.16
-Nodes (3): AppCallDetector, MarkdownRenderer, SpanApplier
+### Community 439 - "GalleryAdapter"
+Cohesion: 0.17
+Nodes (3): AlbumDetailActivity, GalleryAdapter.Listener, MediaHelper
 
 ### Community 442 - "SnakesLaddersModels"
-Cohesion: 0.44
-Nodes (8): SnakesLaddersModels, InvitationEventsResult, InvitationResult, MoveRecord, PlayerState, RollResult, SessionEventsResult, SessionState
+Cohesion: 0.42
+Nodes (9): SnakesLaddersModels, InvitationEventsResult, InvitationResult, InvitationState, MoveRecord, PlayerState, RollResult, SessionEventsResult (+1 more)
 
 ## Knowledge Gaps
-- **63 isolated node(s):** `BL_TR`, `LEFT_RIGHT`, `TL_BR`, `TOP_BOTTOM`, `EASY` (+58 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2706 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **341 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **63 isolated node(s):** `EASY`, `HIGH`, `MEDIUM`, `BOT`, `MULTIPLAYER` (+58 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2719 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **346 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `URL` connect `server.js` to `worker-configuration.d.ts`?**
-  _High betweenness centrality (0.043) - this node is a cross-community bridge._
-- **What connects `BL_TR`, `LEFT_RIGHT`, `TL_BR` to the rest of the system?**
+  _High betweenness centrality (0.046) - this node is a cross-community bridge._
+- **What connects `EASY`, `HIGH`, `MEDIUM` to the rest of the system?**
   _63 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Should `com.google.gson.JsonObject` be split into smaller, more focused modules?**
+  _Cohesion score 0.1427304964539007 - nodes in this community are weakly interconnected._
+- **Why does `startServer()` connect `server.js` to `db.js`, `phase16_game_lifecycle.test.js`?**
+  _High betweenness centrality (0.045) - this node is a cross-community bridge._
 - **Should `b2StorageService.js` be split into smaller, more focused modules?**
   _Cohesion score 0.10465116279069768 - nodes in this community are weakly interconnected._
-- **Why does `startServer()` connect `server.js` to `callRelayWs.js`, `db.js`, `chat.js`?**
-  _High betweenness centrality (0.043) - this node is a cross-community bridge._
+- **Why does `MusicPlayerService` connect `Override` to `MusicActivity`, `app/music/player/MusicPlayerService.java`, `CallActivity.java`, `android.graphics.Bitmap`, `YouTubeApiHelper`, `MusicPlayerManager`, `.getInstance`, `MusicViewController.java`, `list`?**
+  _High betweenness centrality (0.015) - this node is a cross-community bridge._
 - **Should `ChatWallpaperModel` be split into smaller, more focused modules?**
-  _Cohesion score 0.1168091168091168 - nodes in this community are weakly interconnected._
-- **Why does `ChatActivity` connect `ChatActivity` to `.handleMediaSelection`, `MusicTrack`, `ChatNotificationManager`, `ChatMessageAdapter`, `ChatLocalDbHelper`, `Override`, `.getAbsoluteMediaUrl`, `ConversationsAdapter`, `MediaItem`, `ChatApiClient`, `ChatMessage`, `okhttp3.Call`, `.applyModeState`, `ChatPreferencesHelper`, `android.view.View`, `MusicViewController.java`, `app/music/player/MusicPlayerService.java`, `app/MainActivity.java`, `app/MainActivity.java`?**
-  _High betweenness centrality (0.030) - this node is a cross-community bridge._
-- **Should `worker-configuration.d.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.002012072434607646 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.0967741935483871 - nodes in this community are weakly interconnected._

@@ -81,6 +81,12 @@
             android:theme="@style/Theme.Zez" />
 
         <activity
+            android:name=".LinkedDevicesActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Zez" />
+
+        <activity
             android:name=".ChatActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize"
