@@ -5,17 +5,17 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#121212">
+    android:background="#0A0F1A">
 
     <!-- Top Action Toolbar -->
     <LinearLayout
         android:id="@+id/edit_top_bar"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="58dp"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingHorizontal="8dp"
-        android:background="#1E1E1E">
+        android:paddingHorizontal="10dp"
+        android:background="#121A2B">
 
         <ImageButton
             android:id="@+id/btn_edit_cancel"
@@ -43,9 +43,11 @@
             android:layout_height="38dp"
             android:text="Save"
             android:textSize="13sp"
+            android:textStyle="bold"
             android:textColor="#FFFFFF"
-            android:backgroundTint="@color/primary"
-            style="@style/Widget.MaterialComponents.Button" />
+            app:cornerRadius="19dp"
+            app:backgroundTint="@color/primary"
+            style="@style/Widget.Material3.Button" />
 
     </LinearLayout>
 
@@ -76,8 +78,8 @@
     <FrameLayout
         android:id="@+id/layout_tool_options"
         android:layout_width="match_parent"
-        android:layout_height="120dp"
-        android:background="#1A1A1A">
+        android:layout_height="124dp"
+        android:background="#121A2B">
 
         <!-- 1. Transform / Rotate / Flip Tools -->
         <LinearLayout
@@ -297,10 +299,10 @@
     <LinearLayout
         android:id="@+id/edit_bottom_nav"
         android:layout_width="match_parent"
-        android:layout_height="52dp"
+        android:layout_height="54dp"
         android:orientation="horizontal"
         android:gravity="center"
-        android:background="#151515"
+        android:background="#0F172A"
         android:elevation="6dp">
 
         <TextView

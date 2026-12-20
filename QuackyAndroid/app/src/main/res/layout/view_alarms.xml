@@ -13,135 +13,190 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <!-- Quick Select Entry Header -->
-        <LinearLayout
+        <!-- Hero Next Alarm Banner + Select Entry -->
+        <com.google.android.material.card.MaterialCardView
             android:id="@+id/layout_alarms_quick_bar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:paddingHorizontal="16dp"
-            android:paddingTop="10dp"
-            android:paddingBottom="4dp">
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="10dp"
+            android:layout_marginBottom="6dp"
+            app:cardCornerRadius="20dp"
+            app:cardElevation="0dp"
+            app:strokeWidth="1dp"
+            app:strokeColor="?attr/colorThemeBorder"
+            app:cardBackgroundColor="?attr/colorThemeSurface">
 
-            <TextView
-                android:id="@+id/tv_alarms_summary"
-                android:layout_width="0dp"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Hold any alarm or tap Select to manage"
-                android:textSize="12sp"
-                android:textColor="?attr/colorThemeTextSecondary" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="14dp">
 
-            <TextView
-                android:id="@+id/btn_alarms_enter_select"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="5dp"
-                android:background="@drawable/bg_pill_badge"
-                android:backgroundTint="?attr/colorThemeInputBg"
-                android:text="Select"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                android:textColor="?attr/colorThemePrimary" />
-        </LinearLayout>
+                <ImageView
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:padding="9dp"
+                    android:background="@drawable/bg_circle_subtle"
+                    android:src="@drawable/ic_alarm"
+                    app:tint="?attr/colorThemePrimary"
+                    android:contentDescription="Next alarm" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginEnd="10dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tv_alarms_next_countdown"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Next alarm in 7 hr"
+                        android:textSize="15sp"
+                        android:textStyle="bold"
+                        android:textColor="?attr/colorThemeTextPrimary"
+                        android:maxLines="1"
+                        android:ellipsize="end" />
+
+                    <TextView
+                        android:id="@+id/tv_alarms_summary"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Hold any alarm or tap Select to manage"
+                        android:textSize="12sp"
+                        android:textColor="?attr/colorThemeTextSecondary"
+                        android:maxLines="1"
+                        android:ellipsize="end" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/btn_alarms_enter_select"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="14dp"
+                    android:paddingVertical="7dp"
+                    android:background="@drawable/bg_pill_unselected"
+                    android:text="Select"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:textColor="?attr/colorThemePrimary" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
         <!-- Multi-Select Action Bar -->
-        <LinearLayout
+        <com.google.android.material.card.MaterialCardView
             android:id="@+id/layout_alarms_selection_bar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:paddingHorizontal="12dp"
-            android:paddingVertical="8dp"
-            android:background="?attr/colorThemeSurfaceVariant"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="10dp"
+            android:layout_marginBottom="6dp"
+            app:cardCornerRadius="18dp"
+            app:cardElevation="0dp"
+            app:strokeWidth="1dp"
+            app:strokeColor="?attr/colorThemePrimary"
+            app:cardBackgroundColor="?attr/colorThemeSurface"
             android:visibility="gone">
 
-            <ImageButton
-                android:id="@+id/btn_alarms_sel_close"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:src="@drawable/ic_close"
-                app:tint="?attr/colorThemeTextPrimary"
-                android:contentDescription="Cancel selection" />
-
-            <TextView
-                android:id="@+id/tv_alarms_sel_count"
-                android:layout_width="0dp"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginStart="6dp"
-                android:text="0 selected"
-                android:textSize="14sp"
-                android:textStyle="bold"
-                android:textColor="?attr/colorThemeTextPrimary" />
-
-            <TextView
-                android:id="@+id/btn_alarms_sel_all"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
                 android:paddingHorizontal="10dp"
-                android:paddingVertical="6dp"
-                android:background="@drawable/bg_pill_badge"
-                android:backgroundTint="?attr/colorThemeInputBg"
-                android:text="All"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                android:textColor="?attr/colorThemeTextPrimary" />
+                android:paddingVertical="10dp">
 
-            <TextView
-                android:id="@+id/btn_alarms_sel_on"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
-                android:paddingHorizontal="10dp"
-                android:paddingVertical="6dp"
-                android:background="@drawable/bg_pill_badge"
-                android:backgroundTint="#10B981"
-                android:text="Turn On"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                android:textColor="@android:color/white" />
+                <ImageButton
+                    android:id="@+id/btn_alarms_sel_close"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:src="@drawable/ic_close"
+                    app:tint="?attr/colorThemeTextPrimary"
+                    android:contentDescription="Cancel selection" />
 
-            <TextView
-                android:id="@+id/btn_alarms_sel_off"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
-                android:paddingHorizontal="10dp"
-                android:paddingVertical="6dp"
-                android:background="@drawable/bg_pill_badge"
-                android:backgroundTint="#F59E0B"
-                android:text="Turn Off"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                android:textColor="@android:color/white" />
+                <TextView
+                    android:id="@+id/tv_alarms_sel_count"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="4dp"
+                    android:text="0 selected"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:textColor="?attr/colorThemeTextPrimary"
+                    android:maxLines="1"
+                    android:ellipsize="end" />
 
-            <TextView
-                android:id="@+id/btn_alarms_sel_delete"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:paddingHorizontal="10dp"
-                android:paddingVertical="6dp"
-                android:background="@drawable/bg_pill_badge"
-                android:backgroundTint="#EF4444"
-                android:text="Delete"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                android:textColor="@android:color/white" />
-        </LinearLayout>
+                <TextView
+                    android:id="@+id/btn_alarms_sel_all"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:paddingHorizontal="10dp"
+                    android:paddingVertical="6dp"
+                    android:background="@drawable/bg_pill_unselected"
+                    android:text="All"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:textColor="?attr/colorThemeTextPrimary" />
+
+                <TextView
+                    android:id="@+id/btn_alarms_sel_on"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:paddingHorizontal="10dp"
+                    android:paddingVertical="6dp"
+                    android:background="@drawable/bg_pill_badge"
+                    android:backgroundTint="#10B981"
+                    android:text="On"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:textColor="@android:color/white" />
+
+                <TextView
+                    android:id="@+id/btn_alarms_sel_off"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:paddingHorizontal="10dp"
+                    android:paddingVertical="6dp"
+                    android:background="@drawable/bg_pill_badge"
+                    android:backgroundTint="#F59E0B"
+                    android:text="Off"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:textColor="@android:color/white" />
+
+                <TextView
+                    android:id="@+id/btn_alarms_sel_delete"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="10dp"
+                    android:paddingVertical="6dp"
+                    android:background="@drawable/bg_pill_badge"
+                    android:backgroundTint="#EF4444"
+                    android:text="Delete"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:textColor="@android:color/white" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/recycler_alarms"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:paddingTop="6dp"
-            android:paddingBottom="88dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="104dp"
             android:clipToPadding="false"
             android:scrollbars="vertical" />
     </LinearLayout>
@@ -154,43 +209,51 @@
         android:layout_gravity="center"
         android:orientation="vertical"
         android:gravity="center"
+        android:padding="24dp"
         android:visibility="gone">
 
         <ImageView
-            android:layout_width="64dp"
-            android:layout_height="64dp"
+            android:layout_width="84dp"
+            android:layout_height="84dp"
+            android:padding="20dp"
+            android:background="@drawable/bg_circle_subtle"
             android:src="@drawable/ic_alarm"
-            app:tint="?attr/colorThemeTextMuted"
-            android:layout_marginBottom="12dp" />
+            app:tint="?attr/colorThemePrimary"
+            android:layout_marginBottom="16dp" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="No alarms set"
-            android:textSize="16sp"
+            android:text="No alarms scheduled"
+            android:textSize="18sp"
             android:textStyle="bold"
             android:textColor="?attr/colorThemeTextPrimary" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Tap the + button to add your first alarm"
+            android:text="Tap New Alarm to set a regular or Jit relentless wake-up"
             android:textSize="13sp"
+            android:gravity="center"
             android:textColor="?attr/colorThemeTextSecondary"
-            android:layout_marginTop="4dp" />
+            android:layout_marginTop="6dp" />
     </LinearLayout>
 
-    <!-- Floating Action Button for Adding New Alarm -->
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
+    <!-- Material 3 Extended FAB for Adding New Alarm -->
+    <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
         android:id="@+id/fab_add_alarm"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
         android:layout_marginEnd="20dp"
         android:layout_marginBottom="24dp"
-        android:src="@android:drawable/ic_input_add"
-        app:tint="?attr/colorThemeSurface"
-        app:backgroundTint="@color/primary"
+        android:text="New Alarm"
+        android:textColor="@android:color/white"
+        android:textStyle="bold"
+        app:icon="@drawable/ic_add"
+        app:iconTint="@android:color/white"
+        app:backgroundTint="?attr/colorThemePrimary"
+        app:elevation="4dp"
         android:contentDescription="Add Alarm" />
 
 </FrameLayout>

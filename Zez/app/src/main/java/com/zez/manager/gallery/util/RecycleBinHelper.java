@@ -51,6 +51,14 @@ public class RecycleBinHelper {
         saveList(context, list);
     }
 
+    public static void restoreAll(Context context) {
+        saveList(context, new ArrayList<>());
+    }
+
+    public static void clearRecycleBin(Context context) {
+        saveList(context, new ArrayList<>());
+    }
+
     public static boolean isRecycled(Context context, long mediaId) {
         List<RecycledItem> list = getRecycledItems(context);
         for (RecycledItem item : list) {

@@ -17,8 +17,9 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
+import android.graphics.Color;
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.chip.Chip;
+import com.google.android.material.color.MaterialColors;
 import com.zez.manager.R;
 import com.zez.manager.gallery.adapter.GalleryAdapter;
 import com.zez.manager.gallery.model.AlbumItem;
@@ -45,7 +46,7 @@ public class AlbumDetailActivity extends AppCompatActivity {
     private SwipeRefreshLayout swipeRefresh;
     private RecyclerView recyclerMedia;
     private LinearLayout layoutEmpty, actionBar;
-    private Chip chipAll, chipPhotos, chipVideos;
+    private TextView chipAll, chipPhotos, chipVideos;
     private MaterialButton btnShare, btnFav, btnBin;
 
     private GalleryAdapter adapter;
@@ -146,25 +147,9 @@ public class AlbumDetailActivity extends AppCompatActivity {
 
         swipeRefresh.setOnRefreshListener(this::loadAlbumMedia);
 
-        // Filter chips setup
-        chipAll.setOnClickListener(v -> {
-            chipAll.setChecked(true);
-            chipPhotos.setChecked(false);
-            chipVideos.setChecked(false);
-            adapter.setFilter(GalleryAdapter.FILTER_ALL);
-        });
-        chipPhotos.setOnClickListener(v -> {
-            chipAll.setChecked(false);
-            chipPhotos.setChecked(true);
-            chipVideos.setChecked(false);
-            adapter.setFilter(GalleryAdapter.FILTER_PHOTOS);
-        });
-        chipVideos.setOnClickListener(v -> {
-            chipAll.setChecked(false);
-            chipPhotos.setChecked(false);
-            chipVideos.setChecked(true);
-            adapter.setFilter(GalleryAdapter.FILTER_VIDEOS);
-        });
+        chipAll.setOnClickListener(v -> applyAlbumFilter(GalleryAdapter.FILTER_ALL));
+        chipPhotos.setOnClickListener(v -> applyAlbumFilter(GalleryAdapter.FILTER_PHOTOS));
+        chipVideos.setOnClickListener(v -> applyAlbumFilter(GalleryAdapter.FILTER_VIDEOS));
 
         // Multi-select action buttons
         btnShare.setOnClickListener(v -> shareSelected());
@@ -313,6 +298,19 @@ public class AlbumDetailActivity extends AppCompatActivity {
         intent.putExtra(ImageViewerActivity.EXTRA_DUR_LIST, durList);
         intent.putExtra(ImageViewerActivity.EXTRA_START_IDX, startIdx);
         startActivityForResult(intent, 2002);
+    }
+
+    private void applyAlbumFilter(int filter) {
+        if (adapter != null) adapter.setFilter(filter);
+        int secColor = MaterialColors.getColor(this, R.attr.colorThemeTextSecondary, Color.parseColor("#475569"));
+        TextView[] pills = {chipAll, chipPhotos, chipVideos};
+        int[] modes = {GalleryAdapter.FILTER_ALL, GalleryAdapter.FILTER_PHOTOS, GalleryAdapter.FILTER_VIDEOS};
+        for (int i = 0; i < pills.length; i++) {
+            if (pills[i] == null) continue;
+            boolean active = modes[i] == filter;
+            pills[i].setBackgroundResource(active ? R.drawable.bg_segmented_active : R.drawable.bg_pill_unselected);
+            pills[i].setTextColor(active ? Color.WHITE : secColor);
+        }
     }
 
     @Override

@@ -255,15 +255,16 @@ public class MainActivity extends AppCompatActivity {
 
     // ── New Gallery UI ────────────────────────────────────────────────────
     private android.widget.LinearLayout viewGalleryContainer;
-    private com.google.android.material.tabs.TabLayout galleryTabLayout;
-    private android.widget.HorizontalScrollView galleryFilterScroll;
-    private com.google.android.material.chip.Chip chipAll, chipPhotos, chipVideos;
+    private TextView tabGalleryPhotos, tabGalleryAlbums;
+    private View galleryFilterScroll;
+    private TextView chipAll, chipPhotos, chipVideos, chipFavorites, tvGalleryCount, btnGallerySelectToggle;
+    private View btnGalleryBinShortcut;
     private androidx.swiperefreshlayout.widget.SwipeRefreshLayout swipeGallery2;
     private RecyclerView recyclerGallery2;
     private androidx.swiperefreshlayout.widget.SwipeRefreshLayout swipeAlbums;
     private RecyclerView recyclerAlbums;
     private LinearLayout layoutGalleryEmpty;
-    private LinearLayout galleryActionBar;
+    private View galleryActionBar;
     private View btnGalleryShare, btnGalleryBin, btnGalleryMove, btnGalleryCreate, btnGalleryMore;
     private com.zez.app.adapter.AlbumsAdapter albumsAdapter;
     private List<com.zez.app.model.MediaItem> allMediaCache = new ArrayList<>();
@@ -279,9 +280,11 @@ public class MainActivity extends AppCompatActivity {
     private View layoutAlarmsQuickBar;
     private View layoutAlarmsSelectionBar;
     private TextView tvAlarmsSelCount;
+    private TextView tvAlarmsNextCountdown;
+    private TextView tvAlarmsSummary;
     private RecyclerView recyclerAlarms;
     private LinearLayout layoutAlarmsEmpty;
-    private com.google.android.material.floatingactionbutton.FloatingActionButton fabAddAlarm;
+    private View fabAddAlarm;
     private com.zez.app.adapter.AlarmAdapter alarmAdapter;
     private com.zez.app.model.AlarmItem pendingRingtoneAlarm;
     private TextView pendingRingtoneTextView;
@@ -727,12 +730,17 @@ public class MainActivity extends AppCompatActivity {
         }
 
         // ── New Gallery setup ──────────────────────────────────────────────
-        viewGalleryContainer = findViewById(R.id.view_gallery_container);
-        galleryTabLayout     = findViewById(R.id.gallery_tab_layout);
-        galleryFilterScroll  = findViewById(R.id.gallery_filter_scroll);
-        chipAll              = findViewById(R.id.chip_all);
-        chipPhotos           = findViewById(R.id.chip_photos);
-        chipVideos           = findViewById(R.id.chip_videos);
+        viewGalleryContainer   = findViewById(R.id.view_gallery_container);
+        tabGalleryPhotos       = findViewById(R.id.tab_gallery_photos);
+        tabGalleryAlbums       = findViewById(R.id.tab_gallery_albums);
+        btnGalleryBinShortcut  = findViewById(R.id.btn_gallery_bin_shortcut);
+        btnGallerySelectToggle = findViewById(R.id.btn_gallery_select_toggle);
+        galleryFilterScroll    = findViewById(R.id.gallery_filter_scroll);
+        chipAll                = findViewById(R.id.chip_all);
+        chipPhotos             = findViewById(R.id.chip_photos);
+        chipVideos             = findViewById(R.id.chip_videos);
+        chipFavorites          = findViewById(R.id.chip_favorites);
+        tvGalleryCount         = findViewById(R.id.tv_gallery_count);
         swipeGallery2        = findViewById(R.id.swipe_refresh_gallery2);
         recyclerGallery2     = findViewById(R.id.recycler_gallery2);
         swipeAlbums          = findViewById(R.id.swipe_refresh_albums);
@@ -761,8 +769,13 @@ public class MainActivity extends AppCompatActivity {
             }
             @Override
             public void onSelectionChanged(int count) {
-                if (count > 0) {
+                boolean active = galleryAdapter != null && galleryAdapter.isSelectMode();
+                if (btnGallerySelectToggle != null) btnGallerySelectToggle.setText(active ? "Done" : "Select");
+                if (active && count > 0) {
                     tvTitle.setText(count + " selected");
+                    galleryActionBar.setVisibility(android.view.View.VISIBLE);
+                } else if (active) {
+                    tvTitle.setText("Select items");
                     galleryActionBar.setVisibility(android.view.View.VISIBLE);
                 } else {
                     tvTitle.setText("Gallery");
@@ -771,6 +784,7 @@ public class MainActivity extends AppCompatActivity {
             }
             @Override
             public void onMultiSelectStart() {
+                if (btnGallerySelectToggle != null) btnGallerySelectToggle.setText("Done");
                 galleryActionBar.setVisibility(android.view.View.VISIBLE);
             }
         });
@@ -781,7 +795,7 @@ public class MainActivity extends AppCompatActivity {
         // Albums RecyclerView
         albumsAdapter = new AlbumsAdapter(album -> {
             if (album.specialType == AlbumItem.TYPE_BIN) {
-                openRecycleBin();
+                openRecycleBinDialog();
                 return;
             }
             Intent intent = new Intent(this, AlbumDetailActivity.class);
@@ -797,46 +811,28 @@ public class MainActivity extends AppCompatActivity {
         swipeGallery2.setOnRefreshListener(this::loadGalleryData);
         swipeAlbums.setOnRefreshListener(this::loadGalleryData);
 
-        // Filter chips
-        chipAll.setOnClickListener(v -> {
-            chipAll.setChecked(true); chipPhotos.setChecked(false); chipVideos.setChecked(false);
-            galleryAdapter.setFilter(GalleryAdapter.FILTER_ALL);
-        });
-        chipPhotos.setOnClickListener(v -> {
-            chipAll.setChecked(false); chipPhotos.setChecked(true); chipVideos.setChecked(false);
-            galleryAdapter.setFilter(GalleryAdapter.FILTER_PHOTOS);
-        });
-        chipVideos.setOnClickListener(v -> {
-            chipAll.setChecked(false); chipPhotos.setChecked(false); chipVideos.setChecked(true);
-            galleryAdapter.setFilter(GalleryAdapter.FILTER_VIDEOS);
-        });
+        if (chipAll != null) chipAll.setOnClickListener(v -> applyGalleryFilter(GalleryAdapter.FILTER_ALL));
+        if (chipPhotos != null) chipPhotos.setOnClickListener(v -> applyGalleryFilter(GalleryAdapter.FILTER_PHOTOS));
+        if (chipVideos != null) chipVideos.setOnClickListener(v -> applyGalleryFilter(GalleryAdapter.FILTER_VIDEOS));
+        if (chipFavorites != null) chipFavorites.setOnClickListener(v -> applyGalleryFilter(GalleryAdapter.FILTER_FAVORITES));
 
-        // Tab switching
-        galleryTabLayout.addTab(galleryTabLayout.newTab().setText("Photos"));
-        galleryTabLayout.addTab(galleryTabLayout.newTab().setText("Albums"));
-        galleryTabLayout.addOnTabSelectedListener(new com.google.android.material.tabs.TabLayout.OnTabSelectedListener() {
-            @Override public void onTabSelected(com.google.android.material.tabs.TabLayout.Tab tab) {
-                currentGalleryTab = tab.getPosition();
-                if (currentGalleryTab == GALLERY_TAB_PHOTOS) {
-                    swipeGallery2.setVisibility(android.view.View.VISIBLE);
-                    swipeAlbums.setVisibility(android.view.View.GONE);
-                    galleryFilterScroll.setVisibility(android.view.View.VISIBLE);
-                } else {
-                    swipeGallery2.setVisibility(android.view.View.GONE);
-                    swipeAlbums.setVisibility(android.view.View.VISIBLE);
-                    galleryFilterScroll.setVisibility(android.view.View.GONE);
-                    if (galleryAdapter.isSelectMode()) galleryAdapter.exitSelectMode();
-                }
-            }
-            @Override public void onTabUnselected(com.google.android.material.tabs.TabLayout.Tab tab) {}
-            @Override public void onTabReselected(com.google.android.material.tabs.TabLayout.Tab tab) {}
-        });
+        if (tabGalleryPhotos != null) tabGalleryPhotos.setOnClickListener(v -> switchGalleryTabUi(GALLERY_TAB_PHOTOS));
+        if (tabGalleryAlbums != null) tabGalleryAlbums.setOnClickListener(v -> switchGalleryTabUi(GALLERY_TAB_ALBUMS));
 
-        // Multi-select actions (Vivo Album Style)
+        if (btnGalleryBinShortcut != null) btnGalleryBinShortcut.setOnClickListener(v -> openRecycleBinDialog());
+        if (btnGallerySelectToggle != null) {
+            btnGallerySelectToggle.setOnClickListener(v -> {
+                if (galleryAdapter == null) return;
+                if (currentGalleryTab != GALLERY_TAB_PHOTOS) switchGalleryTabUi(GALLERY_TAB_PHOTOS);
+                if (galleryAdapter.isSelectMode()) galleryAdapter.exitSelectMode();
+                else galleryAdapter.enterSelectMode();
+            });
+        }
+
         if (btnGalleryShare != null) btnGalleryShare.setOnClickListener(v -> shareSelectedMedia());
         if (btnGalleryBin != null) btnGalleryBin.setOnClickListener(v -> moveSelectedToBin());
-        if (btnGalleryMove != null) btnGalleryMove.setOnClickListener(v -> Toast.makeText(this, "Move/Copy option coming soon", Toast.LENGTH_SHORT).show());
-        if (btnGalleryCreate != null) btnGalleryCreate.setOnClickListener(v -> Toast.makeText(this, "Create option coming soon", Toast.LENGTH_SHORT).show());
+        if (btnGalleryMove != null) btnGalleryMove.setOnClickListener(v -> toggleFavoritesForSelectedMedia());
+        if (btnGalleryCreate != null) btnGalleryCreate.setOnClickListener(v -> launchPdfGeneratorFromGallery());
         if (btnGalleryMore != null) btnGalleryMore.setOnClickListener(this::showGalleryMorePopup);
 
         binAdapter = new RecycleBinAdapter(item -> {
@@ -852,6 +848,8 @@ public class MainActivity extends AppCompatActivity {
         layoutAlarmsQuickBar = findViewById(R.id.layout_alarms_quick_bar);
         layoutAlarmsSelectionBar = findViewById(R.id.layout_alarms_selection_bar);
         tvAlarmsSelCount = findViewById(R.id.tv_alarms_sel_count);
+        tvAlarmsNextCountdown = findViewById(R.id.tv_alarms_next_countdown);
+        tvAlarmsSummary = findViewById(R.id.tv_alarms_summary);
         recyclerAlarms = findViewById(R.id.recycler_alarms);
         layoutAlarmsEmpty = findViewById(R.id.layout_alarms_empty);
         fabAddAlarm = findViewById(R.id.fab_add_alarm);
@@ -2388,6 +2386,10 @@ public class MainActivity extends AppCompatActivity {
                 swipeAlbums.setRefreshing(false);
                 galleryAdapter.setItems(activeMedia);
                 albumsAdapter.setItems(activeAlbums);
+                if (tvGalleryCount != null) {
+                    int n = galleryAdapter.getFilteredMediaCount();
+                    tvGalleryCount.setText(n + (n == 1 ? " item" : " items"));
+                }
                 if (activeMedia.isEmpty()) {
                     layoutGalleryEmpty.setVisibility(View.VISIBLE);
                 } else {
@@ -2498,30 +2500,204 @@ public class MainActivity extends AppCompatActivity {
         loadGalleryData();
     }
 
+    private void switchGalleryTabUi(int tab) {
+        currentGalleryTab = tab;
+        int secColor = com.google.android.material.color.MaterialColors.getColor(
+                this, R.attr.colorThemeTextSecondary, android.graphics.Color.parseColor("#475569"));
+        boolean isPhotos = tab == GALLERY_TAB_PHOTOS;
+        if (tabGalleryPhotos != null) {
+            tabGalleryPhotos.setBackgroundResource(isPhotos ? R.drawable.bg_segmented_active : android.R.color.transparent);
+            tabGalleryPhotos.setTextColor(isPhotos ? android.graphics.Color.WHITE : secColor);
+        }
+        if (tabGalleryAlbums != null) {
+            tabGalleryAlbums.setBackgroundResource(!isPhotos ? R.drawable.bg_segmented_active : android.R.color.transparent);
+            tabGalleryAlbums.setTextColor(!isPhotos ? android.graphics.Color.WHITE : secColor);
+        }
+        if (swipeGallery2 != null) swipeGallery2.setVisibility(isPhotos ? View.VISIBLE : View.GONE);
+        if (swipeAlbums != null) swipeAlbums.setVisibility(isPhotos ? View.GONE : View.VISIBLE);
+        if (galleryFilterScroll != null) galleryFilterScroll.setVisibility(isPhotos ? View.VISIBLE : View.GONE);
+        if (btnGallerySelectToggle != null) btnGallerySelectToggle.setVisibility(isPhotos ? View.VISIBLE : View.GONE);
+        if (!isPhotos && galleryAdapter != null && galleryAdapter.isSelectMode()) {
+            galleryAdapter.exitSelectMode();
+        }
+    }
+
+    private void applyGalleryFilter(int filter) {
+        if (galleryAdapter != null) galleryAdapter.setFilter(filter);
+        int secColor = com.google.android.material.color.MaterialColors.getColor(
+                this, R.attr.colorThemeTextSecondary, android.graphics.Color.parseColor("#475569"));
+        TextView[] pills = {chipAll, chipPhotos, chipVideos, chipFavorites};
+        int[] modes = {GalleryAdapter.FILTER_ALL, GalleryAdapter.FILTER_PHOTOS, GalleryAdapter.FILTER_VIDEOS, GalleryAdapter.FILTER_FAVORITES};
+        for (int i = 0; i < pills.length; i++) {
+            if (pills[i] == null) continue;
+            boolean active = modes[i] == filter;
+            pills[i].setBackgroundResource(active ? R.drawable.bg_segmented_active : R.drawable.bg_pill_unselected);
+            pills[i].setTextColor(active ? android.graphics.Color.WHITE : secColor);
+        }
+        if (tvGalleryCount != null && galleryAdapter != null) {
+            int n = galleryAdapter.getFilteredMediaCount();
+            tvGalleryCount.setText(n + (n == 1 ? " item" : " items"));
+        }
+    }
+
+    private void toggleFavoritesForSelectedMedia() {
+        if (galleryAdapter == null) return;
+        List<MediaItem> selected = galleryAdapter.getSelectedItems();
+        if (selected.isEmpty()) {
+            Toast.makeText(this, "Select items to favorite", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        boolean allFav = true;
+        for (MediaItem m : selected) {
+            if (!com.zez.app.util.FavoritesHelper.isFavorite(this, m.getId())) {
+                allFav = false;
+                break;
+            }
+        }
+        for (MediaItem m : selected) {
+            if (allFav) com.zez.app.util.FavoritesHelper.removeFavorite(this, m.getId());
+            else com.zez.app.util.FavoritesHelper.addFavorite(this, m.getId());
+        }
+        Toast.makeText(this,
+                allFav ? "Removed " + selected.size() + " from Favorites"
+                       : "Added " + selected.size() + " to Favorites",
+                Toast.LENGTH_SHORT).show();
+        galleryAdapter.exitSelectMode();
+        loadGalleryData();
+    }
+
     private void showGalleryMorePopup(View anchor) {
         PopupMenu popup = new PopupMenu(this, anchor);
-        popup.getMenu().add(0, 1, 0, "Hide");
-        popup.getMenu().add(0, 2, 1, "Move to Private space");
-        popup.getMenu().add(0, 3, 2, "Copy to clipboard");
-        popup.getMenu().add(0, 4, 3, "PDF/PPT");
-        popup.getMenu().add(0, 5, 4, "Print");
+        popup.getMenu().add(0, 1, 0, "Copy to Clipboard");
+        popup.getMenu().add(0, 2, 1, "Create PDF / PPT");
+        popup.getMenu().add(0, 3, 2, "Print Photo");
+        popup.getMenu().add(0, 4, 3, "Open Recycle Bin");
 
         popup.setOnMenuItemClickListener(item -> {
             int id = item.getItemId();
-            if (id == 4) {
-                launchPdfGeneratorFromGallery();
-            } else if (id == 1) {
-                Toast.makeText(this, "Hidden", Toast.LENGTH_SHORT).show();
+            if (id == 1) {
+                List<MediaItem> sel = galleryAdapter != null ? galleryAdapter.getSelectedItems() : new ArrayList<>();
+                if (sel.isEmpty()) {
+                    Toast.makeText(this, "Select a photo first", Toast.LENGTH_SHORT).show();
+                } else {
+                    MediaItem first = sel.get(0);
+                    android.content.ClipboardManager cb = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    if (cb != null && first.getUri() != null) {
+                        cb.setPrimaryClip(android.content.ClipData.newUri(getContentResolver(), first.getName(), first.getUri()));
+                        Toast.makeText(this, "Copied " + first.getName() + " to clipboard", Toast.LENGTH_SHORT).show();
+                    }
+                    galleryAdapter.exitSelectMode();
+                }
             } else if (id == 2) {
-                Toast.makeText(this, "Moved to Private space", Toast.LENGTH_SHORT).show();
+                launchPdfGeneratorFromGallery();
             } else if (id == 3) {
-                Toast.makeText(this, "Copied to clipboard", Toast.LENGTH_SHORT).show();
-            } else if (id == 5) {
-                Toast.makeText(this, "Printing...", Toast.LENGTH_SHORT).show();
+                printFirstSelectedGalleryPhoto();
+            } else if (id == 4) {
+                openRecycleBinDialog();
             }
             return true;
         });
         popup.show();
+    }
+
+    private void printFirstSelectedGalleryPhoto() {
+        if (galleryAdapter == null) return;
+        MediaItem photo = null;
+        for (MediaItem m : galleryAdapter.getSelectedItems()) {
+            if (!m.isVideo()) { photo = m; break; }
+        }
+        if (photo == null || photo.getUri() == null) {
+            Toast.makeText(this, "Select a photo to print", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!androidx.print.PrintHelper.systemSupportsPrint()) {
+            Toast.makeText(this, "System print is unavailable on this device", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final MediaItem target = photo;
+        new Thread(() -> {
+            try {
+                android.graphics.Bitmap bmp;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    bmp = android.graphics.ImageDecoder.decodeBitmap(
+                            android.graphics.ImageDecoder.createSource(getContentResolver(), target.getUri()));
+                } else {
+                    bmp = android.provider.MediaStore.Images.Media.getBitmap(getContentResolver(), target.getUri());
+                }
+                runOnUiThread(() -> {
+                    androidx.print.PrintHelper ph = new androidx.print.PrintHelper(this);
+                    ph.setScaleMode(androidx.print.PrintHelper.SCALE_MODE_FIT);
+                    ph.printBitmap(target.getName() != null ? target.getName() : "Quacky_Photo", bmp);
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(this, "Could not prepare photo for print", Toast.LENGTH_SHORT).show());
+            }
+        }).start();
+    }
+
+    private void openRecycleBinDialog() {
+        com.google.android.material.bottomsheet.BottomSheetDialog dialog =
+                new com.google.android.material.bottomsheet.BottomSheetDialog(this);
+        View view = getLayoutInflater().inflate(R.layout.dialog_recycle_bin, null);
+        dialog.setContentView(view);
+        dialog.setOnShowListener(d -> {
+            android.widget.FrameLayout bs = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (bs != null) {
+                bs.setBackgroundResource(android.R.color.transparent);
+                com.google.android.material.bottomsheet.BottomSheetBehavior<android.widget.FrameLayout> bh =
+                        com.google.android.material.bottomsheet.BottomSheetBehavior.from(bs);
+                bh.setState(com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED);
+            }
+        });
+
+        RecyclerView rvBin = view.findViewById(R.id.rv_bin_items);
+        View emptyBox = view.findViewById(R.id.layout_bin_empty);
+        View btnRestoreAll = view.findViewById(R.id.btn_bin_restore_all);
+        View btnEmpty = view.findViewById(R.id.btn_bin_empty);
+
+        List<RecycleBinHelper.RecycledItem> items = RecycleBinHelper.getRecycledItems(this);
+        boolean isEmpty = items == null || items.isEmpty();
+
+        if (btnRestoreAll != null) btnRestoreAll.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
+        if (btnEmpty != null) btnEmpty.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
+        if (emptyBox != null) emptyBox.setVisibility(isEmpty ? View.VISIBLE : View.GONE);
+        if (rvBin != null) rvBin.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
+
+        if (!isEmpty && rvBin != null) {
+            rvBin.setLayoutManager(new LinearLayoutManager(this));
+            RecycleBinAdapter adapter = new RecycleBinAdapter(item -> {
+                RecycleBinHelper.restoreItem(this, item.mediaId);
+                Toast.makeText(this, "Restored: " + item.name, Toast.LENGTH_SHORT).show();
+                dialog.dismiss();
+                loadGalleryData();
+            });
+            adapter.setItems(items);
+            rvBin.setAdapter(adapter);
+        }
+
+        if (btnRestoreAll != null) {
+            btnRestoreAll.setOnClickListener(v -> {
+                RecycleBinHelper.restoreAll(this);
+                Toast.makeText(this, "Restored all items", Toast.LENGTH_SHORT).show();
+                dialog.dismiss();
+                loadGalleryData();
+            });
+        }
+        if (btnEmpty != null) {
+            btnEmpty.setOnClickListener(v -> new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                    .setTitle("Clear Recycle Bin")
+                    .setMessage("Remove all items from the Recycle Bin? Originals on device storage remain intact.")
+                    .setPositiveButton("Clear", (dlg, w) -> {
+                        RecycleBinHelper.clearRecycleBin(this);
+                        Toast.makeText(this, "Recycle Bin cleared", Toast.LENGTH_SHORT).show();
+                        dialog.dismiss();
+                        loadGalleryData();
+                    })
+                    .setNegativeButton("Cancel", null)
+                    .show());
+        }
+
+        dialog.show();
     }
 
     private void launchPdfGeneratorFromGallery() {
@@ -2588,12 +2764,27 @@ public class MainActivity extends AppCompatActivity {
                 layoutAlarmsQuickBar.setVisibility(View.VISIBLE);
             }
         }
+        if (tvAlarmsNextCountdown != null && tvAlarmsSummary != null) {
+            com.zez.app.model.AlarmItem next = com.zez.app.util.AlarmHelper.findNextEnabledAlarm(alarms);
+            if (next != null) {
+                long trigger = com.zez.app.util.AlarmHelper.calculateNextTriggerTime(next);
+                tvAlarmsNextCountdown.setText(com.zez.app.util.AlarmHelper.formatCountdown(trigger, System.currentTimeMillis()));
+                String lbl = (next.label != null && !next.label.isEmpty()) ? next.label : "Alarm";
+                tvAlarmsSummary.setText(lbl + " · " + next.getFormattedTime12() + " " + next.getAmPm()
+                        + (next.isJitMode ? " · ⚡ JIT" : ""));
+            } else {
+                int count = alarms.size();
+                tvAlarmsNextCountdown.setText("All alarms turned off");
+                tvAlarmsSummary.setText(count + " saved alarm" + (count == 1 ? "" : "s") + " · Tap any to enable");
+            }
+        }
     }
 
     private void showEditAlarmDialog(com.zez.app.model.AlarmItem alarm) {
         android.view.View dialogView = getLayoutInflater().inflate(R.layout.dialog_edit_alarm, null);
 
         TextView tvDialogTitle = dialogView.findViewById(R.id.tv_dialog_title);
+        TextView tvEditorCountdown = dialogView.findViewById(R.id.tv_editor_countdown);
         android.widget.TimePicker timePicker = dialogView.findViewById(R.id.time_picker);
         com.google.android.material.textfield.TextInputEditText etLabel = dialogView.findViewById(R.id.et_alarm_label);
         LinearLayout rowRingtone = dialogView.findViewById(R.id.row_select_ringtone);
@@ -2613,25 +2804,18 @@ public class MainActivity extends AppCompatActivity {
         android.widget.Button btnCancel = dialogView.findViewById(R.id.btn_dialog_cancel);
         android.widget.Button btnSave = dialogView.findViewById(R.id.btn_dialog_save);
 
-        // Prepopulate data
         boolean isExisting = false;
         List<com.zez.app.model.AlarmItem> existingList = com.zez.app.util.AlarmHelper.getAlarms(this);
         for (com.zez.app.model.AlarmItem a : existingList) {
             if (a.id == alarm.id) { isExisting = true; break; }
         }
 
-        tvDialogTitle.setText(isExisting ? "Edit Alarm" : "Add Alarm");
+        tvDialogTitle.setText(isExisting ? "Edit Alarm" : "New Alarm");
         if (isExisting) {
             btnDelete.setVisibility(View.VISIBLE);
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            timePicker.setHour(alarm.hour);
-            timePicker.setMinute(alarm.minute);
-        } else {
-            timePicker.setCurrentHour(alarm.hour);
-            timePicker.setCurrentMinute(alarm.minute);
-        }
+        setAlarmPickerTime(timePicker, alarm.hour, alarm.minute);
 
         etLabel.setText(alarm.label);
         tvSelectedRingtone.setText(alarm.ringtoneTitle);
@@ -2640,17 +2824,48 @@ public class MainActivity extends AppCompatActivity {
             switchJitMode.setChecked(alarm.isJitMode);
         }
 
+        android.widget.ToggleButton[] dayBtns = {tbSun, tbMon, tbTue, tbWed, tbThu, tbFri, tbSat};
         if (alarm.daysOfWeek != null && alarm.daysOfWeek.length == 7) {
-            tbSun.setChecked(alarm.daysOfWeek[0]);
-            tbMon.setChecked(alarm.daysOfWeek[1]);
-            tbTue.setChecked(alarm.daysOfWeek[2]);
-            tbWed.setChecked(alarm.daysOfWeek[3]);
-            tbThu.setChecked(alarm.daysOfWeek[4]);
-            tbFri.setChecked(alarm.daysOfWeek[5]);
-            tbSat.setChecked(alarm.daysOfWeek[6]);
+            for (int i = 0; i < 7; i++) dayBtns[i].setChecked(alarm.daysOfWeek[i]);
         }
 
-        // Open device ringtone picker
+        Runnable refreshCountdown = () -> {
+            if (tvEditorCountdown == null) return;
+            com.zez.app.model.AlarmItem preview = new com.zez.app.model.AlarmItem();
+            preview.hour = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? timePicker.getHour() : timePicker.getCurrentHour();
+            preview.minute = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? timePicker.getMinute() : timePicker.getCurrentMinute();
+            preview.daysOfWeek = new boolean[]{
+                    tbSun.isChecked(), tbMon.isChecked(), tbTue.isChecked(),
+                    tbWed.isChecked(), tbThu.isChecked(), tbFri.isChecked(), tbSat.isChecked()
+            };
+            long ts = com.zez.app.util.AlarmHelper.calculateNextTriggerTime(preview);
+            tvEditorCountdown.setText(com.zez.app.util.AlarmHelper.formatCountdown(ts, System.currentTimeMillis()));
+        };
+        refreshCountdown.run();
+        timePicker.setOnTimeChangedListener((v, h, m) -> refreshCountdown.run());
+        android.widget.CompoundButton.OnCheckedChangeListener dayListener = (b, c) -> refreshCountdown.run();
+        for (android.widget.ToggleButton tb : dayBtns) tb.setOnCheckedChangeListener(dayListener);
+
+        View p15 = dialogView.findViewById(R.id.btn_preset_15m);
+        View p30 = dialogView.findViewById(R.id.btn_preset_30m);
+        View p6 = dialogView.findViewById(R.id.btn_preset_6am);
+        View p7 = dialogView.findViewById(R.id.btn_preset_7am);
+        View p8 = dialogView.findViewById(R.id.btn_preset_8am);
+        View p22 = dialogView.findViewById(R.id.btn_preset_10pm);
+        if (p15 != null) p15.setOnClickListener(v -> { java.util.Calendar c = java.util.Calendar.getInstance(); c.add(java.util.Calendar.MINUTE, 15); setAlarmPickerTime(timePicker, c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE)); });
+        if (p30 != null) p30.setOnClickListener(v -> { java.util.Calendar c = java.util.Calendar.getInstance(); c.add(java.util.Calendar.MINUTE, 30); setAlarmPickerTime(timePicker, c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE)); });
+        if (p6 != null) p6.setOnClickListener(v -> setAlarmPickerTime(timePicker, 6, 0));
+        if (p7 != null) p7.setOnClickListener(v -> setAlarmPickerTime(timePicker, 7, 0));
+        if (p8 != null) p8.setOnClickListener(v -> setAlarmPickerTime(timePicker, 8, 0));
+        if (p22 != null) p22.setOnClickListener(v -> setAlarmPickerTime(timePicker, 22, 0));
+
+        View bOnce = dialogView.findViewById(R.id.btn_days_once);
+        View bWeek = dialogView.findViewById(R.id.btn_days_weekdays);
+        View bDaily = dialogView.findViewById(R.id.btn_days_daily);
+        if (bOnce != null) bOnce.setOnClickListener(v -> { for (android.widget.ToggleButton tb : dayBtns) tb.setChecked(false); refreshCountdown.run(); });
+        if (bWeek != null) bWeek.setOnClickListener(v -> { boolean[] mf = {false, true, true, true, true, true, false}; for (int i = 0; i < 7; i++) dayBtns[i].setChecked(mf[i]); refreshCountdown.run(); });
+        if (bDaily != null) bDaily.setOnClickListener(v -> { for (android.widget.ToggleButton tb : dayBtns) tb.setChecked(true); refreshCountdown.run(); });
+
         pendingRingtoneAlarm = alarm;
         pendingRingtoneTextView = tvSelectedRingtone;
 
@@ -2668,15 +2883,24 @@ public class MainActivity extends AppCompatActivity {
             startActivityForResult(intent, RINGTONE_PICKER_REQUEST_CODE);
         });
 
-        androidx.appcompat.app.AlertDialog dialog = new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-                .setView(dialogView)
-                .create();
+        com.google.android.material.bottomsheet.BottomSheetDialog sheet = new com.google.android.material.bottomsheet.BottomSheetDialog(this);
+        sheet.setContentView(dialogView);
+        sheet.setOnShowListener(d -> {
+            android.widget.FrameLayout bs = sheet.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (bs != null) {
+                bs.setBackgroundResource(android.R.color.transparent);
+                com.google.android.material.bottomsheet.BottomSheetBehavior<android.widget.FrameLayout> bh =
+                        com.google.android.material.bottomsheet.BottomSheetBehavior.from(bs);
+                bh.setState(com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED);
+                bh.setSkipCollapsed(true);
+            }
+        });
 
-        btnCancel.setOnClickListener(v -> dialog.dismiss());
+        btnCancel.setOnClickListener(v -> sheet.dismiss());
 
         btnDelete.setOnClickListener(v -> {
             com.zez.app.util.AlarmHelper.deleteAlarm(this, alarm.id);
-            dialog.dismiss();
+            sheet.dismiss();
             loadAlarmsData();
         });
 
@@ -2696,24 +2920,25 @@ public class MainActivity extends AppCompatActivity {
             alarm.isEnabled = true;
 
             alarm.daysOfWeek = new boolean[]{
-                    tbSun.isChecked(),
-                    tbMon.isChecked(),
-                    tbTue.isChecked(),
-                    tbWed.isChecked(),
-                    tbThu.isChecked(),
-                    tbFri.isChecked(),
-                    tbSat.isChecked()
+                    tbSun.isChecked(), tbMon.isChecked(), tbTue.isChecked(),
+                    tbWed.isChecked(), tbThu.isChecked(), tbFri.isChecked(), tbSat.isChecked()
             };
 
             com.zez.app.util.AlarmHelper.addOrUpdateAlarm(this, alarm);
-            dialog.dismiss();
+            sheet.dismiss();
             loadAlarmsData();
         });
 
-        dialog.show();
-        if (dialog.getWindow() != null) {
-            int dialogWidth = (int) (getResources().getDisplayMetrics().widthPixels * 0.94);
-            dialog.getWindow().setLayout(dialogWidth, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        sheet.show();
+    }
+
+    private void setAlarmPickerTime(android.widget.TimePicker tp, int hour, int minute) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            tp.setHour(hour);
+            tp.setMinute(minute);
+        } else {
+            tp.setCurrentHour(hour);
+            tp.setCurrentMinute(minute);
         }
     }
 
@@ -4473,11 +4698,7 @@ public class MainActivity extends AppCompatActivity {
         if (viewHardwarePage != null) viewHardwarePage.setBackgroundColor(bg);
         if (viewAppearancePage != null) viewAppearancePage.setBackgroundColor(bg);
 
-        if (galleryTabLayout != null) {
-            galleryTabLayout.setBackgroundColor(surface);
-            galleryTabLayout.setSelectedTabIndicatorColor(primary);
-            galleryTabLayout.setTabTextColors(textMuted, primary);
-        }
+        switchGalleryTabUi(currentGalleryTab);
         if (galleryActionBar != null) galleryActionBar.setBackgroundColor(surface);
 
         if (layoutMainMiniPlayer != null) {

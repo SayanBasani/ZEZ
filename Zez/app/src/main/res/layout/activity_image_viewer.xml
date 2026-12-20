@@ -16,11 +16,11 @@
     <LinearLayout
         android:id="@+id/top_bar"
         android:layout_width="match_parent"
-        android:layout_height="62dp"
+        android:layout_height="64dp"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:background="#D9000000"
-        android:paddingHorizontal="6dp"
+        android:background="#B30A0F1A"
+        android:paddingHorizontal="8dp"
         android:layout_gravity="top">
 
         <ImageButton
@@ -110,14 +110,14 @@
             android:paddingVertical="4dp"
             android:overScrollMode="never" />
 
-        <!-- Bottom 4-Action Bar (Vivo style: Share, Edit, Delete, More) -->
+        <!-- Bottom 4-Action Bar -->
         <LinearLayout
             android:id="@+id/bottom_bar"
             android:layout_width="match_parent"
-            android:layout_height="64dp"
+            android:layout_height="66dp"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:background="#E6000000">
+            android:background="#CC0A0F1A">
 
             <!-- Share Action -->
             <LinearLayout

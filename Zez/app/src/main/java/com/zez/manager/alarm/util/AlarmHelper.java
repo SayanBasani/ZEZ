@@ -307,6 +307,62 @@ public class AlarmHelper {
         return target.getTimeInMillis();
     }
 
+    /**
+     * Finds the enabled alarm scheduled to ring soonest, or null if all alarms are disabled.
+     */
+    public static AlarmItem findNextEnabledAlarm(List<AlarmItem> alarms) {
+        if (alarms == null || alarms.isEmpty()) return null;
+        AlarmItem earliest = null;
+        long earliestTs = Long.MAX_VALUE;
+        for (AlarmItem item : alarms) {
+            if (item != null && item.isEnabled) {
+                long ts = calculateNextTriggerTime(item);
+                if (ts < earliestTs) {
+                    earliestTs = ts;
+                    earliest = item;
+                }
+            }
+        }
+        return earliest;
+    }
+
+    /**
+     * Formats duration until trigger into a readable countdown such as "Rings in 5 hr 18 min".
+     */
+    public static String formatCountdown(long triggerAtMillis, long nowMillis) {
+        long diffMin = Math.max(0L, (triggerAtMillis - nowMillis + 59_999L) / 60_000L);
+        if (diffMin <= 1L) return "Rings in less than 1 min";
+        long days = diffMin / (24 * 60);
+        long hours = (diffMin % (24 * 60)) / 60;
+        long mins = diffMin % 60;
+        if (days > 0) {
+            return hours > 0
+                    ? String.format(java.util.Locale.US, "Rings in %d d %d hr", days, hours)
+                    : String.format(java.util.Locale.US, "Rings in %d day%s", days, days == 1 ? "" : "s");
+        }
+        if (hours > 0 && mins > 0) {
+            return String.format(java.util.Locale.US, "Rings in %d hr %d min", hours, mins);
+        } else if (hours > 0) {
+            return String.format(java.util.Locale.US, "Rings in %d hr", hours);
+        } else {
+            return String.format(java.util.Locale.US, "Rings in %d min", mins);
+        }
+    }
+
+    /**
+     * Compact countdown pill label such as "5h 18m" or "<1m".
+     */
+    public static String formatShortCountdown(long triggerAtMillis, long nowMillis) {
+        long diffMin = Math.max(0L, (triggerAtMillis - nowMillis + 59_999L) / 60_000L);
+        if (diffMin <= 1L) return "<1m";
+        long days = diffMin / (24 * 60);
+        long hours = (diffMin % (24 * 60)) / 60;
+        long mins = diffMin % 60;
+        if (days > 0) return days + "d " + hours + "h";
+        if (hours > 0) return hours + "h " + mins + "m";
+        return mins + "m";
+    }
+
     public static String getDefaultAlarmRingtoneUri(Context context) {
         Uri alert = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
         if (alert == null) {

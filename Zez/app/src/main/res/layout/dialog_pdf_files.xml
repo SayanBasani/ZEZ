@@ -4,15 +4,23 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:background="#1E1E24"
+    android:background="@drawable/bg_sheet_top_rounded"
     android:paddingBottom="16dp">
+
+    <View
+        android:layout_width="40dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="12dp"
+        android:layout_marginBottom="4dp"
+        android:background="@drawable/bg_pill_indicator" />
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="52dp"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingHorizontal="16dp">
+        android:paddingHorizontal="18dp">
 
         <TextView
             android:id="@+id/tv_pdf_files_title"
@@ -20,7 +28,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="Generated Files"
-            android:textColor="#FFFFFF"
+            android:textColor="?attr/colorThemeTextPrimary"
             android:textSize="18sp"
             android:textStyle="bold" />
 
@@ -30,7 +38,7 @@
             android:layout_height="36dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_close"
-            app:tint="#94A3B8"
+            app:tint="?attr/colorThemeTextSecondary"
             android:contentDescription="Close" />
 
     </LinearLayout>
@@ -42,7 +50,9 @@
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rv_saved_files"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="match_parent"
+            android:paddingHorizontal="14dp"
+            android:clipToPadding="false" />
 
         <TextView
             android:id="@+id/tv_empty_files"
@@ -50,7 +60,7 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center"
             android:text="No generated PDF or PPT files yet"
-            android:textColor="#94A3B8"
+            android:textColor="?attr/colorThemeTextSecondary"
             android:textSize="14sp"
             android:visibility="gone" />
 

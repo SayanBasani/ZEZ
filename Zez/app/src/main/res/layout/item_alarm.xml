@@ -7,7 +7,7 @@
     android:layout_height="wrap_content"
     android:layout_marginHorizontal="16dp"
     android:layout_marginVertical="6dp"
-    app:cardCornerRadius="16dp"
+    app:cardCornerRadius="20dp"
     app:cardElevation="0dp"
     app:strokeWidth="1dp"
     app:strokeColor="?attr/colorThemeBorder"
@@ -17,25 +17,73 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingHorizontal="18dp"
+        android:paddingVertical="16dp">
 
+        <!-- Top Metadata Row: Label + Countdown / JIT badge + Select Icon -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginBottom="2dp">
+
+            <ImageView
+                android:id="@+id/iv_alarm_select_check"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_marginEnd="8dp"
+                android:src="@drawable/ic_check_circle"
+                android:visibility="gone"
+                android:contentDescription="Select alarm" />
+
+            <TextView
+                android:id="@+id/tv_alarm_label"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Morning Alarm"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:textColor="?attr/colorThemeTextSecondary"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/tv_alarm_countdown"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="3dp"
+                android:background="@drawable/bg_pill_unselected"
+                android:text="18h 54m"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:textColor="?attr/colorThemePrimary" />
+
+            <TextView
+                android:id="@+id/tv_alarm_jit_badge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="⚡ JIT"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFF"
+                android:background="@drawable/bg_badge_jit"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="3dp"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <!-- Primary Clock Row -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical">
 
-            <!-- Selection Checkbox Icon (Visible in Multi-Select Mode) -->
-            <ImageView
-                android:id="@+id/iv_alarm_select_check"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:layout_marginEnd="12dp"
-                android:src="@drawable/ic_check_circle"
-                android:visibility="gone"
-                android:contentDescription="Select alarm" />
-
-            <!-- Time Display -->
             <LinearLayout
                 android:id="@+id/layout_alarm_time"
                 android:layout_width="0dp"
@@ -49,8 +97,10 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="07:00"
-                    android:textSize="38sp"
+                    android:textSize="40sp"
                     android:textStyle="bold"
+                    android:fontFeatureSettings="tnum"
+                    android:letterSpacing="-0.02"
                     android:textColor="?attr/colorThemeTextPrimary" />
 
                 <TextView
@@ -58,69 +108,80 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="AM"
-                    android:textSize="16sp"
+                    android:textSize="15sp"
                     android:textStyle="bold"
                     android:textColor="?attr/colorThemeTextSecondary"
                     android:layout_marginStart="6dp"
-                    android:layout_marginBottom="6dp" />
+                    android:layout_marginBottom="7dp" />
             </LinearLayout>
 
-            <!-- On/Off Switch -->
             <com.google.android.material.switchmaterial.SwitchMaterial
                 android:id="@+id/switch_alarm"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content" />
         </LinearLayout>
 
-        <!-- Subtitle: Label, Days & Ringtone -->
+        <!-- Bottom Repeat Dots + Summary + Ringtone Row -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:layout_marginTop="4dp">
+            android:layout_marginTop="10dp">
 
-            <TextView
-                android:id="@+id/tv_alarm_label"
-                android:layout_width="0dp"
+            <!-- 7 Day Indicator Dots (Sun..Sat) -->
+            <LinearLayout
+                android:id="@+id/layout_alarm_day_dots"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Morning Alarm"
-                android:textSize="13sp"
-                android:textColor="?attr/colorThemeTextSecondary" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView android:id="@+id/tv_alarm_d0" android:layout_width="22dp" android:layout_height="22dp" android:layout_marginEnd="3dp" android:gravity="center" android:text="S" android:textSize="10sp" android:textStyle="bold" />
+                <TextView android:id="@+id/tv_alarm_d1" android:layout_width="22dp" android:layout_height="22dp" android:layout_marginEnd="3dp" android:gravity="center" android:text="M" android:textSize="10sp" android:textStyle="bold" />
+                <TextView android:id="@+id/tv_alarm_d2" android:layout_width="22dp" android:layout_height="22dp" android:layout_marginEnd="3dp" android:gravity="center" android:text="T" android:textSize="10sp" android:textStyle="bold" />
+                <TextView android:id="@+id/tv_alarm_d3" android:layout_width="22dp" android:layout_height="22dp" android:layout_marginEnd="3dp" android:gravity="center" android:text="W" android:textSize="10sp" android:textStyle="bold" />
+                <TextView android:id="@+id/tv_alarm_d4" android:layout_width="22dp" android:layout_height="22dp" android:layout_marginEnd="3dp" android:gravity="center" android:text="T" android:textSize="10sp" android:textStyle="bold" />
+                <TextView android:id="@+id/tv_alarm_d5" android:layout_width="22dp" android:layout_height="22dp" android:layout_marginEnd="3dp" android:gravity="center" android:text="F" android:textSize="10sp" android:textStyle="bold" />
+                <TextView android:id="@+id/tv_alarm_d6" android:layout_width="22dp" android:layout_height="22dp" android:gravity="center" android:text="S" android:textSize="10sp" android:textStyle="bold" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/tv_alarm_days"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
                 android:text="Mon - Fri"
-                android:textSize="13sp"
+                android:textSize="11sp"
                 android:textStyle="bold"
-                android:textColor="@color/primary" />
+                android:textColor="?attr/colorThemePrimary"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <ImageView
+                android:layout_width="13dp"
+                android:layout_height="13dp"
+                android:layout_marginEnd="4dp"
+                android:src="@drawable/ic_music"
+                app:tint="?attr/colorThemeTextMuted"
+                android:contentDescription="Ringtone" />
+
+            <TextView
+                android:id="@+id/tv_alarm_ringtone"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Default (Cesium)"
+                android:textSize="11sp"
+                android:textColor="?attr/colorThemeTextMuted"
+                android:maxWidth="110dp"
+                android:maxLines="1"
+                android:ellipsize="end" />
         </LinearLayout>
-
-        <TextView
-            android:id="@+id/tv_alarm_ringtone"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Default Alarm Ringtone"
-            android:textSize="11sp"
-            android:textColor="?attr/colorThemeTextMuted"
-            android:layout_marginTop="2dp" />
-
-        <TextView
-            android:id="@+id/tv_alarm_jit_badge"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="⚡ JIT MODE (RELENTLESS)"
-            android:textSize="10sp"
-            android:textStyle="bold"
-            android:textColor="#FFFFFF"
-            android:background="@drawable/bg_badge_jit"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="3dp"
-            android:layout_marginTop="6dp"
-            android:visibility="gone" />
 
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

@@ -1,29 +1,37 @@
 package com.zez.manager.gallery;
 
 import android.Manifest;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.ImageDecoder;
 import android.net.Uri;
 import android.os.Build;
+import android.provider.MediaStore;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.Button;
-import android.widget.HorizontalScrollView;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.PopupMenu;
 import androidx.core.content.ContextCompat;
+import androidx.print.PrintHelper;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
-import com.google.android.material.chip.Chip;
-import com.google.android.material.tabs.TabLayout;
+import com.google.android.material.color.MaterialColors;
 import com.zez.manager.MainActivity;
 import com.zez.manager.R;
 import com.zez.manager.gallery.adapter.AlbumsAdapter;
@@ -31,6 +39,7 @@ import com.zez.manager.gallery.adapter.GalleryAdapter;
 import com.zez.manager.gallery.adapter.RecycleBinAdapter;
 import com.zez.manager.gallery.model.AlbumItem;
 import com.zez.manager.gallery.model.MediaItem;
+import com.zez.manager.gallery.util.FavoritesHelper;
 import com.zez.manager.gallery.util.MediaHelper;
 import com.zez.manager.gallery.util.RecycleBinHelper;
 
@@ -47,9 +56,10 @@ public class GalleryViewController {
 
     private final MainActivity activity;
 
-    private TabLayout galleryTabLayout;
-    private HorizontalScrollView galleryFilterScroll;
-    private Chip chipAll, chipPhotos, chipVideos;
+    private TextView tabPhotos, tabAlbums;
+    private View galleryFilterScroll;
+    private TextView chipAll, chipPhotos, chipVideos, chipFavorites, tvGalleryCount, btnSelectToggle;
+    private View btnBinShortcut;
     private SwipeRefreshLayout swipeGallery2;
     private RecyclerView recyclerGallery2;
     private SwipeRefreshLayout swipeAlbums;
@@ -58,7 +68,7 @@ public class GalleryViewController {
     private TextView tvGalleryEmptySubtitle;
     private Button btnGalleryGrantPermission;
 
-    private LinearLayout galleryActionBar;
+    private View galleryActionBar;
     private View btnGalleryShare, btnGalleryMove, btnGalleryCreate, btnGalleryBin, btnGalleryMore;
 
     private GalleryAdapter galleryAdapter;
@@ -75,25 +85,27 @@ public class GalleryViewController {
     }
 
     private void initViews() {
-        galleryTabLayout         = activity.findViewById(R.id.gallery_tab_layout);
-        galleryFilterScroll      = activity.findViewById(R.id.gallery_filter_scroll);
-        chipAll                  = activity.findViewById(R.id.chip_all);
-        chipPhotos               = activity.findViewById(R.id.chip_photos);
-        chipVideos               = activity.findViewById(R.id.chip_videos);
-        swipeGallery2            = activity.findViewById(R.id.swipe_refresh_gallery2);
-        recyclerGallery2         = activity.findViewById(R.id.recycler_gallery2);
-        swipeAlbums              = activity.findViewById(R.id.swipe_refresh_albums);
-        recyclerAlbums           = activity.findViewById(R.id.recycler_albums);
-        layoutGalleryEmpty       = activity.findViewById(R.id.layout_gallery_empty);
+        tabPhotos              = activity.findViewById(R.id.tab_gallery_photos);
+        tabAlbums              = activity.findViewById(R.id.tab_gallery_albums);
+        btnBinShortcut         = activity.findViewById(R.id.btn_gallery_bin_shortcut);
+        btnSelectToggle        = activity.findViewById(R.id.btn_gallery_select_toggle);
+        galleryFilterScroll    = activity.findViewById(R.id.gallery_filter_scroll);
+        chipAll                = activity.findViewById(R.id.chip_all);
+        chipPhotos             = activity.findViewById(R.id.chip_photos);
+        chipVideos             = activity.findViewById(R.id.chip_videos);
+        chipFavorites          = activity.findViewById(R.id.chip_favorites);
+        tvGalleryCount         = activity.findViewById(R.id.tv_gallery_count);
+        swipeGallery2          = activity.findViewById(R.id.swipe_refresh_gallery2);
+        recyclerGallery2       = activity.findViewById(R.id.recycler_gallery2);
+        swipeAlbums            = activity.findViewById(R.id.swipe_refresh_albums);
+        recyclerAlbums         = activity.findViewById(R.id.recycler_albums);
+        layoutGalleryEmpty     = activity.findViewById(R.id.layout_gallery_empty);
 
         if (layoutGalleryEmpty != null) {
             tvGalleryEmptySubtitle = layoutGalleryEmpty.findViewById(R.id.tv_gallery_empty_subtitle);
             btnGalleryGrantPermission = layoutGalleryEmpty.findViewById(R.id.btn_gallery_grant_permission);
             if (btnGalleryGrantPermission != null) {
-                btnGalleryGrantPermission.setOnClickListener(v -> {
-                    // Let MainActivity handle permission request
-                    activity.requestGalleryPermissions();
-                });
+                btnGalleryGrantPermission.setOnClickListener(v -> activity.requestGalleryPermissions());
             }
         }
 
@@ -106,7 +118,6 @@ public class GalleryViewController {
     }
 
     private void setupAdapters() {
-        // Photos 3-column grid
         GridLayoutManager glm = new GridLayoutManager(activity, 3);
         galleryAdapter = new GalleryAdapter(new GalleryAdapter.Listener() {
             @Override
@@ -116,8 +127,15 @@ public class GalleryViewController {
 
             @Override
             public void onSelectionChanged(int count) {
-                if (count > 0) {
-                    activity.updateHeaderForSelection(count + " selected", "Tap checkmark to toggle, More for PDF/PPT");
+                boolean active = galleryAdapter != null && galleryAdapter.isSelectMode();
+                if (btnSelectToggle != null) {
+                    btnSelectToggle.setText(active ? "Done" : "Select");
+                }
+                if (active && count > 0) {
+                    activity.updateHeaderForSelection(count + " selected", "Tap tiles to toggle · Favorite, PDF or Bin");
+                    if (galleryActionBar != null) galleryActionBar.setVisibility(View.VISIBLE);
+                } else if (active) {
+                    activity.updateHeaderForSelection("Select items", "Tap tiles to select");
                     if (galleryActionBar != null) galleryActionBar.setVisibility(View.VISIBLE);
                 } else {
                     activity.resetHeaderTitle();
@@ -127,6 +145,7 @@ public class GalleryViewController {
 
             @Override
             public void onMultiSelectStart() {
+                if (btnSelectToggle != null) btnSelectToggle.setText("Done");
                 if (galleryActionBar != null) galleryActionBar.setVisibility(View.VISIBLE);
             }
         });
@@ -134,7 +153,6 @@ public class GalleryViewController {
         recyclerGallery2.setLayoutManager(glm);
         recyclerGallery2.setAdapter(galleryAdapter);
 
-        // Albums 2-column grid
         albumsAdapter = new AlbumsAdapter(album -> {
             if (album.specialType == AlbumItem.TYPE_BIN) {
                 openRecycleBinDialog();
@@ -151,69 +169,78 @@ public class GalleryViewController {
     }
 
     private void setupListeners() {
-        // Swipe to refresh
         if (swipeGallery2 != null) swipeGallery2.setOnRefreshListener(this::loadGalleryData);
         if (swipeAlbums != null) swipeAlbums.setOnRefreshListener(this::loadGalleryData);
 
-        // Filter chips
-        if (chipAll != null) {
-            chipAll.setOnClickListener(v -> {
-                chipAll.setChecked(true);
-                if (chipPhotos != null) chipPhotos.setChecked(false);
-                if (chipVideos != null) chipVideos.setChecked(false);
-                galleryAdapter.setFilter(GalleryAdapter.FILTER_ALL);
-            });
-        }
-        if (chipPhotos != null) {
-            chipPhotos.setOnClickListener(v -> {
-                if (chipAll != null) chipAll.setChecked(false);
-                chipPhotos.setChecked(true);
-                if (chipVideos != null) chipVideos.setChecked(false);
-                galleryAdapter.setFilter(GalleryAdapter.FILTER_PHOTOS);
-            });
-        }
-        if (chipVideos != null) {
-            chipVideos.setOnClickListener(v -> {
-                if (chipAll != null) chipAll.setChecked(false);
-                if (chipPhotos != null) chipPhotos.setChecked(false);
-                chipVideos.setChecked(true);
-                galleryAdapter.setFilter(GalleryAdapter.FILTER_VIDEOS);
-            });
-        }
+        if (chipAll != null) chipAll.setOnClickListener(v -> applyFilter(GalleryAdapter.FILTER_ALL));
+        if (chipPhotos != null) chipPhotos.setOnClickListener(v -> applyFilter(GalleryAdapter.FILTER_PHOTOS));
+        if (chipVideos != null) chipVideos.setOnClickListener(v -> applyFilter(GalleryAdapter.FILTER_VIDEOS));
+        if (chipFavorites != null) chipFavorites.setOnClickListener(v -> applyFilter(GalleryAdapter.FILTER_FAVORITES));
 
-        // TabLayout switching
-        if (galleryTabLayout != null) {
-            galleryTabLayout.addTab(galleryTabLayout.newTab().setText("Photos"));
-            galleryTabLayout.addTab(galleryTabLayout.newTab().setText("Albums"));
-            galleryTabLayout.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
-                @Override
-                public void onTabSelected(TabLayout.Tab tab) {
-                    currentGalleryTab = tab.getPosition();
-                    if (currentGalleryTab == GALLERY_TAB_PHOTOS) {
-                        if (swipeGallery2 != null) swipeGallery2.setVisibility(View.VISIBLE);
-                        if (swipeAlbums != null) swipeAlbums.setVisibility(View.GONE);
-                        if (galleryFilterScroll != null) galleryFilterScroll.setVisibility(View.VISIBLE);
-                    } else {
-                        if (swipeGallery2 != null) swipeGallery2.setVisibility(View.GONE);
-                        if (swipeAlbums != null) swipeAlbums.setVisibility(View.VISIBLE);
-                        if (galleryFilterScroll != null) galleryFilterScroll.setVisibility(View.GONE);
-                        if (galleryAdapter != null && galleryAdapter.isSelectMode()) {
-                            galleryAdapter.exitSelectMode();
-                        }
-                    }
+        if (tabPhotos != null) tabPhotos.setOnClickListener(v -> switchGalleryTab(GALLERY_TAB_PHOTOS));
+        if (tabAlbums != null) tabAlbums.setOnClickListener(v -> switchGalleryTab(GALLERY_TAB_ALBUMS));
+
+        if (btnBinShortcut != null) btnBinShortcut.setOnClickListener(v -> openRecycleBinDialog());
+        if (btnSelectToggle != null) {
+            btnSelectToggle.setOnClickListener(v -> {
+                if (galleryAdapter == null) return;
+                if (currentGalleryTab != GALLERY_TAB_PHOTOS) {
+                    switchGalleryTab(GALLERY_TAB_PHOTOS);
                 }
-
-                @Override public void onTabUnselected(TabLayout.Tab tab) {}
-                @Override public void onTabReselected(TabLayout.Tab tab) {}
+                if (galleryAdapter.isSelectMode()) {
+                    galleryAdapter.exitSelectMode();
+                } else {
+                    galleryAdapter.enterSelectMode();
+                }
             });
         }
 
-        // Multi-select actions (Vivo Album style)
         if (btnGalleryShare != null) btnGalleryShare.setOnClickListener(v -> shareSelectedMedia());
+        if (btnGalleryMove != null) btnGalleryMove.setOnClickListener(v -> toggleFavoritesForSelected());
+        if (btnGalleryCreate != null) btnGalleryCreate.setOnClickListener(v -> launchPdfGeneratorFromGallery());
         if (btnGalleryBin != null) btnGalleryBin.setOnClickListener(v -> moveSelectedToBin());
-        if (btnGalleryMove != null) btnGalleryMove.setOnClickListener(v -> Toast.makeText(activity, "Move/Copy option coming soon", Toast.LENGTH_SHORT).show());
-        if (btnGalleryCreate != null) btnGalleryCreate.setOnClickListener(v -> Toast.makeText(activity, "Create option coming soon", Toast.LENGTH_SHORT).show());
         if (btnGalleryMore != null) btnGalleryMore.setOnClickListener(this::showGalleryMorePopup);
+    }
+
+    private void switchGalleryTab(int tab) {
+        currentGalleryTab = tab;
+        int secColor = MaterialColors.getColor(activity, R.attr.colorThemeTextSecondary, Color.parseColor("#475569"));
+        boolean isPhotos = tab == GALLERY_TAB_PHOTOS;
+        if (tabPhotos != null) {
+            tabPhotos.setBackgroundResource(isPhotos ? R.drawable.bg_segmented_active : android.R.color.transparent);
+            tabPhotos.setTextColor(isPhotos ? Color.WHITE : secColor);
+        }
+        if (tabAlbums != null) {
+            tabAlbums.setBackgroundResource(!isPhotos ? R.drawable.bg_segmented_active : android.R.color.transparent);
+            tabAlbums.setTextColor(!isPhotos ? Color.WHITE : secColor);
+        }
+        if (swipeGallery2 != null) swipeGallery2.setVisibility(isPhotos ? View.VISIBLE : View.GONE);
+        if (swipeAlbums != null) swipeAlbums.setVisibility(isPhotos ? View.GONE : View.VISIBLE);
+        if (galleryFilterScroll != null) galleryFilterScroll.setVisibility(isPhotos ? View.VISIBLE : View.GONE);
+        if (btnSelectToggle != null) btnSelectToggle.setVisibility(isPhotos ? View.VISIBLE : View.GONE);
+        if (!isPhotos && galleryAdapter != null && galleryAdapter.isSelectMode()) {
+            galleryAdapter.exitSelectMode();
+        }
+    }
+
+    private void applyFilter(int filter) {
+        if (galleryAdapter != null) galleryAdapter.setFilter(filter);
+        int secColor = MaterialColors.getColor(activity, R.attr.colorThemeTextSecondary, Color.parseColor("#475569"));
+        TextView[] pills = {chipAll, chipPhotos, chipVideos, chipFavorites};
+        int[] modes = {GalleryAdapter.FILTER_ALL, GalleryAdapter.FILTER_PHOTOS, GalleryAdapter.FILTER_VIDEOS, GalleryAdapter.FILTER_FAVORITES};
+        for (int i = 0; i < pills.length; i++) {
+            if (pills[i] == null) continue;
+            boolean active = modes[i] == filter;
+            pills[i].setBackgroundResource(active ? R.drawable.bg_segmented_active : R.drawable.bg_pill_unselected);
+            pills[i].setTextColor(active ? Color.WHITE : secColor);
+        }
+        updateGalleryCountLabel();
+    }
+
+    private void updateGalleryCountLabel() {
+        if (tvGalleryCount == null || galleryAdapter == null) return;
+        int n = galleryAdapter.getFilteredMediaCount();
+        tvGalleryCount.setText(n + (n == 1 ? " item" : " items"));
     }
 
     public void onTabSelected() {
@@ -236,12 +263,8 @@ public class GalleryViewController {
             return;
         }
 
-        if (btnGalleryGrantPermission != null) {
-            btnGalleryGrantPermission.setVisibility(View.GONE);
-        }
-        if (tvGalleryEmptySubtitle != null) {
-            tvGalleryEmptySubtitle.setText("No photos or videos found on device");
-        }
+        if (btnGalleryGrantPermission != null) btnGalleryGrantPermission.setVisibility(View.GONE);
+        if (tvGalleryEmptySubtitle != null) tvGalleryEmptySubtitle.setText("No photos or videos found on device");
 
         if (swipeGallery2 != null) swipeGallery2.setRefreshing(true);
         if (swipeAlbums != null) swipeAlbums.setRefreshing(true);
@@ -255,7 +278,6 @@ public class GalleryViewController {
                 }
             }
             allMediaCache = activeMedia;
-
             List<AlbumItem> albums = MediaHelper.getAlbums(activity);
 
             activity.runOnUiThread(() -> {
@@ -263,11 +285,9 @@ public class GalleryViewController {
                 if (swipeAlbums != null) swipeAlbums.setRefreshing(false);
                 if (galleryAdapter != null) galleryAdapter.setItems(activeMedia);
                 if (albumsAdapter != null) albumsAdapter.setItems(albums);
-
-                if (activeMedia.isEmpty()) {
-                    if (layoutGalleryEmpty != null) layoutGalleryEmpty.setVisibility(View.VISIBLE);
-                } else {
-                    if (layoutGalleryEmpty != null) layoutGalleryEmpty.setVisibility(View.GONE);
+                updateGalleryCountLabel();
+                if (layoutGalleryEmpty != null) {
+                    layoutGalleryEmpty.setVisibility(activeMedia.isEmpty() ? View.VISIBLE : View.GONE);
                 }
             });
         }).start();
@@ -286,8 +306,10 @@ public class GalleryViewController {
     private void shareSelectedMedia() {
         if (galleryAdapter == null) return;
         List<MediaItem> selected = galleryAdapter.getSelectedItems();
-        if (selected.isEmpty()) return;
-
+        if (selected.isEmpty()) {
+            Toast.makeText(activity, "Select items to share", Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (selected.size() == 1) {
             MediaItem item = selected.get(0);
             Intent intent = new Intent(Intent.ACTION_SEND);
@@ -307,11 +329,39 @@ public class GalleryViewController {
         galleryAdapter.exitSelectMode();
     }
 
+    private void toggleFavoritesForSelected() {
+        if (galleryAdapter == null) return;
+        List<MediaItem> selected = galleryAdapter.getSelectedItems();
+        if (selected.isEmpty()) {
+            Toast.makeText(activity, "Select items to favorite", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        boolean allFav = true;
+        for (MediaItem m : selected) {
+            if (!FavoritesHelper.isFavorite(activity, m.getId())) {
+                allFav = false;
+                break;
+            }
+        }
+        for (MediaItem m : selected) {
+            if (allFav) FavoritesHelper.removeFavorite(activity, m.getId());
+            else FavoritesHelper.addFavorite(activity, m.getId());
+        }
+        Toast.makeText(activity,
+                allFav ? "Removed " + selected.size() + " from Favorites"
+                       : "Added " + selected.size() + " to Favorites",
+                Toast.LENGTH_SHORT).show();
+        galleryAdapter.exitSelectMode();
+        loadGalleryData();
+    }
+
     private void moveSelectedToBin() {
         if (galleryAdapter == null) return;
         List<MediaItem> selected = galleryAdapter.getSelectedItems();
-        if (selected.isEmpty()) return;
-
+        if (selected.isEmpty()) {
+            Toast.makeText(activity, "Select items first", Toast.LENGTH_SHORT).show();
+            return;
+        }
         for (MediaItem item : selected) {
             RecycleBinHelper.addToRecycleBin(activity, item.getId(), item.getUri().toString(), item.getName());
         }
@@ -324,28 +374,77 @@ public class GalleryViewController {
 
     private void showGalleryMorePopup(View anchor) {
         PopupMenu popup = new PopupMenu(activity, anchor);
-        popup.getMenu().add(0, 1, 0, "Hide");
-        popup.getMenu().add(0, 2, 1, "Move to Private space");
-        popup.getMenu().add(0, 3, 2, "Copy to clipboard");
-        popup.getMenu().add(0, 4, 3, "PDF/PPT");
-        popup.getMenu().add(0, 5, 4, "Print");
+        popup.getMenu().add(0, 1, 0, "Copy to Clipboard");
+        popup.getMenu().add(0, 2, 1, "Create PDF / PPT");
+        popup.getMenu().add(0, 3, 2, "Print Photo");
+        popup.getMenu().add(0, 4, 3, "Open Recycle Bin");
 
         popup.setOnMenuItemClickListener(item -> {
             int id = item.getItemId();
-            if (id == 4) {
-                launchPdfGeneratorFromGallery();
-            } else if (id == 1) {
-                Toast.makeText(activity, "Hidden", Toast.LENGTH_SHORT).show();
+            if (id == 1) {
+                copyFirstSelectedToClipboard();
             } else if (id == 2) {
-                Toast.makeText(activity, "Moved to Private space", Toast.LENGTH_SHORT).show();
+                launchPdfGeneratorFromGallery();
             } else if (id == 3) {
-                Toast.makeText(activity, "Copied to clipboard", Toast.LENGTH_SHORT).show();
-            } else if (id == 5) {
-                Toast.makeText(activity, "Printing...", Toast.LENGTH_SHORT).show();
+                printFirstSelectedPhoto();
+            } else if (id == 4) {
+                openRecycleBinDialog();
             }
             return true;
         });
         popup.show();
+    }
+
+    private void copyFirstSelectedToClipboard() {
+        if (galleryAdapter == null) return;
+        List<MediaItem> selected = galleryAdapter.getSelectedItems();
+        if (selected.isEmpty()) {
+            Toast.makeText(activity, "Select a photo first", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        MediaItem first = selected.get(0);
+        ClipboardManager cb = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cb != null && first.getUri() != null) {
+            cb.setPrimaryClip(ClipData.newUri(activity.getContentResolver(), first.getName(), first.getUri()));
+            Toast.makeText(activity, "Copied " + first.getName() + " to clipboard", Toast.LENGTH_SHORT).show();
+        }
+        galleryAdapter.exitSelectMode();
+    }
+
+    private void printFirstSelectedPhoto() {
+        if (galleryAdapter == null) return;
+        List<MediaItem> selected = galleryAdapter.getSelectedItems();
+        MediaItem photo = null;
+        for (MediaItem m : selected) {
+            if (!m.isVideo()) { photo = m; break; }
+        }
+        if (photo == null || photo.getUri() == null) {
+            Toast.makeText(activity, "Select a photo to print", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!PrintHelper.systemSupportsPrint()) {
+            Toast.makeText(activity, "System print is unavailable on this device", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final MediaItem target = photo;
+        new Thread(() -> {
+            try {
+                Bitmap bmp;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    bmp = ImageDecoder.decodeBitmap(ImageDecoder.createSource(activity.getContentResolver(), target.getUri()));
+                } else {
+                    bmp = MediaStore.Images.Media.getBitmap(activity.getContentResolver(), target.getUri());
+                }
+                activity.runOnUiThread(() -> {
+                    PrintHelper ph = new PrintHelper(activity);
+                    ph.setScaleMode(PrintHelper.SCALE_MODE_FIT);
+                    ph.printBitmap(target.getName() != null ? target.getName() : "Zez_Photo", bmp);
+                });
+            } catch (Exception e) {
+                activity.runOnUiThread(() ->
+                        Toast.makeText(activity, "Could not prepare photo for print", Toast.LENGTH_SHORT).show());
+            }
+        }).start();
     }
 
     public void launchPdfGeneratorFromGallery() {
@@ -357,17 +456,18 @@ public class GalleryViewController {
         }
         ArrayList<String> uris = new ArrayList<>();
         for (MediaItem item : selected) {
-            if (item != null && item.getUri() != null) {
+            if (item != null && item.getUri() != null && !item.isVideo()) {
                 uris.add(item.getUri().toString());
             }
         }
         if (uris.isEmpty()) {
-            Toast.makeText(activity, "No valid images selected", Toast.LENGTH_SHORT).show();
+            Toast.makeText(activity, "Select at least one photo for PDF/PPT", Toast.LENGTH_SHORT).show();
             return;
         }
         Intent intent = new Intent(activity, PdfGeneratorActivity.class);
         intent.putStringArrayListExtra(PdfGeneratorActivity.EXTRA_IMAGE_URIS, uris);
         activity.startActivity(intent);
+        galleryAdapter.exitSelectMode();
     }
 
     private void openImageViewerPager(List<MediaItem> list, int startIdx) {
@@ -410,39 +510,64 @@ public class GalleryViewController {
         activity.startActivityForResult(intent, REQUEST_IMAGE_VIEWER);
     }
 
-    private void openRecycleBinDialog() {
+    public void openRecycleBinDialog() {
         BottomSheetDialog dialog = new BottomSheetDialog(activity);
-        View view = LayoutInflater.from(activity).inflate(R.layout.dialog_pdf_files, null);
+        View view = LayoutInflater.from(activity).inflate(R.layout.dialog_recycle_bin, null);
         dialog.setContentView(view);
+        dialog.setOnShowListener(d -> {
+            FrameLayout bs = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (bs != null) {
+                bs.setBackgroundResource(android.R.color.transparent);
+                BottomSheetBehavior<FrameLayout> bh = BottomSheetBehavior.from(bs);
+                bh.setState(BottomSheetBehavior.STATE_EXPANDED);
+            }
+        });
 
-        TextView tvTitle = view.findViewById(R.id.tv_pdf_files_title);
-        if (tvTitle != null) tvTitle.setText("Recycle Bin");
-
-        RecyclerView rvBin = view.findViewById(R.id.rv_saved_files);
-        TextView tvEmpty = view.findViewById(R.id.tv_empty_files);
-        if (tvEmpty != null) tvEmpty.setText("Recycle Bin is empty");
-        View btnClose = view.findViewById(R.id.btn_close_files_dialog);
-        if (btnClose != null) btnClose.setOnClickListener(v -> dialog.dismiss());
+        RecyclerView rvBin = view.findViewById(R.id.rv_bin_items);
+        View layoutEmpty = view.findViewById(R.id.layout_bin_empty);
+        View btnRestoreAll = view.findViewById(R.id.btn_bin_restore_all);
+        View btnEmpty = view.findViewById(R.id.btn_bin_empty);
 
         List<RecycleBinHelper.RecycledItem> items = RecycleBinHelper.getRecycledItems(activity);
+        boolean isEmpty = items == null || items.isEmpty();
 
-        if (items.isEmpty()) {
-            if (tvEmpty != null) tvEmpty.setVisibility(View.VISIBLE);
-            if (rvBin != null) rvBin.setVisibility(View.GONE);
-        } else {
-            if (tvEmpty != null) tvEmpty.setVisibility(View.GONE);
-            if (rvBin != null) {
-                rvBin.setVisibility(View.VISIBLE);
-                rvBin.setLayoutManager(new LinearLayoutManager(activity));
-                RecycleBinAdapter binAdapter = new RecycleBinAdapter(item -> {
-                    RecycleBinHelper.restoreItem(activity, item.mediaId);
-                    Toast.makeText(activity, "Restored: " + item.name, Toast.LENGTH_SHORT).show();
-                    dialog.dismiss();
-                    loadGalleryData();
-                });
-                binAdapter.setItems(items);
-                rvBin.setAdapter(binAdapter);
-            }
+        if (btnRestoreAll != null) btnRestoreAll.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
+        if (btnEmpty != null) btnEmpty.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
+        if (layoutEmpty != null) layoutEmpty.setVisibility(isEmpty ? View.VISIBLE : View.GONE);
+        if (rvBin != null) rvBin.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
+
+        if (!isEmpty && rvBin != null) {
+            rvBin.setLayoutManager(new LinearLayoutManager(activity));
+            RecycleBinAdapter binAdapter = new RecycleBinAdapter(item -> {
+                RecycleBinHelper.restoreItem(activity, item.mediaId);
+                Toast.makeText(activity, "Restored: " + item.name, Toast.LENGTH_SHORT).show();
+                dialog.dismiss();
+                loadGalleryData();
+            });
+            binAdapter.setItems(items);
+            rvBin.setAdapter(binAdapter);
+        }
+
+        if (btnRestoreAll != null) {
+            btnRestoreAll.setOnClickListener(v -> {
+                RecycleBinHelper.restoreAll(activity);
+                Toast.makeText(activity, "Restored all items", Toast.LENGTH_SHORT).show();
+                dialog.dismiss();
+                loadGalleryData();
+            });
+        }
+        if (btnEmpty != null) {
+            btnEmpty.setOnClickListener(v -> new AlertDialog.Builder(activity)
+                    .setTitle("Clear Recycle Bin")
+                    .setMessage("Remove all items from the Recycle Bin? Originals on device storage remain intact.")
+                    .setPositiveButton("Clear", (dlg, w) -> {
+                        RecycleBinHelper.clearRecycleBin(activity);
+                        Toast.makeText(activity, "Recycle Bin cleared", Toast.LENGTH_SHORT).show();
+                        dialog.dismiss();
+                        loadGalleryData();
+                    })
+                    .setNegativeButton("Cancel", null)
+                    .show());
         }
 
         dialog.show();

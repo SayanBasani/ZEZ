@@ -7,6 +7,8 @@ import android.net.Uri;
 import android.os.Build;
 import android.view.View;
 import android.widget.Button;
+import android.widget.CompoundButton;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.TimePicker;
@@ -18,8 +20,8 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.google.android.material.textfield.TextInputEditText;
 import com.zez.manager.MainActivity;
@@ -28,6 +30,7 @@ import com.zez.manager.alarm.adapter.AlarmAdapter;
 import com.zez.manager.alarm.model.AlarmItem;
 import com.zez.manager.alarm.util.AlarmHelper;
 
+import java.util.Calendar;
 import java.util.List;
 
 public class AlarmsViewController {
@@ -38,10 +41,12 @@ public class AlarmsViewController {
 
     private RecyclerView recyclerAlarms;
     private View layoutAlarmsEmpty;
-    private FloatingActionButton fabAddAlarm;
+    private View fabAddAlarm;
     private View layoutAlarmsQuickBar;
     private View layoutAlarmsSelectionBar;
     private TextView tvAlarmsSelCount;
+    private TextView tvAlarmsNextCountdown;
+    private TextView tvAlarmsSummary;
 
     private AlarmAdapter alarmAdapter;
     private AlarmItem pendingRingtoneAlarm;
@@ -61,6 +66,8 @@ public class AlarmsViewController {
         layoutAlarmsQuickBar = activity.findViewById(R.id.layout_alarms_quick_bar);
         layoutAlarmsSelectionBar = activity.findViewById(R.id.layout_alarms_selection_bar);
         tvAlarmsSelCount = activity.findViewById(R.id.tv_alarms_sel_count);
+        tvAlarmsNextCountdown = activity.findViewById(R.id.tv_alarms_next_countdown);
+        tvAlarmsSummary = activity.findViewById(R.id.tv_alarms_summary);
     }
 
     private void setupListeners() {
@@ -113,6 +120,12 @@ public class AlarmsViewController {
         if (fabAddAlarm != null) {
             fabAddAlarm.setOnClickListener(v -> {
                 AlarmItem newAlarm = new AlarmItem();
+                Calendar cal = Calendar.getInstance();
+                cal.add(Calendar.MINUTE, 5);
+                newAlarm.hour = cal.get(Calendar.HOUR_OF_DAY);
+                newAlarm.minute = cal.get(Calendar.MINUTE);
+                newAlarm.ringtoneUri = AlarmHelper.getDefaultAlarmRingtoneUri(activity);
+                newAlarm.ringtoneTitle = AlarmHelper.getRingtoneTitle(activity, newAlarm.ringtoneUri);
                 showEditAlarmDialog(newAlarm);
             });
         }
@@ -196,12 +209,30 @@ public class AlarmsViewController {
             boolean inSelection = (alarmAdapter != null && alarmAdapter.isSelectionMode());
             layoutAlarmsQuickBar.setVisibility(hasAlarms && !inSelection ? View.VISIBLE : View.GONE);
         }
+        updateHeroSummary(list);
+    }
+
+    private void updateHeroSummary(List<AlarmItem> list) {
+        if (tvAlarmsNextCountdown == null || tvAlarmsSummary == null) return;
+        AlarmItem next = AlarmHelper.findNextEnabledAlarm(list);
+        if (next != null) {
+            long trigger = AlarmHelper.calculateNextTriggerTime(next);
+            tvAlarmsNextCountdown.setText(AlarmHelper.formatCountdown(trigger, System.currentTimeMillis()));
+            String lbl = (next.label != null && !next.label.isEmpty()) ? next.label : "Alarm";
+            tvAlarmsSummary.setText(lbl + " · " + next.getFormattedTime12() + " " + next.getAmPm()
+                    + (next.isJitMode ? " · ⚡ JIT" : ""));
+        } else {
+            int count = list != null ? list.size() : 0;
+            tvAlarmsNextCountdown.setText("All alarms turned off");
+            tvAlarmsSummary.setText(count + " saved alarm" + (count == 1 ? "" : "s") + " · Tap any to enable");
+        }
     }
 
     public void showEditAlarmDialog(AlarmItem alarm) {
         View dialogView = activity.getLayoutInflater().inflate(R.layout.dialog_edit_alarm, null);
 
         TextView tvDialogTitle = dialogView.findViewById(R.id.tv_dialog_title);
+        TextView tvEditorCountdown = dialogView.findViewById(R.id.tv_editor_countdown);
         TimePicker timePicker = dialogView.findViewById(R.id.time_picker);
         TextInputEditText etLabel = dialogView.findViewById(R.id.et_alarm_label);
         LinearLayout rowRingtone = dialogView.findViewById(R.id.row_select_ringtone);
@@ -227,18 +258,12 @@ public class AlarmsViewController {
             if (a.id == alarm.id) { isExisting = true; break; }
         }
 
-        tvDialogTitle.setText(isExisting ? "Edit Alarm" : "Add Alarm");
+        tvDialogTitle.setText(isExisting ? "Edit Alarm" : "New Alarm");
         if (isExisting) {
             btnDelete.setVisibility(View.VISIBLE);
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            timePicker.setHour(alarm.hour);
-            timePicker.setMinute(alarm.minute);
-        } else {
-            timePicker.setCurrentHour(alarm.hour);
-            timePicker.setCurrentMinute(alarm.minute);
-        }
+        setPickerTime(timePicker, alarm.hour, alarm.minute);
 
         etLabel.setText(alarm.label);
         tvSelectedRingtone.setText(alarm.ringtoneTitle);
@@ -247,15 +272,33 @@ public class AlarmsViewController {
             switchJitMode.setChecked(alarm.isJitMode);
         }
 
+        ToggleButton[] dayBtns = {tbSun, tbMon, tbTue, tbWed, tbThu, tbFri, tbSat};
         if (alarm.daysOfWeek != null && alarm.daysOfWeek.length == 7) {
-            tbSun.setChecked(alarm.daysOfWeek[0]);
-            tbMon.setChecked(alarm.daysOfWeek[1]);
-            tbTue.setChecked(alarm.daysOfWeek[2]);
-            tbWed.setChecked(alarm.daysOfWeek[3]);
-            tbThu.setChecked(alarm.daysOfWeek[4]);
-            tbFri.setChecked(alarm.daysOfWeek[5]);
-            tbSat.setChecked(alarm.daysOfWeek[6]);
+            for (int i = 0; i < 7; i++) {
+                dayBtns[i].setChecked(alarm.daysOfWeek[i]);
+            }
         }
+
+        Runnable refreshEditorCountdown = () -> {
+            if (tvEditorCountdown == null) return;
+            AlarmItem preview = new AlarmItem();
+            preview.hour = getPickerHour(timePicker);
+            preview.minute = getPickerMinute(timePicker);
+            preview.daysOfWeek = new boolean[]{
+                    tbSun.isChecked(), tbMon.isChecked(), tbTue.isChecked(),
+                    tbWed.isChecked(), tbThu.isChecked(), tbFri.isChecked(), tbSat.isChecked()
+            };
+            long ts = AlarmHelper.calculateNextTriggerTime(preview);
+            tvEditorCountdown.setText(AlarmHelper.formatCountdown(ts, System.currentTimeMillis()));
+        };
+        refreshEditorCountdown.run();
+
+        timePicker.setOnTimeChangedListener((view, hourOfDay, minute) -> refreshEditorCountdown.run());
+        CompoundButton.OnCheckedChangeListener dayChange = (b, c) -> refreshEditorCountdown.run();
+        for (ToggleButton tb : dayBtns) tb.setOnCheckedChangeListener(dayChange);
+
+        wireTimePresets(dialogView, timePicker);
+        wireRepeatPresets(dialogView, dayBtns, refreshEditorCountdown);
 
         pendingRingtoneAlarm = alarm;
         pendingRingtoneTextView = tvSelectedRingtone;
@@ -274,24 +317,29 @@ public class AlarmsViewController {
             activity.startActivityForResult(intent, RINGTONE_PICKER_REQUEST_CODE);
         });
 
-        AlertDialog dialog = new MaterialAlertDialogBuilder(activity)
-                .setView(dialogView)
-                .create();
+        BottomSheetDialog sheet = new BottomSheetDialog(activity);
+        sheet.setContentView(dialogView);
+        sheet.setOnShowListener(d -> {
+            FrameLayout bs = sheet.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (bs != null) {
+                bs.setBackgroundResource(android.R.color.transparent);
+                BottomSheetBehavior<FrameLayout> behavior = BottomSheetBehavior.from(bs);
+                behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+                behavior.setSkipCollapsed(true);
+            }
+        });
 
-        btnCancel.setOnClickListener(v -> dialog.dismiss());
+        btnCancel.setOnClickListener(v -> sheet.dismiss());
 
         btnDelete.setOnClickListener(v -> {
             AlarmHelper.deleteAlarm(activity, alarm.id);
-            dialog.dismiss();
+            sheet.dismiss();
             loadAlarmsData();
         });
 
         btnSave.setOnClickListener(v -> {
-            int hour = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) ? timePicker.getHour() : timePicker.getCurrentHour();
-            int minute = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) ? timePicker.getMinute() : timePicker.getCurrentMinute();
-
-            alarm.hour = hour;
-            alarm.minute = minute;
+            alarm.hour = getPickerHour(timePicker);
+            alarm.minute = getPickerMinute(timePicker);
             alarm.label = etLabel.getText() != null && !etLabel.getText().toString().trim().isEmpty()
                     ? etLabel.getText().toString().trim()
                     : "Alarm";
@@ -302,21 +350,75 @@ public class AlarmsViewController {
             alarm.isEnabled = true;
 
             alarm.daysOfWeek = new boolean[]{
-                    tbSun.isChecked(),
-                    tbMon.isChecked(),
-                    tbTue.isChecked(),
-                    tbWed.isChecked(),
-                    tbThu.isChecked(),
-                    tbFri.isChecked(),
-                    tbSat.isChecked()
+                    tbSun.isChecked(), tbMon.isChecked(), tbTue.isChecked(),
+                    tbWed.isChecked(), tbThu.isChecked(), tbFri.isChecked(), tbSat.isChecked()
             };
 
             AlarmHelper.addOrUpdateAlarm(activity, alarm);
-            dialog.dismiss();
+            sheet.dismiss();
             loadAlarmsData();
         });
 
-        dialog.show();
+        sheet.show();
+    }
+
+    private void wireTimePresets(View root, TimePicker timePicker) {
+        View p15 = root.findViewById(R.id.btn_preset_15m);
+        View p30 = root.findViewById(R.id.btn_preset_30m);
+        View p6 = root.findViewById(R.id.btn_preset_6am);
+        View p7 = root.findViewById(R.id.btn_preset_7am);
+        View p8 = root.findViewById(R.id.btn_preset_8am);
+        View p22 = root.findViewById(R.id.btn_preset_10pm);
+
+        if (p15 != null) p15.setOnClickListener(v -> {
+            Calendar c = Calendar.getInstance(); c.add(Calendar.MINUTE, 15);
+            setPickerTime(timePicker, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE));
+        });
+        if (p30 != null) p30.setOnClickListener(v -> {
+            Calendar c = Calendar.getInstance(); c.add(Calendar.MINUTE, 30);
+            setPickerTime(timePicker, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE));
+        });
+        if (p6 != null) p6.setOnClickListener(v -> setPickerTime(timePicker, 6, 0));
+        if (p7 != null) p7.setOnClickListener(v -> setPickerTime(timePicker, 7, 0));
+        if (p8 != null) p8.setOnClickListener(v -> setPickerTime(timePicker, 8, 0));
+        if (p22 != null) p22.setOnClickListener(v -> setPickerTime(timePicker, 22, 0));
+    }
+
+    private void wireRepeatPresets(View root, ToggleButton[] dayBtns, Runnable refresh) {
+        View btnOnce = root.findViewById(R.id.btn_days_once);
+        View btnWeek = root.findViewById(R.id.btn_days_weekdays);
+        View btnDaily = root.findViewById(R.id.btn_days_daily);
+        if (btnOnce != null) btnOnce.setOnClickListener(v -> {
+            for (ToggleButton tb : dayBtns) tb.setChecked(false);
+            refresh.run();
+        });
+        if (btnWeek != null) btnWeek.setOnClickListener(v -> {
+            boolean[] monFri = {false, true, true, true, true, true, false};
+            for (int i = 0; i < 7; i++) dayBtns[i].setChecked(monFri[i]);
+            refresh.run();
+        });
+        if (btnDaily != null) btnDaily.setOnClickListener(v -> {
+            for (ToggleButton tb : dayBtns) tb.setChecked(true);
+            refresh.run();
+        });
+    }
+
+    private void setPickerTime(TimePicker tp, int hour, int minute) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            tp.setHour(hour);
+            tp.setMinute(minute);
+        } else {
+            tp.setCurrentHour(hour);
+            tp.setCurrentMinute(minute);
+        }
+    }
+
+    private int getPickerHour(TimePicker tp) {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? tp.getHour() : tp.getCurrentHour();
+    }
+
+    private int getPickerMinute(TimePicker tp) {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? tp.getMinute() : tp.getCurrentMinute();
     }
 
     public void onActivityResult(int requestCode, int resultCode, Intent data) {

@@ -1,5 +1,6 @@
 package com.zez.app.adapter;
 
+import android.content.Context;
 import android.graphics.Color;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -11,9 +12,11 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.zez.app.R;
 import com.zez.app.model.AlarmItem;
+import com.zez.app.util.AlarmHelper;
 import com.zez.app.util.PreferencesHelper;
 
 import java.util.ArrayList;
@@ -41,7 +44,6 @@ public class AlarmAdapter extends RecyclerView.Adapter<AlarmAdapter.AlarmViewHol
 
     public void setAlarms(List<AlarmItem> list) {
         this.alarms = (list != null) ? list : new ArrayList<>();
-        // Prune selected IDs no longer present
         Set<Long> validIds = new LinkedHashSet<>();
         for (AlarmItem a : this.alarms) {
             if (selectedIds.contains(a.id)) {
@@ -120,32 +122,47 @@ public class AlarmAdapter extends RecyclerView.Adapter<AlarmAdapter.AlarmViewHol
     @Override
     public void onBindViewHolder(@NonNull AlarmViewHolder holder, int position) {
         AlarmItem item = alarms.get(position);
+        Context ctx = holder.itemView.getContext();
+        float density = ctx.getResources().getDisplayMetrics().density;
+
+        int accentColor = PreferencesHelper.getAccentColorInt(ctx);
+        int borderColor = MaterialColors.getColor(holder.itemView, R.attr.colorThemeBorder, Color.parseColor("#E2E8F0"));
+        int mutedColor = MaterialColors.getColor(holder.itemView, R.attr.colorThemeTextMuted, Color.parseColor("#94A3B8"));
+
         holder.tvTime.setText(item.getFormattedTime12());
         holder.tvAmPm.setText(item.getAmPm());
-        holder.tvLabel.setText(item.label);
+        holder.tvLabel.setText(item.label != null && !item.label.isEmpty() ? item.label : "Alarm");
         holder.tvDays.setText(item.getDaysDisplay());
-        holder.tvRingtone.setText("Sound: " + item.ringtoneTitle);
-        holder.tvJitBadge.setVisibility(item.isJitMode ? View.VISIBLE : View.GONE);
+        holder.tvRingtone.setText(item.ringtoneTitle != null && !item.ringtoneTitle.isEmpty()
+                ? item.ringtoneTitle : "Default Ringtone");
+        if (holder.tvJitBadge != null) {
+            holder.tvJitBadge.setVisibility(item.isJitMode ? View.VISIBLE : View.GONE);
+        }
 
-        int accentColor = PreferencesHelper.getAccentColorInt(holder.itemView.getContext());
+        if (holder.tvCountdown != null) {
+            if (item.isEnabled && !selectionMode) {
+                long nextTrigger = AlarmHelper.calculateNextTriggerTime(item);
+                holder.tvCountdown.setText(AlarmHelper.formatShortCountdown(nextTrigger, System.currentTimeMillis()));
+                holder.tvCountdown.setVisibility(View.VISIBLE);
+            } else {
+                holder.tvCountdown.setVisibility(View.GONE);
+            }
+        }
+
+        bindDayDots(holder, item, mutedColor);
+
         boolean isSelected = selectionMode && selectedIds.contains(item.id);
         if (holder.ivSelectCheck != null) {
             holder.ivSelectCheck.setVisibility(selectionMode ? View.VISIBLE : View.GONE);
-            if (isSelected) {
-                holder.ivSelectCheck.setImageResource(R.drawable.ic_check_circle);
-                holder.ivSelectCheck.setColorFilter(accentColor);
-            } else {
-                holder.ivSelectCheck.setImageResource(R.drawable.ic_check_circle);
-                holder.ivSelectCheck.setColorFilter(Color.parseColor("#64748B"));
-            }
+            holder.ivSelectCheck.setColorFilter(isSelected ? accentColor : mutedColor);
         }
         if (holder.cardRoot != null) {
             if (isSelected) {
                 holder.cardRoot.setStrokeColor(accentColor);
-                holder.cardRoot.setStrokeWidth((int) (2 * holder.itemView.getResources().getDisplayMetrics().density));
+                holder.cardRoot.setStrokeWidth((int) (2 * density));
             } else {
-                holder.cardRoot.setStrokeWidth((int) (1 * holder.itemView.getResources().getDisplayMetrics().density));
-                holder.cardRoot.setStrokeColor(Color.parseColor("#2A3244"));
+                holder.cardRoot.setStrokeColor(borderColor);
+                holder.cardRoot.setStrokeWidth((int) density);
             }
         }
 
@@ -158,14 +175,14 @@ public class AlarmAdapter extends RecyclerView.Adapter<AlarmAdapter.AlarmViewHol
             }
         });
 
-        // Visually dim disabled alarms
-        float alpha = item.isEnabled ? 1.0f : 0.45f;
+        float alpha = item.isEnabled ? 1.0f : 0.48f;
         holder.tvTime.setAlpha(alpha);
         holder.tvAmPm.setAlpha(alpha);
         holder.tvLabel.setAlpha(alpha);
         holder.tvDays.setAlpha(alpha);
         holder.tvRingtone.setAlpha(alpha);
-        holder.tvJitBadge.setAlpha(alpha);
+        if (holder.tvJitBadge != null) holder.tvJitBadge.setAlpha(alpha);
+        if (holder.layoutDayDots != null) holder.layoutDayDots.setAlpha(alpha);
 
         holder.itemView.setOnClickListener(v -> {
             if (selectionMode) {
@@ -185,6 +202,34 @@ public class AlarmAdapter extends RecyclerView.Adapter<AlarmAdapter.AlarmViewHol
         });
     }
 
+    private void bindDayDots(AlarmViewHolder holder, AlarmItem alarm, int mutedColor) {
+        if (holder.layoutDayDots == null || holder.dayDots == null) return;
+        boolean anyDay = false;
+        if (alarm.daysOfWeek != null && alarm.daysOfWeek.length == 7) {
+            for (boolean d : alarm.daysOfWeek) {
+                if (d) { anyDay = true; break; }
+            }
+        }
+        if (!anyDay) {
+            holder.layoutDayDots.setVisibility(View.GONE);
+            holder.tvDays.setVisibility(View.VISIBLE);
+            return;
+        }
+        holder.layoutDayDots.setVisibility(View.VISIBLE);
+        holder.tvDays.setVisibility(View.GONE);
+        for (int i = 0; i < 7; i++) {
+            TextView dot = holder.dayDots[i];
+            if (dot == null) continue;
+            if (alarm.daysOfWeek[i]) {
+                dot.setBackgroundResource(R.drawable.bg_circle_primary);
+                dot.setTextColor(Color.WHITE);
+            } else {
+                dot.setBackgroundResource(R.drawable.bg_pill_unselected);
+                dot.setTextColor(mutedColor);
+            }
+        }
+    }
+
     @Override
     public int getItemCount() {
         return alarms.size();
@@ -193,7 +238,9 @@ public class AlarmAdapter extends RecyclerView.Adapter<AlarmAdapter.AlarmViewHol
     static class AlarmViewHolder extends RecyclerView.ViewHolder {
         MaterialCardView cardRoot;
         ImageView ivSelectCheck;
-        TextView tvTime, tvAmPm, tvLabel, tvDays, tvRingtone, tvJitBadge;
+        TextView tvTime, tvAmPm, tvLabel, tvDays, tvRingtone, tvJitBadge, tvCountdown;
+        View layoutDayDots;
+        TextView[] dayDots = new TextView[7];
         SwitchMaterial switchAlarm;
 
         public AlarmViewHolder(@NonNull View itemView) {
@@ -206,7 +253,11 @@ public class AlarmAdapter extends RecyclerView.Adapter<AlarmAdapter.AlarmViewHol
             tvDays = itemView.findViewById(R.id.tv_alarm_days);
             tvRingtone = itemView.findViewById(R.id.tv_alarm_ringtone);
             tvJitBadge = itemView.findViewById(R.id.tv_alarm_jit_badge);
+            tvCountdown = itemView.findViewById(R.id.tv_alarm_countdown);
+            layoutDayDots = itemView.findViewById(R.id.layout_alarm_day_dots);
             switchAlarm = itemView.findViewById(R.id.switch_alarm);
+            int[] dotIds = {R.id.tv_alarm_d0, R.id.tv_alarm_d1, R.id.tv_alarm_d2, R.id.tv_alarm_d3, R.id.tv_alarm_d4, R.id.tv_alarm_d5, R.id.tv_alarm_d6};
+            for (int i = 0; i < 7; i++) dayDots[i] = itemView.findViewById(dotIds[i]);
         }
     }
 }

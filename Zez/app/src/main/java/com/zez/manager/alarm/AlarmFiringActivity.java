@@ -46,11 +46,15 @@ public class AlarmFiringActivity extends AppCompatActivity {
         if (label == null || label.trim().isEmpty()) label = "Alarm";
         boolean isJitMode = getIntent().getBooleanExtra(AlarmReceiver.EXTRA_IS_JIT_MODE, false);
 
+        TextView tvDate = findViewById(R.id.tv_firing_date);
         TextView tvTime = findViewById(R.id.tv_firing_time);
         TextView tvLabel = findViewById(R.id.tv_firing_label);
         MaterialButton btnDismiss = findViewById(R.id.btn_dismiss);
         MaterialButton btnSnooze = findViewById(R.id.btn_snooze);
 
+        if (tvDate != null) {
+            tvDate.setText(new SimpleDateFormat("EEEE, MMM d", Locale.getDefault()).format(new Date()));
+        }
         SimpleDateFormat sdf = new SimpleDateFormat("hh:mm a", Locale.getDefault());
         tvTime.setText(sdf.format(new Date()));
         if (isJitMode) {

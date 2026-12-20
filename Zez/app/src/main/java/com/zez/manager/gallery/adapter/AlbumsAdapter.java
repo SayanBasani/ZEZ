@@ -1,6 +1,7 @@
 package com.zez.manager.gallery.adapter;
 
 import android.content.Context;
+import android.graphics.Color;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -16,6 +17,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions;
+import com.google.android.material.color.MaterialColors;
 import com.zez.manager.R;
 import com.zez.manager.gallery.model.AlbumItem;
 
@@ -29,7 +31,7 @@ public class AlbumsAdapter extends RecyclerView.Adapter<AlbumsAdapter.AlbumVH> {
     }
 
     private List<AlbumItem> items = new ArrayList<>();
-    private OnAlbumClickListener listener;
+    private final OnAlbumClickListener listener;
 
     public AlbumsAdapter(OnAlbumClickListener listener) {
         this.listener = listener;
@@ -52,9 +54,12 @@ public class AlbumsAdapter extends RecyclerView.Adapter<AlbumsAdapter.AlbumVH> {
     public void onBindViewHolder(@NonNull AlbumVH h, int pos) {
         AlbumItem album = items.get(pos);
         Context ctx = h.itemView.getContext();
+        int mutedTint = MaterialColors.getColor(h.itemView, R.attr.colorThemeTextMuted, Color.parseColor("#94A3B8"));
 
-        // 1. Cover image handling
         if (album.coverUri != null) {
+            if (h.viewScrim != null) h.viewScrim.setVisibility(View.VISIBLE);
+            h.ivCover.setColorFilter(null);
+            h.ivCover.setScaleType(ImageView.ScaleType.CENTER_CROP);
             Glide.with(ctx)
                     .load(album.coverUri)
                     .centerCrop()
@@ -62,20 +67,19 @@ public class AlbumsAdapter extends RecyclerView.Adapter<AlbumsAdapter.AlbumVH> {
                     .transition(DrawableTransitionOptions.withCrossFade(150))
                     .into(h.ivCover);
         } else {
-            // Fallback placeholder for empty album (e.g. Empty Favorites or Empty Bin)
+            if (h.viewScrim != null) h.viewScrim.setVisibility(View.GONE);
+            Glide.with(ctx).clear(h.ivCover);
+            h.ivCover.setScaleType(ImageView.ScaleType.CENTER);
+            h.ivCover.setColorFilter(mutedTint);
             if (album.specialType == AlbumItem.TYPE_FAVORITES) {
                 h.ivCover.setImageResource(R.drawable.ic_favorite_filled);
-                h.ivCover.setScaleType(ImageView.ScaleType.CENTER);
             } else if (album.specialType == AlbumItem.TYPE_BIN) {
-                h.ivCover.setImageResource(android.R.drawable.ic_menu_delete);
-                h.ivCover.setScaleType(ImageView.ScaleType.CENTER);
+                h.ivCover.setImageResource(R.drawable.ic_delete);
             } else {
                 h.ivCover.setImageResource(R.drawable.ic_photo_library);
-                h.ivCover.setScaleType(ImageView.ScaleType.CENTER);
             }
         }
 
-        // 2. Special Type Badge (Favorites star/heart, Videos, Bin, etc.)
         if (album.specialType == AlbumItem.TYPE_FAVORITES) {
             h.ivSpecialBadge.setVisibility(View.VISIBLE);
             h.ivSpecialBadge.setImageResource(R.drawable.ic_favorite_filled);
@@ -87,23 +91,20 @@ public class AlbumsAdapter extends RecyclerView.Adapter<AlbumsAdapter.AlbumVH> {
             h.ivSpecialBadge.setImageResource(R.drawable.ic_photo_library);
         } else if (album.specialType == AlbumItem.TYPE_BIN) {
             h.ivSpecialBadge.setVisibility(View.VISIBLE);
-            h.ivSpecialBadge.setImageResource(android.R.drawable.ic_menu_delete);
+            h.ivSpecialBadge.setImageResource(R.drawable.ic_delete);
         } else {
             h.ivSpecialBadge.setVisibility(View.GONE);
         }
 
-        // 3. Name & Count
         h.tvName.setText(album.name);
         String countText = album.count + (album.count == 1 ? " item" : " items");
         h.tvCount.setText(countText);
         h.tvCountBadge.setText(String.valueOf(album.count));
 
-        // 4. Click event
         h.itemView.setOnClickListener(v -> {
             if (listener != null) listener.onAlbumClick(album);
         });
 
-        // 5. Overflow menu on album card
         h.btnMenu.setOnClickListener(v -> {
             PopupMenu popup = new PopupMenu(ctx, v);
             popup.getMenu().add(0, 1, 0, "Open Album");
@@ -129,12 +130,14 @@ public class AlbumsAdapter extends RecyclerView.Adapter<AlbumsAdapter.AlbumVH> {
 
     static class AlbumVH extends RecyclerView.ViewHolder {
         ImageView ivCover, ivSpecialBadge;
+        View viewScrim;
         ImageButton btnMenu;
         TextView tvName, tvCount, tvCountBadge;
 
         AlbumVH(View v) {
             super(v);
             ivCover = v.findViewById(R.id.iv_album_cover);
+            viewScrim = v.findViewById(R.id.view_album_scrim);
             ivSpecialBadge = v.findViewById(R.id.iv_special_badge);
             btnMenu = v.findViewById(R.id.btn_album_menu);
             tvName = v.findViewById(R.id.tv_album_name);
