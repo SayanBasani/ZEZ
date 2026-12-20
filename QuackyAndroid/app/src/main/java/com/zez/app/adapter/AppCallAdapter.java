@@ -12,11 +12,9 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.bumptech.glide.Glide;
-import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.zez.app.R;
 import com.zez.app.model.AppCallItem;
-import com.zez.app.util.ChatApiClient;
+import com.zez.app.util.ContactAvatarHelper;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -71,6 +69,7 @@ public class AppCallAdapter extends RecyclerView.Adapter<AppCallAdapter.CallView
 
         // Call details: "Voice call · 2 min" or "Missed video call"
         String typeLabel = item.isVideo() ? "Video call" : "Voice call";
+        int secondaryColor = context.getResources().getColor(R.color.theme_text_secondary);
         if (item.isMissed()) {
             holder.tvDetails.setText("Missed " + (item.isVideo() ? "video" : "voice") + " call");
             holder.tvDetails.setTextColor(Color.parseColor("#EF4444"));
@@ -78,12 +77,12 @@ public class AppCallAdapter extends RecyclerView.Adapter<AppCallAdapter.CallView
             holder.ivDirection.setColorFilter(Color.parseColor("#EF4444"));
         } else if (item.isOutgoing()) {
             holder.tvDetails.setText(typeLabel + " · " + item.getFormattedDuration());
-            holder.tvDetails.setTextColor(Color.parseColor("#94A3B8"));
+            holder.tvDetails.setTextColor(secondaryColor);
             holder.ivDirection.setImageResource(R.drawable.ic_call_made);
             holder.ivDirection.setColorFilter(Color.parseColor("#22C55E"));
         } else {
             holder.tvDetails.setText(typeLabel + " · " + item.getFormattedDuration());
-            holder.tvDetails.setTextColor(Color.parseColor("#94A3B8"));
+            holder.tvDetails.setTextColor(secondaryColor);
             holder.ivDirection.setImageResource(R.drawable.ic_call_received);
             holder.ivDirection.setColorFilter(Color.parseColor("#22C55E"));
         }
@@ -91,23 +90,8 @@ public class AppCallAdapter extends RecyclerView.Adapter<AppCallAdapter.CallView
         // Timestamp
         holder.tvTime.setText(formatTime(item.getStartedAt()));
 
-        // Peer avatar
-        if (item.getPeerAvatar() != null && !item.getPeerAvatar().trim().isEmpty()) {
-            holder.tvInitials.setVisibility(View.GONE);
-            holder.ivAvatar.setVisibility(View.VISIBLE);
-            String fullUrl = ChatApiClient.getAbsoluteMediaUrl(context, item.getPeerAvatar());
-            Glide.with(context)
-                    .load(fullUrl)
-                    .circleCrop()
-                    .diskCacheStrategy(DiskCacheStrategy.ALL)
-                    .placeholder(R.drawable.bg_circle_glass)
-                    .into(holder.ivAvatar);
-        } else {
-            holder.ivAvatar.setVisibility(View.VISIBLE);
-            holder.ivAvatar.setImageResource(R.drawable.ic_person);
-            holder.ivAvatar.setColorFilter(Color.parseColor("#94A3B8"));
-            holder.tvInitials.setVisibility(View.GONE);
-        }
+        // Peer avatar with crisp initials fallback
+        ContactAvatarHelper.bindAvatar(context, holder.ivAvatar, holder.tvInitials, item.getPeerAvatar(), item.getPeerName());
 
         holder.itemView.setOnClickListener(v -> {
             if (listener != null) listener.onItemClick(item);

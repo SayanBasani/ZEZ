@@ -229,9 +229,7 @@
 
         <service
             android:name=".service.QuackyBackgroundService"
-            android:exported="false"
-            android:stopWithTask="false"
-            android:foregroundServiceType="remoteMessaging" />
+            android:exported="false" />
 
         <receiver
             android:name=".receiver.IncomingCallActionReceiver"

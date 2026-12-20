@@ -79,7 +79,7 @@ public final class BackgroundCallHelper {
             return new ReadinessStatus(false, "Sign in to Chat to receive incoming calls");
         }
         if (!listenerEnabled) {
-            return new ReadinessStatus(false, "Always-on listener is paused (only rings while app is open)");
+            return new ReadinessStatus(false, "Background call listener is paused (only rings while app is open)");
         }
         if (!notifGranted) {
             return new ReadinessStatus(false, "Setup needed: Notification permission required");
@@ -88,9 +88,9 @@ public final class BackgroundCallHelper {
             return new ReadinessStatus(false, "Setup needed: Allow Full-Screen incoming calls");
         }
         if (!batteryIgnored) {
-            return new ReadinessStatus(false, "Active (Tap to allow unrestricted battery for Doze reliability)");
+            return new ReadinessStatus(false, "Quiet mode · Allow unrestricted battery for Doze reliability");
         }
-        return new ReadinessStatus(true, "Active · Calls ring even when Quacky is closed");
+        return new ReadinessStatus(true, "Active · Rings cleanly even when Quacky is closed");
     }
 
     public static void requestBatteryOptimizationExemption(Activity activity) {

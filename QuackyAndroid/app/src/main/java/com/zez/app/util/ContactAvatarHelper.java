@@ -1,8 +1,8 @@
 package com.zez.app.util;
 
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -61,9 +61,12 @@ public final class ContactAvatarHelper {
         ivAvatar.setImageDrawable(null);
         ivAvatar.setImageTintList(null);
         ivAvatar.clearColorFilter();
+        ivAvatar.setBackgroundTintList(null);
         ivAvatar.setPadding(0, 0, 0, 0);
-        ivAvatar.setBackgroundResource(R.drawable.bg_circle_glass);
-        ivAvatar.setBackgroundTintList(ColorStateList.valueOf(pickColor(displayName)));
+        GradientDrawable solidCircle = new GradientDrawable();
+        solidCircle.setShape(GradientDrawable.OVAL);
+        solidCircle.setColor(pickColor(displayName));
+        ivAvatar.setBackground(solidCircle);
 
         if (tvInitials != null) {
             tvInitials.setText(extractInitials(displayName));

@@ -5,7 +5,8 @@
     android:layout_height="wrap_content"
     android:orientation="horizontal"
     android:gravity="center_vertical"
-    android:paddingVertical="12dp"
+    android:minHeight="76dp"
+    android:paddingVertical="11dp"
     android:paddingHorizontal="16dp"
     android:background="?attr/selectableItemBackground"
     android:clickable="true"
@@ -13,8 +14,8 @@
 
     <!-- Contact Avatar -->
     <FrameLayout
-        android:layout_width="48dp"
-        android:layout_height="48dp"
+        android:layout_width="@dimen/avatar_list_size"
+        android:layout_height="@dimen/avatar_list_size"
         android:layout_marginEnd="14dp">
 
         <ImageView
@@ -24,9 +25,8 @@
             android:scaleType="centerCrop"
             android:src="@drawable/ic_person"
             android:background="@drawable/bg_circle_glass"
-            android:backgroundTint="#2022C55E"
-            android:padding="6dp"
-            app:tint="?attr/colorThemeIconTint" />
+            android:clipToOutline="true"
+            android:padding="0dp" />
 
         <TextView
             android:id="@+id/tv_call_avatar_initials"
@@ -34,8 +34,8 @@
             android:layout_height="match_parent"
             android:gravity="center"
             android:textColor="@android:color/white"
-            android:textSize="16sp"
-            android:textStyle="bold"
+            android:textSize="18sp"
+            android:fontFamily="sans-serif-medium"
             android:visibility="gone" />
     </FrameLayout>
 
@@ -52,12 +52,12 @@
             android:layout_height="wrap_content"
             android:text="Contact Name"
             android:textColor="?attr/colorThemeTextPrimary"
-            android:textSize="15sp"
-            android:textStyle="bold"
+            android:textSize="16sp"
+            android:fontFamily="sans-serif-medium"
             android:singleLine="true" />
 
         <LinearLayout
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
@@ -79,7 +79,8 @@
                 android:layout_height="wrap_content"
                 android:text="Voice call · 2 min"
                 android:textColor="?attr/colorThemeTextSecondary"
-                android:textSize="12sp"
+                android:textSize="12.5sp"
+                android:maxLines="1"
                 android:singleLine="true" />
 
             <TextView
@@ -91,11 +92,15 @@
 
             <TextView
                 android:id="@+id/tv_call_time"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_weight="1"
                 android:text="11/22/26"
                 android:textColor="?attr/colorThemeTextMuted"
-                android:textSize="11sp" />
+                android:textSize="11.5sp"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:singleLine="true" />
         </LinearLayout>
     </LinearLayout>
 
@@ -108,24 +113,24 @@
 
         <ImageButton
             android:id="@+id/btn_action_audiocall"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_call"
             app:tint="#22C55E"
             android:contentDescription="Voice Call"
-            android:padding="8dp" />
+            android:padding="10dp" />
 
         <ImageButton
             android:id="@+id/btn_action_videocall"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_videocall"
             app:tint="#22C55E"
             android:contentDescription="Video Call"
-            android:padding="8dp"
-            android:layout_marginStart="4dp" />
+            android:padding="10dp"
+            android:layout_marginStart="2dp" />
     </LinearLayout>
 
 </LinearLayout>

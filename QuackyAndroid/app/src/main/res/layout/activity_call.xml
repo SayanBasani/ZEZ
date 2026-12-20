@@ -4,7 +4,7 @@
     android:id="@+id/layout_call_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#0B141A"
+    android:background="@drawable/bg_call_surface_gradient"
     android:keepScreenOn="true">
 
     <!-- Remote Video Fullscreen Frame -->
@@ -15,69 +15,93 @@
         android:scaleType="centerCrop"
         android:visibility="gone" />
 
-    <!-- Top Left Minimize Button (WhatsApp Style) -->
-    <ImageButton
-        android:id="@+id/btn_call_minimize"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
-        android:layout_margin="16dp"
-        android:background="@drawable/bg_call_btn_round"
-        android:backgroundTint="#40202C33"
-        android:src="@drawable/ic_chevron_down"
-        app:tint="@android:color/white"
-        android:contentDescription="Minimize call"
-        android:padding="8dp" />
+    <!-- Top Floating Bar: Minimize Button & Call Mode Pill -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="18dp">
+
+        <ImageButton
+            android:id="@+id/btn_call_minimize"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_gravity="start|center_vertical"
+            android:background="@drawable/bg_call_btn_round"
+            android:backgroundTint="#6616222B"
+            android:contentDescription="Minimize call"
+            android:padding="10dp"
+            android:src="@drawable/ic_chevron_down"
+            app:tint="@android:color/white" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_pill_dark_glass"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="6dp">
+
+            <ImageView
+                android:layout_width="13dp"
+                android:layout_height="13dp"
+                android:src="@drawable/ic_lock"
+                app:tint="#22C55E" />
+
+            <TextView
+                android:id="@+id/tv_call_type_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="0.02"
+                android:text="Quacky Video Call"
+                android:textColor="#E2E8F0"
+                android:textSize="12.5sp" />
+        </LinearLayout>
+    </FrameLayout>
 
     <!-- Audio Call / Calling Overlay Content -->
     <LinearLayout
         android:id="@+id/layout_call_audio_content"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical"
         android:gravity="center_horizontal"
-        android:paddingTop="80dp">
-
-        <!-- Top Header Info -->
-        <TextView
-            android:id="@+id/tv_call_type_label"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Quacky Video Call"
-            android:textColor="#94A3B8"
-            android:textSize="14sp"
-            android:letterSpacing="0.05" />
+        android:orientation="vertical"
+        android:paddingTop="88dp">
 
         <TextView
             android:id="@+id/tv_call_peer_name"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:paddingHorizontal="28dp"
             android:text="Contact"
             android:textColor="@android:color/white"
-            android:textSize="26sp"
-            android:textStyle="bold"
-            android:singleLine="true"
-            android:paddingHorizontal="24dp" />
+            android:textSize="28sp" />
 
         <TextView
             android:id="@+id/tv_call_status"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
+            android:fontFamily="sans-serif-medium"
             android:text="Calling..."
-            android:textColor="#22C55E"
-            android:textSize="15sp"
-            android:fontFamily="sans-serif-medium" />
+            android:textColor="#4ADE80"
+            android:textSize="15.5sp" />
 
         <TextView
             android:id="@+id/tv_call_remote_state"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/bg_call_btn_round"
-            android:backgroundTint="#99202C33"
-            android:paddingHorizontal="12dp"
-            android:paddingVertical="4dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_pill_dark_glass"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="5dp"
             android:text="Peer muted"
             android:textColor="#E2E8F0"
             android:textSize="12sp"
@@ -86,47 +110,86 @@
         <!-- Center Avatar Container -->
         <FrameLayout
             android:id="@+id/layout_call_avatar_box"
-            android:layout_width="140dp"
-            android:layout_height="140dp"
-            android:layout_marginTop="60dp">
+            android:layout_width="172dp"
+            android:layout_height="172dp"
+            android:layout_marginTop="48dp">
 
             <View
-                android:layout_width="140dp"
-                android:layout_height="140dp"
-                android:background="@drawable/bg_circle_glass"
-                android:backgroundTint="#20FFFFFF" />
-
-            <ImageView
-                android:id="@+id/iv_call_peer_avatar"
-                android:layout_width="120dp"
-                android:layout_height="120dp"
+                android:layout_width="164dp"
+                android:layout_height="164dp"
                 android:layout_gravity="center"
-                android:src="@drawable/ic_person"
-                app:tint="#A7F3D0" />
+                android:alpha="0.22"
+                android:background="@drawable/bg_circle_glass"
+                android:backgroundTint="#3B82F6" />
+
+            <FrameLayout
+                android:layout_width="132dp"
+                android:layout_height="132dp"
+                android:layout_gravity="center"
+                android:background="@drawable/bg_circle_glass"
+                android:backgroundTint="#1E293B">
+
+                <ImageView
+                    android:id="@+id/iv_call_peer_avatar"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:clipToOutline="true"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/ic_person"
+                    app:tint="#94A3B8" />
+
+                <TextView
+                    android:id="@+id/tv_call_peer_initials"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:text="Q"
+                    android:textColor="@android:color/white"
+                    android:textSize="40sp"
+                    android:visibility="gone" />
+            </FrameLayout>
         </FrameLayout>
 
-        <!-- Encryption Note -->
-        <TextView
-            android:id="@+id/tv_call_encryption_note"
+        <!-- Encryption / Network Quality Pill -->
+        <LinearLayout
+            android:id="@+id/layout_call_encryption_badge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="32dp"
-            android:text="🔒 End-to-end encrypted"
-            android:textColor="#64748B"
-            android:textSize="12sp" />
+            android:layout_marginTop="28dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="5dp">
+
+            <ImageView
+                android:layout_width="12dp"
+                android:layout_height="12dp"
+                android:src="@drawable/ic_lock"
+                app:tint="#64748B" />
+
+            <TextView
+                android:id="@+id/tv_call_encryption_note"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="End-to-end encrypted"
+                android:textColor="#94A3B8"
+                android:textSize="12sp" />
+        </LinearLayout>
     </LinearLayout>
 
     <!-- Floating PIP Local Camera View -->
     <androidx.cardview.widget.CardView
         android:id="@+id/card_call_local_pip"
-        android:layout_width="100dp"
-        android:layout_height="140dp"
+        android:layout_width="104dp"
+        android:layout_height="146dp"
         android:layout_gravity="bottom|end"
         android:layout_marginEnd="16dp"
-        android:layout_marginBottom="120dp"
-        app:cardCornerRadius="14dp"
-        app:cardElevation="6dp"
-        app:cardBackgroundColor="#1E293B">
+        android:layout_marginBottom="126dp"
+        app:cardBackgroundColor="#1E293B"
+        app:cardCornerRadius="16dp"
+        app:cardElevation="8dp">
 
         <TextureView
             android:id="@+id/texture_call_local_camera"
@@ -143,72 +206,71 @@
             android:visibility="gone" />
     </androidx.cardview.widget.CardView>
 
-    <!-- Bottom Action Controls Bar -->
+    <!-- Floating Dark Glass Control Dock (WhatsApp / Meet Style) -->
     <LinearLayout
         android:id="@+id/layout_call_controls"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:orientation="horizontal"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginBottom="26dp"
+        android:background="@drawable/bg_call_dock"
+        android:elevation="8dp"
         android:gravity="center"
-        android:paddingBottom="36dp"
-        android:paddingTop="16dp"
-        android:background="#990B141A">
+        android:orientation="horizontal"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="12dp">
 
-        <!-- Mute Mic Button -->
         <ImageButton
             android:id="@+id/btn_call_mute"
-            android:layout_width="54dp"
-            android:layout_height="54dp"
+            android:layout_width="50dp"
+            android:layout_height="50dp"
+            android:layout_marginHorizontal="6dp"
             android:background="@drawable/bg_call_btn_round"
-            android:src="@drawable/ic_mic"
-            app:tint="@android:color/white"
             android:contentDescription="Mute Mic"
-            android:layout_marginHorizontal="8dp" />
+            android:src="@drawable/ic_mic"
+            app:tint="@android:color/white" />
 
-        <!-- Flip Camera Button (Video Call) -->
         <ImageButton
             android:id="@+id/btn_call_flip_cam"
-            android:layout_width="54dp"
-            android:layout_height="54dp"
+            android:layout_width="50dp"
+            android:layout_height="50dp"
+            android:layout_marginHorizontal="6dp"
             android:background="@drawable/bg_call_btn_round"
-            android:src="@drawable/ic_switch_camera"
-            app:tint="@android:color/white"
             android:contentDescription="Flip Camera"
-            android:layout_marginHorizontal="8dp" />
+            android:src="@drawable/ic_switch_camera"
+            app:tint="@android:color/white" />
 
-        <!-- Toggle Video Button -->
         <ImageButton
             android:id="@+id/btn_call_toggle_cam"
-            android:layout_width="54dp"
-            android:layout_height="54dp"
+            android:layout_width="50dp"
+            android:layout_height="50dp"
+            android:layout_marginHorizontal="6dp"
             android:background="@drawable/bg_call_btn_round"
-            android:src="@drawable/ic_videocall"
-            app:tint="@android:color/white"
             android:contentDescription="Toggle Video"
-            android:layout_marginHorizontal="8dp" />
+            android:src="@drawable/ic_videocall"
+            app:tint="@android:color/white" />
 
-        <!-- Speakerphone Button -->
         <ImageButton
             android:id="@+id/btn_call_speaker"
-            android:layout_width="54dp"
-            android:layout_height="54dp"
+            android:layout_width="50dp"
+            android:layout_height="50dp"
+            android:layout_marginHorizontal="6dp"
             android:background="@drawable/bg_call_btn_round"
-            android:src="@drawable/ic_volume_up"
-            app:tint="@android:color/white"
             android:contentDescription="Speakerphone"
-            android:layout_marginHorizontal="8dp" />
+            android:src="@drawable/ic_volume_up"
+            app:tint="@android:color/white" />
 
-        <!-- End Call Button (Red Circle) -->
         <ImageButton
             android:id="@+id/btn_call_hangup"
-            android:layout_width="60dp"
-            android:layout_height="60dp"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:layout_marginHorizontal="8dp"
             android:background="@drawable/bg_call_btn_end"
-            android:src="@drawable/ic_call_end"
-            app:tint="@android:color/white"
             android:contentDescription="End Call"
-            android:layout_marginHorizontal="10dp" />
+            android:elevation="2dp"
+            android:src="@drawable/ic_call_end"
+            app:tint="@android:color/white" />
     </LinearLayout>
 
 </FrameLayout>

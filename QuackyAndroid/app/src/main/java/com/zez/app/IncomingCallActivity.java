@@ -1,5 +1,8 @@
 package com.zez.app;
 
+import android.animation.AnimatorSet;
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.Intent;
 import android.media.AudioAttributes;
@@ -29,6 +32,7 @@ import com.google.gson.JsonParser;
 import com.zez.app.util.ChatApiClient;
 import com.zez.app.util.ChatNotificationHelper;
 import com.zez.app.util.ChatPreferencesHelper;
+import com.zez.app.util.ContactAvatarHelper;
 
 import java.io.IOException;
 
@@ -57,6 +61,7 @@ public class IncomingCallActivity extends AppCompatActivity {
 
     private Ringtone ringtone;
     private Vibrator vibrator;
+    private AnimatorSet pulseAnimatorSet;
     private final Handler pollHandler = new Handler(Looper.getMainLooper());
     private boolean isFinished = false;
     private android.content.BroadcastReceiver callEndedReceiver;
@@ -93,16 +98,22 @@ public class IncomingCallActivity extends AppCompatActivity {
         callerPhone = getIntent().getStringExtra(EXTRA_CALLER_PHONE);
 
         TextView tvCallType = findViewById(R.id.tv_incoming_call_type);
+        ImageView ivCallTypeIcon = findViewById(R.id.iv_incoming_call_type_icon);
         TextView tvCallerName = findViewById(R.id.tv_incoming_caller_name);
         TextView tvCallerPhone = findViewById(R.id.tv_incoming_caller_phone);
         ImageView ivAvatar = findViewById(R.id.iv_incoming_caller_avatar);
+        TextView tvInitials = findViewById(R.id.tv_incoming_caller_initials);
         ImageButton btnDecline = findViewById(R.id.btn_incoming_decline);
         ImageButton btnAccept = findViewById(R.id.btn_incoming_accept);
         TextView tvAcceptLabel = findViewById(R.id.tv_incoming_accept_label);
 
         boolean isVideo = "video".equalsIgnoreCase(callType);
         tvCallType.setText(isVideo ? "Incoming Quacky Video Call" : "Incoming Quacky Voice Call");
-        tvCallerName.setText(callerName != null && !callerName.isEmpty() ? callerName : "Quacky Contact");
+        if (ivCallTypeIcon != null) {
+            ivCallTypeIcon.setImageResource(isVideo ? R.drawable.ic_videocall : R.drawable.ic_call);
+        }
+        String resolvedName = (callerName != null && !callerName.isEmpty()) ? callerName : "Quacky Contact";
+        tvCallerName.setText(resolvedName);
         if (callerPhone != null && !callerPhone.isEmpty()) {
             tvCallerPhone.setText(callerPhone.startsWith("+") ? callerPhone : "+91 " + callerPhone);
             tvCallerPhone.setVisibility(View.VISIBLE);
@@ -118,15 +129,10 @@ public class IncomingCallActivity extends AppCompatActivity {
             tvAcceptLabel.setText("Answer Voice");
         }
 
-        if (callerAvatar != null && !callerAvatar.isEmpty()) {
-            String fullUrl = ChatApiClient.getAbsoluteMediaUrl(this, callerAvatar);
-            Glide.with(this)
-                    .load(fullUrl)
-                    .circleCrop()
-                    .diskCacheStrategy(DiskCacheStrategy.ALL)
-                    .placeholder(R.drawable.ic_person)
-                    .into(ivAvatar);
+        if (ivAvatar != null) {
+            ContactAvatarHelper.bindAvatar(this, ivAvatar, tvInitials, callerAvatar, resolvedName);
         }
+        startAvatarPulseAnimation();
 
         btnDecline.setOnClickListener(v -> declineCall());
         btnAccept.setOnClickListener(v -> acceptCall());
@@ -329,9 +335,35 @@ public class IncomingCallActivity extends AppCompatActivity {
         finish();
     }
 
+    private void startAvatarPulseAnimation() {
+        View outer = findViewById(R.id.view_incoming_pulse_outer);
+        View inner = findViewById(R.id.view_incoming_pulse_inner);
+        if (outer == null || inner == null) return;
+
+        ObjectAnimator outerSx = ObjectAnimator.ofFloat(outer, View.SCALE_X, 0.92f, 1.08f);
+        ObjectAnimator outerSy = ObjectAnimator.ofFloat(outer, View.SCALE_Y, 0.92f, 1.08f);
+        ObjectAnimator outerAlpha = ObjectAnimator.ofFloat(outer, View.ALPHA, 0.24f, 0.06f);
+        ObjectAnimator innerSx = ObjectAnimator.ofFloat(inner, View.SCALE_X, 0.95f, 1.06f);
+        ObjectAnimator innerSy = ObjectAnimator.ofFloat(inner, View.SCALE_Y, 0.95f, 1.06f);
+        ObjectAnimator innerAlpha = ObjectAnimator.ofFloat(inner, View.ALPHA, 0.34f, 0.14f);
+
+        for (ObjectAnimator anim : new ObjectAnimator[]{outerSx, outerSy, outerAlpha, innerSx, innerSy, innerAlpha}) {
+            anim.setDuration(1400);
+            anim.setRepeatCount(ValueAnimator.INFINITE);
+            anim.setRepeatMode(ValueAnimator.REVERSE);
+        }
+        pulseAnimatorSet = new AnimatorSet();
+        pulseAnimatorSet.playTogether(outerSx, outerSy, outerAlpha, innerSx, innerSy, innerAlpha);
+        pulseAnimatorSet.start();
+    }
+
     @Override
     protected void onDestroy() {
         isFinished = true;
+        if (pulseAnimatorSet != null) {
+            pulseAnimatorSet.cancel();
+            pulseAnimatorSet = null;
+        }
         if (callEndedReceiver != null) {
             try { unregisterReceiver(callEndedReceiver); } catch (Exception ignored) {}
             callEndedReceiver = null;

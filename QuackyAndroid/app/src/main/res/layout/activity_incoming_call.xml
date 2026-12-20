@@ -3,37 +3,81 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#0B141A"
+    android:background="@drawable/bg_call_surface_gradient"
     android:keepScreenOn="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical"
         android:gravity="center_horizontal"
-        android:paddingTop="90dp">
+        android:orientation="vertical"
+        android:paddingTop="56dp">
 
-        <TextView
-            android:id="@+id/tv_incoming_call_type"
+        <!-- E2E Encryption Pill (Vector Lock Icon) -->
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Incoming Quacky Video Call"
-            android:textColor="#22C55E"
-            android:textSize="15sp"
-            android:textStyle="bold"
-            android:letterSpacing="0.03" />
+            android:background="@drawable/bg_pill_dark_glass"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="5dp">
+
+            <ImageView
+                android:layout_width="13dp"
+                android:layout_height="13dp"
+                android:src="@drawable/ic_lock"
+                app:tint="#22C55E" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:fontFamily="sans-serif-medium"
+                android:text="End-to-end encrypted"
+                android:textColor="#CBD5E1"
+                android:textSize="11.5sp" />
+        </LinearLayout>
+
+        <!-- Call Type & Caller Identity -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/iv_incoming_call_type_icon"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:src="@drawable/ic_videocall"
+                app:tint="#22C55E" />
+
+            <TextView
+                android:id="@+id/tv_incoming_call_type"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="0.02"
+                android:text="Incoming Quacky Video Call"
+                android:textColor="#4ADE80"
+                android:textSize="14sp" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/tv_incoming_caller_name"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="10dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:paddingHorizontal="28dp"
             android:text="Caller Name"
             android:textColor="@android:color/white"
-            android:textSize="28sp"
-            android:textStyle="bold"
-            android:singleLine="true"
-            android:paddingHorizontal="24dp" />
+            android:textSize="28sp" />
 
         <TextView
             android:id="@+id/tv_incoming_caller_phone"
@@ -44,34 +88,58 @@
             android:textColor="#94A3B8"
             android:textSize="14sp" />
 
-        <!-- Caller Avatar -->
+        <!-- Caller Avatar with Subtle Pulse Rings -->
         <FrameLayout
-            android:layout_width="140dp"
-            android:layout_height="140dp"
-            android:layout_marginTop="60dp">
+            android:layout_width="196dp"
+            android:layout_height="196dp"
+            android:layout_marginTop="44dp">
 
             <View
-                android:layout_width="140dp"
-                android:layout_height="140dp"
-                android:background="@drawable/bg_circle_glass"
-                android:backgroundTint="#20FFFFFF" />
-
-            <ImageView
-                android:id="@+id/iv_incoming_caller_avatar"
-                android:layout_width="120dp"
-                android:layout_height="120dp"
+                android:id="@+id/view_incoming_pulse_outer"
+                android:layout_width="184dp"
+                android:layout_height="184dp"
                 android:layout_gravity="center"
-                android:src="@drawable/ic_person"
-                app:tint="#A7F3D0" />
-        </FrameLayout>
+                android:alpha="0.18"
+                android:background="@drawable/bg_circle_glass"
+                android:backgroundTint="#22C55E" />
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="36dp"
-            android:text="🔒 End-to-end encrypted call"
-            android:textColor="#64748B"
-            android:textSize="12sp" />
+            <View
+                android:id="@+id/view_incoming_pulse_inner"
+                android:layout_width="156dp"
+                android:layout_height="156dp"
+                android:layout_gravity="center"
+                android:alpha="0.28"
+                android:background="@drawable/bg_circle_glass"
+                android:backgroundTint="#22C55E" />
+
+            <FrameLayout
+                android:layout_width="128dp"
+                android:layout_height="128dp"
+                android:layout_gravity="center"
+                android:background="@drawable/bg_circle_glass"
+                android:backgroundTint="#1E293B">
+
+                <ImageView
+                    android:id="@+id/iv_incoming_caller_avatar"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:clipToOutline="true"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/ic_person"
+                    app:tint="#94A3B8" />
+
+                <TextView
+                    android:id="@+id/tv_incoming_caller_initials"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="Q"
+                    android:textColor="@android:color/white"
+                    android:textSize="40sp"
+                    android:visibility="gone" />
+            </FrameLayout>
+        </FrameLayout>
     </LinearLayout>
 
     <!-- Bottom Action Controls: Decline (Red) and Accept (Green) -->
@@ -79,12 +147,11 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:orientation="horizontal"
         android:gravity="center"
-        android:paddingBottom="56dp"
-        android:paddingHorizontal="48dp">
+        android:orientation="horizontal"
+        android:paddingHorizontal="40dp"
+        android:paddingBottom="52dp">
 
-        <!-- Decline Button -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -94,24 +161,24 @@
 
             <ImageButton
                 android:id="@+id/btn_incoming_decline"
-                android:layout_width="68dp"
-                android:layout_height="68dp"
+                android:layout_width="72dp"
+                android:layout_height="72dp"
                 android:background="@drawable/bg_call_btn_end"
+                android:contentDescription="Decline Call"
+                android:elevation="6dp"
                 android:src="@drawable/ic_call_end"
-                app:tint="@android:color/white"
-                android:contentDescription="Decline Call" />
+                app:tint="@android:color/white" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="10dp"
+                android:fontFamily="sans-serif-medium"
                 android:text="Decline"
-                android:textColor="#EF4444"
-                android:textSize="13sp"
-                android:fontFamily="sans-serif-medium" />
+                android:textColor="#F87171"
+                android:textSize="13.5sp" />
         </LinearLayout>
 
-        <!-- Accept Button -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -121,24 +188,24 @@
 
             <ImageButton
                 android:id="@+id/btn_incoming_accept"
-                android:layout_width="68dp"
-                android:layout_height="68dp"
+                android:layout_width="72dp"
+                android:layout_height="72dp"
                 android:background="@drawable/bg_call_btn_accept"
+                android:contentDescription="Accept Call"
+                android:elevation="6dp"
                 android:src="@drawable/ic_call"
-                app:tint="@android:color/white"
-                android:contentDescription="Accept Call" />
+                app:tint="@android:color/white" />
 
             <TextView
                 android:id="@+id/tv_incoming_accept_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="10dp"
+                android:fontFamily="sans-serif-medium"
                 android:text="Accept"
-                android:textColor="#22C55E"
-                android:textSize="13sp"
-                android:fontFamily="sans-serif-medium" />
+                android:textColor="#4ADE80"
+                android:textSize="13.5sp" />
         </LinearLayout>
-
     </LinearLayout>
 
 </FrameLayout>

@@ -3937,10 +3937,10 @@ public class MainActivity extends AppCompatActivity {
         boolean wsConnected = ChatNotificationManager.getInstance().isNotifyWebSocketConnected();
 
         StringBuilder msg = new StringBuilder();
-        msg.append("Self-hosted real-time call listener (no Firebase).\n\n");
-        msg.append("• Always-On Service: ").append(listenerOn ? "Enabled" : "Paused").append("\n");
-        msg.append("• WebSocket Signal: ").append(wsConnected ? "Connected" : "Reconnecting").append("\n");
-        msg.append("• Notifications: ").append(notifOk ? "Allowed" : "Permission required").append("\n");
+        msg.append("Quiet self-hosted call listener (no Firebase, zero constant taskbar notifications).\n\n");
+        msg.append("• Background Listener: ").append(listenerOn ? "Enabled" : "Paused").append("\n");
+        msg.append("• WebSocket Signal: ").append(wsConnected ? "Connected" : "Standby").append("\n");
+        msg.append("• Notifications: ").append(notifOk ? "Allowed (only on real call/message)" : "Permission required").append("\n");
         msg.append("• Lock-Screen Ring: ").append(fullScreenOk ? "Allowed" : "Action needed").append("\n");
         msg.append("• Unrestricted Battery: ").append(batteryOk ? "Allowed" : "Restricted (Doze may delay)");
 
@@ -3954,7 +3954,7 @@ public class MainActivity extends AppCompatActivity {
                             com.zez.app.service.QuackyBackgroundService.ensureRunning(this);
                             loadSettingsData();
                             Toast.makeText(this,
-                                    next ? "Always-on call listener enabled" : "Background listener paused",
+                                    next ? "Background call listener enabled" : "Background listener paused",
                                     Toast.LENGTH_SHORT).show();
                         })
                         .setPositiveButton("Close", null);

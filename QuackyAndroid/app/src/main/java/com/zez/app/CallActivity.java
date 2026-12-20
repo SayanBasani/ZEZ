@@ -56,6 +56,7 @@ import com.zez.app.util.ActiveCallManager;
 import com.zez.app.util.CallMediaEngine;
 import com.zez.app.util.ChatApiClient;
 import com.zez.app.util.ChatPreferencesHelper;
+import com.zez.app.util.ContactAvatarHelper;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -103,6 +104,8 @@ public class CallActivity extends AppCompatActivity {
     private TextView tvCallStatus;
     private TextView tvRemoteState;
     private ImageView ivPeerAvatar;
+    private TextView tvPeerInitials;
+    private View layoutEncryptionBadge;
     private TextView tvEncryptionNote;
 
     private CardView cardLocalPip;
@@ -202,6 +205,8 @@ public class CallActivity extends AppCompatActivity {
         tvCallStatus = findViewById(R.id.tv_call_status);
         tvRemoteState = findViewById(R.id.tv_call_remote_state);
         ivPeerAvatar = findViewById(R.id.iv_call_peer_avatar);
+        tvPeerInitials = findViewById(R.id.tv_call_peer_initials);
+        layoutEncryptionBadge = findViewById(R.id.layout_call_encryption_badge);
         tvEncryptionNote = findViewById(R.id.tv_call_encryption_note);
 
         cardLocalPip = findViewById(R.id.card_call_local_pip);
@@ -223,17 +228,8 @@ public class CallActivity extends AppCompatActivity {
         tvPeerName.setText(displayPeer);
         tvCallStatus.setText(isCaller ? "Calling..." : "Connecting...");
 
-        if (peerAvatar != null && !peerAvatar.isEmpty()) {
-            String fullUrl = ChatApiClient.getAbsoluteMediaUrl(this, peerAvatar);
-            ivPeerAvatar.setImageTintList(null);
-            ivPeerAvatar.clearColorFilter();
-            Glide.with(this)
-                    .load(fullUrl)
-                    .circleCrop()
-                    .diskCacheStrategy(DiskCacheStrategy.ALL)
-                    .placeholder(R.drawable.bg_circle_glass)
-                    .error(R.drawable.bg_circle_glass)
-                    .into(ivPeerAvatar);
+        if (ivPeerAvatar != null) {
+            ContactAvatarHelper.bindAvatar(this, ivPeerAvatar, tvPeerInitials, peerAvatar, displayPeer);
         }
 
         if (!isVideo) {
@@ -737,6 +733,7 @@ public class CallActivity extends AppCompatActivity {
                             ivRemoteVideo.setVisibility(View.VISIBLE);
                         }
                         if (layoutAvatarBox != null) layoutAvatarBox.setVisibility(View.GONE);
+                        if (layoutEncryptionBadge != null) layoutEncryptionBadge.setVisibility(View.GONE);
                         if (tvEncryptionNote != null) tvEncryptionNote.setVisibility(View.GONE);
                     });
                 }

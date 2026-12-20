@@ -432,9 +432,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/CallActivity.java": {
-    "mtime": 1796565125.4373763,
-    "seen": 1796565968.7445946,
-    "ast_hash": "e67495f48fd877ebc6582eda616366e3",
+    "mtime": 1797795791.8109362,
+    "seen": 1797796032.452906,
+    "ast_hash": "81dde08a6faca37155067abcc927779d",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/ChatActivity.java": {
@@ -462,15 +462,15 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/IncomingCallActivity.java": {
-    "mtime": 1797778642.78504,
-    "seen": 1797778990.428387,
-    "ast_hash": "9cae18c376d77168982f19e4baabf1f1",
+    "mtime": 1797795756.718102,
+    "seen": 1797796032.4529216,
+    "ast_hash": "d999ebc0002fd5aa845c6c2c0dc34337",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/MainActivity.java": {
-    "mtime": 1797794817.9985719,
-    "seen": 1797795515.3631797,
-    "ast_hash": "8927bf0a9944533d549cce51fae2b499",
+    "mtime": 1797795695.2869358,
+    "seen": 1797796032.4529269,
+    "ast_hash": "f5a40236c317efe872b34f32246700f6",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/ManageStorageActivity.java": {
@@ -516,9 +516,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/adapter/AppCallAdapter.java": {
-    "mtime": 1795348083.1316786,
-    "seen": 1795684416.7001975,
-    "ast_hash": "59e898726a84348ef1526cf36a09d47f",
+    "mtime": 1797795815.6202776,
+    "seen": 1797796032.452943,
+    "ast_hash": "59be5a8b2a8135160ca50624f1f3268a",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/adapter/ChatMessageAdapter.java": {
@@ -816,9 +816,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/service/QuackyBackgroundService.java": {
-    "mtime": 1797778615.190824,
-    "seen": 1797778990.4286482,
-    "ast_hash": "7cb73a162f82588b5ef2427c4916796c",
+    "mtime": 1797795704.2139049,
+    "seen": 1797796032.4530976,
+    "ast_hash": "bd4da81776386204c9aee40c04a19f40",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/theme/ThemeManager.java": {
@@ -1734,9 +1734,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/ContactAvatarHelper.java": {
-    "mtime": 1796548389.9202025,
-    "seen": 1796548455.8031838,
-    "ast_hash": "2c4857a8e9fad6031a325b2e1e0f6c35",
+    "mtime": 1797795926.9725368,
+    "seen": 1797796032.4531274,
+    "ast_hash": "0b347462ff3e1e4715755ec5a30671ad",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/GameUiHelper.java": {
@@ -3240,9 +3240,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/BackgroundCallHelper.java": {
-    "mtime": 1797778594.99552,
-    "seen": 1797778990.4286733,
-    "ast_hash": "3e2dde076a8519f9d30df5c35cfe3587",
+    "mtime": 1797795694.935253,
+    "seen": 1797796032.4531126,
+    "ast_hash": "b6666ed310749b9cdf97f33a9689dc45",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/test/java/com/zez/app/util/BackgroundCallHelperTest.java": {
