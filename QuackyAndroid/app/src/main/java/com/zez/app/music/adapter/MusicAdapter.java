@@ -11,7 +11,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
-import androidx.appcompat.widget.PopupMenu;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
@@ -20,6 +20,7 @@ import com.zez.app.R;
 import com.zez.app.music.download.MusicDownloadHelper;
 import com.zez.app.music.model.MusicTrack;
 import com.zez.app.music.player.MusicPlayerManager;
+import com.zez.app.music.ui.YMusicDialogs;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -34,10 +35,16 @@ public class MusicAdapter extends RecyclerView.Adapter<MusicAdapter.TrackViewHol
     private final List<MusicTrack> tracks = new ArrayList<>();
     private final OnTrackClickListener listener;
     private boolean isSearchResultMode = false;
+    private String playingTrackId = null;
 
     public MusicAdapter(Context context, OnTrackClickListener listener) {
         this.context = context;
         this.listener = listener;
+    }
+
+    public void setPlayingTrackId(String videoId) {
+        this.playingTrackId = videoId;
+        notifyDataSetChanged();
     }
 
     public void setSearchResultMode(boolean searchResultMode) {
@@ -91,6 +98,13 @@ public class MusicAdapter extends RecyclerView.Adapter<MusicAdapter.TrackViewHol
         holder.tvTitle.setText(track.getTitle());
         holder.tvArtist.setText(track.getArtist());
         holder.tvDuration.setText(track.getDuration());
+        holder.tvDuration.setVisibility("--:--".equals(track.getDuration()) ? View.GONE : View.VISIBLE);
+
+        boolean isActive = playingTrackId != null && playingTrackId.equals(track.getId());
+        holder.ivPlayingBadge.setVisibility(isActive ? View.VISIBLE : View.GONE);
+        holder.tvTitle.setTextColor(ContextCompat.getColor(
+                context, isActive ? R.color.primary : R.color.theme_text_primary));
+        holder.ivDownloadedBadge.setVisibility(track.isDownloaded() ? View.VISIBLE : View.GONE);
 
         if (track.getViews() != null && !track.getViews().isEmpty()) {
             holder.tvViews.setVisibility(View.VISIBLE);
@@ -99,9 +113,15 @@ public class MusicAdapter extends RecyclerView.Adapter<MusicAdapter.TrackViewHol
             holder.tvViews.setVisibility(View.GONE);
         }
 
+        String thumbUrl = track.getThumbnailUrl();
+        String fallbackThumb = track.getId() != null
+                ? "https://i.ytimg.com/vi/" + track.getId() + "/hqdefault.jpg"
+                : null;
         Glide.with(context)
-                .load(track.getThumbnailUrl())
-                .placeholder(R.drawable.bg_search_input)
+                .load(thumbUrl)
+                .error(fallbackThumb != null
+                        ? Glide.with(context).load(fallbackThumb).centerCrop()
+                        : null)
                 .centerCrop()
                 .into(holder.ivThumbnail);
 
@@ -152,6 +172,8 @@ public class MusicAdapter extends RecyclerView.Adapter<MusicAdapter.TrackViewHol
         }
         View optPlayNext = view.findViewById(R.id.opt_play_next);
         View optAddQueue = view.findViewById(R.id.opt_add_queue);
+        View optAddPlaylist = view.findViewById(R.id.opt_add_playlist);
+        View optLyrics = view.findViewById(R.id.opt_lyrics);
         View optShare = view.findViewById(R.id.opt_share);
         View optOpenExternal = view.findViewById(R.id.opt_open_external);
         View optDelete = view.findViewById(R.id.opt_delete);
@@ -198,6 +220,20 @@ public class MusicAdapter extends RecyclerView.Adapter<MusicAdapter.TrackViewHol
             MusicPlayerManager.getInstance().addToQueue(track);
             Toast.makeText(context, "Added to queue: " + track.getTitle(), Toast.LENGTH_SHORT).show();
         });
+
+        if (optAddPlaylist != null) {
+            optAddPlaylist.setOnClickListener(v -> {
+                dialog.dismiss();
+                YMusicDialogs.showAddToPlaylistDialog(context, track);
+            });
+        }
+
+        if (optLyrics != null) {
+            optLyrics.setOnClickListener(v -> {
+                dialog.dismiss();
+                YMusicDialogs.showLyricsSheet(context, track);
+            });
+        }
 
         optShare.setOnClickListener(v -> {
             dialog.dismiss();
@@ -261,7 +297,7 @@ public class MusicAdapter extends RecyclerView.Adapter<MusicAdapter.TrackViewHol
             viewIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(Intent.createChooser(viewIntent, "Play with phone media app"));
         } catch (Exception e) {
-            Toast.makeText(context, "Saved in Music/Quacky (" + e.getMessage() + ")", Toast.LENGTH_SHORT).show();
+            Toast.makeText(context, "Saved in Music/Zez (" + e.getMessage() + ")", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -272,6 +308,8 @@ public class MusicAdapter extends RecyclerView.Adapter<MusicAdapter.TrackViewHol
 
     public static class TrackViewHolder extends RecyclerView.ViewHolder {
         final ImageView ivThumbnail;
+        final ImageView ivPlayingBadge;
+        final ImageView ivDownloadedBadge;
         final TextView tvTitle;
         final TextView tvArtist;
         final TextView tvDuration;
@@ -281,6 +319,8 @@ public class MusicAdapter extends RecyclerView.Adapter<MusicAdapter.TrackViewHol
         public TrackViewHolder(@NonNull View itemView) {
             super(itemView);
             ivThumbnail = itemView.findViewById(R.id.iv_track_thumbnail);
+            ivPlayingBadge = itemView.findViewById(R.id.iv_track_playing_badge);
+            ivDownloadedBadge = itemView.findViewById(R.id.iv_track_downloaded_badge);
             tvTitle = itemView.findViewById(R.id.tv_track_title);
             tvArtist = itemView.findViewById(R.id.tv_track_artist);
             tvDuration = itemView.findViewById(R.id.tv_track_duration);

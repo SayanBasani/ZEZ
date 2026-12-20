@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import com.zez.app.music.model.MusicTrack;
+import com.zez.app.music.player.MusicPlayerManager;
 
 import java.lang.reflect.Type;
 import java.util.ArrayList;
@@ -29,22 +30,28 @@ public class MusicRecommendationEngine {
     private static final String KEY_ARTIST_SCORES = "artist_scores";
     private static final String KEY_RECENT_IDS = "recent_home_ids";
     private static final String KEY_REFRESH_CURSOR = "refresh_cursor";
+    private static final String KEY_HARVESTED_WATCH_NEXT = "harvested_watch_next_v1";
+    private static final int MAX_HARVEST_SOURCES = 12;
     private static final Gson gson = new Gson();
 
     private static final List<String> DISCOVERY_BUCKETS = Arrays.asList(
-            "Top Global Hits Official Audio",
-            "Chill Acoustic & Indie Pop Mix",
-            "Bollywood & Arijit Singh Romantic Hits",
-            "Electronic Dance & Synthwave Hits",
-            "Classic Rock & Pop Essentials",
-            "Lo-Fi Beats & Focus Instrumental",
-            "Hip Hop & R&B Top Tracks",
-            "Late Night Soul & Jazz Vibes"
+            "Arijit Singh Popular Hit Songs",
+            "The Weeknd Hit Singles Official",
+            "Sabrina Carpenter Popular Songs",
+            "Billie Eilish Hit Singles Official",
+            "Diljit Dosanjh Popular Songs Official",
+            "Shreya Ghoshal Best Singles Official",
+            "Bruno Mars Hit Singles Official",
+            "Pritam Romantic Hindi Hit Songs"
     );
 
     public static String normalizeTitleKey(String rawTitle) {
         if (rawTitle == null) return "";
-        String s = rawTitle.toLowerCase(Locale.US);
+        String s = java.text.Normalizer.normalize(rawTitle, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "")
+                .toLowerCase(Locale.US);
+        int pipeIdx = s.indexOf('|');
+        if (pipeIdx > 3) s = s.substring(0, pipeIdx);
         s = s.replaceAll("\\([^)]*\\)", " ");
         s = s.replaceAll("\\[[^\\]]*\\]", " ");
         s = s.replaceAll("(?i)\\b(official|music|video|audio|lyrics?|lyric|hd|4k|8d|slowed|reverb|cover|remix|live|version|full\\s+song|ft\\.?|feat\\.?)\\b", " ");
@@ -126,7 +133,7 @@ public class MusicRecommendationEngine {
             if (!qRaw.contains("slowed") && (titleLow.contains("slowed") || titleLow.contains("reverb"))) score -= 14;
             if (!qRaw.contains("status") && (titleLow.contains("status") || titleLow.contains("shorts"))) score -= 25;
 
-            int durSec = com.zez.app.music.player.MusicPlayerManager.parseDurationToSeconds(t.getDuration());
+            int durSec = MusicPlayerManager.parseDurationToSeconds(t.getDuration());
             if (durSec > 0 && durSec < 45 && !qRaw.contains("short")) {
                 score -= 22;
             } else if (durSec >= 90 && durSec <= 480) {
@@ -173,36 +180,59 @@ public class MusicRecommendationEngine {
         }
 
         List<String> queries = new ArrayList<>();
-        if ("Recommended".equalsIgnoreCase(category) || "Trending".equalsIgnoreCase(category)) {
+        if ("Recommended".equalsIgnoreCase(category) || "Trending".equalsIgnoreCase(category)
+                || "Discover".equalsIgnoreCase(category)) {
             List<String> topArtists = getTopArtists(context, 4);
             List<String> searchHist = MusicHistoryManager.getSearchHistory(context);
 
             if (!topArtists.isEmpty()) {
                 String primaryArtist = topArtists.get(cursor % topArtists.size());
-                queries.add(primaryArtist + " best songs mix");
+                queries.add(primaryArtist + " official audio song");
                 if (topArtists.size() > 1) {
                     String secondArtist = topArtists.get((cursor + 1) % topArtists.size());
-                    queries.add(secondArtist + " similar artists music");
+                    queries.add(secondArtist + " top songs official");
                 }
             } else if (!searchHist.isEmpty()) {
-                queries.add(searchHist.get(cursor % searchHist.size()) + " mix");
+                queries.add(searchHist.get(cursor % searchHist.size()) + " official song");
             }
 
             // Always blend fresh discovery diversity bucket
             String bucket1 = DISCOVERY_BUCKETS.get(cursor % DISCOVERY_BUCKETS.size());
-            String bucket2 = DISCOVERY_BUCKETS.get((cursor + 3) % DISCOVERY_BUCKETS.size());
             queries.add(bucket1);
-            if (queries.size() < 3) {
-                queries.add(bucket2);
+            if (queries.size() < 2) {
+                queries.add(DISCOVERY_BUCKETS.get((cursor + 3) % DISCOVERY_BUCKETS.size()));
             }
         } else if ("Viral 50".equalsIgnoreCase(category)) {
-            queries.add(cursor % 2 == 0 ? "Viral 50 Global Hits Official" : "Trending Viral Songs Right Now");
+            queries.add(cursor % 2 == 0 ? "Trending Viral Pop Hindi Song Official" : "Viral Pop Singles Official Audio");
+        } else if ("Moods & Chill".equalsIgnoreCase(category)) {
+            queries.add(cursor % 2 == 0 ? "Chill Indie & Acoustic Official Audio" : "Late Night Chill R&B Pop Song");
         } else if ("Top tracks".equalsIgnoreCase(category) || "Charts".equalsIgnoreCase(category)) {
-            queries.add(cursor % 2 == 0 ? "Top 50 Global Music Charts Official" : "Most Played Songs Worldwide Official Audio");
+            queries.add(cursor % 2 == 0 ? "Global Hit Single Official Music Video" : "Most Played Single Worldwide Official Audio");
         } else {
             queries.add(DISCOVERY_BUCKETS.get(cursor % DISCOVERY_BUCKETS.size()));
         }
         return queries;
+    }
+
+    /**
+     * Filters out livestreams, multi-hour compilations, podcasts, and Top-N countdown videos
+     * so curated Home/Discover feeds play individual songs smoothly.
+     */
+    public static boolean isCuratedSingleTrack(MusicTrack t) {
+        if (t == null || t.getId() == null) return false;
+        String views = t.getViews() != null ? t.getViews().toLowerCase(Locale.US) : "";
+        if (views.contains("watching")) return false;
+        int durSec = MusicPlayerManager.parseDurationToSeconds(t.getDuration());
+        if (durSec <= 0 || durSec > 600 || durSec < 45) return false;
+        String titleLow = t.getTitle() != null ? t.getTitle().toLowerCase(Locale.US) : "";
+        return !(titleLow.contains("masterclass") || titleLow.contains("full album")
+                || titleLow.contains("podcast") || titleLow.contains("playlist")
+                || titleLow.contains("1 hour") || titleLow.contains("2 hours")
+                || titleLow.contains("3 hours") || titleLow.contains("top 20")
+                || titleLow.contains("top 50") || titleLow.contains("top 100")
+                || titleLow.contains("best 100") || titleLow.contains("mega mashup")
+                || titleLow.contains("nonstop") || titleLow.contains("jukebox")
+                || titleLow.contains("countdown"));
     }
 
     /**
@@ -224,7 +254,7 @@ public class MusicRecommendationEngine {
             for (List<MusicTrack> b : buckets) {
                 if (b == null || i >= b.size()) continue;
                 MusicTrack t = b.get(i);
-                if (t == null || t.getId() == null || !pickedIds.add(t.getId())) continue;
+                if (!isCuratedSingleTrack(t) || !pickedIds.add(t.getId())) continue;
                 String tKey = normalizeTitleKey(t.getTitle());
                 if (tKey.length() >= 4 && !pickedTitleKeys.add(tKey)) continue;
                 if (prevIds.contains(t.getId())) {
@@ -306,6 +336,77 @@ public class MusicRecommendationEngine {
     private static void saveRecentHomeIds(Context context, Set<String> ids) {
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
                 .edit().putString(KEY_RECENT_IDS, gson.toJson(ids)).apply();
+    }
+
+    /**
+     * YMusicV4 recommended.ts parity: harvests related watch-next tracks per played source video
+     * in a bounded ring buffer (MAX_HARVEST_SOURCES = 12) for instant offline / fallback radio suggestions.
+     */
+    public static synchronized void harvestRelatedTracks(Context context, String sourceVideoId, List<MusicTrack> related) {
+        if (context == null || sourceVideoId == null || sourceVideoId.isEmpty() || related == null || related.isEmpty()) {
+            return;
+        }
+        try {
+            LinkedHashMap<String, List<MusicTrack>> map = loadHarvestedMap(context);
+            List<MusicTrack> clean = new ArrayList<>();
+            Set<String> seen = new HashSet<>();
+            seen.add(sourceVideoId);
+            for (MusicTrack t : related) {
+                if (t == null || t.getId() == null || !seen.add(t.getId())) continue;
+                clean.add(t);
+                if (clean.size() >= 15) break;
+            }
+            if (clean.isEmpty()) return;
+            map.remove(sourceVideoId); // move to most-recent tail
+            map.put(sourceVideoId, clean);
+            while (map.size() > MAX_HARVEST_SOURCES) {
+                String oldestKey = map.keySet().iterator().next();
+                map.remove(oldestKey);
+            }
+            context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putString(KEY_HARVESTED_WATCH_NEXT, gson.toJson(map))
+                    .apply();
+        } catch (Exception ignored) {}
+    }
+
+    public static synchronized List<MusicTrack> getOfflineHarvestedRecommendations(
+            Context context, Set<String> excludeIds, Set<String> excludeTitleKeys, int limit) {
+        if (context == null) return new ArrayList<>();
+        LinkedHashMap<String, List<MusicTrack>> map = loadHarvestedMap(context);
+        List<MusicTrack> pool = new ArrayList<>();
+        Set<String> localIds = excludeIds != null ? new HashSet<>(excludeIds) : new HashSet<>();
+        Set<String> localTitles = excludeTitleKeys != null ? new HashSet<>(excludeTitleKeys) : new HashSet<>();
+
+        List<List<MusicTrack>> batches = new ArrayList<>(map.values());
+        Collections.reverse(batches); // prefer most recently played sources first
+        for (List<MusicTrack> list : batches) {
+            if (list == null) continue;
+            for (MusicTrack t : list) {
+                if (t == null || t.getId() == null || !localIds.add(t.getId())) continue;
+                String tKey = normalizeTitleKey(t.getTitle());
+                if (tKey.length() >= 4 && !localTitles.add(tKey)) continue;
+                pool.add(t);
+            }
+        }
+        Collections.shuffle(pool);
+        if (limit > 0 && pool.size() > limit) {
+            return new ArrayList<>(pool.subList(0, limit));
+        }
+        return pool;
+    }
+
+    private static LinkedHashMap<String, List<MusicTrack>> loadHarvestedMap(Context context) {
+        SharedPreferences sp = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        String json = sp.getString(KEY_HARVESTED_WATCH_NEXT, null);
+        if (json == null || json.isEmpty()) return new LinkedHashMap<>();
+        try {
+            Type type = new TypeToken<LinkedHashMap<String, List<MusicTrack>>>() {}.getType();
+            LinkedHashMap<String, List<MusicTrack>> m = gson.fromJson(json, type);
+            return m != null ? m : new LinkedHashMap<>();
+        } catch (Exception e) {
+            return new LinkedHashMap<>();
+        }
     }
 
     private static class ScoredTrack {

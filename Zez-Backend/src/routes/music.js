@@ -36,63 +36,100 @@ function setStreamCache(videoId, data) {
 }
 
 async function resolveViaInnerTube(videoId) {
-  const resp = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'User-Agent': 'com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; Quest 3 Build/SQ3A.220605.009.A1)'
-    },
-    body: JSON.stringify({
-      videoId,
-      context: {
-        client: {
-          clientName: 'ANDROID_VR',
-          clientVersion: '1.60.19',
-          androidSdkVersion: 32,
-          deviceMake: 'Oculus',
-          deviceModel: 'Quest 3',
-          osName: 'Android',
-          osVersion: '12L',
-          hl: 'en',
-          gl: 'US'
-        }
+  const attempts = [
+    {
+      name: 'VISIONOS',
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15',
+        'Origin': 'https://www.youtube.com',
+        'X-YouTube-Client-Name': '101',
+        'X-YouTube-Client-Version': '1.02'
+      },
+      client: {
+        clientName: 'VISIONOS',
+        clientVersion: '1.02',
+        deviceMake: 'Apple',
+        deviceModel: 'RealityDevice17,1',
+        osName: 'visionOS',
+        osVersion: '26.5.23O471',
+        hl: 'en',
+        gl: 'IN'
       }
-    })
-  });
-
-  if (!resp.ok) {
-    throw new Error(`InnerTube HTTP ${resp.status}`);
-  }
-  const json = await resp.json();
-  if (json.playabilityStatus?.status && json.playabilityStatus.status !== 'OK') {
-    throw new Error(json.playabilityStatus.reason || `Playability status: ${json.playabilityStatus.status}`);
-  }
-
-  const allFormats = [
-    ...(json.streamingData?.adaptiveFormats || []),
-    ...(json.streamingData?.formats || [])
+    },
+    {
+      name: 'ANDROID_VR',
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': 'com.google.android.apps.youtube.vr.oculus/1.71.26 (Linux; U; Android 12L; Quest 3 Build/SQ3A.220605.009.A1)',
+        'X-YouTube-Client-Name': '28',
+        'X-YouTube-Client-Version': '1.71.26'
+      },
+      client: {
+        clientName: 'ANDROID_VR',
+        clientVersion: '1.71.26',
+        androidSdkVersion: 32,
+        deviceMake: 'Oculus',
+        deviceModel: 'Quest 3',
+        osName: 'Android',
+        osVersion: '12L',
+        hl: 'en',
+        gl: 'IN'
+      }
+    }
   ];
-  const audioFormats = allFormats.filter(f => f.mimeType && f.mimeType.includes('audio/') && f.url);
-  if (audioFormats.length === 0) {
-    throw new Error('No direct audio format returned by InnerTube');
+
+  let lastErr = null;
+  for (const att of attempts) {
+    try {
+      const resp = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
+        method: 'POST',
+        headers: att.headers,
+        body: JSON.stringify({
+          videoId,
+          context: { client: att.client },
+          contentCheckOk: true,
+          racyCheckOk: true
+        })
+      });
+      if (!resp.ok) {
+        lastErr = new Error(`${att.name} HTTP ${resp.status}`);
+        continue;
+      }
+      const json = await resp.json();
+      if (json.playabilityStatus?.status && json.playabilityStatus.status !== 'OK') {
+        lastErr = new Error(json.playabilityStatus.reason || `${att.name} ${json.playabilityStatus.status}`);
+        continue;
+      }
+      const allFormats = [
+        ...(json.streamingData?.adaptiveFormats || []),
+        ...(json.streamingData?.formats || [])
+      ];
+      const audioFormats = allFormats.filter(f => f.mimeType && f.mimeType.includes('audio/') && f.url);
+      if (audioFormats.length === 0) {
+        lastErr = new Error(`${att.name} returned no direct audio format`);
+        continue;
+      }
+      audioFormats.sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
+      const m4aFormat = audioFormats.find(f => f.mimeType.includes('audio/mp4'));
+      const best = m4aFormat || audioFormats[0];
+      const rawMime = (best.mimeType || 'audio/mp4').split(';')[0].trim();
+      return {
+        videoId,
+        title: json.videoDetails?.title || 'Unknown Track',
+        author: json.videoDetails?.author || 'Unknown Artist',
+        lengthSeconds: parseInt(json.videoDetails?.lengthSeconds || '0', 10) || 0,
+        audioUrl: best.url,
+        container: rawMime.includes('mp4') ? 'mp4' : (rawMime.includes('webm') ? 'webm' : 'mp4'),
+        mimeType: rawMime,
+        audioBitrate: Math.round((best.bitrate || 128000) / 1000),
+        contentLength: best.contentLength || null
+      };
+    } catch (err) {
+      lastErr = err;
+    }
   }
-
-  audioFormats.sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
-  const m4aFormat = audioFormats.find(f => f.mimeType.includes('audio/mp4'));
-  const best = m4aFormat || audioFormats[0];
-  const rawMime = (best.mimeType || 'audio/mp4').split(';')[0].trim();
-
-  return {
-    videoId,
-    title: json.videoDetails?.title || 'Unknown Track',
-    author: json.videoDetails?.author || 'Unknown Artist',
-    lengthSeconds: parseInt(json.videoDetails?.lengthSeconds || '0', 10) || 0,
-    audioUrl: best.url,
-    container: rawMime.includes('mp4') ? 'mp4' : (rawMime.includes('webm') ? 'webm' : 'mp4'),
-    mimeType: rawMime,
-    audioBitrate: Math.round((best.bitrate || 128000) / 1000),
-    contentLength: best.contentLength || null
-  };
+  throw lastErr || new Error('Unable to resolve stream');
 }
 
 async function resolveAudioTrack(videoId) {

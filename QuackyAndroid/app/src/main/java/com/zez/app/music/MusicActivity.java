@@ -47,7 +47,9 @@ import com.zez.app.music.download.MusicDownloadManager;
 import com.zez.app.music.model.MusicTrack;
 import com.zez.app.music.player.MusicPlayerManager;
 import com.zez.app.music.player.MusicPlayerService;
+import com.zez.app.music.ui.YMusicDialogs;
 import com.zez.app.music.util.MusicHistoryManager;
+import com.zez.app.music.util.MusicPlaylistManager;
 import com.zez.app.music.util.YouTubeApiHelper;
 
 import java.util.List;
@@ -66,16 +68,20 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
     private TextView tvMusicMainTitle;
     private TextView tvMusicModeBadge;
     private TextView chipTrending;
+    private TextView chipYtMusic;
     private TextView chipTopTracks;
     private TextView chipViral;
     private TextView chipRecommended;
+    private TextView chipMoods;
     private TextView chipCharts;
+    private TextView chipPlaylists;
     private TextView chipDownloads;
     private TextView chipHistory;
     private TextView activeChip;
 
     private View drawerItemYtMusic;
     private View drawerItemViral;
+    private TextView tvDrawerCacheLabel;
     private String currentContinuationToken = null;
     private boolean isLoadingMore = false;
     private boolean isYtMusicMode = false;
@@ -115,20 +121,32 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
     private TextView btnModeAudio;
     private TextView btnModeVideo;
     private FrameLayout layoutPlayerVideoContainer;
+    private View layoutVideoStagePills;
+    private TextView btnVideoFitFill;
+    private TextView tvVideoQualityPill;
     private ImageButton btnPlayerQueueTop;
     private ImageButton btnPlayerMore;
     private View btnPlayerQueueBtn;
     private ImageView ivPlayerArt;
     private TextView tvPlayerTitle;
     private TextView tvPlayerArtist;
+    private TextView tvUpNextTeaser;
+    private TextView tvPlayerSleepBadge;
     private SeekBar sbPlayerProgress;
     private TextView tvPlayerCurrentTime;
     private TextView tvPlayerTotalTime;
     private FloatingActionButton fabPlayerPlayPause;
     private ImageButton btnPlayerPrev;
     private ImageButton btnPlayerNext;
+    private View btnPlayerRew10;
+    private View btnPlayerFwd10;
     private ImageButton btnPlayerShuffle;
     private ImageButton btnPlayerRepeat;
+    private TextView btnPlayerEq;
+    private TextView btnPlayerSpeed;
+    private TextView btnPlayerLyrics;
+    private TextView btnPlayerSleep;
+    private TextView btnPlayerAddPlaylist;
     private View btnPlayerDownload;
     private boolean isUserSeeking = false;
 
@@ -200,15 +218,19 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
         tvMusicModeBadge = findViewById(R.id.tv_music_mode_badge);
 
         chipTrending = findViewById(R.id.chip_cat_trending);
+        chipYtMusic = findViewById(R.id.chip_cat_yt_music);
         chipTopTracks = findViewById(R.id.chip_cat_top_tracks);
         chipViral = findViewById(R.id.chip_cat_viral);
         chipRecommended = findViewById(R.id.chip_cat_recommended);
+        chipMoods = findViewById(R.id.chip_cat_moods);
         chipCharts = findViewById(R.id.chip_cat_charts);
+        chipPlaylists = findViewById(R.id.chip_cat_playlists);
         chipDownloads = findViewById(R.id.chip_cat_downloads);
         chipHistory = findViewById(R.id.chip_cat_history);
 
         drawerItemYtMusic = findViewById(R.id.drawer_item_yt_music);
         drawerItemViral = findViewById(R.id.drawer_item_viral);
+        tvDrawerCacheLabel = findViewById(R.id.tv_drawer_cache_label);
 
         swipeRefresh = findViewById(R.id.swipe_music);
         rvTracks = findViewById(R.id.rv_music_tracks);
@@ -243,6 +265,7 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
         if (btnMusicMenu != null) {
             btnMusicMenu.setOnClickListener(v -> {
                 if (drawerMusic != null) {
+                    updateDrawerCacheLabel();
                     drawerMusic.openDrawer(GravityCompat.START);
                 }
             });
@@ -261,14 +284,37 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
         setupDrawerItem(R.id.drawer_item_top_tracks, chipTopTracks, "Top tracks");
         setupDrawerItem(R.id.drawer_item_recommended, chipRecommended, "Recommended");
         setupDrawerItem(R.id.drawer_item_charts, chipCharts, "Charts");
+        setupDrawerItem(R.id.drawer_item_playlists, chipPlaylists, "Playlists");
         setupDrawerItem(R.id.drawer_item_downloads, chipDownloads, "Downloads");
         setupDrawerItem(R.id.drawer_item_history, chipHistory, "History");
 
+        View drawerEq = findViewById(R.id.drawer_item_equalizer);
+        if (drawerEq != null) {
+            drawerEq.setOnClickListener(v -> {
+                if (drawerMusic != null) drawerMusic.closeDrawers();
+                YMusicDialogs.showEqualizerSheet(this);
+            });
+        }
+        View drawerSpeed = findViewById(R.id.drawer_item_speed_pitch);
+        if (drawerSpeed != null) {
+            drawerSpeed.setOnClickListener(v -> {
+                if (drawerMusic != null) drawerMusic.closeDrawers();
+                YMusicDialogs.showSpeedPitchSheet(this);
+            });
+        }
         View drawerSleep = findViewById(R.id.drawer_item_sleep_timer);
         if (drawerSleep != null) {
             drawerSleep.setOnClickListener(v -> {
                 if (drawerMusic != null) drawerMusic.closeDrawers();
                 showSleepTimerDialog();
+            });
+        }
+        View drawerClearCache = findViewById(R.id.drawer_item_clear_cache);
+        if (drawerClearCache != null) {
+            drawerClearCache.setOnClickListener(v -> {
+                MusicPlayerService.clearMediaCache(this);
+                updateDrawerCacheLabel();
+                Toast.makeText(this, "Stream cache cleared", Toast.LENGTH_SHORT).show();
             });
         }
 
@@ -349,12 +395,21 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
         });
 
         chipTrending.setOnClickListener(v -> selectCategory(chipTrending, "Trending"));
+        if (chipYtMusic != null) {
+            chipYtMusic.setOnClickListener(v -> selectCategory(chipYtMusic, "YT Music"));
+        }
         chipTopTracks.setOnClickListener(v -> selectCategory(chipTopTracks, "Top tracks"));
         if (chipViral != null) {
             chipViral.setOnClickListener(v -> selectCategory(chipViral, "Viral 50"));
         }
         chipRecommended.setOnClickListener(v -> selectCategory(chipRecommended, "Recommended"));
+        if (chipMoods != null) {
+            chipMoods.setOnClickListener(v -> selectCategory(chipMoods, "Moods & Chill"));
+        }
         chipCharts.setOnClickListener(v -> selectCategory(chipCharts, "Charts"));
+        if (chipPlaylists != null) {
+            chipPlaylists.setOnClickListener(v -> selectCategory(chipPlaylists, "Playlists"));
+        }
         chipDownloads.setOnClickListener(v -> selectCategory(chipDownloads, "Downloads"));
         if (chipHistory != null) {
             chipHistory.setOnClickListener(v -> selectCategory(chipHistory, "History"));
@@ -516,6 +571,11 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
             if (layoutDownloadsSubtabs != null) layoutDownloadsSubtabs.setVisibility(View.VISIBLE);
             if (layoutHistoryHeader != null) layoutHistoryHeader.setVisibility(View.GONE);
             loadDownloads();
+        } else if ("Playlists".equalsIgnoreCase(category)) {
+            if (layoutDownloadsSubtabs != null) layoutDownloadsSubtabs.setVisibility(View.GONE);
+            if (layoutHistoryHeader != null) layoutHistoryHeader.setVisibility(View.GONE);
+            rvTracks.setAdapter(musicAdapter);
+            loadLocalPlaylistsFeed();
         } else if ("History".equalsIgnoreCase(category)) {
             if (layoutDownloadsSubtabs != null) layoutDownloadsSubtabs.setVisibility(View.GONE);
             if (layoutHistoryHeader != null) layoutHistoryHeader.setVisibility(View.VISIBLE);
@@ -529,10 +589,76 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
         }
     }
 
+    private void loadLocalPlaylistsFeed() {
+        pbLoading.setVisibility(View.GONE);
+        swipeRefresh.setRefreshing(false);
+        List<MusicPlaylistManager.MusicPlaylist> pls = MusicPlaylistManager.getPlaylists(this);
+        if (pls.isEmpty()) {
+            musicAdapter.setTracks(null);
+            showEmpty("No playlists yet", "Tap ⋮ on any track and choose \"Add to playlist\" to organize your songs.");
+            return;
+        }
+        String[] labels = new String[pls.size()];
+        for (int i = 0; i < pls.size(); i++) {
+            int cnt = pls.get(i).tracks != null ? pls.get(i).tracks.size() : 0;
+            labels[i] = pls.get(i).name + " (" + cnt + " songs)";
+        }
+        layoutEmpty.setVisibility(View.GONE);
+        MusicPlaylistManager.MusicPlaylist activePl = pls.get(0);
+        if (activePl.tracks == null || activePl.tracks.isEmpty()) {
+            showEmpty(activePl.name + " is empty", "Add songs using the ⋮ track menu.");
+            musicAdapter.setTracks(null);
+        } else {
+            musicAdapter.setTracks(activePl.tracks);
+        }
+        if (pls.size() > 1) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Your Playlists")
+                    .setItems(labels, (d, idx) -> {
+                        MusicPlaylistManager.MusicPlaylist chosen = pls.get(idx);
+                        if (chosen.tracks != null && !chosen.tracks.isEmpty()) {
+                            layoutEmpty.setVisibility(View.GONE);
+                            musicAdapter.setTracks(chosen.tracks);
+                        } else {
+                            musicAdapter.setTracks(null);
+                            showEmpty(chosen.name + " is empty", "Add songs using the ⋮ menu.");
+                        }
+                    })
+                    .setNeutralButton("Manage", (d, w) -> {
+                        new AlertDialog.Builder(this)
+                                .setTitle("Delete a Playlist")
+                                .setItems(labels, (d2, delIdx) -> {
+                                    MusicPlaylistManager.deletePlaylist(this, pls.get(delIdx).id);
+                                    loadLocalPlaylistsFeed();
+                                })
+                                .setNegativeButton("Close", null)
+                                .show();
+                    })
+                    .setNegativeButton("Close", null)
+                    .show();
+        }
+    }
+
     private void loadCategoryMusic(String category, boolean forceRefresh) {
         currentContinuationToken = null;
-        pbLoading.setVisibility(View.VISIBLE);
-        layoutEmpty.setVisibility(View.GONE);
+        if (!forceRefresh) {
+            List<MusicTrack> cached = YouTubeApiHelper.getInstance().getCachedFeedSync(this, category);
+            if (!cached.isEmpty()) {
+                pbLoading.setVisibility(View.GONE);
+                layoutEmpty.setVisibility(View.GONE);
+                musicAdapter.setTracks(cached);
+                if (YouTubeApiHelper.getInstance().isDiskFeedFresh(this, category)) {
+                    swipeRefresh.setRefreshing(false);
+                    return;
+                }
+            } else {
+                pbLoading.setVisibility(View.VISIBLE);
+                layoutEmpty.setVisibility(View.GONE);
+            }
+        } else {
+            pbLoading.setVisibility(View.VISIBLE);
+            layoutEmpty.setVisibility(View.GONE);
+        }
 
         YouTubeApiHelper.getInstance().getPersonalizedFeed(this, category, forceRefresh, new YouTubeApiHelper.Callback<YouTubeApiHelper.SearchResult>() {
             @Override
@@ -728,8 +854,8 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
             tvMusicModeBadge.setBackgroundTintList(android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor(isYtMusic ? "#EF4444" : "#FF0000")));
         }
         if (isYtMusic) {
-            selectCategory(chipViral != null ? chipViral : chipTrending, "Viral 50");
-            Toast.makeText(this, "Switched to YT Music (Charts & Viral)", Toast.LENGTH_SHORT).show();
+            selectCategory(chipYtMusic != null ? chipYtMusic : (chipViral != null ? chipViral : chipTrending), "YT Music");
+            Toast.makeText(this, "Switched to YT Music", Toast.LENGTH_SHORT).show();
         } else {
             selectCategory(chipTrending, "Trending");
         }
@@ -773,6 +899,9 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
             btnModeAudio = sheetView.findViewById(R.id.btn_mode_audio);
             btnModeVideo = sheetView.findViewById(R.id.btn_mode_video);
             layoutPlayerVideoContainer = sheetView.findViewById(R.id.layout_player_video_container);
+            layoutVideoStagePills = sheetView.findViewById(R.id.layout_video_stage_pills);
+            btnVideoFitFill = sheetView.findViewById(R.id.btn_video_fit_fill);
+            tvVideoQualityPill = sheetView.findViewById(R.id.tv_video_quality_pill);
             btnPlayerQueueTop = sheetView.findViewById(R.id.btn_player_queue_top);
             btnPlayerMore = sheetView.findViewById(R.id.btn_player_more);
             btnPlayerQueueBtn = sheetView.findViewById(R.id.btn_player_queue_btn);
@@ -780,14 +909,23 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
             ivPlayerArt = sheetView.findViewById(R.id.iv_player_album_art);
             tvPlayerTitle = sheetView.findViewById(R.id.tv_player_title);
             tvPlayerArtist = sheetView.findViewById(R.id.tv_player_artist);
+            tvUpNextTeaser = sheetView.findViewById(R.id.tv_up_next_teaser);
+            tvPlayerSleepBadge = sheetView.findViewById(R.id.tv_player_sleep_badge);
             sbPlayerProgress = sheetView.findViewById(R.id.sb_player_progress);
             tvPlayerCurrentTime = sheetView.findViewById(R.id.tv_player_current_time);
             tvPlayerTotalTime = sheetView.findViewById(R.id.tv_player_total_time);
             fabPlayerPlayPause = sheetView.findViewById(R.id.fab_player_play_pause);
             btnPlayerPrev = sheetView.findViewById(R.id.btn_player_prev);
             btnPlayerNext = sheetView.findViewById(R.id.btn_player_next);
+            btnPlayerRew10 = sheetView.findViewById(R.id.btn_player_rew10);
+            btnPlayerFwd10 = sheetView.findViewById(R.id.btn_player_fwd10);
             btnPlayerShuffle = sheetView.findViewById(R.id.btn_player_shuffle);
             btnPlayerRepeat = sheetView.findViewById(R.id.btn_player_repeat);
+            btnPlayerEq = sheetView.findViewById(R.id.btn_player_eq);
+            btnPlayerSpeed = sheetView.findViewById(R.id.btn_player_speed);
+            btnPlayerLyrics = sheetView.findViewById(R.id.btn_player_lyrics);
+            btnPlayerSleep = sheetView.findViewById(R.id.btn_player_sleep);
+            btnPlayerAddPlaylist = sheetView.findViewById(R.id.btn_player_add_playlist);
             btnPlayerDownload = sheetView.findViewById(R.id.btn_player_download);
 
             sheetView.findViewById(R.id.btn_player_collapse).setOnClickListener(v -> playerSheetDialog.dismiss());
@@ -813,6 +951,54 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
             }
             if (btnPlayerQueueBtn != null) {
                 btnPlayerQueueBtn.setOnClickListener(v -> showQueueBottomSheet());
+            }
+            if (tvUpNextTeaser != null) {
+                tvUpNextTeaser.setOnClickListener(v -> showQueueBottomSheet());
+            }
+            if (btnVideoFitFill != null) {
+                btnVideoFitFill.setOnClickListener(v -> {
+                    if (nativeVideoController != null) {
+                        boolean fill = nativeVideoController.toggleFillCropMode();
+                        btnVideoFitFill.setText(fill ? "Fill" : "Fit");
+                    }
+                });
+            }
+            if (tvVideoQualityPill != null) {
+                tvVideoQualityPill.setOnClickListener(v -> {
+                    if (nativeVideoController != null) {
+                        nativeVideoController.showQualityPickerDialog(MusicActivity.this);
+                    }
+                });
+            }
+            if (btnPlayerRew10 != null) {
+                btnPlayerRew10.setOnClickListener(v -> MusicPlayerManager.getInstance().seekBySeconds(-10));
+            }
+            if (btnPlayerFwd10 != null) {
+                btnPlayerFwd10.setOnClickListener(v -> MusicPlayerManager.getInstance().seekBySeconds(10));
+            }
+            if (btnPlayerEq != null) {
+                btnPlayerEq.setOnClickListener(v -> YMusicDialogs.showEqualizerSheet(MusicActivity.this));
+            }
+            if (btnPlayerSpeed != null) {
+                btnPlayerSpeed.setOnClickListener(v -> {
+                    YMusicDialogs.showSpeedPitchSheet(MusicActivity.this);
+                    updateSpeedChipText();
+                });
+            }
+            if (btnPlayerLyrics != null) {
+                btnPlayerLyrics.setOnClickListener(v -> {
+                    MusicTrack cur = MusicPlayerManager.getInstance().getCurrentTrack();
+                    if (cur != null) YMusicDialogs.showLyricsSheet(MusicActivity.this, cur);
+                });
+            }
+            if (btnPlayerSleep != null) {
+                btnPlayerSleep.setOnClickListener(v -> YMusicDialogs.showSleepTimerSheet(MusicActivity.this));
+            }
+            if (btnPlayerAddPlaylist != null) {
+                btnPlayerAddPlaylist.setOnClickListener(v -> {
+                    MusicTrack cur = MusicPlayerManager.getInstance().getCurrentTrack();
+                    if (cur != null) YMusicDialogs.showAddToPlaylistDialog(MusicActivity.this, cur);
+                });
             }
 
             if (btnPlayerMore != null) {
@@ -892,8 +1078,38 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
             });
         }
 
-        updateFullPlayerUI();
         playerSheetDialog.show();
+        YMusicDialogs.expandBottomSheet(playerSheetDialog);
+        updateFullPlayerUI();
+    }
+
+    private void updateSpeedChipText() {
+        if (btnPlayerSpeed != null) {
+            float spd = MusicPlayerManager.getInstance().getPlaybackSpeed();
+            btnPlayerSpeed.setText(String.format(Locale.US, "Speed %.2gx", spd));
+        }
+    }
+
+    private void updateUpNextTeaserUI() {
+        if (tvUpNextTeaser == null) return;
+        MusicTrack upNext = MusicPlayerManager.getInstance().getNextUpTrack();
+        if (upNext != null) {
+            tvUpNextTeaser.setVisibility(View.VISIBLE);
+            tvUpNextTeaser.setText("Up Next: " + upNext.getTitle() + " · " + upNext.getArtist());
+        } else {
+            tvUpNextTeaser.setVisibility(View.VISIBLE);
+            tvUpNextTeaser.setText(MusicPlayerManager.getInstance().isAutoPlaySimilar()
+                    ? "Up Next: Auto-loading related songs..."
+                    : "Up Next: End of queue (tap to edit)");
+        }
+    }
+
+    private void updateDrawerCacheLabel() {
+        if (tvDrawerCacheLabel != null) {
+            long bytes = MusicPlayerService.getMediaCacheSizeBytes(this);
+            double mb = bytes / (1024.0 * 1024.0);
+            tvDrawerCacheLabel.setText(String.format(Locale.US, "Clear Stream Cache (%.1f MB)", mb));
+        }
     }
 
     private void updateFullPlayerUI() {
@@ -902,7 +1118,17 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
 
         tvPlayerTitle.setText(current.getTitle());
         tvPlayerArtist.setText(current.getArtist());
-        Glide.with(this).load(current.getThumbnailUrl()).into(ivPlayerArt);
+        if (ivPlayerArt != null) {
+            ivPlayerArt.setVisibility(View.VISIBLE);
+            String fb = current.getId() != null
+                    ? "https://i.ytimg.com/vi/" + current.getId() + "/hqdefault.jpg"
+                    : null;
+            ivPlayerArt.post(() -> Glide.with(ivPlayerArt)
+                    .load(current.getThumbnailUrl())
+                    .centerCrop()
+                    .error(fb != null ? Glide.with(ivPlayerArt).load(fb).centerCrop() : null)
+                    .into(ivPlayerArt));
+        }
 
         int initialDur = parseDurationToSeconds(current.getDuration());
         if (initialDur > 0) {
@@ -916,6 +1142,9 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
         fabPlayerPlayPause.setImageResource(isPlaying ? R.drawable.ic_pause : R.drawable.ic_play_arrow);
 
         updateShuffleRepeatUI();
+        updateSpeedChipText();
+        updateUpNextTeaserUI();
+        onSleepTimerTick(MusicPlayerManager.getInstance().getSleepTimerRemainingMs());
         updateVideoModeUI(MusicPlayerManager.getInstance().isVideoMode());
     }
 
@@ -967,13 +1196,20 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
                 }
                 layoutPlayerVideoContainer.setVisibility(View.VISIBLE);
                 layoutPlayerVideoContainer.setAlpha(1.0f);
-                layoutPlayerVideoContainer.bringToFront();
+                if (layoutVideoStagePills != null) {
+                    layoutVideoStagePills.setVisibility(View.VISIBLE);
+                    layoutVideoStagePills.bringToFront();
+                }
+                if (tvVideoQualityPill != null) {
+                    tvVideoQualityPill.setText(MusicPlayerManager.getInstance().getCurrentVideoQualityLabel());
+                }
             }
         } else {
             btnModeAudio.setTextColor(ContextCompat.getColor(this, android.R.color.white));
             btnModeAudio.setBackgroundResource(R.drawable.bg_mode_toggle_active);
             btnModeVideo.setTextColor(ContextCompat.getColor(this, R.color.theme_text_muted));
             btnModeVideo.setBackground(null);
+            if (layoutVideoStagePills != null) layoutVideoStagePills.setVisibility(View.GONE);
 
             if (nativeVideoController != null) {
                 nativeVideoController.release();
@@ -984,49 +1220,15 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
 
             if (ivPlayerArt != null) {
                 ivPlayerArt.setVisibility(View.VISIBLE);
-                ivPlayerArt.bringToFront();
             }
             if (layoutPlayerVideoContainer != null) {
                 layoutPlayerVideoContainer.setVisibility(View.GONE);
-                layoutPlayerVideoContainer.setAlpha(0.001f);
             }
         }
     }
 
     private void showQueueBottomSheet() {
-        List<MusicTrack> queue = MusicPlayerManager.getInstance().getQueue();
-        BottomSheetDialog queueDialog = new BottomSheetDialog(this, R.style.Theme_Zez_BottomSheetDialog);
-        View view = getLayoutInflater().inflate(R.layout.bottom_sheet_queue, null);
-        queueDialog.setContentView(view);
-
-        TextView tvHeading = view.findViewById(R.id.tv_queue_heading);
-        TextView tvEmpty = view.findViewById(R.id.tv_queue_empty);
-        Button btnClear = view.findViewById(R.id.btn_queue_clear);
-        RecyclerView rvQueue = view.findViewById(R.id.rv_player_queue);
-
-        if (queue == null || queue.isEmpty()) {
-            tvEmpty.setVisibility(View.VISIBLE);
-            rvQueue.setVisibility(View.GONE);
-        } else {
-            tvEmpty.setVisibility(View.GONE);
-            rvQueue.setVisibility(View.VISIBLE);
-            tvHeading.setText("Up Next (" + queue.size() + ")");
-            MusicAdapter queueAdapter = new MusicAdapter(this, (track, position) -> {
-                queueDialog.dismiss();
-                MusicPlayerManager.getInstance().playQueueIndex(position);
-            });
-            queueAdapter.setTracks(queue);
-            rvQueue.setLayoutManager(new LinearLayoutManager(this));
-            rvQueue.setAdapter(queueAdapter);
-        }
-
-        btnClear.setOnClickListener(v -> {
-            MusicPlayerManager.getInstance().clearQueue();
-            queueDialog.dismiss();
-            Toast.makeText(this, "Queue cleared", Toast.LENGTH_SHORT).show();
-        });
-
-        queueDialog.show();
+        YMusicDialogs.showQueueSheet(this);
     }
 
     private void setupDrawerItem(int viewId, TextView chip, String category) {
@@ -1040,20 +1242,7 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
     }
 
     private void showSleepTimerDialog() {
-        String[] options = new String[]{"Turn off timer", "15 minutes", "30 minutes", "45 minutes", "60 minutes"};
-        new AlertDialog.Builder(this)
-                .setTitle("Sleep Timer")
-                .setItems(options, (dialog, which) -> {
-                    if (which == 0) {
-                        MusicPlayerManager.getInstance().setSleepTimerMinutes(0);
-                        Toast.makeText(this, "Sleep timer disabled", Toast.LENGTH_SHORT).show();
-                    } else {
-                        int mins = which * 15;
-                        MusicPlayerManager.getInstance().setSleepTimerMinutes(mins);
-                        Toast.makeText(this, "Sleep timer set for " + mins + " minutes", Toast.LENGTH_SHORT).show();
-                    }
-                })
-                .show();
+        YMusicDialogs.showSleepTimerSheet(this);
     }
 
     private void navigateBackToChat() {
@@ -1090,6 +1279,9 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
     // PlayerListener callbacks
     @Override
     public void onTrackChanged(MusicTrack track) {
+        if (musicAdapter != null) {
+            musicAdapter.setPlayingTrackId(track != null ? track.getId() : null);
+        }
         if (track == null) {
             if (cardMiniPlayer != null) cardMiniPlayer.setVisibility(View.GONE);
             if (playerSheetDialog != null && playerSheetDialog.isShowing()) {
@@ -1100,7 +1292,11 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
         cardMiniPlayer.setVisibility(View.VISIBLE);
         tvMiniTitle.setText(track.getTitle());
         tvMiniArtist.setText(track.getArtist());
-        Glide.with(this).load(track.getThumbnailUrl()).into(ivMiniThumb);
+        String fb = track.getId() != null ? "https://i.ytimg.com/vi/" + track.getId() + "/hqdefault.jpg" : null;
+        Glide.with(this)
+                .load(track.getThumbnailUrl())
+                .error(fb != null ? Glide.with(this).load(fb).centerCrop() : null)
+                .into(ivMiniThumb);
 
         // Immediately reset progress bars and time indicators for the new track
         if (pbMiniProgress != null) pbMiniProgress.setProgress(0);
@@ -1124,6 +1320,32 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
         }
         if (nativeVideoController != null && MusicPlayerManager.getInstance().isVideoMode()) {
             nativeVideoController.syncPlaybackState(isPlaying);
+            nativeVideoController.setLoadingVisible(isBuffering);
+        }
+        if (tvVideoQualityPill != null && MusicPlayerManager.getInstance().isVideoMode()) {
+            tvVideoQualityPill.setText(MusicPlayerManager.getInstance().getCurrentVideoQualityLabel());
+        }
+    }
+
+    @Override
+    public void onVideoSizeChanged(int width, int height) {
+        if (nativeVideoController != null) {
+            nativeVideoController.onVideoSizeChanged(width, height);
+        }
+    }
+
+    @Override
+    public void onSleepTimerTick(long remainingMs) {
+        if (tvPlayerSleepBadge == null) return;
+        if (remainingMs == -1L) {
+            tvPlayerSleepBadge.setVisibility(View.VISIBLE);
+            tvPlayerSleepBadge.setText("Sleep: End of track");
+        } else if (remainingMs > 0L) {
+            long sec = (remainingMs + 999L) / 1000L;
+            tvPlayerSleepBadge.setVisibility(View.VISIBLE);
+            tvPlayerSleepBadge.setText(String.format(Locale.US, "Sleep: %d:%02d", sec / 60, sec % 60));
+        } else {
+            tvPlayerSleepBadge.setVisibility(View.GONE);
         }
     }
 
@@ -1185,7 +1407,9 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
 
     @Override
     public void onQueueChanged(List<MusicTrack> queue, int currentIndex) {
-        // Queue state changed
+        if (playerSheetDialog != null && playerSheetDialog.isShowing()) {
+            updateUpNextTeaserUI();
+        }
     }
 
     private String formatTime(int totalSecs) {

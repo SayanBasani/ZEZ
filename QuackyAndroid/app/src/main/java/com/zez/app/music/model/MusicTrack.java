@@ -63,11 +63,25 @@ public class MusicTrack implements Serializable {
     }
 
     public String getThumbnailUrl() {
-        if (thumbnailUrl != null && !thumbnailUrl.isEmpty()) {
-            return thumbnailUrl;
+        String normalized = normalizeThumbUrl(thumbnailUrl, id);
+        return normalized;
+    }
+
+    public static String normalizeThumbUrl(String rawUrl, String videoId) {
+        if (rawUrl != null) {
+            String u = rawUrl.trim();
+            if (u.startsWith("//")) {
+                u = "https:" + u;
+            }
+            if (u.startsWith("http://")) {
+                u = "https://" + u.substring(7);
+            }
+            if (u.startsWith("https://")) {
+                return u;
+            }
         }
-        if (id != null && !id.isEmpty()) {
-            return "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg";
+        if (videoId != null && !videoId.isEmpty()) {
+            return "https://i.ytimg.com/vi/" + videoId + "/hqdefault.jpg";
         }
         return "";
     }

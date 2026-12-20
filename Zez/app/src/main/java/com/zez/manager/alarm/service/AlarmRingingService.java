@@ -107,6 +107,7 @@ public class AlarmRingingService extends Service {
     }
 
     private void playAlarmAudio(String ringtoneUri) {
+        com.zez.manager.music.player.MusicPlayerManager.getInstance().pauseForExternalEvent();
         stopAudio();
         try {
             Uri alertUri;

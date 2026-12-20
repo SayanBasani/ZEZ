@@ -38,13 +38,15 @@
                 android:layout_width="44dp"
                 android:layout_height="44dp"
                 app:cardCornerRadius="8dp"
-                app:cardElevation="0dp">
+                app:cardElevation="0dp"
+                app:cardBackgroundColor="#1A1D24">
 
                 <ImageView
                     android:id="@+id/iv_mini_thumb"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:scaleType="centerCrop" />
+                    android:scaleType="centerCrop"
+                    android:background="#1A1D24" />
             </androidx.cardview.widget.CardView>
 
             <LinearLayout

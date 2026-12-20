@@ -5,16 +5,27 @@ import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.view.TextureView;
 
 import androidx.core.content.ContextCompat;
 
 import com.zez.app.music.model.MusicTrack;
+import com.zez.app.music.util.MusicHistoryManager;
+import com.zez.app.music.util.MusicRecommendationEngine;
+import com.zez.app.music.util.YouTubeApiHelper;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+/**
+ * Central YMusic Playback & Smart Radio Manager.
+ * Guarantees non-repeating smart Up-Next radio queuing, pre-resolution of next track stream,
+ * speed/pitch, sleep-timer live countdown, and unified ExoPlayer audio/video surface coordination.
+ */
 public class MusicPlayerManager {
     private static final String TAG = "MusicPlayerManager";
     private static MusicPlayerManager instance;
@@ -30,9 +41,13 @@ public class MusicPlayerManager {
         void onError(String error);
         default void onQueueChanged(List<MusicTrack> queue, int currentIndex) {}
         default void onVideoModeChanged(boolean isVideoMode) {}
+        default void onVideoSizeChanged(int width, int height) {}
+        default void onSleepTimerTick(long remainingMs) {}
     }
 
     private final List<MusicTrack> queue = new ArrayList<>();
+    private final Set<String> playedSessionIds = new HashSet<>();
+    private final Set<String> playedTitleKeys = new HashSet<>();
     private int currentIndex = -1;
     private MusicTrack currentTrack;
     private boolean isPlaying = false;
@@ -42,11 +57,18 @@ public class MusicPlayerManager {
     private int repeatMode = REPEAT_MODE_NONE;
     private boolean isShuffle = false;
     private boolean isVideoMode = false;
+    private boolean autoPlaySimilar = true;
+    private String currentVideoQualityLabel = "Auto";
+    private float playbackSpeed = 1.0f;
+    private float playbackPitch = 1.0f;
 
     private final CopyOnWriteArrayList<PlayerListener> listeners = new CopyOnWriteArrayList<>();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private Runnable sleepTimerRunnable;
+    private long sleepTimerEndMs = 0L;
+    private boolean sleepAfterCurrentTrack = false;
+    private Runnable sleepTickerRunnable;
     private Context appContext;
+    private volatile boolean isFetchingRelated = false;
 
     private MusicPlayerManager() {}
 
@@ -58,7 +80,7 @@ public class MusicPlayerManager {
     }
 
     public void init(Context context) {
-        if (this.appContext == null) {
+        if (this.appContext == null && context != null) {
             this.appContext = context.getApplicationContext();
         }
     }
@@ -66,55 +88,77 @@ public class MusicPlayerManager {
     public void registerListener(PlayerListener listener) {
         if (listener != null && !listeners.contains(listener)) {
             listeners.add(listener);
-            if (currentTrack != null) {
-                listener.onTrackChanged(currentTrack);
-            }
+            if (currentTrack != null) listener.onTrackChanged(currentTrack);
             listener.onPlaybackStateChanged(isPlaying, isBuffering);
             listener.onProgressUpdate(currentSeconds, totalSeconds);
             listener.onQueueChanged(new ArrayList<>(queue), currentIndex);
             listener.onVideoModeChanged(isVideoMode);
+            listener.onSleepTimerTick(getSleepTimerRemainingMs());
         }
     }
 
     public void unregisterListener(PlayerListener listener) {
-        if (listener != null) {
-            listeners.remove(listener);
-        }
+        if (listener != null) listeners.remove(listener);
     }
-
-    private volatile boolean isFetchingRelated = false;
 
     public synchronized void playTrack(MusicTrack track) {
         if (track == null) return;
         queue.clear();
+        playedSessionIds.clear();
+        playedTitleKeys.clear();
         queue.add(track);
         currentIndex = 0;
         playCurrentTrack();
         notifyQueueChanged();
-        fetchAndAppendRelatedRadio(track.getId(), false);
+        fetchAndAppendRelatedRadio(track, false);
     }
 
     public synchronized void playQueue(List<MusicTrack> tracks, int startIndex) {
         if (tracks == null || tracks.isEmpty()) return;
         queue.clear();
+        playedSessionIds.clear();
+        playedTitleKeys.clear();
         queue.addAll(tracks);
-        if (startIndex >= 0 && startIndex < queue.size()) {
-            currentIndex = startIndex;
-        } else {
-            currentIndex = 0;
-        }
+        currentIndex = (startIndex >= 0 && startIndex < queue.size()) ? startIndex : 0;
         playCurrentTrack();
         notifyQueueChanged();
-        if (queue.size() <= 1 && currentTrack != null) {
-            fetchAndAppendRelatedRadio(currentTrack.getId(), false);
+        if (autoPlaySimilar && (queue.size() - currentIndex) <= 3 && currentTrack != null) {
+            fetchAndAppendRelatedRadio(currentTrack, false);
         }
     }
 
-    private void fetchAndAppendRelatedRadio(String seedVideoId, boolean advanceWhenLoaded) {
-        if (seedVideoId == null || seedVideoId.isEmpty() || isFetchingRelated) return;
+    private void recordPlayedInSession(MusicTrack track) {
+        if (track == null) return;
+        if (track.getId() != null) playedSessionIds.add(track.getId());
+        String key = MusicRecommendationEngine.normalizeTitleKey(track.getTitle());
+        if (key.length() >= 4) playedTitleKeys.add(key);
+    }
+
+    private void fetchAndAppendRelatedRadio(MusicTrack seedTrack, boolean advanceWhenLoaded) {
+        if (seedTrack == null || seedTrack.getId() == null || seedTrack.getId().isEmpty() || isFetchingRelated) {
+            return;
+        }
         isFetchingRelated = true;
-        com.zez.app.music.util.YouTubeApiHelper.getInstance().getRelatedRadioTracks(seedVideoId,
-                new com.zez.app.music.util.YouTubeApiHelper.Callback<List<MusicTrack>>() {
+        final Set<String> exclIds;
+        final Set<String> exclTitles;
+        synchronized (this) {
+            exclIds = new HashSet<>(playedSessionIds);
+            exclTitles = new HashSet<>(playedTitleKeys);
+            for (MusicTrack q : queue) {
+                if (q == null) continue;
+                if (q.getId() != null) exclIds.add(q.getId());
+                String k = MusicRecommendationEngine.normalizeTitleKey(q.getTitle());
+                if (k.length() >= 4) exclTitles.add(k);
+            }
+        }
+
+        YouTubeApiHelper.getInstance().getSmartUpNextTracks(
+                appContext,
+                seedTrack.getId(),
+                seedTrack.getArtist(),
+                exclIds,
+                exclTitles,
+                new YouTubeApiHelper.Callback<List<MusicTrack>>() {
                     @Override
                     public void onSuccess(List<MusicTrack> related) {
                         isFetchingRelated = false;
@@ -122,7 +166,7 @@ public class MusicPlayerManager {
                         boolean addedAny = false;
                         int startNextIdx = -1;
                         synchronized (MusicPlayerManager.this) {
-                            java.util.HashSet<String> existing = new java.util.HashSet<>();
+                            Set<String> existing = new HashSet<>();
                             for (MusicTrack q : queue) {
                                 if (q != null && q.getId() != null) existing.add(q.getId());
                             }
@@ -136,6 +180,7 @@ public class MusicPlayerManager {
                             }
                             if (addedAny) {
                                 notifyQueueChanged();
+                                prefetchNextInQueue();
                                 if (advanceWhenLoaded && startNextIdx >= 0 && startNextIdx < queue.size()) {
                                     currentIndex = startNextIdx;
                                     playCurrentTrack();
@@ -151,10 +196,30 @@ public class MusicPlayerManager {
                 });
     }
 
+    private void prefetchNextInQueue() {
+        MusicTrack upNext = getNextUpTrack();
+        if (upNext != null && upNext.getId() != null) {
+            YouTubeApiHelper.getInstance().prefetchAudioStream(upNext.getId());
+        }
+    }
+
+    public synchronized MusicTrack getNextUpTrack() {
+        if (queue.isEmpty() || currentIndex < 0) return null;
+        int nextIdx = currentIndex + 1;
+        if (nextIdx < queue.size()) {
+            return queue.get(nextIdx);
+        }
+        if (repeatMode == REPEAT_MODE_ALL && queue.size() > 1) {
+            return queue.get(0);
+        }
+        return null;
+    }
+
     public synchronized void addToQueue(MusicTrack track) {
         if (track == null) return;
         queue.add(track);
         notifyQueueChanged();
+        prefetchNextInQueue();
         if (currentTrack == null) {
             currentIndex = 0;
             playCurrentTrack();
@@ -169,6 +234,7 @@ public class MusicPlayerManager {
         }
         queue.add(currentIndex + 1, track);
         notifyQueueChanged();
+        prefetchNextInQueue();
     }
 
     public synchronized void playQueueIndex(int index) {
@@ -176,7 +242,27 @@ public class MusicPlayerManager {
             currentIndex = index;
             playCurrentTrack();
             notifyQueueChanged();
+            if (autoPlaySimilar && (queue.size() - currentIndex) <= 3 && currentTrack != null) {
+                fetchAndAppendRelatedRadio(currentTrack, false);
+            }
         }
+    }
+
+    public synchronized void moveQueueItem(int fromIndex, int toIndex) {
+        if (fromIndex < 0 || fromIndex >= queue.size() || toIndex < 0 || toIndex >= queue.size() || fromIndex == toIndex) {
+            return;
+        }
+        MusicTrack item = queue.remove(fromIndex);
+        queue.add(toIndex, item);
+        if (currentIndex == fromIndex) {
+            currentIndex = toIndex;
+        } else if (fromIndex < currentIndex && toIndex >= currentIndex) {
+            currentIndex--;
+        } else if (fromIndex > currentIndex && toIndex <= currentIndex) {
+            currentIndex++;
+        }
+        notifyQueueChanged();
+        prefetchNextInQueue();
     }
 
     public synchronized void removeFromQueue(int index) {
@@ -191,13 +277,12 @@ public class MusicPlayerManager {
                     pause();
                     notifyTrackChanged(null);
                 } else {
-                    if (currentIndex >= queue.size()) {
-                        currentIndex = 0;
-                    }
+                    if (currentIndex >= queue.size()) currentIndex = 0;
                     playCurrentTrack();
                 }
             }
             notifyQueueChanged();
+            prefetchNextInQueue();
         }
     }
 
@@ -222,19 +307,24 @@ public class MusicPlayerManager {
         isPlaying = true;
         isBuffering = true;
 
+        recordPlayedInSession(currentTrack);
+
         if (appContext != null && currentTrack != null) {
-            com.zez.app.music.util.MusicHistoryManager.addTrackToPlaybackHistory(appContext, currentTrack);
-            com.zez.app.music.util.MusicRecommendationEngine.recordTrackPlayed(appContext, currentTrack, false);
+            MusicHistoryManager.addTrackToPlaybackHistory(appContext, currentTrack);
+            MusicRecommendationEngine.recordTrackPlayed(appContext, currentTrack, false);
         }
 
         notifyTrackChanged(currentTrack);
         notifyPlaybackState(true, true);
         notifyProgress(0, totalSeconds);
+        prefetchNextInQueue();
 
         if (appContext != null) {
             Intent intent = new Intent(appContext, MusicPlayerService.class);
             intent.setAction(MusicPlayerService.ACTION_PLAY_TRACK);
             intent.putExtra(MusicPlayerService.EXTRA_TRACK, currentTrack);
+            intent.putExtra(MusicPlayerService.EXTRA_VIDEO_MODE, isVideoMode);
+            intent.putExtra(MusicPlayerService.EXTRA_QUALITY_LABEL, currentVideoQualityLabel);
             try {
                 ContextCompat.startForegroundService(appContext, intent);
             } catch (Exception e) {
@@ -244,11 +334,7 @@ public class MusicPlayerManager {
     }
 
     public void togglePlayPause() {
-        if (isPlaying) {
-            pause();
-        } else {
-            play();
-        }
+        if (isPlaying) pause(); else play();
     }
 
     public void play() {
@@ -257,25 +343,28 @@ public class MusicPlayerManager {
             playCurrentTrack();
             return;
         }
-        if (appContext != null) {
-            Intent intent = new Intent(appContext, MusicPlayerService.class);
-            intent.setAction(MusicPlayerService.ACTION_RESUME);
-            try {
-                ContextCompat.startForegroundService(appContext, intent);
-            } catch (Exception e) {
-                Log.e(TAG, "Failed to send RESUME", e);
-            }
-        }
+        sendServiceAction(MusicPlayerService.ACTION_RESUME);
     }
 
     public void pause() {
+        sendServiceAction(MusicPlayerService.ACTION_PAUSE);
+    }
+
+    /** Safe external interruption (e.g. incoming/active VoIP call or Alarm). */
+    public void pauseForExternalEvent() {
+        if (isPlaying || isBuffering) {
+            pause();
+        }
+    }
+
+    private void sendServiceAction(String action) {
         if (appContext != null) {
             Intent intent = new Intent(appContext, MusicPlayerService.class);
-            intent.setAction(MusicPlayerService.ACTION_PAUSE);
+            intent.setAction(action);
             try {
                 ContextCompat.startForegroundService(appContext, intent);
             } catch (Exception e) {
-                Log.e(TAG, "Failed to send PAUSE", e);
+                Log.e(TAG, "Failed to send " + action, e);
             }
         }
     }
@@ -303,36 +392,69 @@ public class MusicPlayerManager {
         }
     }
 
-    public synchronized void next() {
-        if (queue.isEmpty()) return;
-        if (appContext != null && currentTrack != null && currentSeconds > 0 && currentSeconds < 25 && totalSeconds > 60) {
-            com.zez.app.music.util.MusicRecommendationEngine.recordTrackSkipped(appContext, currentTrack);
+    public synchronized void onTrackCompleted() {
+        if (sleepAfterCurrentTrack) {
+            sleepAfterCurrentTrack = false;
+            notifySleepTimerTick(0L);
+            pause();
+            return;
         }
         if (repeatMode == REPEAT_MODE_ONE) {
             seekTo(0);
             play();
             return;
         }
-        if (isShuffle) {
-            int nextIdx = (int) (Math.random() * queue.size());
-            currentIndex = nextIdx;
+        advanceNext(false);
+    }
+
+    public synchronized void next() {
+        advanceNext(true);
+    }
+
+    private synchronized void advanceNext(boolean userSkipped) {
+        if (queue.isEmpty()) return;
+        if (userSkipped && appContext != null && currentTrack != null
+                && currentSeconds > 0 && currentSeconds < 25 && totalSeconds > 60) {
+            MusicRecommendationEngine.recordTrackSkipped(appContext, currentTrack);
+        }
+
+        if (isShuffle && queue.size() > 1) {
+            List<Integer> candidates = new ArrayList<>();
+            for (int i = 0; i < queue.size(); i++) {
+                if (i == currentIndex) continue;
+                MusicTrack cand = queue.get(i);
+                if (cand != null && cand.getId() != null && !playedSessionIds.contains(cand.getId())) {
+                    candidates.add(i);
+                }
+            }
+            if (candidates.isEmpty()) {
+                for (int i = 0; i < queue.size(); i++) {
+                    if (i != currentIndex) candidates.add(i);
+                }
+            }
+            Collections.shuffle(candidates);
+            currentIndex = candidates.get(0);
         } else {
             currentIndex++;
             if (currentIndex >= queue.size()) {
                 if (repeatMode == REPEAT_MODE_ALL) {
                     currentIndex = 0;
-                } else {
+                } else if (autoPlaySimilar) {
                     currentIndex = queue.size() - 1;
                     MusicTrack seed = currentTrack != null ? currentTrack : queue.get(currentIndex);
                     if (seed != null && seed.getId() != null) {
-                        fetchAndAppendRelatedRadio(seed.getId(), true);
+                        fetchAndAppendRelatedRadio(seed, true);
                     } else {
                         pause();
                     }
                     return;
+                } else {
+                    currentIndex = queue.size() - 1;
+                    pause();
+                    return;
                 }
-            } else if (currentIndex >= queue.size() - 2 && currentTrack != null) {
-                fetchAndAppendRelatedRadio(currentTrack.getId(), false);
+            } else if (autoPlaySimilar && (queue.size() - currentIndex) <= 3 && currentTrack != null) {
+                fetchAndAppendRelatedRadio(currentTrack, false);
             }
         }
         playCurrentTrack();
@@ -357,7 +479,7 @@ public class MusicPlayerManager {
         if (appContext != null) {
             Intent intent = new Intent(appContext, MusicPlayerService.class);
             intent.setAction(MusicPlayerService.ACTION_SEEK);
-            intent.putExtra(MusicPlayerService.EXTRA_SEEK_SECONDS, seconds);
+            intent.putExtra(MusicPlayerService.EXTRA_SEEK_SECONDS, Math.max(0, seconds));
             try {
                 ContextCompat.startForegroundService(appContext, intent);
             } catch (Exception e) {
@@ -366,66 +488,147 @@ public class MusicPlayerManager {
         }
     }
 
-    public void toggleShuffle() {
-        isShuffle = !isShuffle;
+    public void seekBySeconds(int deltaSec) {
+        int max = totalSeconds > 0 ? totalSeconds : Integer.MAX_VALUE;
+        int target = Math.max(0, Math.min(max, currentSeconds + deltaSec));
+        seekTo(target);
     }
+
+    public void toggleShuffle() { isShuffle = !isShuffle; }
+    public boolean isShuffle() { return isShuffle; }
+
+    public void setAutoPlaySimilar(boolean enabled) {
+        this.autoPlaySimilar = enabled;
+        if (enabled && currentTrack != null && (queue.size() - currentIndex) <= 3) {
+            fetchAndAppendRelatedRadio(currentTrack, false);
+        }
+    }
+    public boolean isAutoPlaySimilar() { return autoPlaySimilar; }
+
+    public void setSleepAfterCurrentTrack(boolean endOfTrack) {
+        if (endOfTrack) {
+            setSleepTimerMinutes(0);
+            sleepAfterCurrentTrack = true;
+            notifySleepTimerTick(-1L);
+        } else {
+            sleepAfterCurrentTrack = false;
+            notifySleepTimerTick(0L);
+        }
+    }
+    public boolean isSleepAfterCurrentTrack() { return sleepAfterCurrentTrack; }
 
     public void setSleepTimerMinutes(int minutes) {
-        if (sleepTimerRunnable != null) {
-            mainHandler.removeCallbacks(sleepTimerRunnable);
-            sleepTimerRunnable = null;
+        sleepAfterCurrentTrack = false;
+        if (sleepTickerRunnable != null) {
+            mainHandler.removeCallbacks(sleepTickerRunnable);
+            sleepTickerRunnable = null;
         }
         if (minutes > 0) {
-            sleepTimerRunnable = () -> {
-                Log.d(TAG, "Sleep timer expired, pausing music");
-                pause();
+            sleepTimerEndMs = System.currentTimeMillis() + (long) minutes * 60_000L;
+            sleepTickerRunnable = new Runnable() {
+                @Override
+                public void run() {
+                    long rem = sleepTimerEndMs - System.currentTimeMillis();
+                    if (rem <= 0L) {
+                        sleepTimerEndMs = 0L;
+                        notifySleepTimerTick(0L);
+                        pause();
+                    } else {
+                        notifySleepTimerTick(rem);
+                        mainHandler.postDelayed(this, 1000L);
+                    }
+                }
             };
-            mainHandler.postDelayed(sleepTimerRunnable, (long) minutes * 60 * 1000L);
+            mainHandler.post(sleepTickerRunnable);
+        } else {
+            sleepTimerEndMs = 0L;
+            notifySleepTimerTick(0L);
         }
     }
 
-    public boolean isShuffle() {
-        return isShuffle;
+    public long getSleepTimerRemainingMs() {
+        if (sleepAfterCurrentTrack) return -1L;
+        if (sleepTimerEndMs <= 0L) return 0L;
+        return Math.max(0L, sleepTimerEndMs - System.currentTimeMillis());
     }
 
     public void toggleRepeat() {
-        if (repeatMode == REPEAT_MODE_NONE) {
-            repeatMode = REPEAT_MODE_ALL;
-        } else if (repeatMode == REPEAT_MODE_ALL) {
-            repeatMode = REPEAT_MODE_ONE;
-        } else {
-            repeatMode = REPEAT_MODE_NONE;
-        }
+        if (repeatMode == REPEAT_MODE_NONE) repeatMode = REPEAT_MODE_ALL;
+        else if (repeatMode == REPEAT_MODE_ALL) repeatMode = REPEAT_MODE_ONE;
+        else repeatMode = REPEAT_MODE_NONE;
     }
 
-    public int getRepeatMode() {
-        return repeatMode;
-    }
-
-    public boolean isRepeat() {
-        return repeatMode != REPEAT_MODE_NONE;
-    }
+    public int getRepeatMode() { return repeatMode; }
+    public boolean isRepeat() { return repeatMode != REPEAT_MODE_NONE; }
 
     public void setVideoMode(boolean isVideo) {
+        boolean changed = this.isVideoMode != isVideo;
         this.isVideoMode = isVideo;
+        if (appContext != null && changed && currentTrack != null) {
+            Intent intent = new Intent(appContext, MusicPlayerService.class);
+            intent.setAction(MusicPlayerService.ACTION_SET_VIDEO_MODE);
+            intent.putExtra(MusicPlayerService.EXTRA_VIDEO_MODE, isVideo);
+            intent.putExtra(MusicPlayerService.EXTRA_QUALITY_LABEL, currentVideoQualityLabel);
+            try { ContextCompat.startForegroundService(appContext, intent); } catch (Exception ignored) {}
+        }
         mainHandler.post(() -> {
-            for (PlayerListener listener : listeners) {
-                listener.onVideoModeChanged(isVideoMode);
-            }
+            for (PlayerListener listener : listeners) listener.onVideoModeChanged(isVideoMode);
         });
     }
 
-    public boolean isVideoMode() {
-        return isVideoMode;
+    public void switchVideoQuality(String qualityLabel) {
+        this.currentVideoQualityLabel = qualityLabel != null ? qualityLabel : "Auto";
+        this.isVideoMode = true;
+        if (appContext != null && currentTrack != null) {
+            Intent intent = new Intent(appContext, MusicPlayerService.class);
+            intent.setAction(MusicPlayerService.ACTION_SWITCH_VIDEO_QUALITY);
+            intent.putExtra(MusicPlayerService.EXTRA_QUALITY_LABEL, this.currentVideoQualityLabel);
+            try { ContextCompat.startForegroundService(appContext, intent); } catch (Exception ignored) {}
+        }
+        mainHandler.post(() -> {
+            for (PlayerListener listener : listeners) listener.onVideoModeChanged(true);
+        });
     }
 
-    public MusicTrack getCurrentTrack() {
-        return currentTrack;
+    public void setCurrentVideoQualityLabel(String label) {
+        if (label != null && !label.isEmpty()) this.currentVideoQualityLabel = label;
     }
 
-    public List<MusicTrack> getQueue() {
-        return new ArrayList<>(queue);
+    public String getCurrentVideoQualityLabel() { return currentVideoQualityLabel; }
+
+    public void setPlaybackSpeedAndPitch(float speed, float pitch) {
+        this.playbackSpeed = Math.max(0.25f, Math.min(3.0f, speed));
+        this.playbackPitch = Math.max(0.5f, Math.min(2.0f, pitch));
+        if (appContext != null) {
+            Intent intent = new Intent(appContext, MusicPlayerService.class);
+            intent.setAction(MusicPlayerService.ACTION_SET_PLAYBACK_PARAMS);
+            intent.putExtra(MusicPlayerService.EXTRA_SPEED, this.playbackSpeed);
+            intent.putExtra(MusicPlayerService.EXTRA_PITCH, this.playbackPitch);
+            try { ContextCompat.startForegroundService(appContext, intent); } catch (Exception ignored) {}
+        }
     }
+    public float getPlaybackSpeed() { return playbackSpeed; }
+    public float getPlaybackPitch() { return playbackPitch; }
+
+    public void notifyAudioFxChanged() {
+        if (appContext != null) {
+            Intent intent = new Intent(appContext, MusicPlayerService.class);
+            intent.setAction(MusicPlayerService.ACTION_APPLY_AUDIO_FX);
+            try { ContextCompat.startForegroundService(appContext, intent); } catch (Exception ignored) {}
+        }
+    }
+
+    public void attachVideoTextureView(TextureView tv) {
+        MusicPlayerService.attachVideoTexture(tv);
+    }
+
+    public void detachVideoTextureView(TextureView tv) {
+        MusicPlayerService.detachVideoTexture(tv);
+    }
+
+    public boolean isVideoMode() { return isVideoMode; }
+    public MusicTrack getCurrentTrack() { return currentTrack; }
+    public List<MusicTrack> getQueue() { return new ArrayList<>(queue); }
 
     public synchronized void clearQueue() {
         queue.clear();
@@ -438,25 +641,11 @@ public class MusicPlayerManager {
         notifyQueueChanged();
     }
 
-    public int getCurrentIndex() {
-        return currentIndex;
-    }
-
-    public boolean isPlaying() {
-        return isPlaying;
-    }
-
-    public boolean isBuffering() {
-        return isBuffering;
-    }
-
-    public int getCurrentSeconds() {
-        return currentSeconds;
-    }
-
-    public int getTotalSeconds() {
-        return totalSeconds;
-    }
+    public int getCurrentIndex() { return currentIndex; }
+    public boolean isPlaying() { return isPlaying; }
+    public boolean isBuffering() { return isBuffering; }
+    public int getCurrentSeconds() { return currentSeconds; }
+    public int getTotalSeconds() { return totalSeconds; }
 
     public void updatePlaybackState(boolean playing, boolean buffering) {
         this.isPlaying = playing;
@@ -466,49 +655,49 @@ public class MusicPlayerManager {
 
     public void updateProgress(int current, int total) {
         this.currentSeconds = current;
-        if (total > 0) {
-            this.totalSeconds = total;
-        }
+        if (total > 0) this.totalSeconds = total;
         notifyProgress(current, this.totalSeconds);
+    }
+
+    public void notifyVideoSizeChanged(int width, int height) {
+        mainHandler.post(() -> {
+            for (PlayerListener listener : listeners) listener.onVideoSizeChanged(width, height);
+        });
     }
 
     public void notifyError(String error) {
         mainHandler.post(() -> {
-            for (PlayerListener listener : listeners) {
-                listener.onError(error);
-            }
+            for (PlayerListener listener : listeners) listener.onError(error);
         });
     }
 
     private void notifyTrackChanged(MusicTrack track) {
         mainHandler.post(() -> {
-            for (PlayerListener listener : listeners) {
-                listener.onTrackChanged(track);
-            }
+            for (PlayerListener listener : listeners) listener.onTrackChanged(track);
         });
     }
 
     private void notifyPlaybackState(boolean playing, boolean buffering) {
         mainHandler.post(() -> {
-            for (PlayerListener listener : listeners) {
-                listener.onPlaybackStateChanged(playing, buffering);
-            }
+            for (PlayerListener listener : listeners) listener.onPlaybackStateChanged(playing, buffering);
         });
     }
 
     private void notifyProgress(int current, int total) {
         mainHandler.post(() -> {
-            for (PlayerListener listener : listeners) {
-                listener.onProgressUpdate(current, total);
-            }
+            for (PlayerListener listener : listeners) listener.onProgressUpdate(current, total);
         });
     }
 
     private void notifyQueueChanged() {
         mainHandler.post(() -> {
-            for (PlayerListener listener : listeners) {
-                listener.onQueueChanged(new ArrayList<>(queue), currentIndex);
-            }
+            for (PlayerListener listener : listeners) listener.onQueueChanged(new ArrayList<>(queue), currentIndex);
+        });
+    }
+
+    private void notifySleepTimerTick(long remainingMs) {
+        mainHandler.post(() -> {
+            for (PlayerListener listener : listeners) listener.onSleepTimerTick(remainingMs);
         });
     }
 }

@@ -172,11 +172,23 @@
                     android:layout_width="wrap_content"
                     android:layout_height="32dp"
                     android:gravity="center"
-                    android:text="Trending"
+                    android:text="Discover"
                     android:textSize="12sp"
                     android:textStyle="bold"
                     android:textColor="@android:color/white"
                     android:background="@drawable/bg_mode_toggle_active"
+                    android:paddingHorizontal="14dp"
+                    android:layout_marginEnd="8dp" />
+
+                <TextView
+                    android:id="@+id/chip_cat_yt_music"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:gravity="center"
+                    android:text="YT Music"
+                    android:textSize="12sp"
+                    android:textColor="?attr/colorThemeTextSecondary"
+                    android:background="@drawable/bg_mode_toggle_normal"
                     android:paddingHorizontal="14dp"
                     android:layout_marginEnd="8dp" />
 
@@ -197,7 +209,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="32dp"
                     android:gravity="center"
-                    android:text="🔥 Viral 50"
+                    android:text="Viral 50"
                     android:textSize="12sp"
                     android:textColor="?attr/colorThemeTextSecondary"
                     android:background="@drawable/bg_mode_toggle_normal"
@@ -217,6 +229,18 @@
                     android:layout_marginEnd="8dp" />
 
                 <TextView
+                    android:id="@+id/chip_cat_moods"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:gravity="center"
+                    android:text="Moods"
+                    android:textSize="12sp"
+                    android:textColor="?attr/colorThemeTextSecondary"
+                    android:background="@drawable/bg_mode_toggle_normal"
+                    android:paddingHorizontal="14dp"
+                    android:layout_marginEnd="8dp" />
+
+                <TextView
                     android:id="@+id/chip_cat_charts"
                     android:layout_width="wrap_content"
                     android:layout_height="32dp"
@@ -229,11 +253,23 @@
                     android:layout_marginEnd="8dp" />
 
                 <TextView
+                    android:id="@+id/chip_cat_playlists"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:gravity="center"
+                    android:text="Playlists"
+                    android:textSize="12sp"
+                    android:textColor="?attr/colorThemeTextSecondary"
+                    android:background="@drawable/bg_mode_toggle_normal"
+                    android:paddingHorizontal="14dp"
+                    android:layout_marginEnd="8dp" />
+
+                <TextView
                     android:id="@+id/chip_cat_downloads"
                     android:layout_width="wrap_content"
                     android:layout_height="32dp"
                     android:gravity="center"
-                    android:text="📥 Downloads"
+                    android:text="Downloads"
                     android:textSize="12sp"
                     android:textColor="?attr/colorThemeTextSecondary"
                     android:background="@drawable/bg_mode_toggle_normal"
@@ -245,7 +281,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="32dp"
                     android:gravity="center"
-                    android:text="🕒 History"
+                    android:text="Play Again"
                     android:textSize="12sp"
                     android:textColor="?attr/colorThemeTextSecondary"
                     android:background="@drawable/bg_mode_toggle_normal"
@@ -696,6 +732,31 @@
                         android:textColor="?attr/colorThemeTextPrimary" />
                 </LinearLayout>
 
+                <!-- Local Playlists -->
+                <LinearLayout
+                    android:id="@+id/drawer_item_playlists"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:paddingHorizontal="20dp"
+                    android:background="?attr/selectableItemBackground">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:src="@drawable/ic_queue_music"
+                        app:tint="?attr/colorThemeIconTint" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:text="Playlists"
+                        android:textSize="14sp"
+                        android:textColor="?attr/colorThemeTextPrimary" />
+                </LinearLayout>
+
                 <!-- Offline Downloads -->
                 <LinearLayout
                     android:id="@+id/drawer_item_downloads"
@@ -722,7 +783,7 @@
                         android:textColor="@color/primary" />
                 </LinearLayout>
 
-                <!-- Playback History -->
+                <!-- Play Again -->
                 <LinearLayout
                     android:id="@+id/drawer_item_history"
                     android:layout_width="match_parent"
@@ -742,7 +803,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="16dp"
-                        android:text="Playback History"
+                        android:text="Play Again"
                         android:textSize="14sp"
                         android:textColor="?attr/colorThemeTextPrimary" />
                 </LinearLayout>
@@ -759,10 +820,60 @@
                     android:paddingHorizontal="20dp"
                     android:paddingTop="4dp"
                     android:paddingBottom="4dp"
-                    android:text="TOOLS &amp; SETTINGS"
+                    android:text="AUDIO &amp; TOOLS"
                     android:textSize="11sp"
                     android:textStyle="bold"
                     android:textColor="?attr/colorThemeTextMuted" />
+
+                <!-- Equalizer & AudioFX -->
+                <LinearLayout
+                    android:id="@+id/drawer_item_equalizer"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:paddingHorizontal="20dp"
+                    android:background="?attr/selectableItemBackground">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:src="@drawable/ic_music"
+                        app:tint="?attr/colorThemeIconTint" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:text="Equalizer &amp; AudioFX"
+                        android:textSize="14sp"
+                        android:textColor="?attr/colorThemeTextPrimary" />
+                </LinearLayout>
+
+                <!-- Speed & Pitch -->
+                <LinearLayout
+                    android:id="@+id/drawer_item_speed_pitch"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:paddingHorizontal="20dp"
+                    android:background="?attr/selectableItemBackground">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:src="@drawable/ic_play_circle"
+                        app:tint="?attr/colorThemeIconTint" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:text="Playback Speed &amp; Pitch"
+                        android:textSize="14sp"
+                        android:textColor="?attr/colorThemeTextPrimary" />
+                </LinearLayout>
 
                 <!-- Sleep Timer -->
                 <LinearLayout
@@ -785,6 +896,32 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="16dp"
                         android:text="Sleep Timer"
+                        android:textSize="14sp"
+                        android:textColor="?attr/colorThemeTextPrimary" />
+                </LinearLayout>
+
+                <!-- Media Cache -->
+                <LinearLayout
+                    android:id="@+id/drawer_item_clear_cache"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:paddingHorizontal="20dp"
+                    android:background="?attr/selectableItemBackground">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:src="@drawable/ic_delete"
+                        app:tint="?attr/colorThemeTextMuted" />
+
+                    <TextView
+                        android:id="@+id/tv_drawer_cache_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:text="Clear Stream Cache"
                         android:textSize="14sp"
                         android:textColor="?attr/colorThemeTextPrimary" />
                 </LinearLayout>

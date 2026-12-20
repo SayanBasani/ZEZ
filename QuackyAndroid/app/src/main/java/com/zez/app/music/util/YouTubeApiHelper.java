@@ -89,8 +89,26 @@ public class YouTubeApiHelper {
     private final Map<String, Object> streamLocks = new ConcurrentHashMap<>();
     private final ExecutorService apiExecutor = Executors.newFixedThreadPool(6);
 
-    public static final String UA_ANDROID_VR = "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; Quest 3 Build/SQ3A.220605.009.A1)";
+    public static final String UA_ANDROID_VR = "com.google.android.apps.youtube.vr.oculus/1.71.26 (Linux; U; Android 12L; Quest 3 Build/SQ3A.220605.009.A1)";
     public static final String UA_VISIONOS = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
+
+    public OkHttpClient getHttpClient() {
+        return httpClient;
+    }
+
+    public static class LyricsResult {
+        public final String trackName;
+        public final String artistName;
+        public final String plainLyrics;
+        public final String syncedLyrics;
+
+        public LyricsResult(String trackName, String artistName, String plainLyrics, String syncedLyrics) {
+            this.trackName = trackName;
+            this.artistName = artistName;
+            this.plainLyrics = plainLyrics;
+            this.syncedLyrics = syncedLyrics;
+        }
+    }
 
     public String getStreamUserAgent(String streamUrl) {
         if (streamUrl != null) {
@@ -310,55 +328,201 @@ public class YouTubeApiHelper {
         }
     }
 
+    private static final String FEED_DISK_PREF = "ymusic_feed_disk_cache_v4";
+    private static final long FEED_DISK_TTL_MS = 20 * 60 * 1000L; // 20 min fast-boot TTL
+    private static final com.google.gson.Gson FEED_GSON = new com.google.gson.Gson();
+
+    public List<MusicTrack> getCachedFeedSync(android.content.Context context, String category) {
+        if (context == null || category == null) return new ArrayList<>();
+        try {
+            android.content.SharedPreferences sp = context.getSharedPreferences(FEED_DISK_PREF, android.content.Context.MODE_PRIVATE);
+            String key = category.toLowerCase(java.util.Locale.US).replaceAll("[^a-z0-9]", "_");
+            String json = sp.getString("tracks_" + key, null);
+            if (json == null || json.isEmpty()) return new ArrayList<>();
+            java.lang.reflect.Type t = new com.google.gson.reflect.TypeToken<List<MusicTrack>>() {}.getType();
+            List<MusicTrack> list = FEED_GSON.fromJson(json, t);
+            return list != null ? list : new ArrayList<>();
+        } catch (Exception e) {
+            return new ArrayList<>();
+        }
+    }
+
+    public boolean isDiskFeedFresh(android.content.Context context, String category) {
+        if (context == null || category == null) return false;
+        android.content.SharedPreferences sp = context.getSharedPreferences(FEED_DISK_PREF, android.content.Context.MODE_PRIVATE);
+        String key = category.toLowerCase(java.util.Locale.US).replaceAll("[^a-z0-9]", "_");
+        long ts = sp.getLong("ts_" + key, 0L);
+        return (System.currentTimeMillis() - ts) < FEED_DISK_TTL_MS;
+    }
+
+    private void saveCachedFeedSync(android.content.Context context, String category, List<MusicTrack> tracks) {
+        if (context == null || category == null || tracks == null || tracks.isEmpty()) return;
+        try {
+            android.content.SharedPreferences sp = context.getSharedPreferences(FEED_DISK_PREF, android.content.Context.MODE_PRIVATE);
+            String key = category.toLowerCase(java.util.Locale.US).replaceAll("[^a-z0-9]", "_");
+            int limit = Math.min(35, tracks.size());
+            sp.edit()
+                    .putString("tracks_" + key, FEED_GSON.toJson(tracks.subList(0, limit)))
+                    .putLong("ts_" + key, System.currentTimeMillis())
+                    .apply();
+        } catch (Exception ignored) {}
+    }
+
     public void getRelatedRadioTracks(String videoId, Callback<List<MusicTrack>> callback) {
+        getSmartUpNextTracks(null, videoId, null, null, null, callback);
+    }
+
+    /**
+     * Unbreakable multi-source Up Next / Smart Radio fetcher:
+     * 1) YouTube WEB /next (playlistPanelVideoRenderer + secondaryResults lockupViewModel + compactVideoRenderer)
+     * 2) YouTube Music WEB_REMIX /next (RDAMVM<videoId>)
+     * 3) Artist/Mix search fallback + offline harvested cache
+     */
+    public void getSmartUpNextTracks(
+            android.content.Context context,
+            String videoId,
+            String artistHint,
+            java.util.Set<String> excludeIds,
+            java.util.Set<String> excludeTitleKeys,
+            Callback<List<MusicTrack>> callback) {
         if (videoId == null || videoId.isEmpty()) {
             mainHandler.post(() -> callback.onError(new IllegalArgumentException("Video ID is empty")));
             return;
         }
-        List<MusicTrack> cached = relatedCache.get(videoId);
-        if (cached != null && !cached.isEmpty()) {
-            mainHandler.post(() -> callback.onSuccess(new ArrayList<>(cached)));
-            return;
-        }
         apiExecutor.execute(() -> {
             try {
-                JsonObject clientObj = new JsonObject();
-                clientObj.addProperty("clientName", "WEB");
-                clientObj.addProperty("clientVersion", "2.20240101.01.00");
-                clientObj.addProperty("hl", "en");
-                clientObj.addProperty("gl", "IN");
+                java.util.Set<String> blockedIds = new java.util.HashSet<>();
+                blockedIds.add(videoId);
+                if (excludeIds != null) blockedIds.addAll(excludeIds);
+                java.util.Set<String> blockedTitles = new java.util.HashSet<>();
+                if (excludeTitleKeys != null) blockedTitles.addAll(excludeTitleKeys);
 
-                JsonObject contextObj = new JsonObject();
-                contextObj.add("client", clientObj);
-
-                JsonObject bodyObj = new JsonObject();
-                bodyObj.add("context", contextObj);
-                bodyObj.addProperty("videoId", videoId);
-                bodyObj.addProperty("playlistId", "RD" + videoId);
-
-                Request req = new Request.Builder()
-                        .url("https://www.youtube.com/youtubei/v1/next?prettyPrint=false")
-                        .post(RequestBody.create(bodyObj.toString(), JSON_MEDIA_TYPE))
-                        .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
-                        .header("Accept-Language", "en-US,en;q=0.9")
-                        .build();
-
-                try (Response resp = httpClient.newCall(req).execute()) {
-                    if (!resp.isSuccessful() || resp.body() == null) {
-                        throw new IOException("HTTP " + resp.code());
-                    }
-                    String jsonStr = resp.body().string();
-                    List<MusicTrack> tracks = parseRelatedNextTracks(jsonStr, videoId);
-                    if (!tracks.isEmpty()) {
-                        relatedCache.put(videoId, tracks);
-                    }
-                    mainHandler.post(() -> callback.onSuccess(new ArrayList<>(tracks)));
+                List<MusicTrack> collected = new ArrayList<>();
+                List<MusicTrack> rawCached = relatedCache.get(videoId);
+                if (rawCached != null && !rawCached.isEmpty()) {
+                    appendFilteredUnique(rawCached, collected, blockedIds, blockedTitles, 20);
                 }
+
+                if (collected.size() < 6) {
+                    List<MusicTrack> webNext = fetchNextRadioSync(videoId, false);
+                    if (!webNext.isEmpty()) {
+                        relatedCache.put(videoId, webNext);
+                        if (context != null) {
+                            MusicRecommendationEngine.harvestRelatedTracks(context, videoId, webNext);
+                        }
+                        appendFilteredUnique(webNext, collected, blockedIds, blockedTitles, 20);
+                    }
+                }
+
+                if (collected.size() < 5) {
+                    List<MusicTrack> ytMusicNext = fetchNextRadioSync(videoId, true);
+                    if (!ytMusicNext.isEmpty()) {
+                        if (context != null) {
+                            MusicRecommendationEngine.harvestRelatedTracks(context, videoId, ytMusicNext);
+                        }
+                        appendFilteredUnique(ytMusicNext, collected, blockedIds, blockedTitles, 20);
+                    }
+                }
+
+                if (collected.size() < 4 && artistHint != null && !artistHint.trim().isEmpty()
+                        && !"YouTube Music".equalsIgnoreCase(artistHint)
+                        && !"YouTube Artist".equalsIgnoreCase(artistHint)
+                        && !"Unknown Artist".equalsIgnoreCase(artistHint)) {
+                    try {
+                        SearchResult sr = executeSearchSync(artistHint.trim() + " best hits mix", null);
+                        if (sr != null && sr.getTracks() != null) {
+                            appendFilteredUnique(sr.getTracks(), collected, blockedIds, blockedTitles, 20);
+                        }
+                    } catch (Exception ignored) {}
+                }
+
+                if (collected.size() < 4 && context != null) {
+                    List<MusicTrack> offline = MusicRecommendationEngine.getOfflineHarvestedRecommendations(
+                            context, blockedIds, blockedTitles, 10);
+                    appendFilteredUnique(offline, collected, blockedIds, blockedTitles, 20);
+                }
+
+                final List<MusicTrack> out = collected;
+                mainHandler.post(() -> callback.onSuccess(out));
             } catch (Exception e) {
-                Log.w(TAG, "Failed fetching YouTube Radio /next for " + videoId + ": " + e.getMessage());
+                Log.w(TAG, "Smart Up Next fallback triggered for " + videoId + ": " + e.getMessage());
                 mainHandler.post(() -> callback.onError(e));
             }
         });
+    }
+
+    private void appendFilteredUnique(
+            List<MusicTrack> src,
+            List<MusicTrack> dst,
+            java.util.Set<String> blockedIds,
+            java.util.Set<String> blockedTitles,
+            int maxTotal) {
+        if (src == null) return;
+        for (MusicTrack t : src) {
+            if (dst.size() >= maxTotal) break;
+            if (t == null || t.getId() == null || !blockedIds.add(t.getId())) continue;
+            int sec = com.zez.app.music.player.MusicPlayerManager.parseDurationToSeconds(t.getDuration());
+            if (sec > 0 && (sec < 40 || sec > 1200)) continue;
+            String tKey = MusicRecommendationEngine.normalizeTitleKey(t.getTitle());
+            if (tKey.length() >= 4 && !blockedTitles.add(tKey)) continue;
+            dst.add(t);
+        }
+    }
+
+    private List<MusicTrack> fetchNextRadioSync(String videoId, boolean useYtMusicRemix) {
+        try {
+            JsonObject clientObj = new JsonObject();
+            String url;
+            Request.Builder reqBuilder = new Request.Builder();
+            if (useYtMusicRemix) {
+                clientObj.addProperty("clientName", "WEB_REMIX");
+                clientObj.addProperty("clientVersion", "1.20260707.12.00");
+                clientObj.addProperty("hl", "en");
+                clientObj.addProperty("gl", "IN");
+                url = "https://music.youtube.com/youtubei/v1/next?prettyPrint=false";
+                reqBuilder.header("Origin", "https://music.youtube.com")
+                        .header("Referer", "https://music.youtube.com/")
+                        .header("X-Youtube-Client-Name", "67")
+                        .header("X-Youtube-Client-Version", "1.20260707.12.00");
+            } else {
+                clientObj.addProperty("clientName", "WEB");
+                clientObj.addProperty("clientVersion", "2.20250101.01.00");
+                clientObj.addProperty("hl", "en");
+                clientObj.addProperty("gl", "IN");
+                url = "https://www.youtube.com/youtubei/v1/next?prettyPrint=false";
+                reqBuilder.header("Origin", "https://www.youtube.com")
+                        .header("Referer", "https://www.youtube.com/");
+            }
+
+            JsonObject contextObj = new JsonObject();
+            contextObj.add("client", clientObj);
+
+            JsonObject bodyObj = new JsonObject();
+            bodyObj.add("context", contextObj);
+            bodyObj.addProperty("videoId", videoId);
+            bodyObj.addProperty("playlistId", (useYtMusicRemix ? "RDAMVM" : "RD") + videoId);
+            if (useYtMusicRemix) {
+                bodyObj.addProperty("isAudioOnly", true);
+                bodyObj.addProperty("enablePersistentPlaylistPanel", true);
+            }
+
+            Request req = reqBuilder
+                    .url(url)
+                    .post(RequestBody.create(bodyObj.toString(), JSON_MEDIA_TYPE))
+                    .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
+                    .header("Accept-Language", "en-US,en;q=0.9")
+                    .build();
+
+            try (Response resp = httpClient.newCall(req).execute()) {
+                if (!resp.isSuccessful() || resp.body() == null) {
+                    return new ArrayList<>();
+                }
+                return parseRelatedNextTracks(resp.body().string(), videoId);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "fetchNextRadioSync(" + useYtMusicRemix + ") failed: " + e.getMessage());
+            return new ArrayList<>();
+        }
     }
 
     private List<MusicTrack> parseRelatedNextTracks(String jsonStr, String seedVideoId) {
@@ -367,75 +531,12 @@ public class YouTubeApiHelper {
         if (seedVideoId != null) seenIds.add(seedVideoId);
         try {
             JsonObject root = JsonParser.parseString(jsonStr).getAsJsonObject();
-            JsonObject contents = root.getAsJsonObject("contents");
-            if (contents == null) return tracks;
-            JsonObject twoCol = contents.getAsJsonObject("twoColumnWatchNextResults");
-            if (twoCol == null) return tracks;
-
-            // 1. Primary: YouTube Mix / Radio playlist (RD<videoId>)
-            JsonObject playlistWrap = twoCol.getAsJsonObject("playlist");
-            if (playlistWrap != null && playlistWrap.has("playlist")) {
-                JsonObject playlist = playlistWrap.getAsJsonObject("playlist");
-                JsonArray items = playlist.getAsJsonArray("contents");
-                if (items != null) {
-                    for (JsonElement el : items) {
-                        if (!el.isJsonObject()) continue;
-                        JsonObject obj = el.getAsJsonObject();
-                        if (!obj.has("playlistPanelVideoRenderer")) continue;
-                        JsonObject r = obj.getAsJsonObject("playlistPanelVideoRenderer");
-                        String vid = r.has("videoId") ? r.get("videoId").getAsString() : null;
-                        if (vid == null || vid.isEmpty() || seenIds.contains(vid)) continue;
-                        seenIds.add(vid);
-
-                        String title = extractText(r.get("title"));
-                        String artist = extractText(r.get("longBylineText"));
-                        if (artist.isEmpty()) artist = extractText(r.get("shortBylineText"));
-                        if (artist.isEmpty()) artist = "YouTube Music";
-                        String duration = extractText(r.get("lengthText"));
-                        String thumb = "https://i.ytimg.com/vi/" + vid + "/hqdefault.jpg";
-                        if (r.has("thumbnail")) {
-                            JsonObject thObj = r.getAsJsonObject("thumbnail");
-                            if (thObj.has("thumbnails")) {
-                                JsonArray thArr = thObj.getAsJsonArray("thumbnails");
-                                if (thArr.size() > 0) {
-                                    thumb = thArr.get(thArr.size() - 1).getAsJsonObject().get("url").getAsString();
-                                }
-                            }
-                        }
-                        if (!title.isEmpty()) {
-                            tracks.add(new MusicTrack(vid, title, artist, duration, thumb, ""));
-                        }
-                    }
-                }
-            }
-
-            // 2. Fallback: secondaryResults Up Next recommendations
-            if (tracks.isEmpty() && twoCol.has("secondaryResults")) {
-                JsonObject secWrap = twoCol.getAsJsonObject("secondaryResults");
-                if (secWrap.has("secondaryResults")) {
-                    JsonObject sec = secWrap.getAsJsonObject("secondaryResults");
-                    JsonArray results = sec.getAsJsonArray("results");
-                    if (results != null) {
-                        for (JsonElement el : results) {
-                            if (!el.isJsonObject()) continue;
-                            JsonObject obj = el.getAsJsonObject();
-                            if (!obj.has("compactVideoRenderer")) continue;
-                            JsonObject r = obj.getAsJsonObject("compactVideoRenderer");
-                            String vid = r.has("videoId") ? r.get("videoId").getAsString() : null;
-                            if (vid == null || vid.isEmpty() || seenIds.contains(vid)) continue;
-                            seenIds.add(vid);
-
-                            String title = extractText(r.get("title"));
-                            String artist = extractText(r.get("longBylineText"));
-                            if (artist.isEmpty()) artist = extractText(r.get("shortBylineText"));
-                            if (artist.isEmpty()) artist = "YouTube Music";
-                            String duration = extractText(r.get("lengthText"));
-                            String thumb = "https://i.ytimg.com/vi/" + vid + "/hqdefault.jpg";
-                            if (!title.isEmpty()) {
-                                tracks.add(new MusicTrack(vid, title, artist, duration, thumb, ""));
-                            }
-                        }
-                    }
+            List<JsonObject> nodes = new ArrayList<>();
+            findVideoNodes(root, nodes);
+            for (JsonObject node : nodes) {
+                MusicTrack parsed = parseAnyVideoNode(node);
+                if (parsed != null && parsed.getId() != null && seenIds.add(parsed.getId())) {
+                    tracks.add(parsed);
                 }
             }
         } catch (Exception e) {
@@ -463,8 +564,26 @@ public class YouTubeApiHelper {
     }
 
     public void getPersonalizedFeed(android.content.Context context, String category, boolean forceRefresh, Callback<SearchResult> callback) {
+        if (!forceRefresh && context != null) {
+            List<MusicTrack> cachedDisk = getCachedFeedSync(context, category);
+            if (!cachedDisk.isEmpty() && isDiskFeedFresh(context, category)) {
+                mainHandler.post(() -> callback.onSuccess(new SearchResult(cachedDisk, null)));
+                return;
+            }
+        }
         apiExecutor.execute(() -> {
             try {
+                if ("YT Music".equalsIgnoreCase(category) || "Charts".equalsIgnoreCase(category) || "Explore".equalsIgnoreCase(category)) {
+                    String browseId = "Charts".equalsIgnoreCase(category) ? "FEmusic_charts"
+                            : ("Explore".equalsIgnoreCase(category) ? "FEmusic_explore" : "FEmusic_home");
+                    List<MusicTrack> ytm = fetchYtMusicBrowseSync(browseId);
+                    if (!ytm.isEmpty()) {
+                        if (context != null) saveCachedFeedSync(context, category, ytm);
+                        final SearchResult ytmRes = new SearchResult(ytm, null);
+                        mainHandler.post(() -> callback.onSuccess(ytmRes));
+                        return;
+                    }
+                }
                 List<String> queries = MusicRecommendationEngine.buildHomeQueries(context, category, forceRefresh);
                 List<java.util.concurrent.Future<SearchResult>> futures = new ArrayList<>();
                 for (String q : queries) {
@@ -489,7 +608,7 @@ public class YouTubeApiHelper {
                 String lastCont = null;
                 for (java.util.concurrent.Future<SearchResult> f : futures) {
                     try {
-                        SearchResult sr = f.get(18, TimeUnit.SECONDS);
+                        SearchResult sr = f.get(10, TimeUnit.SECONDS);
                         if (sr != null && !sr.getTracks().isEmpty()) {
                             buckets.add(sr.getTracks());
                             lastCont = sr.getContinuationToken();
@@ -507,6 +626,7 @@ public class YouTubeApiHelper {
                     mainHandler.post(() -> callback.onError(new IOException("Unable to load feed")));
                     return;
                 }
+                if (context != null) saveCachedFeedSync(context, category, merged);
                 final SearchResult res = new SearchResult(merged, lastCont);
                 mainHandler.post(() -> callback.onSuccess(res));
             } catch (Throwable t) {
@@ -518,6 +638,51 @@ public class YouTubeApiHelper {
                 }
             }
         });
+    }
+
+    private List<MusicTrack> fetchYtMusicBrowseSync(String browseId) {
+        try {
+            JsonObject clientObj = new JsonObject();
+            clientObj.addProperty("clientName", "WEB_REMIX");
+            clientObj.addProperty("clientVersion", "1.20260707.12.00");
+            clientObj.addProperty("hl", "en");
+            clientObj.addProperty("gl", "IN");
+
+            JsonObject contextObj = new JsonObject();
+            contextObj.add("client", clientObj);
+            JsonObject bodyObj = new JsonObject();
+            bodyObj.add("context", contextObj);
+            bodyObj.addProperty("browseId", browseId);
+
+            Request req = new Request.Builder()
+                    .url("https://music.youtube.com/youtubei/v1/browse?prettyPrint=false")
+                    .post(RequestBody.create(bodyObj.toString(), JSON_MEDIA_TYPE))
+                    .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
+                    .header("Origin", "https://music.youtube.com")
+                    .header("Referer", "https://music.youtube.com/")
+                    .header("X-Youtube-Client-Name", "67")
+                    .header("X-Youtube-Client-Version", "1.20260707.12.00")
+                    .build();
+
+            try (Response resp = httpClient.newCall(req).execute()) {
+                if (!resp.isSuccessful() || resp.body() == null) return new ArrayList<>();
+                JsonObject root = JsonParser.parseString(resp.body().string()).getAsJsonObject();
+                List<JsonObject> nodes = new ArrayList<>();
+                findVideoNodes(root, nodes);
+                List<MusicTrack> out = new ArrayList<>();
+                java.util.HashSet<String> seen = new java.util.HashSet<>();
+                for (JsonObject node : nodes) {
+                    MusicTrack t = parseAnyVideoNode(node);
+                    if (t != null && t.getId() != null && seen.add(t.getId())) {
+                        out.add(t);
+                    }
+                }
+                return out;
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "fetchYtMusicBrowseSync(" + browseId + ") failed: " + e.getMessage());
+            return new ArrayList<>();
+        }
     }
 
     public void getTrending(String category, Callback<SearchResult> callback) {
@@ -579,9 +744,10 @@ public class YouTubeApiHelper {
             JsonObject root = JsonParser.parseString(jsonStr).getAsJsonObject();
             List<JsonObject> videoNodes = new ArrayList<>();
             findVideoNodes(root, videoNodes);
+            java.util.HashSet<String> seen = new java.util.HashSet<>();
             for (JsonObject v : videoNodes) {
-                MusicTrack track = parseSingleVideoRenderer(v);
-                if (track != null) {
+                MusicTrack track = parseAnyVideoNode(v);
+                if (track != null && track.getId() != null && seen.add(track.getId())) {
                     tracks.add(track);
                 }
             }
@@ -593,22 +759,251 @@ public class YouTubeApiHelper {
     }
 
     private void findVideoNodes(JsonElement el, List<JsonObject> list) {
-        if (el == null) return;
+        if (el == null || el.isJsonNull()) return;
         if (el.isJsonObject()) {
             JsonObject obj = el.getAsJsonObject();
-            if (obj.has("videoRenderer") && obj.get("videoRenderer").isJsonObject()) {
-                list.add(obj.getAsJsonObject("videoRenderer"));
+            for (String nodeKey : new String[]{
+                    "videoRenderer",
+                    "compactVideoRenderer",
+                    "gridVideoRenderer",
+                    "playlistPanelVideoRenderer",
+                    "lockupViewModel",
+                    "musicResponsiveListItemRenderer",
+                    "musicTwoRowItemRenderer"
+            }) {
+                if (obj.has(nodeKey) && obj.get(nodeKey).isJsonObject()) {
+                    JsonObject wrapped = new JsonObject();
+                    wrapped.addProperty("_nodeType", nodeKey);
+                    wrapped.add("data", obj.getAsJsonObject(nodeKey));
+                    list.add(wrapped);
+                    return;
+                }
             }
             for (Map.Entry<String, JsonElement> entry : obj.entrySet()) {
-                if (!"videoRenderer".equals(entry.getKey())) {
-                    findVideoNodes(entry.getValue(), list);
-                }
+                findVideoNodes(entry.getValue(), list);
             }
         } else if (el.isJsonArray()) {
             for (JsonElement item : el.getAsJsonArray()) {
                 findVideoNodes(item, list);
             }
         }
+    }
+
+    private MusicTrack parseAnyVideoNode(JsonObject wrapper) {
+        if (wrapper == null) return null;
+        String type = wrapper.has("_nodeType") ? wrapper.get("_nodeType").getAsString() : "";
+        JsonObject data = wrapper.has("data") ? wrapper.getAsJsonObject("data") : wrapper;
+        if ("lockupViewModel".equals(type)) {
+            return parseLockupViewModel(data);
+        }
+        if ("musicResponsiveListItemRenderer".equals(type)) {
+            return parseMusicResponsiveItem(data);
+        }
+        if ("musicTwoRowItemRenderer".equals(type)) {
+            return parseMusicTwoRowItem(data);
+        }
+        return parseSingleVideoRenderer(data);
+    }
+
+    private MusicTrack parseLockupViewModel(JsonObject lv) {
+        try {
+            String videoId = lv.has("contentId") ? lv.get("contentId").getAsString() : null;
+            String ctype = lv.has("contentType") ? lv.get("contentType").getAsString() : "";
+            if (videoId == null || videoId.length() != 11) return null;
+            if (!ctype.isEmpty() && !ctype.contains("VIDEO")) return null;
+
+            String title = "";
+            String artist = "YouTube Music";
+            String views = "";
+            if (lv.has("metadata") && lv.getAsJsonObject("metadata").has("lockupMetadataViewModel")) {
+                JsonObject meta = lv.getAsJsonObject("metadata").getAsJsonObject("lockupMetadataViewModel");
+                if (meta.has("title")) {
+                    title = extractLockupText(meta.get("title"));
+                }
+                if (meta.has("metadata") && meta.getAsJsonObject("metadata").has("contentMetadataViewModel")) {
+                    JsonObject cm = meta.getAsJsonObject("metadata").getAsJsonObject("contentMetadataViewModel");
+                    if (cm.has("metadataRows") && cm.get("metadataRows").isJsonArray()) {
+                        JsonArray rows = cm.getAsJsonArray("metadataRows");
+                        if (rows.size() > 0) artist = extractLockupRowText(rows.get(0));
+                        if (rows.size() > 1) views = extractLockupRowText(rows.get(1));
+                    }
+                }
+            }
+            if (title.isEmpty()) return null;
+            if (artist.isEmpty()) artist = "YouTube Music";
+
+            String thumbUrl = extractThumbFromSources(lv);
+            String duration = extractBadgeDuration(lv.get("contentImage"));
+            return new MusicTrack(videoId, title, artist, duration, MusicTrack.normalizeThumbUrl(thumbUrl, videoId), views);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private MusicTrack parseMusicTwoRowItem(JsonObject r) {
+        try {
+            if (!r.has("navigationEndpoint") || !r.get("navigationEndpoint").isJsonObject()) return null;
+            JsonObject nav = r.getAsJsonObject("navigationEndpoint");
+            if (!nav.has("watchEndpoint") || !nav.getAsJsonObject("watchEndpoint").has("videoId")) return null;
+            String videoId = nav.getAsJsonObject("watchEndpoint").get("videoId").getAsString();
+            String title = extractText(r.get("title"));
+            if (videoId == null || videoId.isEmpty() || title.isEmpty()) return null;
+            String sub = extractText(r.get("subtitle"));
+            String artist = sub.isEmpty() ? "YouTube Music" : sub;
+            String rawThumb = extractMusicThumbnailUrl(r.get("thumbnailRenderer"));
+            return new MusicTrack(videoId, title, artist, "--:--", MusicTrack.normalizeThumbUrl(rawThumb, videoId), "");
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private MusicTrack parseMusicResponsiveItem(JsonObject r) {
+        try {
+            String videoId = null;
+            if (r.has("playlistItemData") && r.getAsJsonObject("playlistItemData").has("videoId")) {
+                videoId = r.getAsJsonObject("playlistItemData").get("videoId").getAsString();
+            }
+            if ((videoId == null || videoId.isEmpty()) && r.has("overlay")) {
+                videoId = findNestedString(r.get("overlay"), "videoId");
+            }
+            if (videoId == null || videoId.isEmpty()) return null;
+
+            String title = "";
+            String artist = "YouTube Music";
+            String duration = "--:--";
+            if (r.has("flexColumns") && r.get("flexColumns").isJsonArray()) {
+                JsonArray cols = r.getAsJsonArray("flexColumns");
+                if (cols.size() > 0 && cols.get(0).isJsonObject()) {
+                    JsonObject c0 = cols.get(0).getAsJsonObject().getAsJsonObject("musicResponsiveListItemFlexColumnRenderer");
+                    if (c0 != null) title = extractText(c0.get("text"));
+                }
+                if (cols.size() > 1 && cols.get(1).isJsonObject()) {
+                    JsonObject c1 = cols.get(1).getAsJsonObject().getAsJsonObject("musicResponsiveListItemFlexColumnRenderer");
+                    if (c1 != null) {
+                        String sub = extractText(c1.get("text"));
+                        if (!sub.isEmpty()) {
+                            String[] parts = sub.split("•");
+                            artist = parts[0].trim();
+                            for (String p : parts) {
+                                String pt = p.trim();
+                                if (pt.matches("^\\d+:\\d{2}(:\\d{2})?$")) {
+                                    duration = pt;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (title.isEmpty()) return null;
+            String rawThumb = extractMusicThumbnailUrl(r.get("thumbnail"));
+            return new MusicTrack(videoId, title, artist, duration, MusicTrack.normalizeThumbUrl(rawThumb, videoId), "");
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static String extractLockupText(JsonElement el) {
+        if (el == null || !el.isJsonObject()) return extractText(el);
+        JsonObject obj = el.getAsJsonObject();
+        if (obj.has("content")) return obj.get("content").getAsString().trim();
+        return extractText(el);
+    }
+
+    private static String extractLockupRowText(JsonElement rowEl) {
+        if (rowEl == null || !rowEl.isJsonObject()) return "";
+        JsonObject row = rowEl.getAsJsonObject();
+        if (!row.has("metadataParts") || !row.get("metadataParts").isJsonArray()) return "";
+        StringBuilder sb = new StringBuilder();
+        for (JsonElement p : row.getAsJsonArray("metadataParts")) {
+            if (!p.isJsonObject()) continue;
+            JsonObject po = p.getAsJsonObject();
+            String t = extractLockupText(po.get("text"));
+            if (!t.isEmpty() && !t.toLowerCase(java.util.Locale.US).contains("view full")) {
+                if (sb.length() > 0) sb.append(" · ");
+                sb.append(t);
+            }
+        }
+        return sb.toString();
+    }
+
+    private static String extractThumbFromSources(JsonObject lv) {
+        try {
+            JsonObject ci = lv.getAsJsonObject("contentImage");
+            if (ci == null) return "";
+            JsonElement sourcesEl = findNestedElement(ci, "sources");
+            if (sourcesEl != null && sourcesEl.isJsonArray()) {
+                JsonArray arr = sourcesEl.getAsJsonArray();
+                if (arr.size() > 0 && arr.get(arr.size() - 1).isJsonObject()) {
+                    JsonObject last = arr.get(arr.size() - 1).getAsJsonObject();
+                    if (last.has("url")) return last.get("url").getAsString();
+                }
+            }
+        } catch (Exception ignored) {}
+        return "";
+    }
+
+    private static String extractMusicThumbnailUrl(JsonElement thumbRenderer) {
+        try {
+            if (thumbRenderer == null || !thumbRenderer.isJsonObject()) return "";
+            JsonObject mtr = thumbRenderer.getAsJsonObject().getAsJsonObject("musicThumbnailRenderer");
+            if (mtr == null || !mtr.has("thumbnail")) return "";
+            JsonArray arr = mtr.getAsJsonObject("thumbnail").getAsJsonArray("thumbnails");
+            if (arr != null && arr.size() > 0) {
+                String url = arr.get(arr.size() - 1).getAsJsonObject().get("url").getAsString();
+                if (url.contains("googleusercontent.com/") && url.contains("=w")) {
+                    url = url.replaceAll("=w\\d+-h\\d+", "=w480-h480");
+                }
+                return url;
+            }
+        } catch (Exception ignored) {}
+        return "";
+    }
+
+    private static String extractBadgeDuration(JsonElement el) {
+        if (el == null || el.isJsonNull()) return "--:--";
+        if (el.isJsonObject()) {
+            JsonObject obj = el.getAsJsonObject();
+            if (obj.has("thumbnailBadgeViewModel") && obj.get("thumbnailBadgeViewModel").isJsonObject()) {
+                JsonObject b = obj.getAsJsonObject("thumbnailBadgeViewModel");
+                if (b.has("text")) {
+                    String txt = b.get("text").getAsString().trim();
+                    if (txt.matches("^\\d+(:\\d{1,2}){1,2}$")) return txt;
+                }
+            }
+            for (Map.Entry<String, JsonElement> e : obj.entrySet()) {
+                String found = extractBadgeDuration(e.getValue());
+                if (!"--:--".equals(found)) return found;
+            }
+        } else if (el.isJsonArray()) {
+            for (JsonElement child : el.getAsJsonArray()) {
+                String found = extractBadgeDuration(child);
+                if (!"--:--".equals(found)) return found;
+            }
+        }
+        return "--:--";
+    }
+
+    private static JsonElement findNestedElement(JsonElement el, String key) {
+        if (el == null || el.isJsonNull()) return null;
+        if (el.isJsonObject()) {
+            JsonObject o = el.getAsJsonObject();
+            if (o.has(key)) return o.get(key);
+            for (Map.Entry<String, JsonElement> e : o.entrySet()) {
+                JsonElement r = findNestedElement(e.getValue(), key);
+                if (r != null) return r;
+            }
+        } else if (el.isJsonArray()) {
+            for (JsonElement c : el.getAsJsonArray()) {
+                JsonElement r = findNestedElement(c, key);
+                if (r != null) return r;
+            }
+        }
+        return null;
+    }
+
+    private static String findNestedString(JsonElement el, String key) {
+        JsonElement found = findNestedElement(el, key);
+        return found != null && found.isJsonPrimitive() ? found.getAsString() : null;
     }
 
     private String findContinuationToken(JsonElement el) {
@@ -740,7 +1135,7 @@ public class YouTubeApiHelper {
                 }
             }
 
-            return new MusicTrack(videoId, title, artist, duration, thumbUrl, views);
+            return new MusicTrack(videoId, title, artist, duration, MusicTrack.normalizeThumbUrl(thumbUrl, videoId), views);
         } catch (Exception ignored) {
             return null;
         }
@@ -881,13 +1276,231 @@ public class YouTubeApiHelper {
         return getStreamUrlSync(videoId, false);
     }
 
+    public void prefetchAudioStream(String videoId) {
+        if (videoId == null || videoId.isEmpty()) return;
+        CachedStream cached = streamCache.get(videoId);
+        if (cached != null && cached.isValid() && cached.fastStreamUrl != null) return;
+        apiExecutor.execute(() -> {
+            Object lock = streamLocks.computeIfAbsent(videoId, k -> new Object());
+            synchronized (lock) {
+                CachedStream recheck = streamCache.get(videoId);
+                if (recheck == null || !recheck.isValid()) {
+                    getStreamUrlSync(videoId, true);
+                }
+            }
+        });
+    }
+
+    public String getCachedAudioStreamIfValid(String videoId) {
+        if (videoId == null || videoId.isEmpty()) return null;
+        CachedStream cached = streamCache.get(videoId);
+        if (cached != null && cached.isValid()) {
+            return cached.fastStreamUrl != null ? cached.fastStreamUrl : cached.fallbackStreamUrl;
+        }
+        return null;
+    }
+
+    public VideoStreamOption pickPreferredVideoOptionSync(String videoId, String preferredLabel) {
+        if (videoId == null || videoId.isEmpty()) return null;
+        List<VideoStreamOption> list = videoStreamCache.get(videoId);
+        Long ts = videoStreamCacheTs.get(videoId);
+        if (list == null || list.isEmpty() || ts == null || (System.currentTimeMillis() - ts) >= (4 * 3600 * 1000L)) {
+            Object lock = streamLocks.computeIfAbsent(videoId, k -> new Object());
+            synchronized (lock) {
+                getStreamUrlSync(videoId, true);
+                list = videoStreamCache.get(videoId);
+            }
+        }
+        if (list == null || list.isEmpty()) return null;
+        if (preferredLabel != null && !"Auto".equalsIgnoreCase(preferredLabel)) {
+            for (VideoStreamOption o : list) {
+                if (preferredLabel.equalsIgnoreCase(o.qualityLabel)) return o;
+            }
+        }
+        // Prefer crisp 480p/360p muxed or 720p adaptive
+        for (VideoStreamOption o : list) {
+            if (o.height == 480 || o.height == 360) return o;
+        }
+        return list.get(list.size() - 1);
+    }
+
+    public void fetchLyrics(String rawTitle, String rawArtist, Callback<LyricsResult> callback) {
+        apiExecutor.execute(() -> {
+            try {
+                String cleanTitle = MusicRecommendationEngine.normalizeTitleKey(rawTitle);
+                if (cleanTitle.isEmpty()) cleanTitle = rawTitle != null ? rawTitle : "";
+                String cleanArtist = MusicRecommendationEngine.normalizeArtistKey(rawArtist);
+                String q = URLEncoder.encode((cleanTitle + " " + cleanArtist).trim(), "UTF-8");
+                Request req = new Request.Builder()
+                        .url("https://lrclib.net/api/search?q=" + q)
+                        .header("User-Agent", "YMusicV4-Android/1.0")
+                        .build();
+                try (Response resp = httpClient.newCall(req).execute()) {
+                    if (resp.isSuccessful() && resp.body() != null) {
+                        JsonArray arr = JsonParser.parseString(resp.body().string()).getAsJsonArray();
+                        for (JsonElement el : arr) {
+                            if (!el.isJsonObject()) continue;
+                            JsonObject obj = el.getAsJsonObject();
+                            String plain = obj.has("plainLyrics") && !obj.get("plainLyrics").isJsonNull()
+                                    ? obj.get("plainLyrics").getAsString() : "";
+                            String synced = obj.has("syncedLyrics") && !obj.get("syncedLyrics").isJsonNull()
+                                    ? obj.get("syncedLyrics").getAsString() : "";
+                            if (!plain.isEmpty() || !synced.isEmpty()) {
+                                String tName = obj.has("trackName") ? obj.get("trackName").getAsString() : rawTitle;
+                                String aName = obj.has("artistName") ? obj.get("artistName").getAsString() : rawArtist;
+                                LyricsResult res = new LyricsResult(tName, aName, plain, synced);
+                                mainHandler.post(() -> callback.onSuccess(res));
+                                return;
+                            }
+                        }
+                    }
+                }
+                mainHandler.post(() -> callback.onError(new IOException("No lyrics found for this song")));
+            } catch (Exception e) {
+                mainHandler.post(() -> callback.onError(e));
+            }
+        });
+    }
+
     public String getFallbackStreamUrlSync(String videoId) {
         if (videoId == null || videoId.isEmpty()) return null;
         CachedStream cached = streamCache.get(videoId);
         if (cached != null && cached.isValid() && cached.fallbackStreamUrl != null) {
-            return cached.fallbackStreamUrl;
+            if (cached.fastStreamUrl != null && !cached.fallbackStreamUrl.equals(cached.fastStreamUrl)) {
+                return cached.fallbackStreamUrl;
+            }
         }
+        invalidateCachedStream(videoId);
+        // Try ANDROID_VR directly as alternate fallback if VISIONOS was primary
+        try {
+            String[] vr = fetchPlayerFromAndroidVr(videoId, cachedVisitorData);
+            if (vr[0] != null || vr[1] != null) {
+                return vr[1] != null ? vr[1] : vr[0];
+            }
+        } catch (Exception ignored) {}
         return getStreamUrlSync(videoId, false);
+    }
+
+    private String[] fetchPlayerFromVisionOs(String videoId, String visitorData) {
+        try {
+            JsonObject playbackContext = new JsonObject();
+            JsonObject contentPlaybackContext = new JsonObject();
+            contentPlaybackContext.addProperty("html5Preference", "HTML5_PREF_WANTS");
+            contentPlaybackContext.addProperty("signatureTimestamp", cachedSts > 0 ? cachedSts : 20802);
+            playbackContext.add("contentPlaybackContext", contentPlaybackContext);
+
+            JsonObject clientObj = new JsonObject();
+            clientObj.addProperty("clientName", "VISIONOS");
+            clientObj.addProperty("clientVersion", "1.02");
+            clientObj.addProperty("deviceMake", "Apple");
+            clientObj.addProperty("deviceModel", "RealityDevice17,1");
+            clientObj.addProperty("userAgent", UA_VISIONOS);
+            clientObj.addProperty("osName", "visionOS");
+            clientObj.addProperty("osVersion", "26.5.23O471");
+            clientObj.addProperty("hl", "en");
+            clientObj.addProperty("gl", "IN");
+            if (visitorData != null && !visitorData.isEmpty()) {
+                clientObj.addProperty("visitorData", visitorData);
+            }
+            JsonObject contextObj = new JsonObject();
+            contextObj.add("client", clientObj);
+
+            JsonObject playerBody = new JsonObject();
+            playerBody.add("context", contextObj);
+            playerBody.addProperty("videoId", videoId);
+            playerBody.add("playbackContext", playbackContext);
+            playerBody.addProperty("contentCheckOk", true);
+            playerBody.addProperty("racyCheckOk", true);
+
+            Request.Builder playerReqBuilder = new Request.Builder()
+                    .url("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
+                    .post(RequestBody.create(playerBody.toString(), JSON_MEDIA_TYPE))
+                    .header("User-Agent", UA_VISIONOS)
+                    .header("X-YouTube-Client-Name", "101")
+                    .header("X-YouTube-Client-Version", "1.02")
+                    .header("Origin", "https://www.youtube.com");
+            if (visitorData != null && !visitorData.isEmpty()) {
+                playerReqBuilder.header("X-Goog-Visitor-Id", visitorData);
+            }
+
+            try (Response playerResp = httpClient.newCall(playerReqBuilder.build()).execute()) {
+                if (playerResp.isSuccessful() && playerResp.body() != null) {
+                    String visionJson = playerResp.body().string();
+                    String[] streams = parseAudioStreams(visionJson);
+                    parseAndCacheVideoStreams(videoId, visionJson, UA_VISIONOS);
+                    return streams;
+                } else {
+                    Log.w(TAG, "VISIONOS Player failed code=" + playerResp.code());
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "VISIONOS error: " + e.getMessage());
+        }
+        return new String[]{null, null};
+    }
+
+    private String[] fetchPlayerFromAndroidVr(String videoId, String visitorData) {
+        try {
+            JsonObject playbackContext = new JsonObject();
+            JsonObject contentPlaybackContext = new JsonObject();
+            contentPlaybackContext.addProperty("html5Preference", "HTML5_PREF_WANTS");
+            contentPlaybackContext.addProperty("signatureTimestamp", cachedSts > 0 ? cachedSts : 20802);
+            playbackContext.add("contentPlaybackContext", contentPlaybackContext);
+
+            JsonObject vrClient = new JsonObject();
+            vrClient.addProperty("clientName", "ANDROID_VR");
+            vrClient.addProperty("clientVersion", "1.71.26");
+            vrClient.addProperty("androidSdkVersion", 32);
+            vrClient.addProperty("deviceMake", "Oculus");
+            vrClient.addProperty("deviceModel", "Quest 3");
+            vrClient.addProperty("osName", "Android");
+            vrClient.addProperty("osVersion", "12L");
+            vrClient.addProperty("hl", "en");
+            vrClient.addProperty("gl", "IN");
+            if (visitorData != null && !visitorData.isEmpty()) {
+                vrClient.addProperty("visitorData", visitorData);
+            }
+            JsonObject vrContext = new JsonObject();
+            vrContext.add("client", vrClient);
+            JsonObject vrBody = new JsonObject();
+            vrBody.add("context", vrContext);
+            vrBody.addProperty("videoId", videoId);
+            vrBody.add("playbackContext", playbackContext);
+            vrBody.addProperty("contentCheckOk", true);
+            vrBody.addProperty("racyCheckOk", true);
+
+            Request.Builder vrReqBuilder = new Request.Builder()
+                    .url("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
+                    .post(RequestBody.create(vrBody.toString(), JSON_MEDIA_TYPE))
+                    .header("User-Agent", UA_ANDROID_VR)
+                    .header("X-YouTube-Client-Name", "28")
+                    .header("X-YouTube-Client-Version", "1.71.26");
+            if (visitorData != null && !visitorData.isEmpty()) {
+                vrReqBuilder.header("X-Goog-Visitor-Id", visitorData);
+            }
+            try (Response vrResp = httpClient.newCall(vrReqBuilder.build()).execute()) {
+                if (vrResp.isSuccessful() && vrResp.body() != null) {
+                    String resStr = vrResp.body().string();
+                    try {
+                        JsonObject root = JsonParser.parseString(resStr).getAsJsonObject();
+                        if (root.has("responseContext")) {
+                            JsonObject ctx = root.getAsJsonObject("responseContext");
+                            if (ctx.has("visitorData")) {
+                                cachedVisitorData = ctx.get("visitorData").getAsString();
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                    String[] vrStreams = parseAudioStreams(resStr);
+                    parseAndCacheVideoStreams(videoId, resStr, UA_ANDROID_VR);
+                    return vrStreams;
+                } else {
+                    Log.w(TAG, "ANDROID_VR player failed code=" + vrResp.code());
+                }
+            }
+        } catch (Exception vre) {
+            Log.w(TAG, "ANDROID_VR error: " + vre.getMessage());
+        }
+        return new String[]{null, null};
     }
 
     public String getStreamUrlSync(String videoId, boolean preferFastLowBandwidth) {
@@ -907,138 +1520,32 @@ public class YouTubeApiHelper {
         try {
             String visitorData = cachedVisitorData;
             if (visitorData == null || visitorData.isEmpty()) {
-                apiExecutor.execute(this::ensureVisitorData);
+                visitorData = ensureVisitorData();
             }
 
-            JsonObject playbackContext = new JsonObject();
-            JsonObject contentPlaybackContext = new JsonObject();
-            contentPlaybackContext.addProperty("html5Preference", "HTML5_PREF_WANTS");
-            contentPlaybackContext.addProperty("signatureTimestamp", cachedSts > 0 ? cachedSts : 20775);
-            playbackContext.add("contentPlaybackContext", contentPlaybackContext);
+            // 1. Primary: VISIONOS client (returns HTTP 200/206 reliably without bot/403 blocks + full video/audio formats)
+            String[] streams = fetchPlayerFromVisionOs(videoId, visitorData);
+            String fastStream = streams[0];
+            String fallbackStream = streams[1];
+            String resolvedUa = UA_VISIONOS;
 
-            String fastStream = null;
-            String fallbackStream = null;
-            String resolvedUa = UA_ANDROID_VR;
-
-            // 1. Primary: ANDROID_VR client (fast, no homepage scrape required, clean direct audio streams)
-            try {
-                JsonObject vrClient = new JsonObject();
-                vrClient.addProperty("clientName", "ANDROID_VR");
-                vrClient.addProperty("clientVersion", "1.60.19");
-                vrClient.addProperty("androidSdkVersion", 32);
-                vrClient.addProperty("deviceMake", "Oculus");
-                vrClient.addProperty("deviceModel", "Quest 3");
-                vrClient.addProperty("osName", "Android");
-                vrClient.addProperty("osVersion", "12L");
-                vrClient.addProperty("hl", "en");
-                vrClient.addProperty("gl", "US");
-                if (visitorData != null && !visitorData.isEmpty()) {
-                    vrClient.addProperty("visitorData", visitorData);
-                }
-                JsonObject vrContext = new JsonObject();
-                vrContext.add("client", vrClient);
-                JsonObject vrBody = new JsonObject();
-                vrBody.add("context", vrContext);
-                vrBody.addProperty("videoId", videoId);
-                vrBody.add("playbackContext", playbackContext);
-                vrBody.addProperty("contentCheckOk", true);
-                vrBody.addProperty("racyCheckOk", true);
-
-                Request.Builder vrReqBuilder = new Request.Builder()
-                        .url("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
-                        .post(RequestBody.create(vrBody.toString(), JSON_MEDIA_TYPE))
-                        .header("User-Agent", UA_ANDROID_VR)
-                        .header("X-YouTube-Client-Name", "28")
-                        .header("X-YouTube-Client-Version", "1.60.19");
-                if (visitorData != null && !visitorData.isEmpty()) {
-                    vrReqBuilder.header("X-Goog-Visitor-Id", visitorData);
-                }
-                try (Response vrResp = httpClient.newCall(vrReqBuilder.build()).execute()) {
-                    if (vrResp.isSuccessful() && vrResp.body() != null) {
-                        String resStr = vrResp.body().string();
-                        try {
-                            JsonObject root = JsonParser.parseString(resStr).getAsJsonObject();
-                            if (root.has("responseContext")) {
-                                JsonObject ctx = root.getAsJsonObject("responseContext");
-                                if (ctx.has("visitorData")) {
-                                    cachedVisitorData = ctx.get("visitorData").getAsString();
-                                }
-                            }
-                        } catch (Exception ignored) {}
-                        String[] vrStreams = parseAudioStreams(resStr);
-                        fastStream = vrStreams[0];
-                        fallbackStream = vrStreams[1];
-                        parseAndCacheVideoStreams(videoId, resStr, UA_ANDROID_VR);
-                    } else {
-                        Log.w(TAG, "ANDROID_VR player failed code=" + vrResp.code());
-                    }
-                }
-            } catch (Exception vre) {
-                Log.w(TAG, "ANDROID_VR error: " + vre.getMessage());
-            }
-
-            // 2. Fallback: VISIONOS client if ANDROID_VR returned null
+            // 2. Fallback: ANDROID_VR 1.71.26 if VISIONOS returned null
             if (fastStream == null && fallbackStream == null) {
-                if (visitorData == null || visitorData.isEmpty()) {
-                    visitorData = ensureVisitorData();
-                }
-                resolvedUa = UA_VISIONOS;
-                JsonObject clientObj = new JsonObject();
-                clientObj.addProperty("clientName", "VISIONOS");
-                clientObj.addProperty("clientVersion", "1.02");
-                clientObj.addProperty("deviceMake", "Apple");
-                clientObj.addProperty("deviceModel", "RealityDevice17,1");
-                clientObj.addProperty("userAgent", UA_VISIONOS);
-                clientObj.addProperty("osName", "visionOS");
-                clientObj.addProperty("osVersion", "26.5.23O471");
-                clientObj.addProperty("hl", "en");
-                clientObj.addProperty("timeZone", "UTC");
-                clientObj.addProperty("utcOffsetMinutes", 0);
-                if (visitorData != null && !visitorData.isEmpty()) {
-                    clientObj.addProperty("visitorData", visitorData);
-                }
-                JsonObject contextObj = new JsonObject();
-                contextObj.add("client", clientObj);
-
-                JsonObject playerBody = new JsonObject();
-                playerBody.add("context", contextObj);
-                playerBody.addProperty("videoId", videoId);
-                playerBody.add("playbackContext", playbackContext);
-                playerBody.addProperty("contentCheckOk", true);
-                playerBody.addProperty("racyCheckOk", true);
-
-                Request.Builder playerReqBuilder = new Request.Builder()
-                        .url("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
-                        .post(RequestBody.create(playerBody.toString(), JSON_MEDIA_TYPE))
-                        .header("User-Agent", UA_VISIONOS)
-                        .header("X-YouTube-Client-Name", "101")
-                        .header("X-YouTube-Client-Version", "1.02")
-                        .header("Origin", "https://www.youtube.com");
-                if (visitorData != null && !visitorData.isEmpty()) {
-                    playerReqBuilder.header("X-Goog-Visitor-Id", visitorData);
-                }
-
-                try (Response playerResp = httpClient.newCall(playerReqBuilder.build()).execute()) {
-                    if (playerResp.isSuccessful() && playerResp.body() != null) {
-                        String visionJson = playerResp.body().string();
-                        String[] streams = parseAudioStreams(visionJson);
-                        fastStream = streams[0];
-                        fallbackStream = streams[1];
-                        parseAndCacheVideoStreams(videoId, visionJson, UA_VISIONOS);
-                    } else {
-                        Log.e(TAG, "VISIONOS Player request failed with code: " + playerResp.code());
-                    }
-                }
+                resolvedUa = UA_ANDROID_VR;
+                streams = fetchPlayerFromAndroidVr(videoId, visitorData);
+                fastStream = streams[0];
+                fallbackStream = streams[1];
             }
 
             if (fastStream != null || fallbackStream != null) {
-                Log.i(TAG, "Audio stream resolved successfully for " + videoId + " (fast=" + (fastStream != null) + ", fallback=" + (fallbackStream != null) + ")");
+                Log.i(TAG, "Audio stream resolved via " + (UA_VISIONOS.equals(resolvedUa) ? "VISIONOS" : "ANDROID_VR")
+                        + " for " + videoId + " (fast=" + (fastStream != null) + ", fallback=" + (fallbackStream != null) + ")");
                 if (fastStream != null) streamUserAgents.put(fastStream, resolvedUa);
                 if (fallbackStream != null) streamUserAgents.put(fallbackStream, resolvedUa);
                 streamCache.put(videoId, new CachedStream(fastStream != null ? fastStream : fallbackStream, fallbackStream != null ? fallbackStream : fastStream));
                 return preferFastLowBandwidth ? (fastStream != null ? fastStream : fallbackStream) : (fallbackStream != null ? fallbackStream : fastStream);
             } else {
-                Log.w(TAG, "Both ANDROID_VR and VISIONOS returned null streams for " + videoId);
+                Log.w(TAG, "Both VISIONOS and ANDROID_VR returned null streams for " + videoId);
             }
         } catch (Exception e) {
             Log.e(TAG, "Error resolving audio stream for " + videoId, e);
@@ -1079,7 +1586,6 @@ public class YouTubeApiHelper {
 
             java.util.LinkedHashMap<Integer, VideoStreamOption> byHeight = new java.util.LinkedHashMap<>();
 
-            // 1. Muxed formats (video + audio) first
             JsonArray combined = streamingData.getAsJsonArray("formats");
             if (combined != null) {
                 for (JsonElement el : combined) {
@@ -1098,7 +1604,6 @@ public class YouTubeApiHelper {
                 }
             }
 
-            // 2. Adaptive video/mp4 formats (higher resolutions: 1080p, 720p, 480p, etc.)
             JsonArray adaptive = streamingData.getAsJsonArray("adaptiveFormats");
             if (adaptive != null) {
                 for (JsonElement el : adaptive) {
@@ -1109,7 +1614,7 @@ public class YouTubeApiHelper {
                     if (!mime.startsWith("video/mp4")) continue;
                     int height = f.has("height") ? f.get("height").getAsInt() : 0;
                     if (height <= 0) continue;
-                    if (byHeight.containsKey(height)) continue; // keep muxed if same height exists
+                    if (byHeight.containsKey(height)) continue;
                     String u = f.get("url").getAsString();
                     int itag = f.has("itag") ? f.get("itag").getAsInt() : 0;
                     String label = f.has("qualityLabel") ? f.get("qualityLabel").getAsString() : (height + "p");
@@ -1148,6 +1653,7 @@ public class YouTubeApiHelper {
             if (formats != null) {
                 String opus70 = null;
                 String opus50 = null;
+                String aac48 = null;
                 String aac128 = null;
                 String opus160 = null;
                 String genericAudio = null;
@@ -1162,6 +1668,7 @@ public class YouTubeApiHelper {
 
                     if (itag == 250) opus70 = u;
                     else if (itag == 249) opus50 = u;
+                    else if (itag == 139) aac48 = u;
                     else if (itag == 140) aac128 = u;
                     else if (itag == 251) opus160 = u;
                     else if (mime.startsWith("audio/")) {
@@ -1169,17 +1676,18 @@ public class YouTubeApiHelper {
                     }
                 }
 
-                // Fast low-bandwidth stream: Opus 70kbps or 50kbps (tiny 4KB header, minimal buffering, starts instantly with 70% less data!)
-                if (opus70 != null) fastUrl = opus70;
+                // Prefer M4A AAC (140/139) for universal instant seeking & MergingMediaSource parity, then Opus
+                if (aac128 != null) fastUrl = aac128;
+                else if (opus70 != null) fastUrl = opus70;
+                else if (aac48 != null) fastUrl = aac48;
                 else if (opus50 != null) fastUrl = opus50;
-                else if (aac128 != null) fastUrl = aac128;
                 else if (opus160 != null) fastUrl = opus160;
                 else fastUrl = genericAudio;
 
-                // High-quality / universal fallback stream: AAC 128kbps or Opus 160kbps
                 if (aac128 != null) fallbackUrl = aac128;
                 else if (opus160 != null) fallbackUrl = opus160;
                 else if (opus70 != null) fallbackUrl = opus70;
+                else if (aac48 != null) fallbackUrl = aac48;
                 else fallbackUrl = fastUrl;
             }
 

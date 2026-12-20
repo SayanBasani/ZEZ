@@ -64,6 +64,7 @@ public class IncomingCallActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
+        com.zez.app.music.player.MusicPlayerManager.getInstance().pauseForExternalEvent();
         com.zez.app.theme.ThemeManager.applyTheme(this, true);
         super.onCreate(savedInstanceState);
 

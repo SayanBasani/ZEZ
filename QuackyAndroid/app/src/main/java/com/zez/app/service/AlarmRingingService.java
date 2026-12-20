@@ -111,6 +111,7 @@ public class AlarmRingingService extends Service {
     }
 
     private void playAlarmAudio(String uriStr) {
+        com.zez.app.music.player.MusicPlayerManager.getInstance().pauseForExternalEvent();
         stopMedia();
         try {
             mediaPlayer = new MediaPlayer();

@@ -84,6 +84,7 @@ public class ActiveCallManager {
 
     public synchronized void setCallStarted(String callId, String callType, boolean isCaller,
                                             String peerId, String peerName, String peerPhone, String peerAvatar) {
+        com.zez.app.music.player.MusicPlayerManager.getInstance().pauseForExternalEvent();
         this.isCallActive = true;
         this.isMinimized = false;
         this.callId = callId;
