@@ -5,6 +5,10 @@
 -keep class com.zez.app.model.** { *; }
 -keep class com.zez.app.games.** { *; }
 -keep class com.zez.app.util.ChatApiClient$* { *; }
+-keep class com.zez.app.util.RecycleBinHelper$* { *; }
+-keep class com.zez.app.music.model.** { *; }
+-keep class com.zez.app.alarm.model.** { *; }
+-keep class com.zez.app.wallpaper.ChatWallpaperModel { *; }
 -dontwarn okhttp3.**
 -dontwarn okio.**
 -dontwarn javax.annotation.**

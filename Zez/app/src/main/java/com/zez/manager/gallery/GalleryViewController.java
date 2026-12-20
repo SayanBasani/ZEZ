@@ -359,14 +359,15 @@ public class GalleryViewController {
 
     private void moveSelectedToBin() {
         if (galleryAdapter == null) return;
-        List<MediaItem> selected = galleryAdapter.getSelectedItems();
+        List<MediaItem> selected = new ArrayList<>(galleryAdapter.getSelectedItems());
         if (selected.isEmpty()) {
             Toast.makeText(activity, "Select items first", Toast.LENGTH_SHORT).show();
             return;
         }
         MediaItem first = selected.get(0);
+        if (first == null) return;
         String subtitle = selected.size() == 1
-                ? first.getName()
+                ? (first.getName() != null ? first.getName() : "Selected item")
                 : selected.size() + " selected photos & videos";
         GalleryDeleteSheetHelper.showMoveToBinSheet(
                 activity,
@@ -374,10 +375,18 @@ public class GalleryViewController {
                 subtitle,
                 first.getUri(),
                 () -> {
+                    List<RecycleBinHelper.RecycledItem> batch = new ArrayList<>();
+                    long now = System.currentTimeMillis();
                     for (MediaItem item : selected) {
-                        RecycleBinHelper.addToRecycleBin(activity, item.getId(), item.getUri().toString(), item.getName());
+                        if (item == null || item.getUri() == null) continue;
+                        batch.add(new RecycleBinHelper.RecycledItem(
+                                item.getId(),
+                                item.getUri().toString(),
+                                item.getName() != null ? item.getName() : ("Media_" + item.getId()),
+                                now));
                     }
-                    Toast.makeText(activity, selected.size() + " item(s) moved to Recycle Bin", Toast.LENGTH_SHORT).show();
+                    RecycleBinHelper.addAllToRecycleBin(activity, batch);
+                    Toast.makeText(activity, batch.size() + " item(s) moved to Recycle Bin", Toast.LENGTH_SHORT).show();
                     galleryAdapter.exitSelectMode();
                     activity.resetHeaderTitle();
                     if (galleryActionBar != null) galleryActionBar.setVisibility(View.GONE);
@@ -485,6 +494,9 @@ public class GalleryViewController {
 
     private void openImageViewerPager(List<MediaItem> list, int startIdx) {
         if (list == null || list.isEmpty()) return;
+        int safeStart = Math.max(0, Math.min(startIdx, list.size() - 1));
+        int from = Math.max(0, safeStart - 40);
+        int to = Math.min(list.size(), from + 80);
         Intent intent = new Intent(activity, ImageViewerActivity.class);
 
         ArrayList<String>  uriList  = new ArrayList<>();
@@ -497,10 +509,14 @@ public class GalleryViewController {
         ArrayList<Boolean> vidList  = new ArrayList<>();
         ArrayList<Long>    durList  = new ArrayList<>();
 
-        for (MediaItem m : list) {
+        int adjustedStart = 0;
+        for (int i = from; i < to; i++) {
+            MediaItem m = list.get(i);
+            if (m == null || m.getUri() == null) continue;
+            if (i == safeStart) adjustedStart = uriList.size();
             uriList.add(m.getUri().toString());
             idList.add(m.getId());
-            nameList.add(m.getName());
+            nameList.add(m.getName() != null ? m.getName() : ("Media_" + m.getId()));
             sizeList.add(m.getSize());
             wList.add(m.getWidth());
             hList.add(m.getHeight());
@@ -508,6 +524,7 @@ public class GalleryViewController {
             vidList.add(m.isVideo());
             durList.add(m.getDuration());
         }
+        if (uriList.isEmpty()) return;
 
         intent.putStringArrayListExtra(ImageViewerActivity.EXTRA_URI_LIST, uriList);
         intent.putExtra(ImageViewerActivity.EXTRA_ID_LIST, idList);
@@ -518,7 +535,7 @@ public class GalleryViewController {
         intent.putExtra(ImageViewerActivity.EXTRA_DATE_LIST, dateList);
         intent.putExtra(ImageViewerActivity.EXTRA_VIDEO_LIST, vidList);
         intent.putExtra(ImageViewerActivity.EXTRA_DUR_LIST, durList);
-        intent.putExtra(ImageViewerActivity.EXTRA_START_IDX, startIdx);
+        intent.putExtra(ImageViewerActivity.EXTRA_START_IDX, adjustedStart);
 
         activity.startActivityForResult(intent, REQUEST_IMAGE_VIEWER);
     }

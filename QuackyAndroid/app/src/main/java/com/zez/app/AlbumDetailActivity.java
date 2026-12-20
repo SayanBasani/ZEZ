@@ -223,12 +223,14 @@ public class AlbumDetailActivity extends AppCompatActivity {
     }
 
     private void binSelected() {
-        List<MediaItem> selected = adapter.getSelectedItems();
+        if (adapter == null) return;
+        List<MediaItem> selected = new ArrayList<>(adapter.getSelectedItems());
         if (selected.isEmpty()) return;
 
         MediaItem first = selected.get(0);
+        if (first == null) return;
         String subtitle = selected.size() == 1
-                ? first.getName()
+                ? (first.getName() != null ? first.getName() : "Selected item")
                 : selected.size() + " selected photos & videos";
         GalleryDeleteSheetHelper.showMoveToBinSheet(
                 this,
@@ -236,10 +238,18 @@ public class AlbumDetailActivity extends AppCompatActivity {
                 subtitle,
                 first.getUri(),
                 () -> {
+                    List<RecycleBinHelper.RecycledItem> batch = new ArrayList<>();
+                    long now = System.currentTimeMillis();
                     for (MediaItem item : selected) {
-                        RecycleBinHelper.addToRecycleBin(this, item.getId(), item.getUri().toString(), item.getName());
+                        if (item == null || item.getUri() == null) continue;
+                        batch.add(new RecycleBinHelper.RecycledItem(
+                                item.getId(),
+                                item.getUri().toString(),
+                                item.getName() != null ? item.getName() : ("Media_" + item.getId()),
+                                now));
                     }
-                    Toast.makeText(this, selected.size() + " item(s) moved to Recycle Bin", Toast.LENGTH_SHORT).show();
+                    RecycleBinHelper.addAllToRecycleBin(this, batch);
+                    Toast.makeText(this, batch.size() + " item(s) moved to Recycle Bin", Toast.LENGTH_SHORT).show();
                     adapter.exitSelectMode();
                     actionBar.setVisibility(View.GONE);
                     tvTitle.setText(albumName);
@@ -283,6 +293,9 @@ public class AlbumDetailActivity extends AppCompatActivity {
 
     private void openImageViewerPager(List<MediaItem> list, int startIdx) {
         if (list == null || list.isEmpty()) return;
+        int safeStart = Math.max(0, Math.min(startIdx, list.size() - 1));
+        int from = Math.max(0, safeStart - 40);
+        int to = Math.min(list.size(), from + 80);
         Intent intent = new Intent(this, ImageViewerActivity.class);
         ArrayList<String> uriList = new ArrayList<>();
         ArrayList<Long> idList = new ArrayList<>();
@@ -293,10 +306,14 @@ public class AlbumDetailActivity extends AppCompatActivity {
         ArrayList<Long> dateList = new ArrayList<>();
         ArrayList<Boolean> vidList = new ArrayList<>();
         ArrayList<Long> durList = new ArrayList<>();
-        for (MediaItem m : list) {
+        int adjustedStart = 0;
+        for (int i = from; i < to; i++) {
+            MediaItem m = list.get(i);
+            if (m == null || m.getUri() == null) continue;
+            if (i == safeStart) adjustedStart = uriList.size();
             uriList.add(m.getUri().toString());
             idList.add(m.getId());
-            nameList.add(m.getName());
+            nameList.add(m.getName() != null ? m.getName() : ("Media_" + m.getId()));
             sizeList.add(m.getSize());
             wList.add(m.getWidth());
             hList.add(m.getHeight());
@@ -304,6 +321,7 @@ public class AlbumDetailActivity extends AppCompatActivity {
             vidList.add(m.isVideo());
             durList.add(m.getDuration());
         }
+        if (uriList.isEmpty()) return;
         intent.putStringArrayListExtra(ImageViewerActivity.EXTRA_URI_LIST, uriList);
         intent.putExtra(ImageViewerActivity.EXTRA_ID_LIST, idList);
         intent.putStringArrayListExtra(ImageViewerActivity.EXTRA_NAME_LIST, nameList);
@@ -313,7 +331,7 @@ public class AlbumDetailActivity extends AppCompatActivity {
         intent.putExtra(ImageViewerActivity.EXTRA_DATE_LIST, dateList);
         intent.putExtra(ImageViewerActivity.EXTRA_VIDEO_LIST, vidList);
         intent.putExtra(ImageViewerActivity.EXTRA_DUR_LIST, durList);
-        intent.putExtra(ImageViewerActivity.EXTRA_START_IDX, startIdx);
+        intent.putExtra(ImageViewerActivity.EXTRA_START_IDX, adjustedStart);
         startActivityForResult(intent, 2002);
     }
 

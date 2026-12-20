@@ -42,7 +42,8 @@ public class MediaHelper {
                     long id = iId >= 0 ? cImg.getLong(iId) : -1;
                     if (id < 0) continue;
                     Uri uri = ContentUris.withAppendedId(imagesUri, id);
-                    String name = iName >= 0 ? cImg.getString(iName) : "Photo_" + id;
+                    String name = iName >= 0 ? cImg.getString(iName) : null;
+                    if (name == null || name.trim().isEmpty()) name = "Photo_" + id;
                     long size = iSize >= 0 ? cImg.getLong(iSize) : 0;
                     long date = iDate >= 0 ? cImg.getLong(iDate) : System.currentTimeMillis() / 1000;
                     int w = iW >= 0 ? cImg.getInt(iW) : 0;
@@ -82,7 +83,8 @@ public class MediaHelper {
                     long id = iId >= 0 ? cVid.getLong(iId) : -1;
                     if (id < 0) continue;
                     Uri uri = ContentUris.withAppendedId(videosUri, id);
-                    String name = iName >= 0 ? cVid.getString(iName) : "Video_" + id;
+                    String name = iName >= 0 ? cVid.getString(iName) : null;
+                    if (name == null || name.trim().isEmpty()) name = "Video_" + id;
                     long size = iSize >= 0 ? cVid.getLong(iSize) : 0;
                     long date = iDate >= 0 ? cVid.getLong(iDate) : System.currentTimeMillis() / 1000;
                     long dur = iDur >= 0 ? cVid.getLong(iDur) : 0;

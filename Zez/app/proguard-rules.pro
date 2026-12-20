@@ -3,6 +3,10 @@
 -keepattributes *Annotation*
 -keep class com.google.gson.** { *; }
 -keep class com.zez.manager.model.** { *; }
+-keep class com.zez.manager.gallery.model.** { *; }
+-keep class com.zez.manager.gallery.util.RecycleBinHelper$* { *; }
+-keep class com.zez.manager.music.model.** { *; }
+-keep class com.zez.manager.alarm.model.** { *; }
 -keep class com.zez.manager.util.ApiClient$* { *; }
 -dontwarn okhttp3.**
 -dontwarn okio.**

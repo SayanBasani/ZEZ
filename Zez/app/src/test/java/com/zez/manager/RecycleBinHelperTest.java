@@ -47,4 +47,17 @@ public class RecycleBinHelperTest {
         assertEquals("Today", RecycleBinHelper.formatDaysRemainingBadge(
                 deleted, deleted + TimeUnit.DAYS.toMillis(35)));
     }
+
+    @Test
+    public void parseRecycledItemsJson_handlesCorruptNullAndMissingNames() {
+        assertEquals(0, RecycleBinHelper.parseRecycledItemsJson(null).size());
+        assertEquals(0, RecycleBinHelper.parseRecycledItemsJson("   ").size());
+        assertEquals(0, RecycleBinHelper.parseRecycledItemsJson("{not-valid-json").size());
+
+        String mixedJson = "[null, {\"mediaId\": 10, \"uriString\": \"\"}, {\"mediaId\": 42, \"uriString\": \"content://media/external/images/42\", \"deletedTime\": 1700000000000}]";
+        java.util.List<RecycleBinHelper.RecycledItem> items = RecycleBinHelper.parseRecycledItemsJson(mixedJson);
+        assertEquals(1, items.size());
+        assertEquals(42L, items.get(0).mediaId);
+        assertEquals("Media_42", items.get(0).name);
+    }
 }

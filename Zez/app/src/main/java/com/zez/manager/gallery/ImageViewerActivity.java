@@ -342,7 +342,9 @@ public class ImageViewerActivity extends AppCompatActivity {
     }
 
     private void confirmDelete(int pos) {
+        if (pos < 0 || pos >= mediaList.size()) return;
         MediaItem item = mediaList.get(pos);
+        if (item == null || item.getUri() == null) return;
         GalleryDeleteSheetHelper.showMoveToBinSheet(this, 1, item.getName(), item.getUri(), () -> {
             RecycleBinHelper.addToRecycleBin(this, item.getId(),
                     item.getUri().toString(), item.getName());
@@ -352,9 +354,9 @@ public class ImageViewerActivity extends AppCompatActivity {
                 setResult(RESULT_OK);
                 finish();
             } else {
-                mediaList.remove(pos);
-                viewPager.getAdapter().notifyDataSetChanged();
-                filmstripAdapter.notifyDataSetChanged();
+                mediaList.remove(item);
+                if (viewPager.getAdapter() != null) viewPager.getAdapter().notifyDataSetChanged();
+                if (filmstripAdapter != null) filmstripAdapter.notifyDataSetChanged();
                 int newPos = Math.min(pos, mediaList.size() - 1);
                 updateUIForPosition(newPos);
             }
