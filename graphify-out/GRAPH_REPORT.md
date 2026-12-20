@@ -12,7 +12,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `d1674753`
+- Built from commit: `e9229654`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -362,12 +362,12 @@
   docs/PROJECT_ARCHIVE.md → QuackyAndroid/app/src/main/java/com/zez/app/games/GameSetupActivity.java
 - `defaultAuthenticateUpgrade()` --calls--> `resolveWebSession()`  [EXTRACTED]
   Zez-Backend/src/services/callRelayWs.js → Zez-Backend/src/middleware/webSessionAuth.js
-- `LinkedDevicesActivity` --references--> `LinkedWebDevice`  [EXTRACTED]
-  QuackyAndroid/app/src/main/java/com/zez/app/LinkedDevicesActivity.java → QuackyAndroid/app/src/main/java/com/zez/app/util/ChatApiClient.java
-- `LinkedDevicesAdapter` --references--> `LinkedWebDevice`  [EXTRACTED]
-  QuackyAndroid/app/src/main/java/com/zez/app/LinkedDevicesActivity.java → QuackyAndroid/app/src/main/java/com/zez/app/util/ChatApiClient.java
-- `verifyCookieCsrf()` --calls--> `isOriginAllowed()`  [EXTRACTED]
-  Zez-Backend/src/middleware/webSessionAuth.js → Zez-Backend/src/config/corsConfig.js
+- `MainActivity` --references--> `GalleryViewController`  [EXTRACTED]
+  Zez/app/src/main/java/com/zez/manager/MainActivity.java → Zez/app/src/main/java/com/zez/manager/gallery/GalleryViewController.java
+- `ChatActivity` --references--> `ChatLocalDbHelper`  [EXTRACTED]
+  QuackyAndroid/app/src/main/java/com/zez/app/ChatActivity.java → QuackyAndroid/app/src/main/java/com/zez/app/util/ChatLocalDbHelper.java
+- `ChatActivity` --references--> `LiveChatEventListener`  [EXTRACTED]
+  QuackyAndroid/app/src/main/java/com/zez/app/ChatActivity.java → QuackyAndroid/app/src/main/java/com/zez/app/util/ChatNotificationManager.java
 
 ## Import Cycles
 - None detected.
@@ -883,16 +883,16 @@ Nodes (9): SnakesLaddersModels, InvitationEventsResult, InvitationResult, Invita
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `URL` connect `URL` to `server.js`, `worker-configuration.d.ts`?**
-  _High betweenness centrality (0.044) - this node is a cross-community bridge._
+  _High betweenness centrality (0.047) - this node is a cross-community bridge._
 - **What connects `EASY`, `HIGH`, `MEDIUM` to the rest of the system?**
   _63 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `com.google.gson.JsonObject` be split into smaller, more focused modules?**
   _Cohesion score 0.1427304964539007 - nodes in this community are weakly interconnected._
 - **Why does `startServer()` connect `server.js` to `db.js`, `chat.js`?**
-  _High betweenness centrality (0.041) - this node is a cross-community bridge._
+  _High betweenness centrality (0.044) - this node is a cross-community bridge._
 - **Should `b2StorageService.js` be split into smaller, more focused modules?**
   _Cohesion score 0.08521870286576169 - nodes in this community are weakly interconnected._
-- **Why does `MainActivity` connect `MainActivity` to `ChatMessageAdapter`, `TriangleChainActivity`, `.registerDeviceSync`, `.loadChatsData`, `ConversationsAdapter`, `ChatApiClient`, `GalleryAdapter`, `Override`, `AppCallItem`, `ChatPreferencesHelper`, `PreferencesHelper`, `android.view.View`, `com.zez.app.model.AlarmItem`, `android.widget.FrameLayout`, `MusicActivity`, `com.zez.app.model.MediaItem`, `Override`, `app/music/player/MusicPlayerService.java`, `ChatNotificationManager`, `app/MainActivity.java`, `ReleaseInfo`?**
-  _High betweenness centrality (0.014) - this node is a cross-community bridge._
+- **Why does `ChatActivity` connect `Override` to `ConversationsAdapter`, `MusicTrack`, `ChatMessageAdapter`, `app/music/player/MusicPlayerService.java`, `ChatPreferencesHelper`, `MediaItem`, `android.view.View`, `ChatNotificationManager`, `app/MainActivity.java`, `ChatApiClient`, `ChatMessage`, `android.widget.FrameLayout`, `list`?**
+  _High betweenness centrality (0.030) - this node is a cross-community bridge._
 - **Should `ChatWallpaperModel` be split into smaller, more focused modules?**
   _Cohesion score 0.07092198581560284 - nodes in this community are weakly interconnected._
