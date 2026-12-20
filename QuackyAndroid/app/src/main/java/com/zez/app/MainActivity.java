@@ -148,6 +148,8 @@ public class MainActivity extends AppCompatActivity {
     // Chat Account & Data Deletion (Google Play Compliance)
     private View rowSettingDeleteChatAccount;
     private TextView tvSettingChatAccountStatus;
+    private View rowSettingBgCalls;
+    private TextView tvSettingBgCallsStatus;
 
     // Protected Developer / Admin Controls
     private View rowSettingServer;
@@ -402,6 +404,11 @@ public class MainActivity extends AppCompatActivity {
 
         // Chat Account & Deletion Settings
         tvSettingChatAccountStatus = findViewById(R.id.tv_setting_chat_account_status);
+        rowSettingBgCalls = findViewById(R.id.row_setting_bg_calls);
+        tvSettingBgCallsStatus = findViewById(R.id.tv_setting_bg_calls_status);
+        if (rowSettingBgCalls != null) {
+            rowSettingBgCalls.setOnClickListener(v -> showBackgroundCallDeliveryDialog());
+        }
         rowSettingDeleteChatAccount = findViewById(R.id.row_setting_delete_chat_account);
         if (rowSettingDeleteChatAccount != null) {
             rowSettingDeleteChatAccount.setOnClickListener(v -> confirmDeleteChatAccount());
@@ -1360,12 +1367,9 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        com.zez.app.service.QuackyBackgroundService.dismissPersistentNotification(this);
         com.zez.app.util.AppUpdateHelper.resumePendingInstallIfPermitted(this);
         com.zez.app.util.ChatNotificationManager.getInstance().start(this);
-        if (ChatPreferencesHelper.isChatRegistered(this)) {
-            com.zez.app.service.QuackyBackgroundService.ensureRunning(this);
-        }
+        com.zez.app.service.QuackyBackgroundService.ensureRunning(this);
         if (activeCallBannerListener != null) {
             com.zez.app.util.ActiveCallManager.getInstance().registerListener(activeCallBannerListener);
         }
@@ -3955,6 +3959,57 @@ public class MainActivity extends AppCompatActivity {
                 tvSettingChatAccountStatus.setTextColor(ContextCompat.getColor(this, R.color.theme_text_secondary));
             }
         }
+
+        if (tvSettingBgCallsStatus != null) {
+            com.zez.app.util.BackgroundCallHelper.ReadinessStatus status =
+                    com.zez.app.util.BackgroundCallHelper.getReadiness(this);
+            tvSettingBgCallsStatus.setText(status.summary);
+            tvSettingBgCallsStatus.setTextColor(ContextCompat.getColor(this,
+                    status.ready ? R.color.call_incoming : R.color.theme_text_secondary));
+        }
+    }
+
+    private void showBackgroundCallDeliveryDialog() {
+        boolean listenerOn = ChatPreferencesHelper.isAlwaysOnCallListenerEnabled(this);
+        boolean batteryOk = com.zez.app.util.BackgroundCallHelper.isIgnoringBatteryOptimizations(this);
+        boolean fullScreenOk = com.zez.app.util.BackgroundCallHelper.canUseFullScreenIntent(this);
+        boolean notifOk = com.zez.app.util.BackgroundCallHelper.canPostNotifications(this);
+        boolean wsConnected = ChatNotificationManager.getInstance().isNotifyWebSocketConnected();
+
+        StringBuilder msg = new StringBuilder();
+        msg.append("Self-hosted real-time call listener (no Firebase).\n\n");
+        msg.append("• Always-On Service: ").append(listenerOn ? "Enabled" : "Paused").append("\n");
+        msg.append("• WebSocket Signal: ").append(wsConnected ? "Connected" : "Reconnecting").append("\n");
+        msg.append("• Notifications: ").append(notifOk ? "Allowed" : "Permission required").append("\n");
+        msg.append("• Lock-Screen Ring: ").append(fullScreenOk ? "Allowed" : "Action needed").append("\n");
+        msg.append("• Unrestricted Battery: ").append(batteryOk ? "Allowed" : "Restricted (Doze may delay)");
+
+        com.google.android.material.dialog.MaterialAlertDialogBuilder builder =
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                        .setTitle("Background Call Delivery")
+                        .setMessage(msg.toString())
+                        .setNegativeButton(listenerOn ? "Pause Listener" : "Enable Listener", (d, w) -> {
+                            boolean next = !listenerOn;
+                            ChatPreferencesHelper.setAlwaysOnCallListenerEnabled(this, next);
+                            com.zez.app.service.QuackyBackgroundService.ensureRunning(this);
+                            loadSettingsData();
+                            Toast.makeText(this,
+                                    next ? "Always-on call listener enabled" : "Background listener paused",
+                                    Toast.LENGTH_SHORT).show();
+                        })
+                        .setPositiveButton("Close", null);
+
+        if (!notifOk) {
+            builder.setNeutralButton("Allow Notifications", (d, w) ->
+                    com.zez.app.util.BackgroundCallHelper.openAppNotificationSettings(this));
+        } else if (!fullScreenOk) {
+            builder.setNeutralButton("Allow Full-Screen", (d, w) ->
+                    com.zez.app.util.BackgroundCallHelper.openFullScreenIntentSettings(this));
+        } else if (!batteryOk) {
+            builder.setNeutralButton("Unrestricted Battery", (d, w) ->
+                    com.zez.app.util.BackgroundCallHelper.requestBatteryOptimizationExemption(this));
+        }
+        builder.show();
     }
 
     private void confirmDeleteChatAccount() {
@@ -4003,6 +4058,7 @@ public class MainActivity extends AppCompatActivity {
         ChatPreferencesHelper.clearChatUser(MainActivity.this);
         com.zez.app.util.ChatLocalDbHelper.getInstance(MainActivity.this).clearAllData();
         ChatNotificationManager.getInstance().stop();
+        com.zez.app.service.QuackyBackgroundService.stopIfRunning(MainActivity.this);
 
         Toast.makeText(MainActivity.this, "Chat account and all data deleted permanently.", Toast.LENGTH_LONG).show();
 

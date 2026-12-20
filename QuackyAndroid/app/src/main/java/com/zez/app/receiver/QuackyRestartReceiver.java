@@ -9,37 +9,35 @@ import android.os.Build;
 import android.os.SystemClock;
 import android.util.Log;
 
-import com.zez.app.service.CallSyncWorker;
 import com.zez.app.service.QuackyBackgroundService;
 import com.zez.app.util.ChatNotificationManager;
 import com.zez.app.util.ChatPreferencesHelper;
 
 /**
- * Periodically wakes the app in background to check for incoming audio/video calls
- * and unread chat messages without keeping an annoying persistent foreground notification.
+ * Fallback AlarmManager watchdog that wakes the app and restores QuackyBackgroundService
+ * / WebSocket call listening after process kill or task removal.
  */
 public class QuackyRestartReceiver extends BroadcastReceiver {
     private static final String TAG = "QuackyRestartReceiver";
     public static final String ACTION_ALARM_POLL = "com.zez.app.ACTION_ALARM_POLL";
-    private static final long ALARM_INTERVAL_MS = 35_000L; // 35 seconds
+    private static final long ALARM_INTERVAL_MS = 35_000L;
 
     @Override
     public void onReceive(Context context, Intent intent) {
         if (context == null) return;
         final Context appCtx = context.getApplicationContext();
-        QuackyBackgroundService.dismissPersistentNotification(appCtx);
         if (!ChatPreferencesHelper.isChatRegistered(appCtx)) return;
 
         final PendingResult asyncResult = goAsync();
         new Thread(() -> {
             try {
-                // Check incoming calls and poll for messages
+                QuackyBackgroundService.ensureRunningFromReceiver(appCtx, false);
                 ChatNotificationManager.getInstance().checkIncomingCallsNow(appCtx);
                 ChatNotificationManager.getInstance().pollSync(appCtx);
             } catch (Throwable t) {
                 Log.w(TAG, "Background alarm poll error: " + t.getMessage());
             } finally {
-                scheduleNextAlarm(appCtx);
+                scheduleNextAlarm(appCtx, ALARM_INTERVAL_MS);
                 try {
                     asyncResult.finish();
                 } catch (Throwable ignored) {}
@@ -48,6 +46,10 @@ public class QuackyRestartReceiver extends BroadcastReceiver {
     }
 
     public static void scheduleNextAlarm(Context context) {
+        scheduleNextAlarm(context, ALARM_INTERVAL_MS);
+    }
+
+    public static void scheduleNextAlarm(Context context, long delayMs) {
         if (context == null) return;
         Context appCtx = context.getApplicationContext();
         if (!ChatPreferencesHelper.isChatRegistered(appCtx)) return;
@@ -62,7 +64,8 @@ public class QuackyRestartReceiver extends BroadcastReceiver {
                     intent,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
-            long triggerAt = SystemClock.elapsedRealtime() + ALARM_INTERVAL_MS;
+            long safeDelay = Math.max(1000L, delayMs);
+            long triggerAt = SystemClock.elapsedRealtime() + safeDelay;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi);
             } else {

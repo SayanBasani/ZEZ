@@ -34,6 +34,8 @@ public class ChatNotificationHelper {
     public static final String CHANNEL_NAME = "Zez Chat Messages";
     public static final String CALL_CHANNEL_ID = "zez_incoming_call_channel_v1";
     public static final String CALL_CHANNEL_NAME = "Incoming Calls";
+    public static final String ACTION_INCOMING_CALL_ENDED = "com.zez.app.ACTION_INCOMING_CALL_ENDED";
+    public static final String EXTRA_CALL_ID = "extra_call_id";
     private static final int INCOMING_CALL_NOTIF_ID = 4911;
     private static volatile String lastHandledCallId = null;
 
@@ -405,6 +407,16 @@ public class ChatNotificationHelper {
         if (!markCallHandledIfNew(call.id)) return;
 
         Context appCtx = context.getApplicationContext();
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) appCtx.getSystemService(Context.POWER_SERVICE);
+            if (pm != null) {
+                android.os.PowerManager.WakeLock wl = pm.newWakeLock(
+                        android.os.PowerManager.PARTIAL_WAKE_LOCK,
+                        "quacky:IncomingCallWake");
+                wl.setReferenceCounted(false);
+                wl.acquire(8_000L);
+            }
+        } catch (Throwable ignored) {}
         createCallNotificationChannel(appCtx);
 
         Intent incomingIntent = new Intent(appCtx, com.zez.app.IncomingCallActivity.class);
@@ -474,9 +486,20 @@ public class ChatNotificationHelper {
     }
 
     public static void cancelIncomingCallNotification(Context context) {
+        cancelIncomingCallNotification(context, null);
+    }
+
+    public static void cancelIncomingCallNotification(Context context, String callId) {
         if (context == null) return;
+        Context appCtx = context.getApplicationContext();
         try {
-            NotificationManagerCompat.from(context.getApplicationContext()).cancel(INCOMING_CALL_NOTIF_ID);
+            NotificationManagerCompat.from(appCtx).cancel(INCOMING_CALL_NOTIF_ID);
+        } catch (Exception ignored) {}
+        try {
+            Intent ended = new Intent(ACTION_INCOMING_CALL_ENDED);
+            ended.setPackage(appCtx.getPackageName());
+            if (callId != null) ended.putExtra(EXTRA_CALL_ID, callId);
+            appCtx.sendBroadcast(ended);
         } catch (Exception ignored) {}
     }
 }

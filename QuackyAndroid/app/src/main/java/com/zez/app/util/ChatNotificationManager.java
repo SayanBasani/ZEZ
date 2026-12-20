@@ -141,6 +141,9 @@ public class ChatNotificationManager {
             public void onOpen(okhttp3.WebSocket webSocket, okhttp3.Response response) {
                 if (notifyWebSocket == webSocket) {
                     notifyWebSocketConnected = true;
+                    if (appContext != null) {
+                        scheduler.execute(() -> checkIncomingCallsNow(appContext));
+                    }
                 }
             }
 
@@ -182,15 +185,18 @@ public class ChatNotificationManager {
                         ChatApiClient.IncomingCallInfo info = parseIncomingCallJson(c);
                         if (info != null) {
                             activeBgCallId = info.id;
+                            acknowledgeCallRinging(appContext, info.id, ChatPreferencesHelper.getUserId(appContext));
                             ChatNotificationHelper.showIncomingCallNotification(appContext, info);
                         }
                     } else if ("call_ended".equals(type)) {
-                        String endedCallId = obj.has("callId") ? obj.get("callId").getAsString() : null;
+                        String endedCallId = obj.has("callId") && !obj.get("callId").isJsonNull()
+                                ? obj.get("callId").getAsString()
+                                : null;
                         if (endedCallId != null) {
                             ChatNotificationHelper.clearHandledCall(endedCallId);
                         }
                         activeBgCallId = null;
-                        ChatNotificationHelper.cancelIncomingCallNotification(appContext);
+                        ChatNotificationHelper.cancelIncomingCallNotification(appContext, endedCallId);
                     }
                 } catch (Exception e) {
                     Log.w(TAG, "WS notify parse error: " + e.getMessage());
@@ -239,6 +245,24 @@ public class ChatNotificationManager {
 
     public boolean isNotifyWebSocketConnected() {
         return notifyWebSocket != null && notifyWebSocketConnected;
+    }
+
+    public void ensureConnectedAsync(Context context) {
+        if (context != null) {
+            this.appContext = context.getApplicationContext();
+        }
+        scheduler.execute(() -> {
+            if (!isRunning && appContext != null && ChatPreferencesHelper.isChatRegistered(appContext)) {
+                start(appContext);
+                return;
+            }
+            if (!isNotifyWebSocketConnected()) {
+                connectNotifyWebSocket();
+            }
+            if (appContext != null) {
+                checkIncomingCallsNow(appContext);
+            }
+        });
     }
 
     private ChatApiClient.IncomingCallInfo parseIncomingCallJson(com.google.gson.JsonObject ic) {

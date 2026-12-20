@@ -198,7 +198,8 @@ function createWsClient(socket, maxFrameBytes = MAX_CALL_FRAME_BYTES) {
       return;
     }
     if (opcode === 0x09) {
-      // Respond to Ping with Pong
+      // Respond to Ping with Pong and mark connection active
+      client.lastActivityAt = Date.now();
       if (!closed && !socket.destroyed && socket.writable) {
         try {
           socket.write(encodeWsFrame(0x0a, payload));
@@ -416,7 +417,37 @@ function handleCallSocket(urlObj, client, authenticatedUserId) {
   };
 }
 
-function handleNotifySocket(urlObj, client, authenticatedUserId) {
+async function defaultQueryPendingIncomingCall(userId) {
+  try {
+    const res = await pool.query(
+      `SELECT id, call_type, status, caller_id, callee_id, caller_name, caller_avatar, caller_phone, started_at
+       FROM public.active_calls
+       WHERE callee_id = $1
+         AND status IN ('calling', 'ringing')
+         AND started_at >= NOW() - INTERVAL '60 seconds'
+       ORDER BY started_at DESC
+       LIMIT 1`,
+      [userId]
+    );
+    if (res.rowCount === 0) return null;
+    const call = res.rows[0];
+    return {
+      id: call.id,
+      callType: call.call_type,
+      status: call.status,
+      callerId: call.caller_id,
+      calleeId: call.callee_id,
+      callerName: call.caller_name,
+      callerAvatar: call.caller_avatar,
+      callerPhone: call.caller_phone,
+      startedAt: call.started_at
+    };
+  } catch {
+    return null;
+  }
+}
+
+function handleNotifySocket(urlObj, client, authenticatedUserId, options = {}) {
   const userId = authenticatedUserId;
   if (!userId) {
     client.close();
@@ -458,6 +489,19 @@ function handleNotifySocket(urlObj, client, authenticatedUserId) {
   realtimeEvents.on(`typing:${userId}`, onTypingEvent);
   realtimeEvents.on(`call_incoming:${userId}`, onCallEvent);
   realtimeEvents.on(`call_ended:${userId}`, onCallEndedEvent);
+
+  const queryPendingCall = typeof options.queryPendingCall === "function"
+    ? options.queryPendingCall
+    : defaultQueryPendingIncomingCall;
+
+  // Replay any currently ringing call immediately upon WebSocket connect/reconnect
+  Promise.resolve(queryPendingCall(userId))
+    .then((pendingCall) => {
+      if (pendingCall && !client.isClosed()) {
+        client.sendText(JSON.stringify({ type: "call_incoming", call: pendingCall }));
+      }
+    })
+    .catch(() => {});
 
   const pingInterval = setInterval(() => {
     if (client.isClosed()) return;
@@ -528,6 +572,9 @@ function attachRealtimeWebSockets(server, options = {}) {
   const authorizeCallParticipant = typeof options.authorizeCallParticipant === "function"
     ? options.authorizeCallParticipant
     : defaultAuthorizeCallParticipant;
+  const queryPendingCall = typeof options.queryPendingCall === "function"
+    ? options.queryPendingCall
+    : defaultQueryPendingIncomingCall;
 
   server.on("upgrade", async (req, socket) => {
     try {
@@ -578,7 +625,7 @@ function attachRealtimeWebSockets(server, options = {}) {
       } else {
         if (socket.destroyed) return;
         const client = acceptUpgrade(req, socket, MAX_NOTIFY_FRAME_BYTES);
-        if (client) handleNotifySocket(urlObj, client, authRes.userId);
+        if (client) handleNotifySocket(urlObj, client, authRes.userId, { queryPendingCall });
         else socket.destroy();
       }
     } catch {

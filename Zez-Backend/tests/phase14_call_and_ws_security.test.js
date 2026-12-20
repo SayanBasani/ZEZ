@@ -167,6 +167,56 @@ test("WebSocket callRelayWs enforces auth, anti-spoofing, room auth, frame valid
   }
 });
 
+test("WebSocket /ws/notify immediately replays pending incoming call on reconnect", async () => {
+  const server = http.createServer((_req, res) => {
+    res.writeHead(404);
+    res.end();
+  });
+  _internals.wsUpgradeRateMap.clear();
+  attachRealtimeWebSockets(server, {
+    authenticateUpgrade: async () => ({ ok: true, deviceId: "dev-callee", userId: "user-callee" }),
+    authorizeCallParticipant: async () => ({ ok: true }),
+    queryPendingCall: async (uid) => ({
+      id: "call-pending-99",
+      callType: "video",
+      status: "calling",
+      callerId: "user-caller",
+      calleeId: uid,
+      callerName: "Alice",
+      callerAvatar: null,
+      callerPhone: "+15550001",
+      startedAt: new Date().toISOString(),
+    }),
+  });
+
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  try {
+    const ws = await rawWsHandshake(port, "/ws/notify?userId=user-callee", {
+      Authorization: "Bearer dummy",
+    });
+    assert.equal(ws.statusCode, 101);
+    const frameBuf = await new Promise((resolve, reject) => {
+      if (ws.rest.length > 0) return resolve(ws.rest);
+      const timer = setTimeout(() => reject(new Error("Timed out waiting for replayed call_incoming")), 2000);
+      ws.socket.once("data", (chunk) => {
+        clearTimeout(timer);
+        resolve(chunk);
+      });
+    });
+    ws.socket.destroy();
+    const len = frameBuf[1] & 0x7f;
+    const payloadStart = len === 126 ? 4 : 2;
+    const json = JSON.parse(frameBuf.subarray(payloadStart).toString("utf8"));
+    assert.equal(json.type, "call_incoming");
+    assert.equal(json.call.id, "call-pending-99");
+    assert.equal(json.call.callerName, "Alice");
+  } finally {
+    _internals.wsUpgradeRateMap.clear();
+    await new Promise((r) => server.close(r));
+  }
+});
+
 test("HTTP /api/call/* enforces deviceAuth, participant authorization, and call lifecycle against live DB", async () => {
   const runId = crypto.randomUUID().slice(0, 8);
   const devA = crypto.randomUUID();

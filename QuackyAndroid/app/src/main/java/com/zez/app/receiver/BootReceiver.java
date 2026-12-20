@@ -36,7 +36,7 @@ public class BootReceiver extends BroadcastReceiver {
                 ChatNotificationManager.getInstance().start(appCtx);
                 QuackyRestartReceiver.scheduleNextAlarm(appCtx);
             }
-            QuackyBackgroundService.ensureRunning(appCtx);
+            QuackyBackgroundService.ensureRunningFromReceiver(appCtx, true);
         }
     }
 

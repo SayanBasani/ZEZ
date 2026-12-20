@@ -59,6 +59,7 @@ public class IncomingCallActivity extends AppCompatActivity {
     private Vibrator vibrator;
     private final Handler pollHandler = new Handler(Looper.getMainLooper());
     private boolean isFinished = false;
+    private android.content.BroadcastReceiver callEndedReceiver;
 
     private final OkHttpClient httpClient = com.zez.app.util.ChatApiClient.getOkHttpClient();
 
@@ -132,7 +133,31 @@ public class IncomingCallActivity extends AppCompatActivity {
 
         startRinging();
         acknowledgeRinging();
+        registerCallEndedReceiver();
         startStatusCheck();
+    }
+
+    private void registerCallEndedReceiver() {
+        callEndedReceiver = new android.content.BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                if (isFinished || isFinishing()) return;
+                String endedId = intent != null
+                        ? intent.getStringExtra(ChatNotificationHelper.EXTRA_CALL_ID)
+                        : null;
+                if (endedId == null || endedId.equals(callId)) {
+                    stopRinging();
+                    isFinished = true;
+                    finish();
+                }
+            }
+        };
+        android.content.IntentFilter filter = new android.content.IntentFilter(ChatNotificationHelper.ACTION_INCOMING_CALL_ENDED);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(callEndedReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(callEndedReceiver, filter);
+        }
     }
 
     private void acknowledgeRinging() {
@@ -307,6 +332,10 @@ public class IncomingCallActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         isFinished = true;
+        if (callEndedReceiver != null) {
+            try { unregisterReceiver(callEndedReceiver); } catch (Exception ignored) {}
+            callEndedReceiver = null;
+        }
         stopRinging();
         ChatNotificationHelper.clearHandledCall(callId);
         ChatNotificationHelper.cancelIncomingCallNotification(this);

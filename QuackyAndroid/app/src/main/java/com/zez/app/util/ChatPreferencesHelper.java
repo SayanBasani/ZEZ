@@ -184,4 +184,16 @@ public class ChatPreferencesHelper {
         if (context == null) return;
         getPrefs(context).edit().remove(KEY_DELETED_CONVERSATIONS).apply();
     }
+
+    private static final String KEY_ALWAYS_ON_CALL_LISTENER = "always_on_call_listener";
+
+    public static boolean isAlwaysOnCallListenerEnabled(Context context) {
+        if (context == null) return true;
+        return getPrefs(context).getBoolean(KEY_ALWAYS_ON_CALL_LISTENER, true);
+    }
+
+    public static void setAlwaysOnCallListenerEnabled(Context context, boolean enabled) {
+        if (context == null) return;
+        getPrefs(context).edit().putBoolean(KEY_ALWAYS_ON_CALL_LISTENER, enabled).apply();
+    }
 }
