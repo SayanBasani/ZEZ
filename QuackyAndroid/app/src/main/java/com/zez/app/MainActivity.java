@@ -265,8 +265,8 @@ public class MainActivity extends AppCompatActivity {
     private android.widget.LinearLayout viewGalleryContainer;
     private TextView tabGalleryPhotos, tabGalleryAlbums;
     private View galleryFilterScroll;
-    private TextView chipAll, chipPhotos, chipVideos, chipFavorites, tvGalleryCount, btnGallerySelectToggle;
-    private View btnGalleryBinShortcut;
+    private TextView chipAll, chipPhotos, chipVideos, chipFavorites, tvGalleryCount;
+    private ImageButton btnGallerySelectionBack;
     private androidx.swiperefreshlayout.widget.SwipeRefreshLayout swipeGallery2;
     private RecyclerView recyclerGallery2;
     private androidx.swiperefreshlayout.widget.SwipeRefreshLayout swipeAlbums;
@@ -755,8 +755,16 @@ public class MainActivity extends AppCompatActivity {
         viewGalleryContainer   = findViewById(R.id.view_gallery_container);
         tabGalleryPhotos       = findViewById(R.id.tab_gallery_photos);
         tabGalleryAlbums       = findViewById(R.id.tab_gallery_albums);
-        btnGalleryBinShortcut  = findViewById(R.id.btn_gallery_bin_shortcut);
-        btnGallerySelectToggle = findViewById(R.id.btn_gallery_select_toggle);
+        btnGallerySelectionBack = findViewById(R.id.btn_gallery_selection_back);
+        if (btnGallerySelectionBack != null) {
+            btnGallerySelectionBack.setOnClickListener(v -> {
+                if (galleryAdapter != null && galleryAdapter.isSelectMode()) {
+                    galleryAdapter.exitSelectMode();
+                } else {
+                    updateGallerySelectionChrome(false, 0);
+                }
+            });
+        }
         galleryFilterScroll    = findViewById(R.id.gallery_filter_scroll);
         chipAll                = findViewById(R.id.chip_all);
         chipPhotos             = findViewById(R.id.chip_photos);
@@ -792,22 +800,12 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onSelectionChanged(int count) {
                 boolean active = galleryAdapter != null && galleryAdapter.isSelectMode();
-                if (btnGallerySelectToggle != null) btnGallerySelectToggle.setText(active ? "Done" : "Select");
-                if (active && count > 0) {
-                    tvTitle.setText(count + " selected");
-                    galleryActionBar.setVisibility(android.view.View.VISIBLE);
-                } else if (active) {
-                    tvTitle.setText("Select items");
-                    galleryActionBar.setVisibility(android.view.View.VISIBLE);
-                } else {
-                    tvTitle.setText("Gallery");
-                    galleryActionBar.setVisibility(android.view.View.GONE);
-                }
+                updateGallerySelectionChrome(active, count);
             }
             @Override
             public void onMultiSelectStart() {
-                if (btnGallerySelectToggle != null) btnGallerySelectToggle.setText("Done");
-                galleryActionBar.setVisibility(android.view.View.VISIBLE);
+                int count = galleryAdapter != null ? galleryAdapter.getSelectedCount() : 0;
+                updateGallerySelectionChrome(true, count);
             }
         });
         glm.setSpanSizeLookup(galleryAdapter.getSpanSizeLookup());
@@ -840,16 +838,6 @@ public class MainActivity extends AppCompatActivity {
 
         if (tabGalleryPhotos != null) tabGalleryPhotos.setOnClickListener(v -> switchGalleryTabUi(GALLERY_TAB_PHOTOS));
         if (tabGalleryAlbums != null) tabGalleryAlbums.setOnClickListener(v -> switchGalleryTabUi(GALLERY_TAB_ALBUMS));
-
-        if (btnGalleryBinShortcut != null) btnGalleryBinShortcut.setOnClickListener(v -> openRecycleBinDialog());
-        if (btnGallerySelectToggle != null) {
-            btnGallerySelectToggle.setOnClickListener(v -> {
-                if (galleryAdapter == null) return;
-                if (currentGalleryTab != GALLERY_TAB_PHOTOS) switchGalleryTabUi(GALLERY_TAB_PHOTOS);
-                if (galleryAdapter.isSelectMode()) galleryAdapter.exitSelectMode();
-                else galleryAdapter.enterSelectMode();
-            });
-        }
 
         if (btnGalleryShare != null) btnGalleryShare.setOnClickListener(v -> shareSelectedMedia());
         if (btnGalleryBin != null) btnGalleryBin.setOnClickListener(v -> moveSelectedToBin());
@@ -1303,6 +1291,7 @@ public class MainActivity extends AppCompatActivity {
         if (galleryAdapter != null && galleryAdapter.isSelectMode()) {
             galleryAdapter.exitSelectMode();
         }
+        updateGallerySelectionChrome(false, 0);
         if (conversationsAdapter != null && conversationsAdapter.isSelectionMode()) {
             conversationsAdapter.clearSelection();
         }
@@ -2599,10 +2588,31 @@ public class MainActivity extends AppCompatActivity {
                     RecycleBinHelper.addAllToRecycleBin(this, batch);
                     Toast.makeText(this, batch.size() + " item(s) moved to Recycle Bin", Toast.LENGTH_SHORT).show();
                     galleryAdapter.exitSelectMode();
-                    tvTitle.setText("Gallery");
-                    galleryActionBar.setVisibility(View.GONE);
+                    updateGallerySelectionChrome(false, 0);
                     loadGalleryData();
                 });
+    }
+
+    private void updateGallerySelectionChrome(boolean active, int count) {
+        if (btnGallerySelectionBack != null) {
+            btnGallerySelectionBack.setVisibility(active ? View.VISIBLE : View.GONE);
+        }
+        if (bottomNav != null) {
+            bottomNav.setVisibility(active ? View.GONE : View.VISIBLE);
+        }
+        if (galleryActionBar != null) {
+            galleryActionBar.setVisibility(active ? View.VISIBLE : View.GONE);
+        }
+        if (mainViewPager != null) {
+            mainViewPager.setUserInputEnabled(!active);
+        }
+        if (tvTitle != null) {
+            if (active) {
+                tvTitle.setText(count > 0 ? (count + " selected") : "Select items");
+            } else if (currentTab == R.id.nav_gallery) {
+                tvTitle.setText("Gallery");
+            }
+        }
     }
 
     private void switchGalleryTabUi(int tab) {
@@ -2621,7 +2631,6 @@ public class MainActivity extends AppCompatActivity {
         if (swipeGallery2 != null) swipeGallery2.setVisibility(isPhotos ? View.VISIBLE : View.GONE);
         if (swipeAlbums != null) swipeAlbums.setVisibility(isPhotos ? View.GONE : View.VISIBLE);
         if (galleryFilterScroll != null) galleryFilterScroll.setVisibility(isPhotos ? View.VISIBLE : View.GONE);
-        if (btnGallerySelectToggle != null) btnGallerySelectToggle.setVisibility(isPhotos ? View.VISIBLE : View.GONE);
         if (!isPhotos && galleryAdapter != null && galleryAdapter.isSelectMode()) {
             galleryAdapter.exitSelectMode();
         }

@@ -19,6 +19,17 @@
         android:paddingHorizontal="18dp"
         android:paddingVertical="8dp">
 
+        <ImageButton
+            android:id="@+id/btn_gallery_selection_back"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="8dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_arrow_back"
+            app:tint="?attr/colorThemeTextPrimary"
+            android:contentDescription="Exit selection"
+            android:visibility="gone" />
+
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"

@@ -54,6 +54,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvHeaderTitle;
     private TextView tvHeaderSubtitle;
     private View layoutAppBar;
+    private android.widget.ImageButton btnGallerySelectionBack;
 
     private View viewMusicContainer;
     private View viewAlarmsContainer;
@@ -180,6 +181,14 @@ public class MainActivity extends AppCompatActivity {
         layoutAppBar = findViewById(R.id.layout_app_bar);
         tvHeaderTitle = findViewById(R.id.tv_header_title);
         tvHeaderSubtitle = findViewById(R.id.tv_header_subtitle);
+        btnGallerySelectionBack = findViewById(R.id.btn_gallery_selection_back);
+        if (btnGallerySelectionBack != null) {
+            btnGallerySelectionBack.setOnClickListener(v -> {
+                if (galleryViewController != null) {
+                    galleryViewController.onBackPressed();
+                }
+            });
+        }
 
         viewMusicContainer = findViewById(R.id.view_music_container);
         viewAlarmsContainer = findViewById(R.id.view_alarms_container);
@@ -329,11 +338,17 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public void updateHeaderForSelection(String title, String subtitle) {
+        if (btnGallerySelectionBack != null) btnGallerySelectionBack.setVisibility(View.VISIBLE);
+        if (bottomNavigation != null) bottomNavigation.setVisibility(View.GONE);
         if (tvHeaderTitle != null) tvHeaderTitle.setText(title);
-        if (tvHeaderSubtitle != null) tvHeaderSubtitle.setText(subtitle);
+        if (tvHeaderSubtitle != null) {
+            tvHeaderSubtitle.setVisibility(View.GONE);
+        }
     }
 
     public void resetHeaderTitle() {
+        if (btnGallerySelectionBack != null) btnGallerySelectionBack.setVisibility(View.GONE);
+        if (bottomNavigation != null) bottomNavigation.setVisibility(View.VISIBLE);
         if (currentTab == R.id.nav_gallery) {
             if (tvHeaderTitle != null) tvHeaderTitle.setText("Gallery");
             if (tvHeaderSubtitle != null) tvHeaderSubtitle.setText("Photos, Albums & PDF/PPT Studio");

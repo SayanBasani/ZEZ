@@ -60,8 +60,7 @@ public class GalleryViewController {
 
     private TextView tabPhotos, tabAlbums;
     private View galleryFilterScroll;
-    private TextView chipAll, chipPhotos, chipVideos, chipFavorites, tvGalleryCount, btnSelectToggle;
-    private View btnBinShortcut;
+    private TextView chipAll, chipPhotos, chipVideos, chipFavorites, tvGalleryCount;
     private SwipeRefreshLayout swipeGallery2;
     private RecyclerView recyclerGallery2;
     private SwipeRefreshLayout swipeAlbums;
@@ -89,8 +88,6 @@ public class GalleryViewController {
     private void initViews() {
         tabPhotos              = activity.findViewById(R.id.tab_gallery_photos);
         tabAlbums              = activity.findViewById(R.id.tab_gallery_albums);
-        btnBinShortcut         = activity.findViewById(R.id.btn_gallery_bin_shortcut);
-        btnSelectToggle        = activity.findViewById(R.id.btn_gallery_select_toggle);
         galleryFilterScroll    = activity.findViewById(R.id.gallery_filter_scroll);
         chipAll                = activity.findViewById(R.id.chip_all);
         chipPhotos             = activity.findViewById(R.id.chip_photos);
@@ -130,9 +127,6 @@ public class GalleryViewController {
             @Override
             public void onSelectionChanged(int count) {
                 boolean active = galleryAdapter != null && galleryAdapter.isSelectMode();
-                if (btnSelectToggle != null) {
-                    btnSelectToggle.setText(active ? "Done" : "Select");
-                }
                 if (active && count > 0) {
                     activity.updateHeaderForSelection(count + " selected", "Tap tiles to toggle · Favorite, PDF or Bin");
                     if (galleryActionBar != null) galleryActionBar.setVisibility(View.VISIBLE);
@@ -147,7 +141,8 @@ public class GalleryViewController {
 
             @Override
             public void onMultiSelectStart() {
-                if (btnSelectToggle != null) btnSelectToggle.setText("Done");
+                int count = galleryAdapter != null ? galleryAdapter.getSelectedCount() : 0;
+                activity.updateHeaderForSelection(count > 0 ? (count + " selected") : "Select items", "Tap tiles to toggle · Favorite, PDF or Bin");
                 if (galleryActionBar != null) galleryActionBar.setVisibility(View.VISIBLE);
             }
         });
@@ -182,21 +177,6 @@ public class GalleryViewController {
         if (tabPhotos != null) tabPhotos.setOnClickListener(v -> switchGalleryTab(GALLERY_TAB_PHOTOS));
         if (tabAlbums != null) tabAlbums.setOnClickListener(v -> switchGalleryTab(GALLERY_TAB_ALBUMS));
 
-        if (btnBinShortcut != null) btnBinShortcut.setOnClickListener(v -> openRecycleBinDialog());
-        if (btnSelectToggle != null) {
-            btnSelectToggle.setOnClickListener(v -> {
-                if (galleryAdapter == null) return;
-                if (currentGalleryTab != GALLERY_TAB_PHOTOS) {
-                    switchGalleryTab(GALLERY_TAB_PHOTOS);
-                }
-                if (galleryAdapter.isSelectMode()) {
-                    galleryAdapter.exitSelectMode();
-                } else {
-                    galleryAdapter.enterSelectMode();
-                }
-            });
-        }
-
         if (btnGalleryShare != null) btnGalleryShare.setOnClickListener(v -> shareSelectedMedia());
         if (btnGalleryMove != null) btnGalleryMove.setOnClickListener(v -> toggleFavoritesForSelected());
         if (btnGalleryCreate != null) btnGalleryCreate.setOnClickListener(v -> launchPdfGeneratorFromGallery());
@@ -219,7 +199,6 @@ public class GalleryViewController {
         if (swipeGallery2 != null) swipeGallery2.setVisibility(isPhotos ? View.VISIBLE : View.GONE);
         if (swipeAlbums != null) swipeAlbums.setVisibility(isPhotos ? View.GONE : View.VISIBLE);
         if (galleryFilterScroll != null) galleryFilterScroll.setVisibility(isPhotos ? View.VISIBLE : View.GONE);
-        if (btnSelectToggle != null) btnSelectToggle.setVisibility(isPhotos ? View.VISIBLE : View.GONE);
         if (!isPhotos && galleryAdapter != null && galleryAdapter.isSelectMode()) {
             galleryAdapter.exitSelectMode();
         }

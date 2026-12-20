@@ -9,7 +9,7 @@
     android:background="?attr/colorThemeBackground"
     android:visibility="gone">
 
-    <!-- Unified Gallery Top Control Strip: Photos | Albums segmented toggle + Bin + Select -->
+    <!-- Unified Gallery Top Control Strip: Photos | Albums segmented toggle -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -48,34 +48,6 @@
                 android:textStyle="bold"
                 android:textColor="?attr/colorThemeTextSecondary" />
         </LinearLayout>
-
-        <View
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
-
-        <ImageButton
-            android:id="@+id/btn_gallery_bin_shortcut"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
-            android:layout_marginEnd="8dp"
-            android:background="@drawable/bg_pill_unselected"
-            android:padding="8dp"
-            android:src="@drawable/ic_delete"
-            app:tint="?attr/colorThemeTextSecondary"
-            android:contentDescription="Recycle Bin" />
-
-        <TextView
-            android:id="@+id/btn_gallery_select_toggle"
-            android:layout_width="wrap_content"
-            android:layout_height="38dp"
-            android:gravity="center"
-            android:paddingHorizontal="14dp"
-            android:background="@drawable/bg_pill_unselected"
-            android:text="Select"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            android:textColor="?attr/colorThemePrimary" />
     </LinearLayout>
 
     <!-- Filter Pills Row: All | Photos | Videos | Favorites + Item Count -->
