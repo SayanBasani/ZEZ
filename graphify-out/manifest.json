@@ -54,9 +54,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/chat.js": {
-    "mtime": 1797785174.2379775,
-    "seen": 1797786496.190328,
-    "ast_hash": "220fbb4d672b746ac7ea5aa7549cd10b",
+    "mtime": 1797795235.6332035,
+    "seen": 1797795515.3636434,
+    "ast_hash": "bb769fff459a5a34bc1f8fcbe8bb15cb",
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/devices.js": {
@@ -468,9 +468,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/MainActivity.java": {
-    "mtime": 1797793912.1265452,
-    "seen": 1797794269.2115602,
-    "ast_hash": "909c9050e6dee36a70f8310aa29ca8b0",
+    "mtime": 1797794817.9985719,
+    "seen": 1797795515.3631797,
+    "ast_hash": "8927bf0a9944533d549cce51fae2b499",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/ManageStorageActivity.java": {
@@ -534,9 +534,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/adapter/ConversationsAdapter.java": {
-    "mtime": 1797591723.203264,
-    "seen": 1797747746.9703116,
-    "ast_hash": "97f965859b8ab9c481e84fb7bafdb847",
+    "mtime": 1797794664.8860638,
+    "seen": 1797795515.3632033,
+    "ast_hash": "40f1933f017dc84475644e3248359a92",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/adapter/FilmstripAdapter.java": {
@@ -654,9 +654,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/model/ChatConversation.java": {
-    "mtime": 1795378546.4364462,
-    "seen": 1795684416.7002518,
-    "ast_hash": "c87964a37982770f8458b35928fdb32d",
+    "mtime": 1797794664.2125437,
+    "seen": 1797795515.3632905,
+    "ast_hash": "97175ff9197acd46287308f37c066653",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/model/ChatMessage.java": {
@@ -870,15 +870,15 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/ChatApiClient.java": {
-    "mtime": 1797784231.8022232,
-    "seen": 1797784348.4656315,
-    "ast_hash": "1a289f72a6f0446e17408d557ec34443",
+    "mtime": 1797794700.2572582,
+    "seen": 1797795515.3633814,
+    "ast_hash": "f2af013c527cf9a6c74a5fb4e614d5c7",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/ChatLocalDbHelper.java": {
-    "mtime": 1795759770.5165384,
-    "seen": 1795761859.6383188,
-    "ast_hash": "5ad100b791459064dcc0064dced1cd8a",
+    "mtime": 1797794664.561515,
+    "seen": 1797795515.3633833,
+    "ast_hash": "fb257ca0587650a5bef5b03c8a88f6d7",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/ChatNotificationHelper.java": {
@@ -1686,9 +1686,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/wallpaper/ChatWallpaperManager.java": {
-    "mtime": 1796661488.8456366,
-    "seen": 1796661687.9438705,
-    "ast_hash": "60a212f80425c4bbf9dd8a9b1c3555e3",
+    "mtime": 1797794857.183416,
+    "seen": 1797795515.3634365,
+    "ast_hash": "b5bb3931750abf72d9a103712d23ab88",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/wallpaper/ChatWallpaperModel.java": {
@@ -1728,9 +1728,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/wallpaper/WallpaperRepository.java": {
-    "mtime": 1796545283.2233398,
-    "seen": 1796545354.0942156,
-    "ast_hash": "cd3cea20ea0e6bbf69d069d2a873d5f0",
+    "mtime": 1797794857.585727,
+    "seen": 1797795515.3634505,
+    "ast_hash": "ebb6c7cb915a5a683f4046e132464af8",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/ContactAvatarHelper.java": {
@@ -1980,15 +1980,15 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/wallpaper/WallpaperThemeAdapter.java": {
-    "mtime": 1796661227.8332856,
-    "seen": 1796661687.9438863,
-    "ast_hash": "f4acb24b569f50fc9f7fa856845505ff",
+    "mtime": 1797794857.9462416,
+    "seen": 1797795515.3634524,
+    "ast_hash": "a200740ae6e37f18277558c25dd9ebc4",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/test/java/com/zez/app/wallpaper/ChatWallpaperThemeTest.java": {
-    "mtime": 1796661294.0035038,
-    "seen": 1796661687.9438958,
-    "ast_hash": "ae50f18d58d6d5ea4804261cccde88b0",
+    "mtime": 1797794963.0927987,
+    "seen": 1797795515.3634968,
+    "ast_hash": "477b0d146a491a2947cb8ca128c7eed8",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/test/java/com/zez/app/util/TypographyPreferencesTest.java": {
@@ -3306,9 +3306,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/tests/phase13_web_qr_chat.test.js": {
-    "mtime": 1797784092.9302266,
-    "seen": 1797784348.4659307,
-    "ast_hash": "28f762c6bf47697b0f17c0c274beced3",
+    "mtime": 1797795516.3648996,
+    "seen": 1797795537.208699,
+    "ast_hash": "c7a069f5ea93541cfc955d4f70352ef7",
     "semantic_hash": ""
   },
   "Zez-Backend/src/public/chat/callEngine.js": {
@@ -3321,6 +3321,18 @@
     "mtime": 1797785646.1808927,
     "seen": 1797786496.1903555,
     "ast_hash": "04cd73bafcf9e4213d66223f8293d436",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/java/com/zez/app/ChatProfileActivity.java": {
+    "mtime": 1797794803.3023129,
+    "seen": 1797795515.3631632,
+    "ast_hash": "fbd2e8ee30cae89347eaf29d6a795470",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/test/java/com/zez/app/model/ChatConversationTest.java": {
+    "mtime": 1797794963.45625,
+    "seen": 1797795515.363481,
+    "ast_hash": "121873e858dfe12f66dd286a19c98dbb",
     "semantic_hash": ""
   },
   "Zez-Backend/package-lock.json": {

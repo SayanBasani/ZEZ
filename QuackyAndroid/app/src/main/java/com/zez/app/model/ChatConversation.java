@@ -31,9 +31,19 @@ public class ChatConversation implements Serializable {
     @SerializedName("unread_count")
     private int unreadCount;
 
+    @SerializedName("last_message_sender_id")
+    private String lastMessageSenderId;
+
+    @SerializedName("last_message_status")
+    private String lastMessageStatus;
+
     public ChatConversation() {}
 
     public ChatConversation(String conversationId, String otherUserId, String otherUserName, String otherUserPhone, String otherUserAvatar, String otherUserLastSeen, String lastMessageText, String lastMessageTime, int unreadCount) {
+        this(conversationId, otherUserId, otherUserName, otherUserPhone, otherUserAvatar, otherUserLastSeen, lastMessageText, lastMessageTime, unreadCount, null, null);
+    }
+
+    public ChatConversation(String conversationId, String otherUserId, String otherUserName, String otherUserPhone, String otherUserAvatar, String otherUserLastSeen, String lastMessageText, String lastMessageTime, int unreadCount, String lastMessageSenderId, String lastMessageStatus) {
         this.conversationId = conversationId;
         this.otherUserId = otherUserId;
         this.otherUserName = otherUserName;
@@ -43,6 +53,8 @@ public class ChatConversation implements Serializable {
         this.lastMessageText = lastMessageText;
         this.lastMessageTime = lastMessageTime;
         this.unreadCount = unreadCount;
+        this.lastMessageSenderId = lastMessageSenderId;
+        this.lastMessageStatus = lastMessageStatus;
     }
 
     public String getConversationId() { return conversationId; }
@@ -71,6 +83,12 @@ public class ChatConversation implements Serializable {
 
     public int getUnreadCount() { return unreadCount; }
     public void setUnreadCount(int unreadCount) { this.unreadCount = unreadCount; }
+
+    public String getLastMessageSenderId() { return lastMessageSenderId; }
+    public void setLastMessageSenderId(String lastMessageSenderId) { this.lastMessageSenderId = lastMessageSenderId; }
+
+    public String getLastMessageStatus() { return lastMessageStatus; }
+    public void setLastMessageStatus(String lastMessageStatus) { this.lastMessageStatus = lastMessageStatus; }
 
     @Override
     public boolean equals(Object o) {

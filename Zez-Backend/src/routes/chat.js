@@ -838,34 +838,45 @@ router.get("/conversations", requireChatUserAuth, async (req, res) => {
         c.is_secret_mode,
         c.secret_session_id,
         c.secret_mode_updated_at,
-        CASE WHEN c.user1_id = $1 AND c.user2_id = $1 THEN $1
-             WHEN c.user1_id = $1 THEN u2.id
+        CASE WHEN c.user1_id = $1::uuid AND c.user2_id = $1::uuid THEN $1::uuid
+             WHEN c.user1_id = $1::uuid THEN u2.id
              ELSE u1.id END AS other_user_id,
-        CASE WHEN c.user1_id = $1 AND c.user2_id = $1 THEN 'You (Message yourself)'
-             WHEN c.user1_id = $1 THEN u2.name
+        CASE WHEN c.user1_id = $1::uuid AND c.user2_id = $1::uuid THEN 'You (Message yourself)'
+             WHEN c.user1_id = $1::uuid THEN u2.name
              ELSE u1.name END AS other_user_name,
-        CASE WHEN c.user1_id = $1 AND c.user2_id = $1 THEN u1.phone_number
-             WHEN c.user1_id = $1 THEN u2.phone_number
+        CASE WHEN c.user1_id = $1::uuid AND c.user2_id = $1::uuid THEN u1.phone_number
+             WHEN c.user1_id = $1::uuid THEN u2.phone_number
              ELSE u1.phone_number END AS other_user_phone,
-        CASE WHEN c.user1_id = $1 AND c.user2_id = $1 THEN u1.avatar_url
-             WHEN c.user1_id = $1 THEN u2.avatar_url
+        CASE WHEN c.user1_id = $1::uuid AND c.user2_id = $1::uuid THEN u1.avatar_url
+             WHEN c.user1_id = $1::uuid THEN u2.avatar_url
              ELSE u1.avatar_url END AS other_user_avatar,
-        CASE WHEN c.user1_id = $1 AND c.user2_id = $1 THEN u1.last_seen
-             WHEN c.user1_id = $1 THEN u2.last_seen
+        CASE WHEN c.user1_id = $1::uuid AND c.user2_id = $1::uuid THEN u1.last_seen
+             WHEN c.user1_id = $1::uuid THEN u2.last_seen
              ELSE u1.last_seen END AS other_user_last_seen,
         COALESCE((
           SELECT COUNT(*)::int 
           FROM public.chat_messages m 
           WHERE m.conversation_id = c.id 
-            AND m.receiver_id = $1 
-            AND m.sender_id != $1
+            AND m.receiver_id = $1::uuid 
+            AND m.sender_id != $1::uuid
             AND m.status != 'read'
-        ), 0) AS unread_count
+        ), 0) AS unread_count,
+        lm.sender_id AS last_message_sender_id,
+        lm.status AS last_message_status
       FROM public.chat_conversations c
       JOIN public.chat_users u1 ON c.user1_id = u1.id
       JOIN public.chat_users u2 ON c.user2_id = u2.id
-      WHERE (c.user1_id = $1 OR c.user2_id = $1)
-        AND NOT (COALESCE(c.deleted_for_users, '[]'::jsonb) ? $1::text)
+      LEFT JOIN LATERAL (
+        SELECT m.sender_id, m.status
+        FROM public.chat_messages m
+        WHERE m.conversation_id = c.id
+          AND COALESCE(m.mode, 'normal') = 'normal'
+          AND NOT (COALESCE(m.deleted_for_users, '[]'::jsonb) ? $1::uuid::text)
+        ORDER BY m.created_at DESC
+        LIMIT 1
+      ) lm ON TRUE
+      WHERE (c.user1_id = $1::uuid OR c.user2_id = $1::uuid)
+        AND NOT (COALESCE(c.deleted_for_users, '[]'::jsonb) ? $1::uuid::text)
       ORDER BY c.last_message_time DESC NULLS LAST;
     `;
 

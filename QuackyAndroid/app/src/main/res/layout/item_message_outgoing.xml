@@ -15,9 +15,10 @@
         android:maxWidth="300dp"
         android:orientation="vertical"
         android:background="@drawable/bg_bubble_outgoing"
-        android:paddingHorizontal="10dp"
+        android:elevation="1dp"
+        android:paddingHorizontal="12dp"
         android:paddingTop="8dp"
-        android:paddingBottom="6dp">
+        android:paddingBottom="7dp">
 
         <!-- Quoted Reply Box (Top of bubble, WhatsApp Style) -->
         <LinearLayout
@@ -90,7 +91,7 @@
             <androidx.cardview.widget.CardView
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                app:cardCornerRadius="8dp"
+                app:cardCornerRadius="12dp"
                 app:cardElevation="0dp">
 
                 <ImageView
@@ -296,16 +297,16 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="10:31 AM"
-                android:textSize="10sp"
-                android:textColor="#CCFFFFFF" />
+                android:textSize="10.5sp"
+                android:textColor="#DDFFFFFF" />
 
             <ImageView
                 android:id="@+id/iv_msg_status_tick"
-                android:layout_width="14dp"
-                android:layout_height="14dp"
+                android:layout_width="15dp"
+                android:layout_height="15dp"
                 android:layout_marginStart="4dp"
                 android:src="@drawable/ic_check_double"
-                app:tint="#CCFFFFFF" />
+                app:tint="#DDFFFFFF" />
         </LinearLayout>
 
         <!-- Reaction Badge (Outgoing: bottom-right) -->

@@ -3,7 +3,7 @@
     android:shape="rectangle">
     <solid android:color="?attr/colorThemeMessageIncoming" />
     <stroke
-        android:width="0.8dp"
+        android:width="0.6dp"
         android:color="?attr/colorThemeBorder" />
     <corners
         android:topLeftRadius="@dimen/radius_bubble_grouped"

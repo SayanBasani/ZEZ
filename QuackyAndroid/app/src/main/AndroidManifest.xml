@@ -93,6 +93,12 @@
             android:theme="@style/Theme.Zez" />
 
         <activity
+            android:name=".ChatProfileActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Zez" />
+
+        <activity
             android:name=".wallpaper.WallpaperPickerActivity"
             android:exported="false"
             android:theme="@style/Theme.Zez" />

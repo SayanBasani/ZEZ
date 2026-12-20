@@ -59,6 +59,12 @@ public class ChatWallpaperThemeTest {
         assertEquals("solid_soft_white", WallpaperThemeAdapter.resolveVariantId("solid_charcoal", false));
         assertEquals("grad_twilight", WallpaperThemeAdapter.resolveVariantId("grad_morning", true));
         assertEquals("grad_morning", WallpaperThemeAdapter.resolveVariantId("grad_twilight", false));
+        assertEquals("theme_messenger_dark", WallpaperThemeAdapter.resolveVariantId("theme_messenger_classic", true));
+        assertEquals("theme_messenger_classic", WallpaperThemeAdapter.resolveVariantId("theme_messenger_dark", false));
+        assertEquals("theme_instagram_berry_dark", WallpaperThemeAdapter.resolveVariantId("theme_instagram_berry", true));
+        assertEquals("theme_instagram_berry", WallpaperThemeAdapter.resolveVariantId("theme_instagram_berry_dark", false));
+        assertEquals("theme_instagram_sunset_dark", WallpaperThemeAdapter.resolveVariantId("theme_instagram_sunset", true));
+        assertEquals("theme_ocean_breeze_dark", WallpaperThemeAdapter.resolveVariantId("theme_ocean_breeze", true));
         assertNull(WallpaperThemeAdapter.resolveVariantId("custom_123", true));
     }
 

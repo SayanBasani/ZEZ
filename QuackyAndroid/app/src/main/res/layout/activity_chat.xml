@@ -39,12 +39,12 @@
             android:id="@+id/layout_chat_normal_header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="56dp"
+            android:minHeight="58dp"
             android:orientation="horizontal"
             android:gravity="center_vertical"
             android:paddingHorizontal="6dp"
-            android:paddingVertical="4dp"
-            android:background="?attr/colorThemeBackground">
+            android:paddingVertical="5dp"
+            android:background="?attr/colorThemeSurface">
 
             <ImageButton
                 android:id="@+id/btn_chat_back"
@@ -94,8 +94,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Contact Name"
-                    android:textSize="16sp"
-                    android:textStyle="bold"
+                    android:textSize="16.5sp"
+                    android:fontFamily="sans-serif-medium"
                     android:maxLines="1"
                     android:ellipsize="end"
                     android:textColor="?attr/colorThemeTextPrimary" />
@@ -506,10 +506,11 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:minHeight="46dp"
+            android:minHeight="48dp"
             android:orientation="horizontal"
             android:gravity="center_vertical"
             android:background="@drawable/bg_composer_pill"
+            android:elevation="2dp"
             android:paddingStart="16dp"
             android:paddingEnd="4dp"
             android:paddingVertical="3dp"
@@ -524,8 +525,8 @@
                 android:hint="Message"
                 android:textColorHint="?attr/colorThemeTextMuted"
                 android:textColor="?attr/colorThemeTextPrimary"
-                android:textSize="15sp"
-                android:minHeight="40dp"
+                android:textSize="15.5sp"
+                android:minHeight="42dp"
                 android:maxLines="5"
                 android:scrollbars="vertical"
                 android:paddingVertical="8dp"
@@ -533,8 +534,8 @@
 
             <ImageButton
                 android:id="@+id/btn_chat_attach"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_attach_file"
                 app:tint="?attr/colorThemeIconTint"
@@ -544,10 +545,10 @@
         <!-- Circular Send Button -->
         <FrameLayout
             android:id="@+id/btn_chat_send_container"
-            android:layout_width="46dp"
-            android:layout_height="46dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="@drawable/bg_chat_send_button"
-            android:elevation="2dp"
+            android:elevation="3dp"
             android:clickable="true"
             android:focusable="true">
 

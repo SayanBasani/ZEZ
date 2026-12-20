@@ -600,24 +600,7 @@ public class ChatApiClient {
                 try {
                     String str = response.body().string();
                     JsonObject json = JsonParser.parseString(str).getAsJsonObject();
-                    List<ChatConversation> list = new ArrayList<>();
-                    if (json.has("conversations")) {
-                        JsonArray arr = json.getAsJsonArray("conversations");
-                        for (int i = 0; i < arr.size(); i++) {
-                            JsonObject obj = arr.get(i).getAsJsonObject();
-                            ChatConversation conv = new ChatConversation();
-                            if (obj.has("conversation_id")) conv.setConversationId(obj.get("conversation_id").getAsString());
-                            if (obj.has("other_user_id")) conv.setOtherUserId(obj.get("other_user_id").getAsString());
-                            if (obj.has("other_user_name")) conv.setOtherUserName(obj.get("other_user_name").getAsString());
-                            if (obj.has("other_user_phone")) conv.setOtherUserPhone(obj.get("other_user_phone").getAsString());
-                            if (obj.has("other_user_avatar") && !obj.get("other_user_avatar").isJsonNull()) conv.setOtherUserAvatar(obj.get("other_user_avatar").getAsString());
-                            if (obj.has("other_user_last_seen") && !obj.get("other_user_last_seen").isJsonNull()) conv.setOtherUserLastSeen(obj.get("other_user_last_seen").getAsString());
-                            if (obj.has("last_message_text") && !obj.get("last_message_text").isJsonNull()) conv.setLastMessageText(obj.get("last_message_text").getAsString());
-                            if (obj.has("last_message_time") && !obj.get("last_message_time").isJsonNull()) conv.setLastMessageTime(obj.get("last_message_time").getAsString());
-                            if (obj.has("unread_count")) conv.setUnreadCount(obj.get("unread_count").getAsInt());
-                            list.add(conv);
-                        }
-                    }
+                    List<ChatConversation> list = parseConversationList(json);
                     postSuccess(callback, list);
                 } catch (Exception e) {
                     postError(callback, "Parse error: " + e.getMessage());
@@ -636,29 +619,34 @@ public class ChatApiClient {
             }
             String str = response.body().string();
             JsonObject json = JsonParser.parseString(str).getAsJsonObject();
-            List<ChatConversation> list = new ArrayList<>();
-            if (json.has("conversations")) {
-                JsonArray arr = json.getAsJsonArray("conversations");
-                for (int i = 0; i < arr.size(); i++) {
-                    JsonObject obj = arr.get(i).getAsJsonObject();
-                    ChatConversation conv = new ChatConversation();
-                    if (obj.has("conversation_id")) conv.setConversationId(obj.get("conversation_id").getAsString());
-                    if (obj.has("other_user_id")) conv.setOtherUserId(obj.get("other_user_id").getAsString());
-                    if (obj.has("other_user_name")) conv.setOtherUserName(obj.get("other_user_name").getAsString());
-                    if (obj.has("other_user_phone")) conv.setOtherUserPhone(obj.get("other_user_phone").getAsString());
-                    if (obj.has("other_user_avatar") && !obj.get("other_user_avatar").isJsonNull()) conv.setOtherUserAvatar(obj.get("other_user_avatar").getAsString());
-                    if (obj.has("other_user_last_seen") && !obj.get("other_user_last_seen").isJsonNull()) conv.setOtherUserLastSeen(obj.get("other_user_last_seen").getAsString());
-                    if (obj.has("last_message_text") && !obj.get("last_message_text").isJsonNull()) conv.setLastMessageText(obj.get("last_message_text").getAsString());
-                    if (obj.has("last_message_time") && !obj.get("last_message_time").isJsonNull()) conv.setLastMessageTime(obj.get("last_message_time").getAsString());
-                    if (obj.has("unread_count")) conv.setUnreadCount(obj.get("unread_count").getAsInt());
-                    list.add(conv);
-                }
-            }
-            return list;
+            return parseConversationList(json);
         } catch (Exception e) {
             Log.w(TAG, "getConversationsSync error: " + e.getMessage());
             return new ArrayList<>();
         }
+    }
+
+    private static List<ChatConversation> parseConversationList(JsonObject json) {
+        List<ChatConversation> list = new ArrayList<>();
+        if (json == null || !json.has("conversations")) return list;
+        JsonArray arr = json.getAsJsonArray("conversations");
+        for (int i = 0; i < arr.size(); i++) {
+            JsonObject obj = arr.get(i).getAsJsonObject();
+            ChatConversation conv = new ChatConversation();
+            if (obj.has("conversation_id") && !obj.get("conversation_id").isJsonNull()) conv.setConversationId(obj.get("conversation_id").getAsString());
+            if (obj.has("other_user_id") && !obj.get("other_user_id").isJsonNull()) conv.setOtherUserId(obj.get("other_user_id").getAsString());
+            if (obj.has("other_user_name") && !obj.get("other_user_name").isJsonNull()) conv.setOtherUserName(obj.get("other_user_name").getAsString());
+            if (obj.has("other_user_phone") && !obj.get("other_user_phone").isJsonNull()) conv.setOtherUserPhone(obj.get("other_user_phone").getAsString());
+            if (obj.has("other_user_avatar") && !obj.get("other_user_avatar").isJsonNull()) conv.setOtherUserAvatar(obj.get("other_user_avatar").getAsString());
+            if (obj.has("other_user_last_seen") && !obj.get("other_user_last_seen").isJsonNull()) conv.setOtherUserLastSeen(obj.get("other_user_last_seen").getAsString());
+            if (obj.has("last_message_text") && !obj.get("last_message_text").isJsonNull()) conv.setLastMessageText(obj.get("last_message_text").getAsString());
+            if (obj.has("last_message_time") && !obj.get("last_message_time").isJsonNull()) conv.setLastMessageTime(obj.get("last_message_time").getAsString());
+            if (obj.has("unread_count") && !obj.get("unread_count").isJsonNull()) conv.setUnreadCount(obj.get("unread_count").getAsInt());
+            if (obj.has("last_message_sender_id") && !obj.get("last_message_sender_id").isJsonNull()) conv.setLastMessageSenderId(obj.get("last_message_sender_id").getAsString());
+            if (obj.has("last_message_status") && !obj.get("last_message_status").isJsonNull()) conv.setLastMessageStatus(obj.get("last_message_status").getAsString());
+            list.add(conv);
+        }
+        return list;
     }
 
     public static class ConversationModeInfo {

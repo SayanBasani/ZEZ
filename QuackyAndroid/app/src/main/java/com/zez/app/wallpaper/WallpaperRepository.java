@@ -95,7 +95,31 @@ public final class WallpaperRepository {
         list.add(ChatWallpaperModel.solid("solid_navy", "Deep Navy", ChatWallpaperModel.CATEGORY_SOLID, Color.parseColor("#0E1729"), true));
         list.add(ChatWallpaperModel.solid("solid_espresso", "Dark Espresso", ChatWallpaperModel.CATEGORY_SOLID, Color.parseColor("#1C1613"), true));
 
-        // Gradients
+        // Gradients & Curated Messenger / Instagram Themes
+        list.add(ChatWallpaperModel.gradient("theme_messenger_classic", "Messenger Sky", ChatWallpaperModel.CATEGORY_GRADIENT,
+                Color.parseColor("#EEF4FF"), Color.parseColor("#DCE8FF"),
+                ChatWallpaperModel.GradientDirection.TOP_BOTTOM, false));
+        list.add(ChatWallpaperModel.gradient("theme_messenger_dark", "Messenger Midnight", ChatWallpaperModel.CATEGORY_GRADIENT,
+                Color.parseColor("#0B152B"), Color.parseColor("#172B54"),
+                ChatWallpaperModel.GradientDirection.TOP_BOTTOM, true));
+        list.add(ChatWallpaperModel.gradient("theme_instagram_berry", "Instagram Berry", ChatWallpaperModel.CATEGORY_GRADIENT,
+                Color.parseColor("#FDF2F8"), Color.parseColor("#EDE9FE"),
+                ChatWallpaperModel.GradientDirection.TL_BR, false));
+        list.add(ChatWallpaperModel.gradient("theme_instagram_berry_dark", "Berry Dusk", ChatWallpaperModel.CATEGORY_GRADIENT,
+                Color.parseColor("#24112E"), Color.parseColor("#3B174A"),
+                ChatWallpaperModel.GradientDirection.TL_BR, true));
+        list.add(ChatWallpaperModel.gradient("theme_instagram_sunset", "Instagram Sunset", ChatWallpaperModel.CATEGORY_GRADIENT,
+                Color.parseColor("#FFF1EB"), Color.parseColor("#FCE7F3"),
+                ChatWallpaperModel.GradientDirection.BL_TR, false));
+        list.add(ChatWallpaperModel.gradient("theme_instagram_sunset_dark", "Crimson Velvet", ChatWallpaperModel.CATEGORY_GRADIENT,
+                Color.parseColor("#2A1424"), Color.parseColor("#431C30"),
+                ChatWallpaperModel.GradientDirection.BL_TR, true));
+        list.add(ChatWallpaperModel.gradient("theme_ocean_breeze", "Ocean Breeze", ChatWallpaperModel.CATEGORY_GRADIENT,
+                Color.parseColor("#E0F7FA"), Color.parseColor("#E8F5E9"),
+                ChatWallpaperModel.GradientDirection.TOP_BOTTOM, false));
+        list.add(ChatWallpaperModel.gradient("theme_ocean_breeze_dark", "Ocean Deep", ChatWallpaperModel.CATEGORY_GRADIENT,
+                Color.parseColor("#0B1E24"), Color.parseColor("#113038"),
+                ChatWallpaperModel.GradientDirection.TOP_BOTTOM, true));
         list.add(ChatWallpaperModel.gradient("grad_ocean", "Deep Ocean", ChatWallpaperModel.CATEGORY_GRADIENT,
                 Color.parseColor("#0F2027"), Color.parseColor("#2C5364"),
                 ChatWallpaperModel.GradientDirection.TL_BR, true));

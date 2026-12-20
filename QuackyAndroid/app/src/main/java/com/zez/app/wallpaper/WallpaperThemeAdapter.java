@@ -49,6 +49,10 @@ public final class WallpaperThemeAdapter {
                 case "solid_cream": return "solid_espresso";
                 case "grad_morning": return "grad_twilight";
                 case "minimal_paper": return "minimal_horizon";
+                case "theme_messenger_classic": return "theme_messenger_dark";
+                case "theme_instagram_berry": return "theme_instagram_berry_dark";
+                case "theme_instagram_sunset": return "theme_instagram_sunset_dark";
+                case "theme_ocean_breeze": return "theme_ocean_breeze_dark";
                 default: return null;
             }
         } else {
@@ -58,6 +62,10 @@ public final class WallpaperThemeAdapter {
                 case "solid_espresso": return "solid_cream";
                 case "grad_twilight": return "grad_morning";
                 case "minimal_horizon": return "minimal_paper";
+                case "theme_messenger_dark": return "theme_messenger_classic";
+                case "theme_instagram_berry_dark": return "theme_instagram_berry";
+                case "theme_instagram_sunset_dark": return "theme_instagram_sunset";
+                case "theme_ocean_breeze_dark": return "theme_ocean_breeze";
                 default: return null;
             }
         }

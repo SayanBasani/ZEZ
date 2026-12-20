@@ -2,6 +2,9 @@
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <solid android:color="?attr/colorThemeMessageIncoming" />
+    <stroke
+        android:width="0.6dp"
+        android:color="?attr/colorThemeBorder" />
     <corners
         android:topLeftRadius="@dimen/radius_bubble"
         android:topRightRadius="@dimen/radius_bubble"

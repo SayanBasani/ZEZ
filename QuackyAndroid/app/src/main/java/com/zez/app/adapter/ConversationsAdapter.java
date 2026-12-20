@@ -197,6 +197,8 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
                 && java.util.Objects.equals(a.getLastMessageText(), b.getLastMessageText())
                 && java.util.Objects.equals(a.getLastMessageTime(), b.getLastMessageTime())
                 && a.getUnreadCount() == b.getUnreadCount()
+                && java.util.Objects.equals(a.getLastMessageSenderId(), b.getLastMessageSenderId())
+                && java.util.Objects.equals(a.getLastMessageStatus(), b.getLastMessageStatus())
                 && java.util.Objects.equals(a.getOtherUserName(), b.getOtherUserName())
                 && java.util.Objects.equals(a.getOtherUserAvatar(), b.getOtherUserAvatar());
     }
@@ -316,6 +318,37 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
             }
             tvLastMessage.setText(lastMsg);
 
+            // Outgoing delivery / read tick outside the chat thread (WhatsApp style)
+            if (ivTick != null) {
+                boolean hasPreviewMsg = rawLastMsg != null && !rawLastMsg.trim().isEmpty();
+                boolean sentByMe = hasPreviewMsg && myUserId != null && !myUserId.isEmpty()
+                        && myUserId.equals(item.getLastMessageSenderId());
+                if (sentByMe) {
+                    String status = item.getLastMessageStatus() != null ? item.getLastMessageStatus() : "sent";
+                    ivTick.setVisibility(View.VISIBLE);
+                    int mutedTick = itemView.getContext().getResources().getColor(R.color.theme_text_secondary);
+                    if ("read".equals(status)) {
+                        ivTick.setImageResource(R.drawable.ic_check_double);
+                        ivTick.setColorFilter(Color.parseColor("#34B7F1"));
+                    } else if ("delivered".equals(status)) {
+                        ivTick.setImageResource(R.drawable.ic_check_double);
+                        ivTick.setColorFilter(mutedTick);
+                    } else if ("pending".equals(status)) {
+                        ivTick.setImageResource(R.drawable.ic_clock);
+                        ivTick.setColorFilter(mutedTick);
+                    } else if ("failed".equals(status)) {
+                        ivTick.setImageResource(R.drawable.ic_refresh);
+                        ivTick.setColorFilter(Color.parseColor("#E53935"));
+                    } else {
+                        ivTick.setImageResource(R.drawable.ic_check_single);
+                        ivTick.setColorFilter(mutedTick);
+                    }
+                } else {
+                    ivTick.setVisibility(View.GONE);
+                    ivTick.clearColorFilter();
+                }
+            }
+
             // Format timestamp
             String rawTime = item.getLastMessageTime();
             if (rawTime != null && !rawTime.isEmpty()) {
@@ -356,17 +389,21 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
                 tvTime.setText("");
             }
 
-            // Unread badge
+            // Unread badge & time emphasis
+            int accentColor = com.zez.app.util.PreferencesHelper.getAccentColorInt(itemView.getContext());
             if (item.getUnreadCount() > 0) {
                 tvUnreadBadge.setVisibility(View.VISIBLE);
-                tvUnreadBadge.setText(String.valueOf(item.getUnreadCount()));
-                int accentColor = com.zez.app.util.PreferencesHelper.getAccentColorInt(itemView.getContext());
+                tvUnreadBadge.setText(item.getUnreadCount() > 99 ? "99+" : String.valueOf(item.getUnreadCount()));
                 if (tvUnreadBadge.getBackground() != null) {
                     tvUnreadBadge.getBackground().mutate().setTint(accentColor);
                 }
+                tvTime.setTextColor(accentColor);
+                tvTime.setTypeface(null, android.graphics.Typeface.BOLD);
                 tvLastMessage.setTextColor(itemView.getContext().getResources().getColor(R.color.theme_text_primary));
             } else {
                 tvUnreadBadge.setVisibility(View.GONE);
+                tvTime.setTextColor(itemView.getContext().getResources().getColor(R.color.theme_text_secondary));
+                tvTime.setTypeface(null, android.graphics.Typeface.NORMAL);
                 tvLastMessage.setTextColor(itemView.getContext().getResources().getColor(R.color.theme_text_secondary));
             }
 

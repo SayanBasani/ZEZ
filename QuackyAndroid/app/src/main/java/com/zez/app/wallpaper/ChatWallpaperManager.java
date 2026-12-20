@@ -3,6 +3,7 @@ package com.zez.app.wallpaper;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Color;
 import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.drawable.ColorDrawable;
@@ -126,23 +127,17 @@ public final class ChatWallpaperManager {
         }
 
         if (model.getType() == ChatWallpaperModel.Type.SYSTEM_DEFAULT) {
+            Drawable defaultDoodle = buildDefaultDoodleDrawable(context, isDarkMode);
             if (ivBackground != null) {
                 ivBackground.setColorFilter(null);
-                ivBackground.setImageDrawable(null);
-                ivBackground.setVisibility(View.GONE);
-            }
-            if (rootFallback != null) {
-                if (isDarkMode != ThemeManager.isDarkMode(context)) {
-                    ThemeManager.PaletteTokens tokens = ThemeManager.getPaletteTokens(
-                            context,
-                            com.zez.app.util.PreferencesHelper.getThemePalette(context),
-                            isDarkMode,
-                            com.zez.app.util.PreferencesHelper.isDynamicColorEnabled(context)
-                    );
-                    rootFallback.setBackgroundColor(tokens.background);
-                } else {
-                    rootFallback.setBackgroundResource(R.drawable.bg_chat_theme_default);
+                ivBackground.setScaleType(ImageView.ScaleType.FIT_XY);
+                ivBackground.setImageDrawable(defaultDoodle);
+                ivBackground.setVisibility(View.VISIBLE);
+                if (rootFallback != null) {
+                    rootFallback.setBackground(null);
                 }
+            } else if (rootFallback != null) {
+                rootFallback.setBackground(defaultDoodle);
             }
             return;
         }
@@ -177,7 +172,7 @@ public final class ChatWallpaperManager {
         ivThumb.setColorFilter(null);
         if (model.getType() == ChatWallpaperModel.Type.SYSTEM_DEFAULT) {
             ivThumb.setScaleType(ImageView.ScaleType.FIT_XY);
-            ivThumb.setImageResource(R.drawable.bg_chat_theme_default);
+            ivThumb.setImageDrawable(buildDefaultDoodleDrawable(context, ThemeManager.isDarkMode(context)));
             return;
         }
         if (model.getType() == ChatWallpaperModel.Type.CUSTOM_IMAGE && model.getImageUri() != null) {
@@ -243,9 +238,26 @@ public final class ChatWallpaperManager {
                 );
             case SYSTEM_DEFAULT:
             default:
-                Drawable d = context.getDrawable(R.drawable.bg_chat_theme_default);
-                return d != null ? d : new ColorDrawable(0xFF0B141A);
+                return buildDefaultDoodleDrawable(context, isDarkMode);
         }
+    }
+
+    /**
+     * WhatsApp-inspired default chat background: subtle vector doodle tile that adapts cleanly
+     * between warm sand in Light Mode and deep slate in Dark Mode.
+     */
+    @NonNull
+    public static Drawable buildDefaultDoodleDrawable(@NonNull Context context, boolean isDarkMode) {
+        int bgColor = isDarkMode ? Color.parseColor("#0B141A") : Color.parseColor("#EFEAE2");
+        int patternColor = isDarkMode ? Color.parseColor("#2A3942") : Color.parseColor("#B8AFA3");
+        float intensity = isDarkMode ? 0.55f : 0.42f;
+        return new DoodlePatternDrawable(
+                context,
+                WallpaperRepository.DOODLE_CLASSIC_CHAT,
+                bgColor,
+                patternColor,
+                intensity
+        );
     }
 
     public static int adaptColorForDarkMode(int color) {

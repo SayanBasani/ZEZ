@@ -11,8 +11,8 @@
     <!-- Corner Radii -->
     <dimen name="radius_card">14dp</dimen>
     <dimen name="radius_bubble">18dp</dimen>
-    <dimen name="radius_bubble_tail">5dp</dimen>
-    <dimen name="radius_bubble_grouped">10dp</dimen>
+    <dimen name="radius_bubble_tail">4dp</dimen>
+    <dimen name="radius_bubble_grouped">8dp</dimen>
     <dimen name="radius_input">24dp</dimen>
     <dimen name="radius_pill">999dp</dimen>
 
@@ -26,6 +26,6 @@
 
     <!-- Touch Targets & Avatars -->
     <dimen name="touch_target_min">44dp</dimen>
-    <dimen name="avatar_list_size">52dp</dimen>
+    <dimen name="avatar_list_size">54dp</dimen>
     <dimen name="avatar_header_size">40dp</dimen>
 </resources>

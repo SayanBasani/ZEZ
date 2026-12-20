@@ -16,9 +16,9 @@
         android:orientation="vertical"
         android:background="@drawable/bg_bubble_incoming"
         android:elevation="1dp"
-        android:paddingHorizontal="10dp"
+        android:paddingHorizontal="12dp"
         android:paddingTop="8dp"
-        android:paddingBottom="6dp">
+        android:paddingBottom="7dp">
 
         <!-- Quoted Reply Box (Top of bubble, WhatsApp Style) -->
         <LinearLayout
@@ -91,7 +91,7 @@
             <androidx.cardview.widget.CardView
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                app:cardCornerRadius="8dp"
+                app:cardCornerRadius="12dp"
                 app:cardElevation="0dp">
 
                 <ImageView
@@ -280,7 +280,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="10:30 AM"
-                android:textSize="10sp"
+                android:textSize="10.5sp"
                 android:textColor="?attr/colorThemeTextMuted" />
         </LinearLayout>
 

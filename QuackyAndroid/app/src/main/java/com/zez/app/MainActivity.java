@@ -1914,12 +1914,16 @@ public class MainActivity extends AppCompatActivity {
     private void showChatMenu(View anchor) {
         android.widget.PopupMenu popup = new android.widget.PopupMenu(this, anchor);
         popup.getMenu().add(0, 1, 0, "Profile & Settings");
-        popup.getMenu().add(0, 2, 1, "Refresh Chats");
+        popup.getMenu().add(0, 4, 1, "Chat Wallpaper");
         popup.getMenu().add(0, 3, 2, "Linked Devices (Web)");
+        popup.getMenu().add(0, 2, 3, "Refresh Chats");
         popup.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case 1:
                     showChatProfileDialog();
+                    return true;
+                case 4:
+                    startActivity(new Intent(MainActivity.this, com.zez.app.wallpaper.WallpaperPickerActivity.class));
                     return true;
                 case 2:
                     loadChatsData();
@@ -1939,89 +1943,7 @@ public class MainActivity extends AppCompatActivity {
             showChatRegistrationDialog();
             return;
         }
-
-        android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(this);
-        View dialogView = getLayoutInflater().inflate(R.layout.dialog_chat_profile, null);
-        builder.setView(dialogView);
-        android.app.AlertDialog dialog = builder.create();
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        }
-
-        currentProfileDialogAvatar = dialogView.findViewById(R.id.iv_profile_avatar);
-        View btnChangePhoto = dialogView.findViewById(R.id.btn_profile_change_photo);
-        View btnClose = dialogView.findViewById(R.id.btn_close_profile_dialog);
-        TextView tvPhone = dialogView.findViewById(R.id.tv_profile_phone_val);
-        EditText etName = dialogView.findViewById(R.id.et_profile_name_val);
-        EditText etStatus = dialogView.findViewById(R.id.et_profile_status_val);
-        android.widget.Button btnCancel = dialogView.findViewById(R.id.btn_cancel_profile);
-        android.widget.Button btnSave = dialogView.findViewById(R.id.btn_save_profile);
-
-        String currentAvatar = ChatPreferencesHelper.getUserAvatar(this);
-        if (currentProfileDialogAvatar != null && currentAvatar != null && !currentAvatar.isEmpty()) {
-            String fullUrl = ChatApiClient.getAbsoluteMediaUrl(this, currentAvatar);
-            Glide.with(this).load(fullUrl).placeholder(R.drawable.ic_person).into(currentProfileDialogAvatar);
-        }
-
-        if (tvPhone != null) tvPhone.setText(ChatPreferencesHelper.getUserPhone(this));
-        if (etName != null) etName.setText(ChatPreferencesHelper.getUserName(this));
-        if (etStatus != null) etStatus.setText(ChatPreferencesHelper.getStatusMessage(this));
-
-        View.OnClickListener pickPhotoListener = v -> {
-            if (avatarPickerLauncher != null) {
-                avatarPickerLauncher.launch("image/*");
-            }
-        };
-
-        if (btnChangePhoto != null) btnChangePhoto.setOnClickListener(pickPhotoListener);
-        if (currentProfileDialogAvatar != null) {
-            currentProfileDialogAvatar.setOnClickListener(v -> {
-                String av = ChatPreferencesHelper.getUserAvatar(this);
-                if (av != null && !av.isEmpty()) {
-                    String fullUrl = ChatApiClient.getAbsoluteMediaUrl(this, av);
-                    Intent viewer = new Intent(this, ImageViewerActivity.class);
-                    viewer.putExtra(ImageViewerActivity.EXTRA_URI, fullUrl);
-                    viewer.putExtra(ImageViewerActivity.EXTRA_NAME, "Profile Photo");
-                    viewer.putExtra(ImageViewerActivity.EXTRA_IS_PROFILE_VIEW, true);
-                    viewer.putExtra(ImageViewerActivity.EXTRA_CAN_EDIT, true);
-                    startActivity(viewer);
-                } else if (avatarPickerLauncher != null) {
-                    avatarPickerLauncher.launch("image/*");
-                }
-            });
-        }
-        if (btnClose != null) btnClose.setOnClickListener(v -> dialog.dismiss());
-        if (btnCancel != null) btnCancel.setOnClickListener(v -> dialog.dismiss());
-
-        if (btnSave != null) {
-            btnSave.setOnClickListener(v -> {
-                String newName = etName != null ? etName.getText().toString().trim() : "";
-                String newStatus = etStatus != null ? etStatus.getText().toString().trim() : "";
-                if (newName.isEmpty()) {
-                    if (etName != null) etName.setError("Name cannot be empty");
-                    return;
-                }
-                String userId = ChatPreferencesHelper.getUserId(this);
-                ChatPreferencesHelper.saveUserName(this, newName);
-                ChatPreferencesHelper.saveStatusMessage(this, newStatus);
-
-                ChatApiClient.updateProfile(this, userId, newName, null, newStatus, new ChatApiClient.ChatCallback<ChatUser>() {
-                    @Override
-                    public void onSuccess(ChatUser user) {
-                        Toast.makeText(MainActivity.this, "Profile updated successfully!", Toast.LENGTH_SHORT).show();
-                        dialog.dismiss();
-                    }
-
-                    @Override
-                    public void onError(String errorMessage) {
-                        Toast.makeText(MainActivity.this, "Profile saved locally", Toast.LENGTH_SHORT).show();
-                        dialog.dismiss();
-                    }
-                });
-            });
-        }
-
-        dialog.show();
+        startActivity(new Intent(MainActivity.this, ChatProfileActivity.class));
     }
 
     private void uploadProfileAvatar(Uri uri) {

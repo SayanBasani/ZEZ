@@ -18,7 +18,7 @@ import java.util.List;
 public class ChatLocalDbHelper extends SQLiteOpenHelper {
     private static final String TAG = "ChatLocalDbHelper";
     private static final String DATABASE_NAME = "zez_chat_local.db";
-    private static final int DATABASE_VERSION = 4;
+    private static final int DATABASE_VERSION = 5;
 
     private static final String TABLE_MESSAGES = "local_chat_messages";
     private static final String COL_ID = "id";
@@ -50,6 +50,8 @@ public class ChatLocalDbHelper extends SQLiteOpenHelper {
     private static final String COL_C_LAST_TEXT = "last_message_text";
     private static final String COL_C_LAST_TIME = "last_message_time";
     private static final String COL_C_UNREAD = "unread_count";
+    private static final String COL_C_LAST_SENDER = "last_message_sender_id";
+    private static final String COL_C_LAST_STATUS = "last_message_status";
 
     // In-app calls table
     private static final String TABLE_CALLS = "local_app_calls";
@@ -117,7 +119,9 @@ public class ChatLocalDbHelper extends SQLiteOpenHelper {
                 + COL_C_OTHER_SEEN + " TEXT, "
                 + COL_C_LAST_TEXT + " TEXT, "
                 + COL_C_LAST_TIME + " TEXT, "
-                + COL_C_UNREAD + " INTEGER DEFAULT 0"
+                + COL_C_UNREAD + " INTEGER DEFAULT 0, "
+                + COL_C_LAST_SENDER + " TEXT, "
+                + COL_C_LAST_STATUS + " TEXT"
                 + ");";
         db.execSQL(sql);
     }
@@ -152,6 +156,14 @@ public class ChatLocalDbHelper extends SQLiteOpenHelper {
         if (oldVersion < 4) {
             try {
                 db.execSQL("ALTER TABLE " + TABLE_MESSAGES + " ADD COLUMN " + COL_IS_STARRED + " INTEGER DEFAULT 0;");
+            } catch (Exception ignored) {}
+        }
+        if (oldVersion < 5) {
+            try {
+                db.execSQL("ALTER TABLE " + TABLE_CONV + " ADD COLUMN " + COL_C_LAST_SENDER + " TEXT;");
+            } catch (Exception ignored) {}
+            try {
+                db.execSQL("ALTER TABLE " + TABLE_CONV + " ADD COLUMN " + COL_C_LAST_STATUS + " TEXT;");
             } catch (Exception ignored) {}
         }
     }
@@ -359,6 +371,8 @@ public class ChatLocalDbHelper extends SQLiteOpenHelper {
                 cv.put(COL_C_LAST_TEXT, c.getLastMessageText());
                 cv.put(COL_C_LAST_TIME, c.getLastMessageTime());
                 cv.put(COL_C_UNREAD, c.getUnreadCount());
+                cv.put(COL_C_LAST_SENDER, c.getLastMessageSenderId());
+                cv.put(COL_C_LAST_STATUS, c.getLastMessageStatus());
                 db.insertWithOnConflict(TABLE_CONV, null, cv, SQLiteDatabase.CONFLICT_REPLACE);
             }
             db.setTransactionSuccessful();
@@ -385,6 +399,8 @@ public class ChatLocalDbHelper extends SQLiteOpenHelper {
                 int iText = cursor.getColumnIndexOrThrow(COL_C_LAST_TEXT);
                 int iTime = cursor.getColumnIndexOrThrow(COL_C_LAST_TIME);
                 int iUnread = cursor.getColumnIndexOrThrow(COL_C_UNREAD);
+                int iSender = cursor.getColumnIndex(COL_C_LAST_SENDER);
+                int iStatus = cursor.getColumnIndex(COL_C_LAST_STATUS);
 
                 do {
                     String cId = cursor.getString(iId);
@@ -401,7 +417,9 @@ public class ChatLocalDbHelper extends SQLiteOpenHelper {
                             cursor.getString(iOSeen),
                             cursor.getString(iText),
                             cursor.getString(iTime),
-                            cursor.getInt(iUnread)
+                            cursor.getInt(iUnread),
+                            iSender >= 0 ? cursor.getString(iSender) : null,
+                            iStatus >= 0 ? cursor.getString(iStatus) : null
                     );
                     list.add(c);
                 } while (cursor.moveToNext());

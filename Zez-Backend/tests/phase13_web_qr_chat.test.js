@@ -207,7 +207,7 @@ test("Full Rotating QR Web Login -> HttpOnly Cookie Chat Auth -> Linked Devices 
       }
       return { rowCount: 0, rows: [] };
     }
-    if (q.includes("FROM public.chat_conversations c") && q.includes("WHERE (c.user1_id = $1 OR c.user2_id = $1)")) {
+    if (q.includes("FROM public.chat_conversations c") && q.includes("WHERE (c.user1_id = $1::uuid OR c.user2_id = $1::uuid)")) {
       return {
         rowCount: 1,
         rows: [{
@@ -224,6 +224,8 @@ test("Full Rotating QR Web Login -> HttpOnly Cookie Chat Auth -> Linked Devices 
           other_user_avatar: null,
           other_user_last_seen: new Date().toISOString(),
           unread_count: 0,
+          last_message_sender_id: fakeUserId,
+          last_message_status: "read",
         }],
       };
     }
@@ -334,6 +336,8 @@ test("Full Rotating QR Web Login -> HttpOnly Cookie Chat Auth -> Linked Devices 
     assert.equal(convRes.status, 200);
     const convData = await convRes.json();
     assert.equal(convData.conversations.length, 1);
+    assert.equal(convData.conversations[0].last_message_sender_id, fakeUserId);
+    assert.equal(convData.conversations[0].last_message_status, "read");
 
     const sendRes = await fetch(`${baseUrl}/api/chat/messages/send`, {
       method: "POST",
@@ -368,6 +372,59 @@ test("Full Rotating QR Web Login -> HttpOnly Cookie Chat Auth -> Linked Devices 
       headers: { Cookie: cookiePair },
     });
     assert.equal(afterRevoke.status, 401);
+  } finally {
+    pool.query = origQuery;
+    await new Promise((r) => server.close(r));
+  }
+});
+
+test("GET /api/chat/conversations SQL selects last_message_sender_id and last_message_status", async () => {
+  const origQuery = pool.query.bind(pool);
+  const fakeUserId = "22222222-2222-4222-8222-222222222222";
+  const fakeDeviceId = "11111111-1111-4111-8111-111111111111";
+  const rawToken = "tick_sql_check_token_123456";
+  const tokenHash = hashToken(rawToken);
+  let capturedSql = "";
+
+  pool.query = async (sql) => {
+    const q = String(sql).replace(/\s+/g, " ").trim();
+    if (q.includes("FROM public.devices") && q.includes("token_hash")) {
+      return { rowCount: 1, rows: [{ id: fakeDeviceId }] };
+    }
+    if (q.startsWith("SELECT id FROM public.chat_users WHERE device_id = $1")) {
+      return { rowCount: 1, rows: [{ id: fakeUserId }] };
+    }
+    if (q.includes("FROM public.chat_conversations c")) {
+      capturedSql = q;
+      return {
+        rowCount: 1,
+        rows: [{
+          conversation_id: "44444444-4444-4444-8444-444444444444",
+          last_message_text: "Ping",
+          last_message_time: new Date().toISOString(),
+          unread_count: 0,
+          last_message_sender_id: fakeUserId,
+          last_message_status: "delivered",
+        }],
+      };
+    }
+    return { rowCount: 0, rows: [] };
+  };
+
+  const server = http.createServer(app);
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const { port } = server.address();
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/chat/conversations?userId=${fakeUserId}`, {
+      headers: { Authorization: `Bearer ${rawToken}` },
+    });
+    assert.equal(res.status, 200);
+    const json = await res.json();
+    assert.equal(json.conversations[0].last_message_sender_id, fakeUserId);
+    assert.equal(json.conversations[0].last_message_status, "delivered");
+    assert.ok(capturedSql.includes("lm.sender_id AS last_message_sender_id"));
+    assert.ok(capturedSql.includes("lm.status AS last_message_status"));
+    assert.ok(capturedSql.includes("LEFT JOIN LATERAL"));
   } finally {
     pool.query = origQuery;
     await new Promise((r) => server.close(r));
