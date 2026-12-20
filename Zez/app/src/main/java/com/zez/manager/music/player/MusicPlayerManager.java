@@ -564,7 +564,7 @@ public class MusicPlayerManager {
     public void setVideoMode(boolean isVideo) {
         boolean changed = this.isVideoMode != isVideo;
         this.isVideoMode = isVideo;
-        if (appContext != null && changed && currentTrack != null) {
+        if (appContext != null && currentTrack != null && (changed || isVideo)) {
             Intent intent = new Intent(appContext, MusicPlayerService.class);
             intent.setAction(MusicPlayerService.ACTION_SET_VIDEO_MODE);
             intent.putExtra(MusicPlayerService.EXTRA_VIDEO_MODE, isVideo);

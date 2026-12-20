@@ -206,6 +206,7 @@
         <!-- YMusic Section & Background Media Playback -->
         <activity
             android:name=".music.MusicActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"
             android:windowSoftInputMode="adjustPan" />
 

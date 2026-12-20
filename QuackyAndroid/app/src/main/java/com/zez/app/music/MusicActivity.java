@@ -124,6 +124,7 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
     private View layoutVideoStagePills;
     private TextView btnVideoFitFill;
     private TextView tvVideoQualityPill;
+    private ImageButton btnVideoFullscreen;
     private ImageButton btnPlayerQueueTop;
     private ImageButton btnPlayerMore;
     private View btnPlayerQueueBtn;
@@ -902,6 +903,7 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
             layoutVideoStagePills = sheetView.findViewById(R.id.layout_video_stage_pills);
             btnVideoFitFill = sheetView.findViewById(R.id.btn_video_fit_fill);
             tvVideoQualityPill = sheetView.findViewById(R.id.tv_video_quality_pill);
+            btnVideoFullscreen = sheetView.findViewById(R.id.btn_video_fullscreen);
             btnPlayerQueueTop = sheetView.findViewById(R.id.btn_player_queue_top);
             btnPlayerMore = sheetView.findViewById(R.id.btn_player_more);
             btnPlayerQueueBtn = sheetView.findViewById(R.id.btn_player_queue_btn);
@@ -968,6 +970,21 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
                     if (nativeVideoController != null) {
                         nativeVideoController.showQualityPickerDialog(MusicActivity.this);
                     }
+                });
+            }
+            if (btnVideoFullscreen != null) {
+                btnVideoFullscreen.setOnClickListener(v -> {
+                    if (nativeVideoController == null) {
+                        nativeVideoController = new com.zez.app.music.player.NativeVideoPlayerController(MusicActivity.this);
+                    }
+                    nativeVideoController.enterFullscreen(MusicActivity.this, layoutPlayerVideoContainer, fillMode -> {
+                        if (btnVideoFitFill != null) {
+                            btnVideoFitFill.setText(fillMode ? "Fill" : "Fit");
+                        }
+                        if (tvVideoQualityPill != null) {
+                            tvVideoQualityPill.setText(MusicPlayerManager.getInstance().getCurrentVideoQualityLabel());
+                        }
+                    });
                 });
             }
             if (btnPlayerRew10 != null) {
@@ -1192,13 +1209,20 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
                     if (nativeVideoController == null) {
                         nativeVideoController = new com.zez.app.music.player.NativeVideoPlayerController(this);
                     }
-                    nativeVideoController.attachAndPlay(layoutPlayerVideoContainer, current.getId());
+                    if (nativeVideoController.isFullscreen()) {
+                        nativeVideoController.ensureSurfaceAttached(layoutPlayerVideoContainer, current.getId());
+                    } else {
+                        nativeVideoController.attachAndPlay(layoutPlayerVideoContainer, current.getId());
+                    }
                 }
                 layoutPlayerVideoContainer.setVisibility(View.VISIBLE);
                 layoutPlayerVideoContainer.setAlpha(1.0f);
                 if (layoutVideoStagePills != null) {
                     layoutVideoStagePills.setVisibility(View.VISIBLE);
                     layoutVideoStagePills.bringToFront();
+                }
+                if (btnVideoFitFill != null && nativeVideoController != null) {
+                    btnVideoFitFill.setText(nativeVideoController.isFillCropMode() ? "Fill" : "Fit");
                 }
                 if (tvVideoQualityPill != null) {
                     tvVideoQualityPill.setText(MusicPlayerManager.getInstance().getCurrentVideoQualityLabel());
@@ -1310,6 +1334,9 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
         if (playerSheetDialog != null && playerSheetDialog.isShowing()) {
             updateFullPlayerUI();
         }
+        if (nativeVideoController != null && nativeVideoController.isFullscreen()) {
+            nativeVideoController.onTrackChanged(track);
+        }
     }
 
     @Override
@@ -1364,14 +1391,14 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
 
     @Override
     public void onProgressUpdate(int currentSeconds, int totalSeconds) {
-        if (nativeVideoController != null && MusicPlayerManager.getInstance().isVideoMode()) {
-            nativeVideoController.syncProgressSeconds(currentSeconds);
-        }
         if (totalSeconds <= 0) {
             MusicTrack current = MusicPlayerManager.getInstance().getCurrentTrack();
             if (current != null) {
                 totalSeconds = parseDurationToSeconds(current.getDuration());
             }
+        }
+        if (nativeVideoController != null && MusicPlayerManager.getInstance().isVideoMode()) {
+            nativeVideoController.syncProgressSeconds(currentSeconds, totalSeconds);
         }
 
         if (totalSeconds > 0) {
@@ -1501,6 +1528,9 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
                     MusicPlayerManager.getInstance().isPlaying(),
                     MusicPlayerManager.getInstance().isBuffering()
             );
+            if (nativeVideoController != null && MusicPlayerManager.getInstance().isVideoMode()) {
+                nativeVideoController.ensureSurfaceAttached(layoutPlayerVideoContainer, current.getId());
+            }
         }
     }
 

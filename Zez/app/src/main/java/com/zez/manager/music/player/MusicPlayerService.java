@@ -132,6 +132,7 @@ public class MusicPlayerService extends Service implements AudioManager.OnAudioF
     private boolean resumeOnFocusGain = false;
     private boolean hasRetriedWithFallback = false;
     private boolean isVideoModeActive = false;
+    private volatile boolean videoRenderedOnCurrentSurface = false;
     private String requestedQualityLabel = "Auto";
     private float currentSpeed = 1.0f;
     private float currentPitch = 1.0f;
@@ -221,13 +222,39 @@ public class MusicPlayerService extends Service implements AudioManager.OnAudioF
         }
     }
 
+    private final Runnable surfaceFrameRecoveryRunnable = new Runnable() {
+        @Override
+        public void run() {
+            TextureView cur = boundTextureViewRef != null ? boundTextureViewRef.get() : null;
+            if (isVideoModeActive && exoPlayer != null && cur != null && cur.isAvailable()
+                    && !videoRenderedOnCurrentSurface
+                    && exoPlayer.getPlaybackState() == Player.STATE_READY
+                    && exoPlayer.getVideoFormat() != null) {
+                exoPlayer.clearVideoTextureView(cur);
+                exoPlayer.setVideoTextureView(cur);
+                exoPlayer.seekTo(Math.max(0L, exoPlayer.getCurrentPosition()));
+            }
+        }
+    };
+
     public static void attachVideoTexture(TextureView tv) {
         boundTextureViewRef = tv != null ? new WeakReference<>(tv) : null;
         MusicPlayerService svc = activeService;
-        if (svc != null) {
+        if (svc != null && svc.handler != null) {
             svc.handler.post(() -> {
-                if (svc.exoPlayer != null) {
+                TextureView latest = boundTextureViewRef != null ? boundTextureViewRef.get() : null;
+                if (svc.exoPlayer != null && tv != null && latest == tv) {
+                    svc.videoRenderedOnCurrentSurface = false;
+                    svc.handler.removeCallbacks(svc.surfaceFrameRecoveryRunnable);
                     svc.exoPlayer.setVideoTextureView(tv);
+                    if (svc.isVideoModeActive && svc.exoPlayer.getPlaybackState() == Player.STATE_READY) {
+                        boolean isLocal = svc.currentTrack != null && svc.currentTrack.getLocalFilePath() != null;
+                        if (svc.exoPlayer.getVideoFormat() == null && !svc.isBuffering && svc.currentVideoId != null && !isLocal) {
+                            svc.playOnlineVideo(svc.currentVideoId, Math.max(0L, svc.exoPlayer.getCurrentPosition()), svc.exoPlayer.getPlayWhenReady());
+                        } else if (svc.exoPlayer.getVideoFormat() != null) {
+                            svc.handler.postDelayed(svc.surfaceFrameRecoveryRunnable, 220L);
+                        }
+                    }
                 }
             });
         }
@@ -239,9 +266,12 @@ public class MusicPlayerService extends Service implements AudioManager.OnAudioF
             boundTextureViewRef = null;
         }
         MusicPlayerService svc = activeService;
-        if (svc != null) {
+        if (svc != null && svc.handler != null) {
             svc.handler.post(() -> {
-                if (svc.exoPlayer != null) {
+                TextureView cur = boundTextureViewRef != null ? boundTextureViewRef.get() : null;
+                if (svc.exoPlayer != null && cur == null) {
+                    svc.handler.removeCallbacks(svc.surfaceFrameRecoveryRunnable);
+                    svc.videoRenderedOnCurrentSurface = false;
                     svc.exoPlayer.clearVideoTextureView(tv);
                 }
             });
@@ -353,6 +383,14 @@ public class MusicPlayerService extends Service implements AudioManager.OnAudioF
             public void onVideoSizeChanged(@NonNull VideoSize videoSize) {
                 if (videoSize.width > 0 && videoSize.height > 0) {
                     MusicPlayerManager.getInstance().notifyVideoSizeChanged(videoSize.width, videoSize.height);
+                }
+            }
+
+            @Override
+            public void onRenderedFirstFrame() {
+                videoRenderedOnCurrentSurface = true;
+                if (handler != null) {
+                    handler.removeCallbacks(surfaceFrameRecoveryRunnable);
                 }
             }
 
@@ -637,7 +675,9 @@ public class MusicPlayerService extends Service implements AudioManager.OnAudioF
                 boolean wantVideo = intent.getBooleanExtra(EXTRA_VIDEO_MODE, false);
                 String qLabel = intent.getStringExtra(EXTRA_QUALITY_LABEL);
                 if (qLabel != null) requestedQualityLabel = qLabel;
-                if (wantVideo != isVideoModeActive) {
+                boolean needVideoUpgrade = wantVideo && exoPlayer != null && exoPlayer.getVideoFormat() == null
+                        && !isBuffering && currentVideoId != null;
+                if (wantVideo != isVideoModeActive || needVideoUpgrade) {
                     isVideoModeActive = wantVideo;
                     switchModePreservingPosition();
                 }
@@ -679,6 +719,7 @@ public class MusicPlayerService extends Service implements AudioManager.OnAudioF
             File lf = new File(currentTrack.getLocalFilePath());
             if (lf.exists()) return;
         }
+        playbackGeneration.incrementAndGet();
         final long posMs = Math.max(0L, exoPlayer.getCurrentPosition());
         final boolean wasPlaying = exoPlayer.getPlayWhenReady();
         final String vid = currentVideoId;
@@ -686,6 +727,8 @@ public class MusicPlayerService extends Service implements AudioManager.OnAudioF
         if (isVideoModeActive) {
             playOnlineVideo(vid, posMs, wasPlaying);
         } else {
+            videoRenderedOnCurrentSurface = false;
+            if (handler != null) handler.removeCallbacks(surfaceFrameRecoveryRunnable);
             if (currentResolvedAudioUrl != null && !currentResolvedAudioUrl.isEmpty()) {
                 prepareMediaSourceUrl(currentResolvedAudioUrl, buildStreamHeaders(currentResolvedAudioUrl), posMs, wasPlaying);
             } else {
@@ -873,6 +916,8 @@ public class MusicPlayerService extends Service implements AudioManager.OnAudioF
     private void stopPlayback() {
         playbackGeneration.incrementAndGet();
         disarmBufferingWatchdog();
+        videoRenderedOnCurrentSurface = false;
+        if (handler != null) handler.removeCallbacks(surfaceFrameRecoveryRunnable);
         playWhenReady = false;
         isBuffering = false;
         resumeOnFocusGain = false;

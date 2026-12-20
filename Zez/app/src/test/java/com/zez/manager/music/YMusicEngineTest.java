@@ -97,4 +97,12 @@ public class YMusicEngineTest {
         assertEquals(YouTubeApiHelper.UA_ANDROID_VR,
                 YouTubeApiHelper.resolveClientUserAgentFromUrl("https://rr1---sn.googlevideo.com/videoplayback?itag=140&c=ANDROID_VR"));
     }
+
+    @Test
+    public void fullscreenOrientationSelection_handlesLandscapePortraitAndFallback() {
+        assertTrue(com.zez.manager.music.player.NativeVideoPlayerController.shouldStartFullscreenInLandscape(1920, 1080));
+        assertTrue(com.zez.manager.music.player.NativeVideoPlayerController.shouldStartFullscreenInLandscape(1080, 1080));
+        assertFalse(com.zez.manager.music.player.NativeVideoPlayerController.shouldStartFullscreenInLandscape(1080, 1920));
+        assertTrue(com.zez.manager.music.player.NativeVideoPlayerController.shouldStartFullscreenInLandscape(0, 0));
+    }
 }
