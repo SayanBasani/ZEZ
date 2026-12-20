@@ -7,6 +7,8 @@ import android.graphics.Color;
 import android.graphics.CornerPathEffect;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.RadialGradient;
+import android.graphics.Shader;
 import android.util.AttributeSet;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
@@ -70,6 +72,8 @@ public class TriangleChainBoardView extends View {
     private final Paint hexOuterBevelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint hexInnerBoardPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint hexRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint latticeGridPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint pegSocketRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private final Paint triTokenShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint p1TriTokenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -132,9 +136,18 @@ public class TriangleChainBoardView extends View {
         hexInnerBoardPaint.setPathEffect(hexCorner);
 
         hexRimPaint.setStyle(Paint.Style.STROKE);
-        hexRimPaint.setStrokeWidth(1.5f * d);
-        hexRimPaint.setColor(Color.parseColor("#354261"));
+        hexRimPaint.setStrokeWidth(1.6f * d);
+        hexRimPaint.setColor(Color.parseColor("#475569"));
         hexRimPaint.setPathEffect(hexCorner);
+
+        latticeGridPaint.setStyle(Paint.Style.STROKE);
+        latticeGridPaint.setStrokeCap(Paint.Cap.ROUND);
+        latticeGridPaint.setStrokeWidth(1.15f * d);
+        latticeGridPaint.setColor(Color.argb(40, 148, 163, 184));
+
+        pegSocketRimPaint.setStyle(Paint.Style.STROKE);
+        pegSocketRimPaint.setStrokeWidth(1.2f * d);
+        pegSocketRimPaint.setColor(Color.parseColor("#3B4A6B"));
 
         triTokenShadowPaint.setStyle(Paint.Style.STROKE);
         triTokenShadowPaint.setStrokeCap(Paint.Cap.ROUND);
@@ -410,6 +423,12 @@ public class TriangleChainBoardView extends View {
         buildHexPath(hexPathShadow, boardCenterX, boardCenterY + 9f * d, outerR);
         buildHexPath(hexPathOuter, boardCenterX, boardCenterY + 3f * d, outerR);
         buildHexPath(hexPathInner, boardCenterX, boardCenterY, innerR);
+        hexInnerBoardPaint.setShader(new RadialGradient(
+                boardCenterX, boardCenterY, Math.max(10f, innerR),
+                new int[]{Color.parseColor("#2B3858"), Color.parseColor("#1B2338")},
+                new float[]{0f, 1f},
+                Shader.TileMode.CLAMP
+        ));
     }
 
     private void buildHexPath(Path path, float cx, float cy, float radius) {
@@ -429,17 +448,26 @@ public class TriangleChainBoardView extends View {
         super.onDraw(canvas);
         if (pegScreenX == null || topology == null) return;
 
-        // 0. 3D-beveled rounded hexagonal board base (clean surface matching Triango)
+        // 0. 3D-beveled rounded hexagonal board base
         canvas.drawPath(hexPathShadow, hexShadowPaint);
         canvas.drawPath(hexPathOuter, hexOuterBevelPaint);
         canvas.drawPath(hexPathInner, hexInnerBoardPaint);
         canvas.drawPath(hexPathInner, hexRimPaint);
+
+        // 0.5 Subtle triangular guide lattice between adjacent pegs for clean spatial clarity
+        for (TriangleChainBoardConfig.Edge edge : topology.edges) {
+            if (edge.a < pegScreenX.length && edge.b < pegScreenX.length) {
+                canvas.drawLine(pegScreenX[edge.a], pegScreenY[edge.a],
+                        pegScreenX[edge.b], pegScreenY[edge.b], latticeGridPaint);
+            }
+        }
 
         // 1. Recessed 3-pronged Y-shaped peg sockets (180°, -60°, +60° matching Triango)
         float grooveLen = pegRadiusPx * 0.92f;
         for (int i = 0; i < topology.pegs.size(); i++) {
             float px = pegScreenX[i];
             float py = pegScreenY[i];
+            canvas.drawCircle(px, py, pegRadiusPx * 0.98f, pegSocketRimPaint);
             // Subtle bevel rim behind Y-slot
             canvas.drawLine(px, py + 1.5f, px - grooveLen, py + 1.5f, pegYBevelPaint);
             canvas.drawLine(px, py + 1.5f, px + grooveLen * COS_60, py - grooveLen * SIN_60 + 1.5f, pegYBevelPaint);

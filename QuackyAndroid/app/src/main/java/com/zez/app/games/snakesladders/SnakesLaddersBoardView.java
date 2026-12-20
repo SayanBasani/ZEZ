@@ -35,29 +35,46 @@ public class SnakesLaddersBoardView extends View {
     private String activeTurnPlayerId = null;
 
     private final Paint lightTilePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint blueTilePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint pastelTilePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint specialBadgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint gridBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint outerFramePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint numFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint numStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint subLabelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private final Paint ladderRailPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint ladderHighlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ladderShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ladderRungPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private final Paint snakeShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint snakeBodyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint snakeSpotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint snakeTonguePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint snakeEyeWhitePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint snakePupilPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private final Paint tokenHaloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tokenShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tokenFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint tokenHighlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tokenRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tokenTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    private static final int[] PASTEL_TILES = {
+            Color.parseColor("#DBEAFE"), // Sky
+            Color.parseColor("#DCFCE7"), // Mint
+            Color.parseColor("#FEF3C7"), // Butter
+            Color.parseColor("#FFE4E6")  // Rose
+    };
+
+    private static final int[][] SNAKE_PALETTES = {
+            { Color.parseColor("#10B981"), Color.parseColor("#047857") }, // Emerald Viper
+            { Color.parseColor("#F43F5E"), Color.parseColor("#BE123C") }, // Coral Cobra
+            { Color.parseColor("#8B5CF6"), Color.parseColor("#5B21B6") }, // Violet Python
+            { Color.parseColor("#06B6D4"), Color.parseColor("#0E7490") }, // Turquoise Racer
+            { Color.parseColor("#F59E0B"), Color.parseColor("#B45309") }  // Amber Boa
+    };
 
     private final RectF boardRect = new RectF();
     private Animator currentAnimator;
@@ -78,53 +95,51 @@ public class SnakesLaddersBoardView extends View {
     }
 
     private void init() {
-        blueTilePaint.setColor(Color.parseColor("#1E40AF"));
-        lightTilePaint.setColor(Color.parseColor("#FEF9C3"));
+        lightTilePaint.setColor(Color.parseColor("#FFFDF6"));
+        pastelTilePaint.setStyle(Paint.Style.FILL);
 
         gridBorderPaint.setStyle(Paint.Style.STROKE);
-        gridBorderPaint.setColor(Color.parseColor("#2A0F2442"));
-        gridBorderPaint.setStrokeWidth(1.5f);
+        gridBorderPaint.setColor(Color.parseColor("#1A0F172A"));
+        gridBorderPaint.setStrokeWidth(1.2f);
 
         outerFramePaint.setStyle(Paint.Style.STROKE);
-        outerFramePaint.setColor(Color.parseColor("#E2E8F0"));
-        outerFramePaint.setStrokeWidth(6f);
+        outerFramePaint.setColor(Color.parseColor("#92400E"));
+        outerFramePaint.setStrokeWidth(5f);
 
-        numFillPaint.setColor(Color.WHITE);
+        numFillPaint.setColor(Color.parseColor("#1E293B"));
         numFillPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-        numFillPaint.setTextAlign(Paint.Align.CENTER);
-
-        numStrokePaint.setColor(Color.parseColor("#0F172A"));
-        numStrokePaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-        numStrokePaint.setStyle(Paint.Style.STROKE);
-        numStrokePaint.setTextAlign(Paint.Align.CENTER);
+        numFillPaint.setTextAlign(Paint.Align.LEFT);
 
         subLabelPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
         subLabelPaint.setTextAlign(Paint.Align.CENTER);
 
         ladderShadowPaint.setStyle(Paint.Style.STROKE);
         ladderShadowPaint.setStrokeCap(Paint.Cap.ROUND);
-        ladderShadowPaint.setColor(Color.parseColor("#55000000"));
+        ladderShadowPaint.setColor(Color.parseColor("#44000000"));
 
         ladderRailPaint.setStyle(Paint.Style.STROKE);
         ladderRailPaint.setStrokeCap(Paint.Cap.ROUND);
-        ladderRailPaint.setColor(Color.parseColor("#D99B3B"));
+        ladderRailPaint.setColor(Color.parseColor("#B45309"));
+
+        ladderHighlightPaint.setStyle(Paint.Style.STROKE);
+        ladderHighlightPaint.setStrokeCap(Paint.Cap.ROUND);
+        ladderHighlightPaint.setColor(Color.parseColor("#FDE68A"));
 
         ladderRungPaint.setStyle(Paint.Style.STROKE);
         ladderRungPaint.setStrokeCap(Paint.Cap.ROUND);
-        ladderRungPaint.setColor(Color.parseColor("#F5C361"));
+        ladderRungPaint.setColor(Color.parseColor("#D97706"));
 
         snakeShadowPaint.setStyle(Paint.Style.STROKE);
         snakeShadowPaint.setStrokeCap(Paint.Cap.ROUND);
         snakeShadowPaint.setStrokeJoin(Paint.Join.ROUND);
-        snakeShadowPaint.setColor(Color.parseColor("#44000000"));
+        snakeShadowPaint.setColor(Color.parseColor("#38000000"));
 
-        snakeBodyPaint.setStyle(Paint.Style.STROKE);
-        snakeBodyPaint.setStrokeCap(Paint.Cap.ROUND);
-        snakeBodyPaint.setStrokeJoin(Paint.Join.ROUND);
-        snakeBodyPaint.setColor(Color.parseColor("#EF2D3D"));
-
+        snakeBodyPaint.setStyle(Paint.Style.FILL);
         snakeSpotPaint.setStyle(Paint.Style.FILL);
-        snakeSpotPaint.setColor(Color.parseColor("#991B1B"));
+
+        snakeTonguePaint.setStyle(Paint.Style.STROKE);
+        snakeTonguePaint.setStrokeCap(Paint.Cap.ROUND);
+        snakeTonguePaint.setColor(Color.parseColor("#EF4444"));
 
         snakeEyeWhitePaint.setStyle(Paint.Style.FILL);
         snakeEyeWhitePaint.setColor(Color.WHITE);
@@ -133,7 +148,10 @@ public class SnakesLaddersBoardView extends View {
         snakePupilPaint.setColor(Color.parseColor("#0F172A"));
 
         tokenShadowPaint.setStyle(Paint.Style.FILL);
-        tokenShadowPaint.setColor(Color.parseColor("#55000000"));
+        tokenShadowPaint.setColor(Color.parseColor("#4D000000"));
+
+        tokenHighlightPaint.setStyle(Paint.Style.FILL);
+        tokenHighlightPaint.setColor(Color.argb(100, 255, 255, 255));
 
         tokenRimPaint.setStyle(Paint.Style.STROKE);
         tokenRimPaint.setColor(Color.WHITE);
@@ -424,46 +442,51 @@ public class SnakesLaddersBoardView extends View {
         float cellW = side / cols;
         float cellH = side / rows;
 
-        numFillPaint.setTextSize(cellH * 0.36f);
-        numStrokePaint.setTextSize(cellH * 0.36f);
-        numStrokePaint.setStrokeWidth(Math.max(2.2f, cellH * 0.055f));
-        subLabelPaint.setTextSize(cellH * 0.20f);
+        numFillPaint.setTextSize(cellH * 0.27f);
+        subLabelPaint.setTextSize(cellH * 0.19f);
 
-        // 1. Draw 10x10 checkerboard tiles and numbers 1..100
+        // 1. Draw 10x10 Play Store pastel checkerboard tiles and numbers 1..100
         for (int row = 0; row < rows; row++) {
             for (int col = 0; col < cols; col++) {
                 float left = pad + col * cellW;
                 float top = pad + row * cellH;
-                boolean isBlue = ((row + col) % 2) == 0;
-                canvas.drawRect(left, top, left + cellW, top + cellH, isBlue ? blueTilePaint : lightTilePaint);
-
                 int sq = SnakesLaddersCoordinates.gridToSquare(row, col, rows, cols);
 
+                if (sq == 100) {
+                    pastelTilePaint.setColor(Color.parseColor("#FDE68A"));
+                    canvas.drawRect(left, top, left + cellW, top + cellH, pastelTilePaint);
+                } else if (sq == 1) {
+                    pastelTilePaint.setColor(Color.parseColor("#D1FAE5"));
+                    canvas.drawRect(left, top, left + cellW, top + cellH, pastelTilePaint);
+                } else if (((row + col) % 2) == 0) {
+                    pastelTilePaint.setColor(PASTEL_TILES[(row + (col / 2)) % PASTEL_TILES.length]);
+                    canvas.drawRect(left, top, left + cellW, top + cellH, pastelTilePaint);
+                } else {
+                    canvas.drawRect(left, top, left + cellW, top + cellH, lightTilePaint);
+                }
+
                 if (boardConfig.isLadderStart(sq)) {
-                    specialBadgePaint.setColor(Color.parseColor("#3310B981"));
-                    canvas.drawRect(left + 2f, top + 2f, left + cellW - 2f, top + cellH - 2f, specialBadgePaint);
+                    specialBadgePaint.setColor(Color.parseColor("#2410B981"));
+                    canvas.drawRect(left + 1.5f, top + 1.5f, left + cellW - 1.5f, top + cellH - 1.5f, specialBadgePaint);
                 } else if (boardConfig.isSnakeHead(sq)) {
-                    specialBadgePaint.setColor(Color.parseColor("#33EF4444"));
-                    canvas.drawRect(left + 2f, top + 2f, left + cellW - 2f, top + cellH - 2f, specialBadgePaint);
-                } else if (sq == 100) {
-                    specialBadgePaint.setColor(Color.parseColor("#44F59E0B"));
-                    canvas.drawRect(left + 2f, top + 2f, left + cellW - 2f, top + cellH - 2f, specialBadgePaint);
+                    specialBadgePaint.setColor(Color.parseColor("#24EF4444"));
+                    canvas.drawRect(left + 1.5f, top + 1.5f, left + cellW - 1.5f, top + cellH - 1.5f, specialBadgePaint);
                 }
 
                 canvas.drawRect(left, top, left + cellW, top + cellH, gridBorderPaint);
 
-                float cx = left + cellW * 0.5f;
-                float baseline = top + cellH * 0.56f;
-                String label = String.valueOf(sq);
-                canvas.drawText(label, cx, baseline, numStrokePaint);
-                canvas.drawText(label, cx, baseline, numFillPaint);
+                float numX = left + cellW * 0.12f;
+                float numY = top + cellH * 0.34f;
+                numFillPaint.setColor(sq == 100 ? Color.parseColor("#92400E") : Color.parseColor("#334155"));
+                canvas.drawText(String.valueOf(sq), numX, numY, numFillPaint);
 
+                float cx = left + cellW * 0.5f;
                 if (sq == 1) {
-                    subLabelPaint.setColor(Color.parseColor("#0F172A"));
-                    canvas.drawText("START", cx, top + cellH * 0.86f, subLabelPaint);
+                    subLabelPaint.setColor(Color.parseColor("#047857"));
+                    canvas.drawText("START", cx, top + cellH * 0.84f, subLabelPaint);
                 } else if (sq == 100) {
-                    subLabelPaint.setColor(Color.WHITE);
-                    canvas.drawText("WIN", cx, top + cellH * 0.86f, subLabelPaint);
+                    subLabelPaint.setColor(Color.parseColor("#B45309"));
+                    canvas.drawText("WIN", cx, top + cellH * 0.84f, subLabelPaint);
                 }
             }
         }
@@ -473,19 +496,20 @@ public class SnakesLaddersBoardView extends View {
         // 2. Draw Ladders
         drawLadders(canvas, cellW);
 
-        // 3. Draw Snakes
+        // 3. Draw Multi-Colored Tapered Snakes
         drawSnakes(canvas, cellW);
 
-        // 4. Draw Player Tokens cleanly (supporting shared squares & animated movement)
+        // 4. Draw Glossy Player Tokens
         drawTokens(canvas, cellW);
     }
 
     private void drawLadders(Canvas canvas, float cell) {
         float railHalf = cell * 0.18f;
-        float railWidth = Math.max(3f, cell * 0.08f);
-        float rungWidth = Math.max(2.5f, cell * 0.065f);
-        ladderShadowPaint.setStrokeWidth(railWidth + 2f);
+        float railWidth = Math.max(3.5f, cell * 0.085f);
+        float rungWidth = Math.max(2.6f, cell * 0.068f);
+        ladderShadowPaint.setStrokeWidth(railWidth + 2.5f);
         ladderRailPaint.setStrokeWidth(railWidth);
+        ladderHighlightPaint.setStrokeWidth(Math.max(1.2f, railWidth * 0.28f));
         ladderRungPaint.setStrokeWidth(rungWidth);
 
         for (SnakesLaddersBoardConfig.LadderDef ladder : boardConfig.ladders) {
@@ -511,49 +535,79 @@ public class SnakesLaddersBoardView extends View {
                 canvas.drawLine(mx - nx, my - ny, mx + nx, my + ny, ladderRungPaint);
             }
 
-            // Side rails
+            // Wooden side rails + subtle sunlit highlight
             canvas.drawLine(start.x + nx, start.y + ny, end.x + nx, end.y + ny, ladderRailPaint);
             canvas.drawLine(start.x - nx, start.y - ny, end.x - nx, end.y - ny, ladderRailPaint);
+            canvas.drawLine(start.x + nx - 1f, start.y + ny - 1f, end.x + nx - 1f, end.y + ny - 1f, ladderHighlightPaint);
+            canvas.drawLine(start.x - nx - 1f, start.y - ny - 1f, end.x - nx - 1f, end.y - ny - 1f, ladderHighlightPaint);
         }
     }
 
     private void drawSnakes(Canvas canvas, float cell) {
-        float strokeW = Math.max(5f, cell * 0.22f);
-        snakeShadowPaint.setStrokeWidth(strokeW + 3f);
-        snakeBodyPaint.setStrokeWidth(strokeW);
+        float strokeW = Math.max(5f, cell * 0.23f);
+        snakeShadowPaint.setStrokeWidth(strokeW + 2.5f);
+        snakeTonguePaint.setStrokeWidth(Math.max(1.5f, cell * 0.036f));
 
-        for (SnakesLaddersBoardConfig.SnakeDef snake : boardConfig.snakes) {
+        for (int sIdx = 0; sIdx < boardConfig.snakes.size(); sIdx++) {
+            SnakesLaddersBoardConfig.SnakeDef snake = boardConfig.snakes.get(sIdx);
+            int[] pal = SNAKE_PALETTES[sIdx % SNAKE_PALETTES.length];
+            int mainColor = pal[0];
+            int accentColor = pal[1];
+
             PointF head = getPixelCenterForSquare(snake.head);
             PointF tail = getPixelCenterForSquare(snake.tail);
             Path path = buildSnakePath(head, tail, cell);
 
             canvas.save();
-            canvas.translate(2f, 4f);
+            canvas.translate(2f, 3.5f);
             canvas.drawPath(path, snakeShadowPaint);
             canvas.restore();
 
-            canvas.drawPath(path, snakeBodyPaint);
-
-            // Decorative spine spots along snake path
+            // Tapered body sampled smoothly from head (thick) down to pointed tail (thin)
             PathMeasure pm = new PathMeasure(path, false);
             float totalLen = pm.getLength();
             float[] pt = new float[2];
-            int spots = Math.max(3, Math.round(totalLen / (cell * 0.45f)));
-            for (int i = 1; i < spots; i++) {
-                pm.getPosTan(totalLen * ((float) i / spots), pt, null);
-                canvas.drawCircle(pt[0], pt[1], strokeW * 0.24f, snakeSpotPaint);
+            float[] tan = new float[2];
+            int segs = Math.max(20, Math.round(totalLen / Math.max(3f, cell * 0.09f)));
+            snakeBodyPaint.setColor(mainColor);
+            for (int i = segs; i >= 0; i--) {
+                float frac = (float) i / segs;
+                pm.getPosTan(totalLen * frac, pt, tan);
+                float r = (strokeW * 0.56f) * (1.0f - frac * 0.78f);
+                canvas.drawCircle(pt[0], pt[1], r, snakeBodyPaint);
             }
 
-            // Friendly snake head & eyes
-            float headRadius = strokeW * 0.85f;
-            canvas.drawCircle(head.x, head.y, headRadius, snakeBodyPaint.getColor() != 0 ? createFillCirclePaint(snakeBodyPaint.getColor()) : snakeSpotPaint);
+            // Dorsal scale spots along spine
+            snakeSpotPaint.setColor(accentColor);
+            int spots = Math.max(4, Math.round(totalLen / (cell * 0.38f)));
+            for (int i = 1; i < spots; i++) {
+                float frac = (float) i / spots;
+                pm.getPosTan(totalLen * frac, pt, null);
+                float spotR = (strokeW * 0.25f) * (1.0f - frac * 0.65f);
+                canvas.drawCircle(pt[0], pt[1], spotR, snakeSpotPaint);
+            }
+
+            // Cute forked tongue pointing outward near head
+            float tongueLen = strokeW * 0.70f;
+            float tx = head.x;
+            float ty = head.y - strokeW * 0.55f;
+            canvas.drawLine(tx, ty, tx, ty - tongueLen * 0.6f, snakeTonguePaint);
+            canvas.drawLine(tx, ty - tongueLen * 0.6f, tx - tongueLen * 0.28f, ty - tongueLen, snakeTonguePaint);
+            canvas.drawLine(tx, ty - tongueLen * 0.6f, tx + tongueLen * 0.28f, ty - tongueLen, snakeTonguePaint);
+
+            // Friendly shaded snake head & expressive eyes
+            float headRadius = strokeW * 0.82f;
+            snakeSpotPaint.setColor(accentColor);
+            canvas.drawCircle(head.x, head.y + 1.5f, headRadius, snakeSpotPaint);
+            snakeBodyPaint.setColor(mainColor);
+            canvas.drawCircle(head.x, head.y, headRadius * 0.94f, snakeBodyPaint);
 
             float eyeOffset = headRadius * 0.42f;
             float eyeR = headRadius * 0.34f;
-            canvas.drawCircle(head.x - eyeOffset, head.y - eyeOffset * 0.2f, eyeR, snakeEyeWhitePaint);
-            canvas.drawCircle(head.x + eyeOffset, head.y - eyeOffset * 0.2f, eyeR, snakeEyeWhitePaint);
-            canvas.drawCircle(head.x - eyeOffset, head.y - eyeOffset * 0.2f, eyeR * 0.52f, snakePupilPaint);
-            canvas.drawCircle(head.x + eyeOffset, head.y - eyeOffset * 0.2f, eyeR * 0.52f, snakePupilPaint);
+            canvas.drawCircle(head.x - eyeOffset, head.y - eyeOffset * 0.22f, eyeR, snakeEyeWhitePaint);
+            canvas.drawCircle(head.x + eyeOffset, head.y - eyeOffset * 0.22f, eyeR, snakeEyeWhitePaint);
+            canvas.drawCircle(head.x - eyeOffset, head.y - eyeOffset * 0.18f, eyeR * 0.54f, snakePupilPaint);
+            canvas.drawCircle(head.x + eyeOffset, head.y - eyeOffset * 0.18f, eyeR * 0.54f, snakePupilPaint);
         }
     }
 
@@ -608,6 +662,7 @@ public class SnakesLaddersBoardView extends View {
             tokenFillPaint.setStyle(Paint.Style.FILL);
             tokenFillPaint.setColor(fillColor);
             canvas.drawCircle(center.x, center.y, radius, tokenFillPaint);
+            canvas.drawCircle(center.x - radius * 0.26f, center.y - radius * 0.28f, radius * 0.26f, tokenHighlightPaint);
             canvas.drawCircle(center.x, center.y, radius, tokenRimPaint);
 
             String initial = (p.name != null && !p.name.trim().isEmpty())

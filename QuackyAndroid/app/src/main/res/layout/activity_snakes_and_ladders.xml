@@ -260,7 +260,7 @@
             android:gravity="center" />
     </LinearLayout>
 
-    <!-- 8.3 Main Responsive 10x10 Square Board -->
+    <!-- 8.3 Main Responsive 10x10 Square Board (Zero Letterbox Gaps + Wooden Frame) -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -268,20 +268,21 @@
         android:layout_marginVertical="8dp">
 
         <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            app:cardBackgroundColor="?attr/colorThemeSurface"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="0dp"
-            app:strokeColor="?attr/colorThemeBorder"
-            app:strokeWidth="1dp">
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            app:cardBackgroundColor="#5C2E0E"
+            app:cardCornerRadius="18dp"
+            app:cardElevation="6dp"
+            app:contentPadding="6dp"
+            app:strokeColor="#92400E"
+            app:strokeWidth="2.5dp">
 
             <com.zez.app.games.snakesladders.SnakesLaddersBoardView
                 android:id="@+id/view_sl_board"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:layout_gravity="center"
-                android:padding="4dp" />
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center" />
         </com.google.android.material.card.MaterialCardView>
 
         <!-- 14. Result Card Overlay when FINISHED -->
@@ -298,11 +299,19 @@
             android:background="@drawable/bg_bottom_sheet"
             android:visibility="gone">
 
+            <ImageView
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:src="@drawable/ic_tc_trophy"
+                android:contentDescription="Winner Trophy" />
+
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="🏆 SNAKES &amp; LADDERS"
-                android:textSize="18sp"
+                android:layout_marginTop="8dp"
+                android:text="SNAKES &amp; LADDERS"
+                android:letterSpacing="0.06"
+                android:textSize="17sp"
                 android:textStyle="bold"
                 android:textColor="#F59E0B" />
 
@@ -380,27 +389,29 @@
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingHorizontal="6dp"
-        android:paddingVertical="6dp"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="8dp"
         android:background="@drawable/bg_game_invite_card">
 
         <com.zez.app.games.snakesladders.SnakesLaddersDiceView
             android:id="@+id/view_sl_dice"
-            android:layout_width="54dp"
-            android:layout_height="54dp" />
+            android:layout_width="56dp"
+            android:layout_height="56dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_sl_roll_dice"
             android:layout_width="0dp"
-            android:layout_height="48dp"
+            android:layout_height="50dp"
             android:layout_weight="1"
             android:layout_marginHorizontal="10dp"
             android:backgroundTint="#10B981"
             android:text="ROLL DICE"
-            android:textSize="15sp"
+            android:textSize="15.5sp"
+            android:letterSpacing="0.04"
             android:textStyle="bold"
             android:textColor="@android:color/white"
-            app:cornerRadius="12dp" />
+            app:cornerRadius="14dp"
+            app:elevation="3dp" />
 
         <ImageButton
             android:id="@+id/btn_sl_rules"

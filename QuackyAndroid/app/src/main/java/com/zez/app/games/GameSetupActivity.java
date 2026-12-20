@@ -81,6 +81,9 @@ public class GameSetupActivity extends AppCompatActivity {
     private MaterialCardView cardDiffEasy;
     private MaterialCardView cardDiffMedium;
     private MaterialCardView cardDiffHigh;
+    private TextView tvDiffEasyDesc;
+    private TextView tvDiffMediumDesc;
+    private TextView tvDiffHighDesc;
     private MaterialButton btnStartBotMatch;
 
     @Override
@@ -198,6 +201,9 @@ public class GameSetupActivity extends AppCompatActivity {
         cardDiffEasy = findViewById(R.id.card_diff_easy);
         cardDiffMedium = findViewById(R.id.card_diff_medium);
         cardDiffHigh = findViewById(R.id.card_diff_high);
+        tvDiffEasyDesc = findViewById(R.id.tv_diff_easy_desc);
+        tvDiffMediumDesc = findViewById(R.id.tv_diff_medium_desc);
+        tvDiffHighDesc = findViewById(R.id.tv_diff_high_desc);
         btnStartBotMatch = findViewById(R.id.btn_start_bot_match);
     }
 
@@ -389,6 +395,23 @@ public class GameSetupActivity extends AppCompatActivity {
         styleSelectableCard(cardDiffEasy, diff == TriangleChainLocalEngine.BotDifficulty.EASY, Color.parseColor("#10B981"));
         styleSelectableCard(cardDiffMedium, diff == TriangleChainLocalEngine.BotDifficulty.MEDIUM, Color.parseColor("#22B8FF"));
         styleSelectableCard(cardDiffHigh, diff == TriangleChainLocalEngine.BotDifficulty.HIGH, Color.parseColor("#F59E0B"));
+
+        GameSetupStateMachine.GameType game = stateMachine.getSelectedGame();
+        if (tvDiffEasyDesc != null && tvDiffMediumDesc != null && tvDiffHighDesc != null) {
+            if (game == GameSetupStateMachine.GameType.SNAKES_LADDERS) {
+                tvDiffEasyDesc.setText("Relaxed dice pacing with forgiving turns. Ideal for casual matches.");
+                tvDiffMediumDesc.setText("Balanced fair dice rolls and steady pace across ladders & snakes.");
+                tvDiffHighDesc.setText("Fast-paced competitive AI bot with crisp turn cadence.");
+            } else if (game == GameSetupStateMachine.GameType.TIC_TAC_TOE) {
+                tvDiffEasyDesc.setText("Playful casual bot that mixes openings and misses occasional blocks.");
+                tvDiffMediumDesc.setText("Tactical bot that spots winning lines and blocks obvious threats.");
+                tvDiffHighDesc.setText("Optimal minimax AI that forces draws or punishes any mistake.");
+            } else {
+                tvDiffEasyDesc.setText("Chooses randomly from valid legal moves. Great for casual play.");
+                tvDiffMediumDesc.setText("Evaluates immediate triangle claims and avoids obvious 2-edge setups.");
+                tvDiffHighDesc.setText("2-ply strategic lookahead evaluating opponent replies and defensive setups.");
+            }
+        }
     }
 
     private void styleSelectableCard(@NonNull MaterialCardView card, boolean selected, int accentColor) {

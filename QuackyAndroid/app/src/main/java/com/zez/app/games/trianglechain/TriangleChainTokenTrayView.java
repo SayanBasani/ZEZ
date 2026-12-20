@@ -272,8 +272,15 @@ public class TriangleChainTokenTrayView extends View {
     }
 
     private void applyAccentColor(int color) {
-        trayBorderPaint.setColor(Color.argb(175, Color.red(color), Color.green(color), Color.blue(color)));
-        trayGlowPaint.setColor(Color.argb(85, Color.red(color), Color.green(color), Color.blue(color)));
+        int r = Color.red(color), g = Color.green(color), b = Color.blue(color);
+        int tintedBase = Color.rgb(
+                Math.min(255, (int) (0x16 * 0.84f + r * 0.16f)),
+                Math.min(255, (int) (0x20 * 0.84f + g * 0.16f)),
+                Math.min(255, (int) (0x34 * 0.84f + b * 0.16f))
+        );
+        trayBgPaint.setColor(tintedBase);
+        trayBorderPaint.setColor(Color.argb(175, r, g, b));
+        trayGlowPaint.setColor(Color.argb(85, r, g, b));
         tokenFillPaint.setColor(color);
     }
 

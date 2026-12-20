@@ -193,15 +193,14 @@
                 android:layout_width="54dp"
                 android:layout_height="54dp"
                 android:background="@drawable/bg_attach_circle_games"
-                android:backgroundTint="?attr/colorThemePrimary"
+                android:backgroundTint="#10B981"
                 android:gravity="center"
                 android:orientation="vertical">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="🎲"
-                    android:textSize="22sp" />
+                <ImageView
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:src="@drawable/ic_game_snakes_ladders" />
             </LinearLayout>
 
             <LinearLayout
@@ -289,15 +288,14 @@
                 android:layout_width="54dp"
                 android:layout_height="54dp"
                 android:background="@drawable/bg_attach_circle_games"
-                android:backgroundTint="#8B5CF6"
+                android:backgroundTint="#0EA5E9"
                 android:gravity="center"
                 android:orientation="vertical">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="🔺"
-                    android:textSize="22sp" />
+                <ImageView
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:src="@drawable/ic_game_triangle_chain" />
             </LinearLayout>
 
             <LinearLayout

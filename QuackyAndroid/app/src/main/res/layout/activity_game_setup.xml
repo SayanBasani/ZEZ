@@ -124,14 +124,18 @@
                         android:orientation="horizontal"
                         android:padding="16dp">
 
-                        <TextView
+                        <FrameLayout
                             android:layout_width="56dp"
                             android:layout_height="56dp"
                             android:background="@drawable/bg_attach_circle_games"
-                            android:backgroundTint="#1A3A5C"
-                            android:gravity="center"
-                            android:text="🔺"
-                            android:textSize="26sp" />
+                            android:backgroundTint="#0E7490">
+
+                            <ImageView
+                                android:layout_width="28dp"
+                                android:layout_height="28dp"
+                                android:layout_gravity="center"
+                                android:src="@drawable/ic_game_triangle_chain" />
+                        </FrameLayout>
 
                         <LinearLayout
                             android:layout_width="0dp"
@@ -278,14 +282,18 @@
                         android:orientation="horizontal"
                         android:padding="16dp">
 
-                        <TextView
+                        <FrameLayout
                             android:layout_width="56dp"
                             android:layout_height="56dp"
                             android:background="@drawable/bg_attach_circle_games"
-                            android:backgroundTint="#312E81"
-                            android:gravity="center"
-                            android:text="🎲"
-                            android:textSize="26sp" />
+                            android:backgroundTint="#059669">
+
+                            <ImageView
+                                android:layout_width="28dp"
+                                android:layout_height="28dp"
+                                android:layout_gravity="center"
+                                android:src="@drawable/ic_game_snakes_ladders" />
+                        </FrameLayout>
 
                         <LinearLayout
                             android:layout_width="0dp"
@@ -755,6 +763,7 @@
                             android:textStyle="bold" />
 
                         <TextView
+                            android:id="@+id/tv_diff_easy_desc"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="3dp"
@@ -792,6 +801,7 @@
                             android:textStyle="bold" />
 
                         <TextView
+                            android:id="@+id/tv_diff_medium_desc"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="3dp"
@@ -829,6 +839,7 @@
                             android:textStyle="bold" />
 
                         <TextView
+                            android:id="@+id/tv_diff_high_desc"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="3dp"
