@@ -482,9 +482,9 @@
           <a class="btn btn-ghost btn-lg" href="#docs">Read Documentation</a>
         </div>
         <div class="hero-meta">
-          <span>Package: <code>com.zez.app</code></span>
           <span>Android 8.0+ (API 26)</span>
-          <span>Verified Direct APK</span>
+          <span>Lightweight Direct APK</span>
+          <span>Self-Hosted Messaging</span>
         </div>
       </div>
 
@@ -514,11 +514,6 @@
             <div class="spec-label">Channel</div>
             <div class="spec-val">Production</div>
           </div>
-        </div>
-
-        <div class="checksum-row" title="APK SHA-256 Checksum">
-          <span class="checksum-text" id="rel-sha">SHA-256: Loading…</span>
-          <button class="copy-btn" type="button" id="btn-copy-sha">Copy</button>
         </div>
 
         <a class="btn btn-primary" style="width:100%;margin-bottom:14px;" id="btn-download-card" href="/api/app/download/latest">
@@ -593,13 +588,13 @@
       <div class="section-head">
         <div class="section-eyebrow">Documentation</div>
         <h2>Quick Start &amp; Technical Notes</h2>
-        <p>Everything needed to install Quacky, enable reliable background calls, and verify APK signatures.</p>
+        <p>Everything needed to install Quacky, enable reliable background calls, and stay up to date.</p>
       </div>
 
       <div class="doc-tabs" role="tablist">
         <button class="doc-tab active" type="button" data-doc="install">Installation</button>
         <button class="doc-tab" type="button" data-doc="calls">Background Calls</button>
-        <button class="doc-tab" type="button" data-doc="security">Verify Checksum</button>
+        <button class="doc-tab" type="button" data-doc="security">Privacy &amp; Updates</button>
       </div>
 
       <div class="doc-panel active" id="doc-install">
@@ -622,12 +617,12 @@
       </div>
 
       <div class="doc-panel" id="doc-security">
-        <h3>Verifying APK SHA-256 Integrity</h3>
+        <h3>Privacy &amp; Official App Updates</h3>
         <ol class="doc-list">
-          <li>Every official Quacky APK is signed with the permanent release key for package <code>com.zez.app</code>.</li>
-          <li>After downloading, verify the SHA-256 digest matches the checksum displayed in the <strong>Latest Quacky Release</strong> card above:</li>
+          <li>Every official Quacky release is signed with the permanent release signing key and checked automatically before in-app installation.</li>
+          <li>Always download Quacky from this page or from <strong>Settings → Software Updates</strong> inside the app.</li>
+          <li>Messages and calls stay private between your devices and your self-hosted relay.</li>
         </ol>
-        <p style="margin-top:8px;"><code>sha256sum quacky-release-*.apk</code> &nbsp;(Linux/macOS) or <code>Get-FileHash quacky-release-*.apk -Algorithm SHA256</code> (Windows PowerShell)</p>
       </div>
     </section>
   </main>
@@ -635,7 +630,7 @@
   <footer>
     <div class="container footer-inner">
       <span><strong>Quacky</strong> · Private Messaging &amp; Calls</span>
-      <span>Package ID: <code>com.zez.app</code></span>
+      <span>Android 8.0+ · Official Direct Release</span>
     </div>
   </footer>
 
@@ -659,8 +654,6 @@
 
   <script>
     (function () {
-      let currentSha = "";
-
       function formatBytes(bytes) {
         if (!bytes || bytes <= 0) return "—";
         const mb = bytes / (1024 * 1024);
@@ -706,11 +699,6 @@
             }
           }
 
-          currentSha = rel.sha256Checksum || "";
-          document.getElementById("rel-sha").textContent = currentSha
-            ? "SHA-256: " + currentSha.slice(0, 20) + "…" + currentSha.slice(-8)
-            : "SHA-256: Verified by server";
-
           const dlUrl = rel.directDownloadUrl || rel.downloadUrl || "/api/app/download/" + rel.id;
           document.getElementById("btn-download-hero").href = dlUrl;
           document.getElementById("btn-download-card").href = dlUrl;
@@ -721,16 +709,6 @@
           document.getElementById("rel-notes").textContent = "Unable to load release metadata right now.";
         }
       }
-
-      document.getElementById("btn-copy-sha").addEventListener("click", async () => {
-        if (!currentSha) return;
-        try {
-          await navigator.clipboard.writeText(currentSha);
-          const btn = document.getElementById("btn-copy-sha");
-          btn.textContent = "Copied";
-          setTimeout(() => { btn.textContent = "Copy"; }, 1800);
-        } catch (_) {}
-      });
 
       document.querySelectorAll(".doc-tab").forEach((btn) => {
         btn.addEventListener("click", () => {
