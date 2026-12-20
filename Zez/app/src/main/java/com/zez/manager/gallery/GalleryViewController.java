@@ -40,8 +40,10 @@ import com.zez.manager.gallery.adapter.RecycleBinAdapter;
 import com.zez.manager.gallery.model.AlbumItem;
 import com.zez.manager.gallery.model.MediaItem;
 import com.zez.manager.gallery.util.FavoritesHelper;
+import com.zez.manager.gallery.util.GalleryDeleteSheetHelper;
 import com.zez.manager.gallery.util.MediaHelper;
 import com.zez.manager.gallery.util.RecycleBinHelper;
+import com.zez.manager.gallery.util.RecycleBinSheetController;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -362,14 +364,25 @@ public class GalleryViewController {
             Toast.makeText(activity, "Select items first", Toast.LENGTH_SHORT).show();
             return;
         }
-        for (MediaItem item : selected) {
-            RecycleBinHelper.addToRecycleBin(activity, item.getId(), item.getUri().toString(), item.getName());
-        }
-        Toast.makeText(activity, selected.size() + " item(s) moved to Recycle Bin", Toast.LENGTH_SHORT).show();
-        galleryAdapter.exitSelectMode();
-        activity.resetHeaderTitle();
-        if (galleryActionBar != null) galleryActionBar.setVisibility(View.GONE);
-        loadGalleryData();
+        MediaItem first = selected.get(0);
+        String subtitle = selected.size() == 1
+                ? first.getName()
+                : selected.size() + " selected photos & videos";
+        GalleryDeleteSheetHelper.showMoveToBinSheet(
+                activity,
+                selected.size(),
+                subtitle,
+                first.getUri(),
+                () -> {
+                    for (MediaItem item : selected) {
+                        RecycleBinHelper.addToRecycleBin(activity, item.getId(), item.getUri().toString(), item.getName());
+                    }
+                    Toast.makeText(activity, selected.size() + " item(s) moved to Recycle Bin", Toast.LENGTH_SHORT).show();
+                    galleryAdapter.exitSelectMode();
+                    activity.resetHeaderTitle();
+                    if (galleryActionBar != null) galleryActionBar.setVisibility(View.GONE);
+                    loadGalleryData();
+                });
     }
 
     private void showGalleryMorePopup(View anchor) {
@@ -511,66 +524,7 @@ public class GalleryViewController {
     }
 
     public void openRecycleBinDialog() {
-        BottomSheetDialog dialog = new BottomSheetDialog(activity);
-        View view = LayoutInflater.from(activity).inflate(R.layout.dialog_recycle_bin, null);
-        dialog.setContentView(view);
-        dialog.setOnShowListener(d -> {
-            FrameLayout bs = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
-            if (bs != null) {
-                bs.setBackgroundResource(android.R.color.transparent);
-                BottomSheetBehavior<FrameLayout> bh = BottomSheetBehavior.from(bs);
-                bh.setState(BottomSheetBehavior.STATE_EXPANDED);
-            }
-        });
-
-        RecyclerView rvBin = view.findViewById(R.id.rv_bin_items);
-        View layoutEmpty = view.findViewById(R.id.layout_bin_empty);
-        View btnRestoreAll = view.findViewById(R.id.btn_bin_restore_all);
-        View btnEmpty = view.findViewById(R.id.btn_bin_empty);
-
-        List<RecycleBinHelper.RecycledItem> items = RecycleBinHelper.getRecycledItems(activity);
-        boolean isEmpty = items == null || items.isEmpty();
-
-        if (btnRestoreAll != null) btnRestoreAll.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
-        if (btnEmpty != null) btnEmpty.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
-        if (layoutEmpty != null) layoutEmpty.setVisibility(isEmpty ? View.VISIBLE : View.GONE);
-        if (rvBin != null) rvBin.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
-
-        if (!isEmpty && rvBin != null) {
-            rvBin.setLayoutManager(new LinearLayoutManager(activity));
-            RecycleBinAdapter binAdapter = new RecycleBinAdapter(item -> {
-                RecycleBinHelper.restoreItem(activity, item.mediaId);
-                Toast.makeText(activity, "Restored: " + item.name, Toast.LENGTH_SHORT).show();
-                dialog.dismiss();
-                loadGalleryData();
-            });
-            binAdapter.setItems(items);
-            rvBin.setAdapter(binAdapter);
-        }
-
-        if (btnRestoreAll != null) {
-            btnRestoreAll.setOnClickListener(v -> {
-                RecycleBinHelper.restoreAll(activity);
-                Toast.makeText(activity, "Restored all items", Toast.LENGTH_SHORT).show();
-                dialog.dismiss();
-                loadGalleryData();
-            });
-        }
-        if (btnEmpty != null) {
-            btnEmpty.setOnClickListener(v -> new AlertDialog.Builder(activity)
-                    .setTitle("Clear Recycle Bin")
-                    .setMessage("Remove all items from the Recycle Bin? Originals on device storage remain intact.")
-                    .setPositiveButton("Clear", (dlg, w) -> {
-                        RecycleBinHelper.clearRecycleBin(activity);
-                        Toast.makeText(activity, "Recycle Bin cleared", Toast.LENGTH_SHORT).show();
-                        dialog.dismiss();
-                        loadGalleryData();
-                    })
-                    .setNegativeButton("Cancel", null)
-                    .show());
-        }
-
-        dialog.show();
+        RecycleBinSheetController.show(activity, this::loadGalleryData);
     }
 
     public boolean onBackPressed() {

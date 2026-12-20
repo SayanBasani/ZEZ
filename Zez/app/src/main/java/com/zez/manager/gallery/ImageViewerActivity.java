@@ -27,6 +27,7 @@ import com.zez.manager.gallery.adapter.FilmstripAdapter;
 import com.zez.manager.gallery.adapter.MediaPagerAdapter;
 import com.zez.manager.gallery.model.MediaItem;
 import com.zez.manager.gallery.util.FavoritesHelper;
+import com.zez.manager.gallery.util.GalleryDeleteSheetHelper;
 import com.zez.manager.gallery.util.RecycleBinHelper;
 
 import java.io.InputStream;
@@ -342,27 +343,22 @@ public class ImageViewerActivity extends AppCompatActivity {
 
     private void confirmDelete(int pos) {
         MediaItem item = mediaList.get(pos);
-        new AlertDialog.Builder(this)
-                .setTitle("Move to Recycle Bin?")
-                .setMessage("\"" + item.getName() + "\" will be moved to the Recycle Bin.")
-                .setPositiveButton("Move", (d, w) -> {
-                    RecycleBinHelper.addToRecycleBin(this, item.getId(),
-                            item.getUri().toString(), item.getName());
-                    Toast.makeText(this, "Moved to Recycle Bin", Toast.LENGTH_SHORT).show();
-                    dataChanged = true;
-                    if (mediaList.size() <= 1) {
-                        setResult(RESULT_OK);
-                        finish();
-                    } else {
-                        mediaList.remove(pos);
-                        viewPager.getAdapter().notifyDataSetChanged();
-                        filmstripAdapter.notifyDataSetChanged();
-                        int newPos = Math.min(pos, mediaList.size() - 1);
-                        updateUIForPosition(newPos);
-                    }
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+        GalleryDeleteSheetHelper.showMoveToBinSheet(this, 1, item.getName(), item.getUri(), () -> {
+            RecycleBinHelper.addToRecycleBin(this, item.getId(),
+                    item.getUri().toString(), item.getName());
+            Toast.makeText(this, "Moved to Recycle Bin", Toast.LENGTH_SHORT).show();
+            dataChanged = true;
+            if (mediaList.size() <= 1) {
+                setResult(RESULT_OK);
+                finish();
+            } else {
+                mediaList.remove(pos);
+                viewPager.getAdapter().notifyDataSetChanged();
+                filmstripAdapter.notifyDataSetChanged();
+                int newPos = Math.min(pos, mediaList.size() - 1);
+                updateUIForPosition(newPos);
+            }
+        });
     }
 
     private void setAsWallpaper(MediaItem item) {

@@ -6,7 +6,7 @@
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:background="@drawable/bg_sheet_top_rounded"
-    android:paddingBottom="20dp">
+    android:paddingBottom="12dp">
 
     <View
         android:layout_width="40dp"
@@ -16,40 +16,72 @@
         android:layout_marginBottom="8dp"
         android:background="@drawable/bg_pill_indicator" />
 
+    <!-- Header Strip -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="52dp"
+        android:layout_height="wrap_content"
+        android:minHeight="56dp"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingHorizontal="18dp">
+        android:paddingHorizontal="16dp"
+        android:paddingBottom="6dp">
 
         <ImageView
-            android:layout_width="22dp"
-            android:layout_height="22dp"
-            android:layout_marginEnd="10dp"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:padding="9dp"
+            android:layout_marginEnd="12dp"
+            android:background="@drawable/bg_circle_subtle"
             android:src="@drawable/ic_delete"
             app:tint="#EF4444"
             android:contentDescription="Recycle Bin" />
 
-        <TextView
-            android:id="@+id/tv_bin_title"
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Recycle Bin"
-            android:textColor="?attr/colorThemeTextPrimary"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tv_bin_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Recycle Bin"
+                android:textColor="?attr/colorThemeTextPrimary"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_bin_subtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Tap to preview · Kept for 30 days"
+                android:textColor="?attr/colorThemeTextSecondary"
+                android:textSize="11.5sp"
+                android:maxLines="1"
+                android:ellipsize="end" />
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/btn_bin_view_mode"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="6dp"
+            android:padding="8dp"
+            android:background="@drawable/bg_pill_unselected"
+            android:src="@drawable/ic_view_list"
+            app:tint="?attr/colorThemeTextPrimary"
+            android:contentDescription="Toggle Grid or List View" />
 
         <TextView
-            android:id="@+id/btn_bin_restore_all"
+            android:id="@+id/btn_bin_select"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="8dp"
+            android:layout_height="36dp"
+            android:gravity="center"
+            android:layout_marginEnd="6dp"
             android:paddingHorizontal="12dp"
-            android:paddingVertical="6dp"
             android:background="@drawable/bg_pill_unselected"
-            android:text="Restore All"
+            android:text="Select"
             android:textSize="12sp"
             android:textStyle="bold"
             android:textColor="?attr/colorThemePrimary" />
@@ -57,27 +89,41 @@
         <TextView
             android:id="@+id/btn_bin_empty"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="36dp"
+            android:gravity="center"
             android:paddingHorizontal="12dp"
-            android:paddingVertical="6dp"
             android:background="@drawable/bg_pill_badge"
             android:backgroundTint="#EF4444"
             android:text="Empty"
             android:textSize="12sp"
             android:textStyle="bold"
             android:textColor="@android:color/white" />
+
+        <!-- Hidden legacy compat alias if needed -->
+        <TextView
+            android:id="@+id/btn_bin_restore_all"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="gone" />
     </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:alpha="0.55"
+        android:background="?attr/colorThemeBorder" />
 
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="340dp">
+        android:layout_height="460dp">
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rv_bin_items"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:paddingHorizontal="16dp"
-            android:paddingTop="4dp"
+            android:paddingHorizontal="12dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp"
             android:clipToPadding="false" />
 
         <LinearLayout
@@ -87,12 +133,13 @@
             android:layout_gravity="center"
             android:orientation="vertical"
             android:gravity="center"
+            android:padding="24dp"
             android:visibility="gone">
 
             <ImageView
-                android:layout_width="64dp"
-                android:layout_height="64dp"
-                android:padding="16dp"
+                android:layout_width="68dp"
+                android:layout_height="68dp"
+                android:padding="18dp"
                 android:background="@drawable/bg_circle_subtle"
                 android:src="@drawable/ic_delete"
                 app:tint="?attr/colorThemeTextMuted" />
@@ -100,12 +147,74 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="14dp"
                 android:text="Recycle Bin is empty"
-                android:textSize="15sp"
+                android:textSize="16sp"
                 android:textStyle="bold"
+                android:textColor="?attr/colorThemeTextPrimary" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Deleted photos &amp; videos stay here for 30 days"
+                android:textSize="12.5sp"
                 android:textColor="?attr/colorThemeTextSecondary" />
         </LinearLayout>
     </FrameLayout>
+
+    <!-- Multi-Select Action Bar -->
+    <LinearLayout
+        android:id="@+id/layout_bin_selection_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="6dp"
+        android:visibility="gone">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_bin_select_all"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="42dp"
+            android:layout_marginEnd="8dp"
+            android:text="Select All"
+            android:textAllCaps="false"
+            android:textSize="12.5sp"
+            android:textStyle="bold"
+            android:textColor="?attr/colorThemeTextPrimary"
+            app:cornerRadius="21dp"
+            app:strokeColor="?attr/colorThemeBorder" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_bin_delete_selected"
+            android:layout_width="0dp"
+            android:layout_height="42dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="8dp"
+            android:text="Delete"
+            android:textAllCaps="false"
+            android:textSize="12.5sp"
+            android:textStyle="bold"
+            android:textColor="@android:color/white"
+            app:backgroundTint="#EF4444"
+            app:cornerRadius="21dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_bin_restore_selected"
+            android:layout_width="0dp"
+            android:layout_height="42dp"
+            android:layout_weight="1"
+            android:text="Restore"
+            android:textAllCaps="false"
+            android:textSize="12.5sp"
+            android:textStyle="bold"
+            android:textColor="@android:color/white"
+            app:backgroundTint="?attr/colorThemePrimary"
+            app:cornerRadius="21dp" />
+    </LinearLayout>
 
 </LinearLayout>

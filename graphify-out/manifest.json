@@ -414,9 +414,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/build.gradle": {
-    "mtime": 1797595458.3084762,
-    "seen": 1797747746.9702744,
-    "ast_hash": "c15b25b8b329be3e3c8bd68bceb27de6",
+    "mtime": 1797753667.9717686,
+    "seen": 1797757247.1839697,
+    "ast_hash": "e061a4f7d6e52c154a7d04e21cb588eb",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/AlarmFiringActivity.java": {
@@ -426,9 +426,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/AlbumDetailActivity.java": {
-    "mtime": 1797749278.5118327,
-    "seen": 1797749897.8051324,
-    "ast_hash": "9d90c29c6d99c30a7e56ff08bbbca363",
+    "mtime": 1797756831.671196,
+    "seen": 1797757247.1839767,
+    "ast_hash": "d0311aff3eec8250861281b60853cff4",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/CallActivity.java": {
@@ -456,9 +456,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/ImageViewerActivity.java": {
-    "mtime": 1795543510.570293,
-    "seen": 1795684416.7001753,
-    "ast_hash": "ec19a106e01e96c4ce3bbb3868448845",
+    "mtime": 1797756830.8888147,
+    "seen": 1797757247.1839848,
+    "ast_hash": "e828ecb3f8077657c162fec9e0031aa7",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/IncomingCallActivity.java": {
@@ -468,9 +468,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/MainActivity.java": {
-    "mtime": 1797749501.197623,
-    "seen": 1797749897.8051443,
-    "ast_hash": "c33b0bf4a6ff2091d7c5c2b424260a4b",
+    "mtime": 1797756849.5543616,
+    "seen": 1797757247.1839871,
+    "ast_hash": "833094a5cf45d8da37c76134e0a1ef2e",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/ManageStorageActivity.java": {
@@ -564,9 +564,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/adapter/RecycleBinAdapter.java": {
-    "mtime": 1797749227.9896748,
-    "seen": 1797749897.8051684,
-    "ast_hash": "9d6c81cc5e26c8036fb2e1e8ed38635c",
+    "mtime": 1797756719.2894652,
+    "seen": 1797757247.1840105,
+    "ast_hash": "6118622e998ecc701576eec5b33bb4d0",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/snakesladders/SnakesAndLaddersActivity.java": {
@@ -984,9 +984,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/RecycleBinHelper.java": {
-    "mtime": 1797748813.9724534,
-    "seen": 1797749897.8053164,
-    "ast_hash": "377840e0f971a90557aecfb7ca67de38",
+    "mtime": 1797756718.6224208,
+    "seen": 1797757247.1841526,
+    "ast_hash": "260cb831e35633031b5405d2a0546bdf",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/TelemetryGraphView.java": {
@@ -1026,9 +1026,9 @@
     "semantic_hash": ""
   },
   "Zez/app/build.gradle": {
-    "mtime": 1797595457.5572617,
-    "seen": 1797747746.9706976,
-    "ast_hash": "1fce17a56597b82a86a35d6dd939b32a",
+    "mtime": 1797753668.4256904,
+    "seen": 1797757247.184331,
+    "ast_hash": "7324e1656c9eb7e58798ec403f236fbf",
     "semantic_hash": ""
   },
   "Zez/build.gradle": {
@@ -1440,15 +1440,15 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/gallery/AlbumDetailActivity.java": {
-    "mtime": 1797749278.2090688,
-    "seen": 1797749897.8055232,
-    "ast_hash": "3601904d761e8714117a9717df316aa2",
+    "mtime": 1797756830.4890788,
+    "seen": 1797757247.1843503,
+    "ast_hash": "d8a29898e97c86292aefd47b12a42868",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/gallery/GalleryViewController.java": {
-    "mtime": 1797749329.849944,
-    "seen": 1797749897.8055246,
-    "ast_hash": "3b9374893467fe42dfe9b7d4215b84eb",
+    "mtime": 1797756849.1645865,
+    "seen": 1797757247.1843514,
+    "ast_hash": "263ce6fc82bd93a8d126c2839e42d4f7",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/gallery/ImageEditActivity.java": {
@@ -1458,9 +1458,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/gallery/ImageViewerActivity.java": {
-    "mtime": 1795719956.581757,
-    "seen": 1795720610.3645754,
-    "ast_hash": "a7e9bb513138d094108209616f0f146a",
+    "mtime": 1797756829.7145164,
+    "seen": 1797757247.184354,
+    "ast_hash": "53017ebc3115cebb931284417e11794d",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/gallery/PdfGeneratorActivity.java": {
@@ -1494,9 +1494,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/gallery/adapter/RecycleBinAdapter.java": {
-    "mtime": 1797749227.6945064,
-    "seen": 1797749897.805535,
-    "ast_hash": "0e333439af396d924e6a279b6a4228dc",
+    "mtime": 1797756718.9889545,
+    "seen": 1797757247.184362,
+    "ast_hash": "ae27076ae0755a3ee61c1f15ad7f5b3e",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/gallery/model/AlbumItem.java": {
@@ -1548,9 +1548,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/gallery/util/RecycleBinHelper.java": {
-    "mtime": 1797748813.6155512,
-    "seen": 1797749897.8055494,
-    "ast_hash": "5fbb79f3dae3557447f182ae3fb6afdc",
+    "mtime": 1797756718.2567492,
+    "seen": 1797757247.1843753,
+    "ast_hash": "a49e4bdd65fbf0a1081b610178d23b81",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/gallery/util/ZoomImageView.java": {
@@ -3201,6 +3201,42 @@
     "mtime": 1797749400.0375164,
     "seen": 1797749897.805615,
     "ast_hash": "6c3d6650bafaeab61d79769c4327a7f1",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/java/com/zez/app/util/GalleryDeleteSheetHelper.java": {
+    "mtime": 1797756761.7526217,
+    "seen": 1797757247.184135,
+    "ast_hash": "06f3aaae0763aaace83b6aa36791d26f",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/java/com/zez/app/util/RecycleBinSheetController.java": {
+    "mtime": 1797756762.5352254,
+    "seen": 1797757247.184154,
+    "ast_hash": "a9b06d52fc39c891cfc5806d36da48ba",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/test/java/com/zez/app/RecycleBinHelperTest.java": {
+    "mtime": 1797756872.443053,
+    "seen": 1797757247.184175,
+    "ast_hash": "1a9fe7164c54fe31ac36472dda02ea1f",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/gallery/util/GalleryDeleteSheetHelper.java": {
+    "mtime": 1797756761.381986,
+    "seen": 1797757247.1843686,
+    "ast_hash": "03eb93a631d2fbb9b0078c8f4a9068a5",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/gallery/util/RecycleBinSheetController.java": {
+    "mtime": 1797756762.1441624,
+    "seen": 1797757247.1843765,
+    "ast_hash": "e8186b2188f1ce5d3564e54e43bb775d",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/test/java/com/zez/manager/RecycleBinHelperTest.java": {
+    "mtime": 1797756872.060089,
+    "seen": 1797757247.1844468,
+    "ast_hash": "e2eb4eff5a5968730834b48f55e38cfa",
     "semantic_hash": ""
   },
   "Zez-Backend/package-lock.json": {

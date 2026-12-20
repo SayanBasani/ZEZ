@@ -251,7 +251,7 @@
     </style>
 
     <!-- Fullscreen style -->
-    <style name="Theme.Zez.Fullscreen" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Theme.Zez.Fullscreen" parent="Theme.Zez">
         <item name="android:windowFullscreen">true</item>
         <item name="android:windowBackground">#000000</item>
     </style>

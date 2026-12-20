@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/card_bin_grid_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_margin="3.5dp"
+    app:cardCornerRadius="14dp"
+    app:cardElevation="0dp"
+    app:strokeWidth="1dp"
+    app:strokeColor="?attr/colorThemeBorder"
+    app:cardBackgroundColor="?attr/colorThemeInputBg">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <ImageView
+            android:id="@+id/iv_bin_thumb"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:scaleType="centerCrop"
+            android:src="@drawable/ic_photo_library"
+            android:contentDescription="Deleted media preview"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintDimensionRatio="1:1" />
+
+        <View
+            android:id="@+id/view_bin_select_overlay"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:background="#552563EB"
+            android:visibility="gone"
+            app:layout_constraintStart_toStartOf="@id/iv_bin_thumb"
+            app:layout_constraintEnd_toEndOf="@id/iv_bin_thumb"
+            app:layout_constraintTop_toTopOf="@id/iv_bin_thumb"
+            app:layout_constraintBottom_toBottomOf="@id/iv_bin_thumb" />
+
+        <ImageView
+            android:id="@+id/iv_bin_check_circle"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_margin="6dp"
+            android:padding="4dp"
+            android:background="@drawable/bg_pill_dark_glass"
+            android:src="@drawable/ic_check"
+            app:tint="@android:color/white"
+            android:contentDescription="Selected"
+            android:visibility="gone"
+            app:layout_constraintTop_toTopOf="@id/iv_bin_thumb"
+            app:layout_constraintEnd_toEndOf="@id/iv_bin_thumb" />
+
+        <TextView
+            android:id="@+id/tv_bin_days_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_margin="6dp"
+            android:background="@drawable/bg_pill_dark_glass"
+            android:paddingHorizontal="7dp"
+            android:paddingVertical="3dp"
+            android:text="30d"
+            android:textColor="#FFFFFF"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            app:layout_constraintBottom_toBottomOf="@id/iv_bin_thumb"
+            app:layout_constraintStart_toStartOf="@id/iv_bin_thumb" />
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</com.google.android.material.card.MaterialCardView>

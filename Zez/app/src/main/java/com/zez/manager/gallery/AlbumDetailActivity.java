@@ -25,6 +25,7 @@ import com.zez.manager.gallery.adapter.GalleryAdapter;
 import com.zez.manager.gallery.model.AlbumItem;
 import com.zez.manager.gallery.model.MediaItem;
 import com.zez.manager.gallery.util.FavoritesHelper;
+import com.zez.manager.gallery.util.GalleryDeleteSheetHelper;
 import com.zez.manager.gallery.util.MediaHelper;
 import com.zez.manager.gallery.util.RecycleBinHelper;
 
@@ -220,14 +221,25 @@ public class AlbumDetailActivity extends AppCompatActivity {
         List<MediaItem> selected = adapter.getSelectedItems();
         if (selected.isEmpty()) return;
 
-        for (MediaItem item : selected) {
-            RecycleBinHelper.addToRecycleBin(this, item.getId(), item.getUri().toString(), item.getName());
-        }
-        Toast.makeText(this, selected.size() + " item(s) moved to Recycle Bin", Toast.LENGTH_SHORT).show();
-        adapter.exitSelectMode();
-        actionBar.setVisibility(View.GONE);
-        tvTitle.setText(albumName);
-        loadAlbumMedia();
+        MediaItem first = selected.get(0);
+        String subtitle = selected.size() == 1
+                ? first.getName()
+                : selected.size() + " selected photos & videos";
+        GalleryDeleteSheetHelper.showMoveToBinSheet(
+                this,
+                selected.size(),
+                subtitle,
+                first.getUri(),
+                () -> {
+                    for (MediaItem item : selected) {
+                        RecycleBinHelper.addToRecycleBin(this, item.getId(), item.getUri().toString(), item.getName());
+                    }
+                    Toast.makeText(this, selected.size() + " item(s) moved to Recycle Bin", Toast.LENGTH_SHORT).show();
+                    adapter.exitSelectMode();
+                    actionBar.setVisibility(View.GONE);
+                    tvTitle.setText(albumName);
+                    loadAlbumMedia();
+                });
     }
 
     private void shareAllMedia() {
