@@ -421,6 +421,8 @@ public class SettingsViewController {
     }
 
     public void openAppearancePage() {
+        View appBar = activity.findViewById(R.id.layout_app_bar);
+        if (appBar != null) appBar.setVisibility(View.GONE);
         if (scrollSettings != null) scrollSettings.setVisibility(View.GONE);
         if (viewFontPage != null) viewFontPage.setVisibility(View.GONE);
         if (viewHardwarePage != null) viewHardwarePage.setVisibility(View.GONE);
@@ -711,6 +713,8 @@ public class SettingsViewController {
     }
 
     public void openFontPage() {
+        View appBar = activity.findViewById(R.id.layout_app_bar);
+        if (appBar != null) appBar.setVisibility(View.GONE);
         if (scrollSettings != null) scrollSettings.setVisibility(View.GONE);
         if (viewAppearancePage != null) viewAppearancePage.setVisibility(View.GONE);
         if (viewHardwarePage != null) viewHardwarePage.setVisibility(View.GONE);
@@ -892,6 +896,8 @@ public class SettingsViewController {
     }
 
     public void openHardwarePage() {
+        View appBar = activity.findViewById(R.id.layout_app_bar);
+        if (appBar != null) appBar.setVisibility(View.GONE);
         if (scrollSettings != null) scrollSettings.setVisibility(View.GONE);
         if (viewAppearancePage != null) viewAppearancePage.setVisibility(View.GONE);
         if (viewFontPage != null) viewFontPage.setVisibility(View.GONE);
@@ -974,12 +980,27 @@ public class SettingsViewController {
     // ==========================================
 
     public void closeSubPages() {
+        closeSubPagesForTabSwitch();
+        View appBar = activity.findViewById(R.id.layout_app_bar);
+        if (appBar != null) appBar.setVisibility(View.VISIBLE);
+        if (scrollSettings != null) scrollSettings.setVisibility(View.VISIBLE);
+        loadSettingsData();
+    }
+
+    public void closeSubPagesForTabSwitch() {
         stopTelemetryUpdates();
+        View focused = activity.getCurrentFocus();
+        if (focused != null) {
+            android.view.inputmethod.InputMethodManager imm =
+                    (android.view.inputmethod.InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) {
+                imm.hideSoftInputFromWindow(focused.getWindowToken(), 0);
+            }
+            focused.clearFocus();
+        }
         if (viewAppearancePage != null) viewAppearancePage.setVisibility(View.GONE);
         if (viewFontPage != null) viewFontPage.setVisibility(View.GONE);
         if (viewHardwarePage != null) viewHardwarePage.setVisibility(View.GONE);
-        if (scrollSettings != null) scrollSettings.setVisibility(View.VISIBLE);
-        loadSettingsData();
     }
 
     public boolean isSubPageOpen() {

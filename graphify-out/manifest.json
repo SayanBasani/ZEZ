@@ -468,9 +468,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/MainActivity.java": {
-    "mtime": 1797756849.5543616,
-    "seen": 1797757247.1839871,
-    "ast_hash": "833094a5cf45d8da37c76134e0a1ef2e",
+    "mtime": 1797778005.180978,
+    "seen": 1797778219.5885215,
+    "ast_hash": "291753f1c13a2dd6728bb426c631da14",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/ManageStorageActivity.java": {
@@ -1194,9 +1194,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/MainActivity.java": {
-    "mtime": 1797588161.265161,
-    "seen": 1797747746.9706993,
-    "ast_hash": "89c2876ed10ef2c01d31773313648afc",
+    "mtime": 1797777990.8586328,
+    "seen": 1797778219.5892367,
+    "ast_hash": "211047ac562c6066af4b7ec09727497f",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/ZezManagerApplication.java": {
@@ -1560,9 +1560,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/controller/SettingsViewController.java": {
-    "mtime": 1797587285.8620641,
-    "seen": 1797747746.9707153,
-    "ast_hash": "8402849ca49eb4eab53d37ef5bee291d",
+    "mtime": 1797777991.211389,
+    "seen": 1797778219.5892653,
+    "ast_hash": "9f174f9da107f0e1f2f3d74300629241",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/theme/ThemeManager.java": {

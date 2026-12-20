@@ -49,6 +49,7 @@ import java.util.List;
  */
 public class MainActivity extends AppCompatActivity {
     private static final int PERMISSION_REQUEST_CODE = 1001;
+    private static final String STATE_SELECTED_TAB = "selected_tab_id";
 
     private TextView tvHeaderTitle;
     private TextView tvHeaderSubtitle;
@@ -92,7 +93,15 @@ public class MainActivity extends AppCompatActivity {
         settingsViewController = new com.zez.manager.controller.SettingsViewController(this);
         settingsViewController.bindViews(findViewById(android.R.id.content));
 
-        selectTab(R.id.nav_music);
+        int initialTab = R.id.nav_music;
+        if (savedInstanceState != null) {
+            initialTab = savedInstanceState.getInt(STATE_SELECTED_TAB, R.id.nav_music);
+        }
+        if (bottomNavigation != null && initialTab != R.id.nav_music) {
+            bottomNavigation.setSelectedItemId(initialTab);
+        } else {
+            selectTab(initialTab);
+        }
 
         // Silent permission check + one-time Restricted Settings prompt + background sync init
         checkAndRequestPermissions();
@@ -180,15 +189,49 @@ public class MainActivity extends AppCompatActivity {
         bottomNavigation = findViewById(R.id.bottom_navigation);
     }
 
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(STATE_SELECTED_TAB, currentTab);
+    }
+
     private void setupNavigation() {
         bottomNavigation.setOnItemSelectedListener(item -> {
             selectTab(item.getItemId());
             return true;
         });
+        bottomNavigation.setOnItemReselectedListener(item -> {
+            hideKeyboardAndClearFocus();
+            int id = item.getItemId();
+            if (id == R.id.nav_settings && settingsViewController != null && settingsViewController.isSubPageOpen()) {
+                settingsViewController.closeSubPages();
+            } else if (id == R.id.nav_gallery && galleryViewController != null && galleryViewController.onBackPressed()) {
+                resetHeaderTitle();
+            }
+        });
+    }
+
+    private void hideKeyboardAndClearFocus() {
+        View focused = getCurrentFocus();
+        if (focused != null) {
+            android.view.inputmethod.InputMethodManager imm =
+                    (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (imm != null) {
+                imm.hideSoftInputFromWindow(focused.getWindowToken(), 0);
+            }
+            focused.clearFocus();
+        }
     }
 
     private void selectTab(int tabId) {
         currentTab = tabId;
+        hideKeyboardAndClearFocus();
+        if (settingsViewController != null) {
+            settingsViewController.closeSubPagesForTabSwitch();
+        }
+        if (galleryViewController != null) {
+            galleryViewController.onBackPressed();
+        }
         viewMusicContainer.setVisibility(tabId == R.id.nav_music ? View.VISIBLE : View.GONE);
         viewAlarmsContainer.setVisibility(tabId == R.id.nav_alarms ? View.VISIBLE : View.GONE);
         viewGalleryContainer.setVisibility(tabId == R.id.nav_gallery ? View.VISIBLE : View.GONE);

@@ -107,6 +107,13 @@
         <include layout="@layout/view_music_mini_player" />
     </FrameLayout>
 
+    <!-- Subtle Shell Divider -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:alpha="0.4"
+        android:background="?attr/colorThemeDivider" />
+
     <!-- Bottom 4-Tab Navigation -->
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/bottom_navigation"

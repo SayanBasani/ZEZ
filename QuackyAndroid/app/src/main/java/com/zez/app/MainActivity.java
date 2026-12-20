@@ -74,6 +74,8 @@ import java.util.List;
 
 public class MainActivity extends AppCompatActivity {
     private static final int PERMISSION_REQ_CODE = 1001;
+    private static final String STATE_SELECTED_TAB = "selected_tab_id";
+    private int pendingInitialTab = R.id.nav_chats;
 
     private TextView tvTitle;
     private TextView tvSubtitle;
@@ -335,6 +337,9 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
+        if (savedInstanceState != null) {
+            pendingInitialTab = savedInstanceState.getInt(STATE_SELECTED_TAB, R.id.nav_chats);
+        }
         initViews();
         applyThemeColors();
         checkAndRequestPermissions();
@@ -1097,18 +1102,72 @@ public class MainActivity extends AppCompatActivity {
         applyAccentColor();
         setupSwipePager();
         bottomNav.setOnItemSelectedListener(item -> {
-            currentTab = item.getItemId();
+            int nextTab = item.getItemId();
+            boolean wasSubPageOpen = isSubPageVisible();
+            currentTab = nextTab;
+            hideKeyboardAndClearFocus();
+            if (wasSubPageOpen) {
+                preparePagerForTabSwitch();
+            }
             if (!isSyncingPagerTab && mainViewPager != null) {
                 int targetIndex = tabIndexForId(currentTab);
                 if (mainViewPager.getCurrentItem() != targetIndex) {
-                    mainViewPager.setCurrentItem(targetIndex, true);
+                    mainViewPager.setCurrentItem(targetIndex, !wasSubPageOpen);
                 }
             }
             switchTab(currentTab);
             return true;
         });
-        bottomNav.setSelectedItemId(R.id.nav_chats);
+        bottomNav.setOnItemReselectedListener(item -> {
+            hideKeyboardAndClearFocus();
+            int tabId = item.getItemId();
+            if (tabId == R.id.nav_settings && isSubPageVisible()) {
+                closeSubPages();
+            } else if (tabId == R.id.nav_gallery && swipeBin != null && swipeBin.getVisibility() == View.VISIBLE) {
+                switchTab(R.id.nav_gallery);
+            } else if (tabId == R.id.nav_gallery && galleryAdapter != null && galleryAdapter.isSelectMode()) {
+                galleryAdapter.exitSelectMode();
+            }
+        });
+        bottomNav.setSelectedItemId(pendingInitialTab);
         setupMusicIntegration();
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(STATE_SELECTED_TAB, currentTab);
+    }
+
+    private boolean isSubPageVisible() {
+        return (viewFontPage != null && viewFontPage.getVisibility() == View.VISIBLE)
+                || (viewHardwarePage != null && viewHardwarePage.getVisibility() == View.VISIBLE)
+                || (viewAppearancePage != null && viewAppearancePage.getVisibility() == View.VISIBLE)
+                || (swipeBin != null && swipeBin.getVisibility() == View.VISIBLE);
+    }
+
+    private void hideKeyboardAndClearFocus() {
+        View focused = getCurrentFocus();
+        if (focused != null) {
+            android.view.inputmethod.InputMethodManager imm =
+                    (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (imm != null) {
+                imm.hideSoftInputFromWindow(focused.getWindowToken(), 0);
+            }
+            focused.clearFocus();
+        }
+    }
+
+    private void preparePagerForTabSwitch() {
+        stopTelemetryUpdates();
+        if (viewFontPage != null) viewFontPage.setVisibility(View.GONE);
+        if (viewHardwarePage != null) viewHardwarePage.setVisibility(View.GONE);
+        if (viewAppearancePage != null) viewAppearancePage.setVisibility(View.GONE);
+        if (swipeBin != null) swipeBin.setVisibility(View.GONE);
+        if (mainViewPager != null) {
+            mainViewPager.setVisibility(View.VISIBLE);
+            mainViewPager.setUserInputEnabled(true);
+        }
     }
 
     private int tabIndexForId(int tabId) {
@@ -2994,12 +3053,16 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void openFontPage() {
+        hideKeyboardAndClearFocus();
         if (mainViewPager != null) {
             mainViewPager.setVisibility(View.GONE);
             mainViewPager.setUserInputEnabled(false);
         }
         scrollSettings.setVisibility(View.GONE);
         viewHardwarePage.setVisibility(View.GONE);
+        if (viewAppearancePage != null) {
+            viewAppearancePage.setVisibility(View.GONE);
+        }
         viewFontPage.setVisibility(View.VISIBLE);
         tvTitle.setText("Typography & Font");
 
@@ -3723,6 +3786,9 @@ public class MainActivity extends AppCompatActivity {
         }
         scrollSettings.setVisibility(View.GONE);
         viewFontPage.setVisibility(View.GONE);
+        if (viewAppearancePage != null) {
+            viewAppearancePage.setVisibility(View.GONE);
+        }
         viewHardwarePage.setVisibility(View.VISIBLE);
         tvTitle.setText("Hardware & Storage");
 
@@ -3731,6 +3797,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void closeSubPages() {
+        hideKeyboardAndClearFocus();
         stopTelemetryUpdates();
         viewFontPage.setVisibility(View.GONE);
         viewHardwarePage.setVisibility(View.GONE);
