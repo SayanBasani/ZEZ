@@ -1,6 +1,7 @@
 const express = require("express");
 const { pool } = require("../db");
 const { deviceAuth } = require("../middleware/deviceAuth");
+const { webSessionAuth } = require("../middleware/webSessionAuth");
 const realtimeEvents = require("../services/realtimeEvents");
 const { notifyCallEnded } = require("../services/callRelayWs");
 
@@ -39,41 +40,66 @@ async function verifyCallParticipant(callId, userId) {
 }
 
 function requireCallUserAuth(req, res, next) {
-  return deviceAuth(req, res, async (authErr) => {
-    if (authErr) return next(authErr);
-    try {
-      const userRes = await pool.query(
-        "SELECT id FROM public.chat_users WHERE device_id = $1 ORDER BY last_seen DESC LIMIT 1",
-        [req.deviceId]
-      );
-      const resolvedUserId = userRes.rows[0] ? String(userRes.rows[0].id) : null;
-      if (!resolvedUserId) {
-        return res.status(401).json({
-          success: false,
-          code: "CHAT_PROFILE_NOT_LINKED",
-          error: "Register your chat profile with device authentication first."
-        });
-      }
-      const isPeerLookup = req.method === "GET" && (req.path === "/frame" || req.path === "/audio");
-      const claimedIds = [
-        req.header("X-User-Id"),
-        req.body && (req.body.userId || req.body.callerId || (req.path !== "/frame" && req.path !== "/audio" ? req.body.senderId : null)),
-        !isPeerLookup && req.query ? req.query.userId : null
-      ].filter(Boolean);
-      for (const claimed of claimedIds) {
-        if (String(claimed) !== resolvedUserId) {
-          return res.status(403).json({
+  const authHeader = req.get("authorization") || "";
+  if (/^Bearer\s+\S+/i.test(authHeader)) {
+    return deviceAuth(req, res, async (authErr) => {
+      if (authErr) return next(authErr);
+      try {
+        const userRes = await pool.query(
+          "SELECT id FROM public.chat_users WHERE device_id = $1 ORDER BY last_seen DESC LIMIT 1",
+          [req.deviceId]
+        );
+        const resolvedUserId = userRes.rows[0] ? String(userRes.rows[0].id) : null;
+        if (!resolvedUserId) {
+          return res.status(401).json({
             success: false,
-            code: "FORBIDDEN",
-            error: "Authenticated user identity mismatch."
+            code: "CHAT_PROFILE_NOT_LINKED",
+            error: "Register your chat profile with device authentication first."
           });
         }
+        const isPeerLookup = req.method === "GET" && (req.path === "/frame" || req.path === "/audio");
+        const claimedIds = [
+          req.header("X-User-Id"),
+          req.body && (req.body.userId || req.body.callerId || (req.path !== "/frame" && req.path !== "/audio" ? req.body.senderId : null)),
+          !isPeerLookup && req.query ? req.query.userId : null
+        ].filter(Boolean);
+        for (const claimed of claimedIds) {
+          if (String(claimed) !== resolvedUserId) {
+            return res.status(403).json({
+              success: false,
+              code: "FORBIDDEN",
+              error: "Authenticated user identity mismatch."
+            });
+          }
+        }
+        req.authenticatedUserId = resolvedUserId;
+        return next();
+      } catch (err) {
+        return next(err);
       }
-      req.authenticatedUserId = resolvedUserId;
-      return next();
-    } catch (err) {
-      return next(err);
+    });
+  }
+
+  return webSessionAuth(req, res, (webErr) => {
+    if (webErr) return next(webErr);
+    const resolvedUserId = String(req.authenticatedChatUserId);
+    const isPeerLookup = req.method === "GET" && (req.path === "/frame" || req.path === "/audio");
+    const claimedIds = [
+      req.header("X-User-Id"),
+      req.body && (req.body.userId || req.body.callerId || (req.path !== "/frame" && req.path !== "/audio" ? req.body.senderId : null)),
+      !isPeerLookup && req.query ? req.query.userId : null
+    ].filter(Boolean);
+    for (const claimed of claimedIds) {
+      if (String(claimed) !== resolvedUserId) {
+        return res.status(403).json({
+          success: false,
+          code: "FORBIDDEN",
+          error: "Authenticated user identity mismatch."
+        });
+      }
     }
+    req.authenticatedUserId = resolvedUserId;
+    return next();
   });
 }
 
@@ -263,10 +289,11 @@ async function logCallToChat(call, finalStatus, durationSeconds) {
     );
     if (existing.rowCount > 0) return;
 
-    await pool.query(
+    const insertedCallMsg = await pool.query(
       `INSERT INTO public.chat_messages 
        (conversation_id, sender_id, receiver_id, message_text, media_type, file_name, file_size, mode, status, created_at)
-       VALUES ($1, $2, $3, $4, 'call_log', $5, $6, 'normal', 'sent', NOW())`,
+       VALUES ($1, $2, $3, $4, 'call_log', $5, $6, 'normal', 'sent', NOW())
+       RETURNING id, conversation_id, sender_id, receiver_id, message_text, media_type, file_name, file_size, mode, status, created_at`,
       [convId, callerId, calleeId, text, String(call.id), duration]
     );
 
@@ -276,6 +303,12 @@ async function logCallToChat(call, finalStatus, durationSeconds) {
        WHERE id = $2`,
       [text, convId]
     );
+
+    if (insertedCallMsg.rows[0]) {
+      const msgPayload = insertedCallMsg.rows[0];
+      realtimeEvents.emit(`message:${calleeId}`, msgPayload);
+      realtimeEvents.emit(`message:${callerId}`, msgPayload);
+    }
   } catch (e) {
     console.error("logCallToChat error:", e.message);
   }

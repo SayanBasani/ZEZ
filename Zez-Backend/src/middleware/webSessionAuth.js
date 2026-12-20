@@ -1,5 +1,6 @@
 const crypto = require("node:crypto");
 const { pool } = require("../db");
+const { isOriginAllowed } = require("../config/corsConfig");
 
 const WEB_SESSION_COOKIE_NAME = "quacky_web_sid";
 const WEB_SESSION_TTL_DAYS = 30;
@@ -137,8 +138,44 @@ async function resolveWebSession(req) {
   };
 }
 
+function verifyCookieCsrf(req) {
+  if (!req) return { ok: true };
+  const method = String(req.method || "GET").toUpperCase();
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
+    return { ok: true };
+  }
+  const fetchSite = String((req.headers && req.headers["sec-fetch-site"]) || "").toLowerCase();
+  if (fetchSite === "cross-site") {
+    return { ok: false, reason: "Cross-site state change blocked (Sec-Fetch-Site)." };
+  }
+  const origin = req.headers && req.headers.origin;
+  if (origin) {
+    if (!isOriginAllowed(origin, process.env, req)) {
+      return { ok: false, reason: "Cross-origin state change blocked." };
+    }
+    const host = String((req.headers && req.headers.host) || "").toLowerCase();
+    try {
+      const originHost = new URL(origin).host.toLowerCase();
+      if (host && originHost !== host && !isOriginAllowed(origin, process.env, req)) {
+        return { ok: false, reason: "Origin mismatch on cookie session." };
+      }
+    } catch {
+      return { ok: false, reason: "Malformed Origin header." };
+    }
+  }
+  return { ok: true };
+}
+
 async function webSessionAuth(req, res, next) {
   try {
+    const csrf = verifyCookieCsrf(req);
+    if (!csrf.ok) {
+      return res.status(403).json({
+        success: false,
+        code: "CSRF_FORBIDDEN",
+        error: csrf.reason,
+      });
+    }
     const session = await resolveWebSession(req);
     if (!session) {
       return res.status(401).json({
@@ -165,6 +202,7 @@ module.exports = {
   setWebSessionCookie,
   clearWebSessionCookie,
   summarizeUserAgent,
+  verifyCookieCsrf,
   resolveWebSession,
   webSessionAuth,
 };

@@ -1,9 +1,20 @@
 package com.zez.app.util;
 
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.BinaryBitmap;
+import com.google.zxing.DecodeHintType;
+import com.google.zxing.MultiFormatReader;
+import com.google.zxing.RGBLuminanceSource;
+import com.google.zxing.Result;
+import com.google.zxing.common.HybridBinarizer;
+
 import java.net.URLDecoder;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.Map;
 
 /**
- * Pure Java parser for Quacky Web QR pairing payloads (`quacky://link?cid=<uuid>&n=<nonce>`).
+ * Pure Java parser & pixel decoder for Quacky Web QR pairing payloads (`quacky://link?cid=<uuid>&n=<nonce>`).
  * Kept free of Android framework dependencies for fast JVM unit testing.
  */
 public final class WebQrPayloadParser {
@@ -47,5 +58,27 @@ public final class WebQrPayloadParser {
             return null;
         }
         return new QrPairChallenge(cid, nonce);
+    }
+
+    /**
+     * Decodes a QR code string from ARGB pixels using ZXing. Returns null if no QR code is detected.
+     */
+    public static String decodeQrFromArgbPixels(int[] pixels, int width, int height) {
+        if (pixels == null || width <= 0 || height <= 0 || pixels.length < width * height) {
+            return null;
+        }
+        try {
+            RGBLuminanceSource source = new RGBLuminanceSource(width, height, pixels);
+            BinaryBitmap bitmap = new BinaryBitmap(new HybridBinarizer(source));
+            MultiFormatReader reader = new MultiFormatReader();
+            Map<DecodeHintType, Object> hints = new EnumMap<>(DecodeHintType.class);
+            hints.put(DecodeHintType.POSSIBLE_FORMATS, Collections.singletonList(BarcodeFormat.QR_CODE));
+            hints.put(DecodeHintType.TRY_HARDER, Boolean.TRUE);
+            reader.setHints(hints);
+            Result result = reader.decode(bitmap);
+            return result != null ? result.getText() : null;
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 }

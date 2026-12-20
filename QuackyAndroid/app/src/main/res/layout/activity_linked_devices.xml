@@ -117,6 +117,18 @@
                         </LinearLayout>
                     </LinearLayout>
 
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_link_device_scan"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:layout_marginBottom="8dp"
+                        android:text="Scan QR Code"
+                        android:textAllCaps="false"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="14dp"
+                        app:backgroundTint="?attr/colorThemePrimary" />
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -124,23 +136,23 @@
                         android:gravity="center_vertical">
 
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btn_link_device_scan"
+                            android:id="@+id/btn_link_device_gallery"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                             android:layout_width="0dp"
-                            android:layout_height="46dp"
+                            android:layout_height="44dp"
                             android:layout_weight="1"
                             android:layout_marginEnd="8dp"
-                            android:text="Scan QR Code"
+                            android:text="Upload QR Image"
                             android:textAllCaps="false"
-                            android:textSize="14sp"
-                            android:textStyle="bold"
-                            app:cornerRadius="14dp"
-                            app:backgroundTint="?attr/colorThemePrimary" />
+                            android:textSize="13sp"
+                            app:cornerRadius="14dp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_link_device_manual"
                             style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="46dp"
+                            android:layout_width="0dp"
+                            android:layout_height="44dp"
+                            android:layout_weight="1"
                             android:text="Paste Code"
                             android:textAllCaps="false"
                             android:textSize="13sp"

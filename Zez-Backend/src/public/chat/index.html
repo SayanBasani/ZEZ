@@ -602,6 +602,246 @@
     }
     .toast.show { display: block; }
 
+    .thread-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+      position: relative;
+    }
+    .thread-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow-md);
+      min-width: 196px;
+      padding: 6px;
+      z-index: 40;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .thread-menu.open { display: flex; }
+    .thread-menu-item {
+      border: none;
+      background: transparent;
+      text-align: left;
+      padding: 9px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .thread-menu-item:hover { background: var(--surface-subtle); }
+    .thread-menu-item.danger { color: var(--danger); }
+
+    /* Reply quote bar & bubble quote */
+    .reply-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 14px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-left: 3px solid var(--primary);
+      font-size: 12.5px;
+    }
+    .reply-bar.open { display: flex; }
+    .reply-bar-text { min-width: 0; flex: 1; }
+    .reply-bar-sender { font-weight: 700; color: var(--primary); font-size: 12px; }
+    .reply-bar-snippet {
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .quoted-box {
+      border-left: 3px solid rgba(37, 99, 235, 0.7);
+      background: rgba(15, 23, 42, 0.06);
+      border-radius: 8px;
+      padding: 6px 8px;
+      margin-bottom: 6px;
+      font-size: 12px;
+    }
+    .msg-row.out .quoted-box {
+      border-left-color: rgba(255, 255, 255, 0.85);
+      background: rgba(255, 255, 255, 0.16);
+    }
+    .quoted-sender { font-weight: 700; margin-bottom: 2px; }
+
+    /* Reactions & floating emoji picker */
+    .reaction-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .reaction-picker {
+      display: flex;
+      gap: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 6px;
+      box-shadow: var(--shadow-md);
+      margin-top: 4px;
+    }
+    .reaction-picker button {
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      font-size: 15px;
+      padding: 2px 4px;
+      border-radius: 999px;
+    }
+    .reaction-picker button:hover { background: var(--surface-subtle); }
+
+    /* In-chat Game / Contact Cards & Tic Tac Toe Modal */
+    .game-card {
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: rgba(15, 23, 42, 0.06);
+      border: 1px solid rgba(15, 23, 42, 0.1);
+      min-width: 200px;
+      max-width: 260px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .msg-row.out .game-card {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+    .game-card-title { font-weight: 700; font-size: 13.5px; }
+    .game-card-sub { font-size: 12px; opacity: 0.9; }
+    .ttt-scores {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+    .ttt-score-box {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 6px;
+      font-size: 12px;
+    }
+    .ttt-score-num { font-size: 18px; font-weight: 800; color: var(--ink); }
+    .ttt-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      max-width: 270px;
+      margin: 10px auto 14px;
+    }
+    .ttt-cell {
+      aspect-ratio: 1;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      font-size: 32px;
+      font-weight: 800;
+      color: var(--ink);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .ttt-cell:hover:not(:disabled) { background: var(--primary-soft); border-color: var(--primary); }
+    .ttt-cell.x { color: var(--primary); }
+    .ttt-cell.o { color: #d97706; }
+    .ttt-cell.win { background: var(--ok-soft); border-color: var(--ok); }
+
+    /* Call Overlay */
+    .call-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.92);
+      z-index: 75;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 28px 18px;
+      color: #ffffff;
+    }
+    .call-overlay.open { display: flex; }
+    .call-stage {
+      flex: 1;
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      min-height: 0;
+      gap: 12px;
+    }
+    .call-remote-video {
+      width: 100%;
+      max-height: 62dvh;
+      object-fit: contain;
+      border-radius: 16px;
+      background: #020617;
+      display: none;
+    }
+    .call-local-video {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      width: 112px;
+      height: 150px;
+      object-fit: cover;
+      border-radius: 12px;
+      border: 2px solid rgba(255, 255, 255, 0.4);
+      background: #0f172a;
+      display: none;
+    }
+    .call-controls {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .call-ctrl-btn {
+      min-width: 52px;
+      height: 52px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      font-size: 18px;
+      cursor: pointer;
+      padding: 0 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .call-ctrl-btn.active { background: #ffffff; color: #0f172a; }
+    .call-ctrl-btn.end { background: #dc2626; border-color: #dc2626; }
+
+    /* Profile Editor */
+    .profile-preview-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
     /* Responsive Mobile Layout */
     @media (max-width: 860px) {
       .auth-card {
@@ -616,6 +856,7 @@
       .chat-app[data-mobile-view="thread"] .sidebar { display: none; }
       .back-btn { display: inline-flex; }
       .msg-row { max-width: 86%; }
+      .thread-header { padding: 10px 10px; gap: 8px; }
     }
   </style>
 </head>
@@ -682,6 +923,8 @@
           </div>
         </div>
         <div class="icon-actions">
+          <button class="icon-btn" type="button" id="btn-enable-alerts" title="Enable Desktop Notifications" style="display:none;">🔔</button>
+          <button class="icon-btn" type="button" id="btn-edit-profile" title="Edit Profile &amp; Avatar">👤</button>
           <button class="icon-btn" type="button" id="btn-new-chat" title="New Chat">+</button>
           <button class="icon-btn" type="button" id="btn-linked-devices" title="Linked Devices">💻</button>
           <button class="icon-btn" type="button" id="btn-logout" title="Log Out">↪</button>
@@ -712,11 +955,29 @@
             <div class="peer-name" id="peer-name">Conversation</div>
             <div class="peer-status" id="peer-status">Offline</div>
           </div>
-          <span class="pill warn" id="secret-mode-pill" style="display:none;">Secret Mode</span>
-          <button class="btn btn-ghost btn-sm" type="button" id="btn-clear-chat">Clear</button>
+          <span class="pill warn" id="secret-mode-pill" style="display:none;">Secret</span>
+          <div class="thread-actions">
+            <button class="icon-btn" type="button" id="btn-audio-call" title="Voice Call">📞</button>
+            <button class="icon-btn" type="button" id="btn-video-call" title="Video Call">📹</button>
+            <button class="icon-btn" type="button" id="btn-start-game" title="Play Tic Tac Toe">🎮</button>
+            <button class="icon-btn" type="button" id="btn-thread-menu" title="Conversation Options">⋮</button>
+            <div class="thread-menu" id="thread-menu">
+              <button class="thread-menu-item" type="button" id="btn-toggle-secret">Toggle Secret Mode</button>
+              <button class="thread-menu-item" type="button" id="btn-clear-chat">Clear Messages</button>
+              <button class="thread-menu-item danger" type="button" id="btn-delete-conv">Delete Conversation</button>
+            </div>
+          </div>
         </div>
 
         <div class="messages-scroll" id="messages-scroll"></div>
+
+        <div class="reply-bar" id="reply-bar">
+          <div class="reply-bar-text">
+            <div class="reply-bar-sender" id="reply-bar-sender">Replying</div>
+            <div class="reply-bar-snippet" id="reply-bar-snippet"></div>
+          </div>
+          <button class="icon-btn" type="button" id="btn-cancel-reply" aria-label="Cancel reply">×</button>
+        </div>
 
         <form class="composer" id="composer-form">
           <input type="file" id="file-attach" style="display:none;" />
@@ -762,9 +1023,101 @@
     </div>
   </div>
 
+  <!-- Profile Editor Modal -->
+  <div class="modal-backdrop" id="modal-profile" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 style="font-size:17px;">Profile &amp; Avatar</h3>
+        <button class="icon-btn" type="button" data-close-modal="modal-profile">×</button>
+      </div>
+      <form id="form-profile" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="profile-preview-row">
+          <div class="avatar" id="profile-preview-avatar" style="width:56px;height:56px;font-size:18px;">Q</div>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            <input type="file" id="input-profile-avatar" accept="image/*" style="display:none;" />
+            <button class="btn btn-ghost btn-sm" type="button" id="btn-pick-avatar">Change Photo</button>
+            <span style="font-size:11.5px;color:var(--ink-muted);" id="profile-avatar-status">JPG, PNG or WebP up to 5 MB</span>
+          </div>
+        </div>
+        <label style="font-size:12.5px;font-weight:600;color:var(--ink-secondary);">Display Name</label>
+        <input class="search-input" id="input-profile-name" type="text" maxlength="60" required />
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+          <button class="btn btn-ghost btn-sm" type="button" data-close-modal="modal-profile">Cancel</button>
+          <button class="btn btn-primary btn-sm" type="submit" id="btn-save-profile">Save Profile</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Interactive Tic Tac Toe Modal -->
+  <div class="modal-backdrop" id="modal-game" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3 style="font-size:17px;">Tic Tac Toe</h3>
+          <div style="font-size:12px;color:var(--ink-muted);" id="game-round-label">Round 1</div>
+        </div>
+        <button class="icon-btn" type="button" data-close-modal="modal-game" id="btn-close-game-modal">×</button>
+      </div>
+      <div class="ttt-scores">
+        <div class="ttt-score-box">
+          <div id="game-host-label" style="font-weight:600;color:var(--primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Host (X)</div>
+          <div class="ttt-score-num" id="game-host-score">0</div>
+        </div>
+        <div class="ttt-score-box">
+          <div style="font-weight:600;color:var(--ink-muted);">Draws</div>
+          <div class="ttt-score-num" id="game-draws-score">0</div>
+        </div>
+        <div class="ttt-score-box">
+          <div id="game-guest-label" style="font-weight:600;color:#d97706;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Guest (O)</div>
+          <div class="ttt-score-num" id="game-guest-score">0</div>
+        </div>
+      </div>
+      <div style="text-align:center;font-size:13.5px;font-weight:700;" id="game-status-text">Waiting…</div>
+      <div class="ttt-grid" id="ttt-board"></div>
+      <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
+        <button class="btn btn-primary btn-sm" type="button" id="btn-game-rematch" style="display:none;">Play Again</button>
+        <button class="btn btn-danger btn-sm" type="button" id="btn-game-end">End Game</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Incoming Call Ring Modal -->
+  <div class="modal-backdrop" id="modal-incoming-call" role="dialog" aria-modal="true">
+    <div class="modal-card" style="text-align:center;max-width:360px;">
+      <div class="avatar" id="incoming-call-avatar" style="width:68px;height:68px;font-size:22px;margin:0 auto 12px;">Q</div>
+      <h3 style="font-size:19px;margin-bottom:4px;" id="incoming-call-name">Incoming Call</h3>
+      <p style="font-size:13.5px;color:var(--ink-secondary);margin-bottom:18px;" id="incoming-call-type">Voice Call</p>
+      <div style="display:flex;justify-content:center;gap:14px;">
+        <button class="btn btn-danger" type="button" id="btn-decline-call">Decline</button>
+        <button class="btn btn-primary" type="button" id="btn-accept-call" style="background:var(--ok);">Accept</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Voice / Video Call Overlay -->
+  <div class="call-overlay" id="overlay-active-call" role="dialog" aria-modal="true">
+    <div style="text-align:center;">
+      <div style="font-size:18px;font-weight:700;" id="call-remote-name">Calling…</div>
+      <div style="font-size:13px;color:rgba(255,255,255,0.75);margin-top:4px;" id="call-state-label">Connecting…</div>
+      <div style="font-size:12px;color:rgba(255,255,255,0.6);margin-top:2px;" id="call-timer">00:00</div>
+    </div>
+    <div class="call-stage">
+      <div class="avatar" id="call-remote-avatar" style="width:92px;height:92px;font-size:28px;">Q</div>
+      <img class="call-remote-video" id="call-remote-video" alt="Remote Video" />
+      <video class="call-local-video" id="call-local-video" autoplay muted playsinline></video>
+    </div>
+    <div class="call-controls">
+      <button class="call-ctrl-btn" type="button" id="btn-call-mute">🎙️ Mute</button>
+      <button class="call-ctrl-btn" type="button" id="btn-call-camera" style="display:none;">📹 Cam Off</button>
+      <button class="call-ctrl-btn end" type="button" id="btn-call-end">📞 End Call</button>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script src="/chat/qr.js"></script>
+  <script src="/chat/callEngine.js"></script>
   <script>
     (function () {
       const authShell = document.getElementById("auth-shell");
@@ -789,7 +1142,81 @@
         ws: null,
         chatPollTimer: null,
         typingDebounce: null,
+        replyTo: null,
+        reactionPickerFor: null,
+        activeGame: null,
+        gameEventsAbort: null,
+        incomingCall: null,
+        activeCall: null,
+        callSession: null,
+        callStatusPollTimer: null,
+        callTimerInterval: null,
+        callStartMs: 0,
+        lastRemoteFrameObjUrl: null,
+        pendingAvatarUrl: null,
       };
+
+      function isSafeMediaUrl(url) {
+        if (typeof url !== "string") return null;
+        const clean = url.trim();
+        if (!clean) return null;
+        if (clean.startsWith("/") && !clean.startsWith("//")) return clean;
+        if (/^https?:\/\//i.test(clean)) return clean;
+        return null;
+      }
+
+      function playChime(kind) {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          if (kind === "call") {
+            osc.frequency.setValueAtTime(660, now);
+            osc.frequency.setValueAtTime(880, now + 0.14);
+            gain.gain.setValueAtTime(0.06, now);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.36);
+          } else {
+            osc.frequency.setValueAtTime(784, now);
+            gain.gain.setValueAtTime(0.04, now);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.2);
+          }
+          setTimeout(() => ctx.close().catch(() => {}), 500);
+        } catch {}
+      }
+
+      function syncAlertButtonVisibility() {
+        const btn = document.getElementById("btn-enable-alerts");
+        if (!btn) return;
+        if ("Notification" in window && Notification.permission === "default") {
+          btn.style.display = "inline-flex";
+        } else {
+          btn.style.display = "none";
+        }
+      }
+
+      function notifyIncomingEvent(title, body, kind) {
+        playChime(kind || "msg");
+        if (document.hidden) {
+          showToast(title + ": " + body);
+        }
+        if ("Notification" in window && Notification.permission === "granted") {
+          try {
+            new Notification(title, { body, icon: "/home/images/quacky-logo.png" });
+          } catch {}
+        }
+      }
 
       function showToast(msg) {
         const el = document.getElementById("toast");
@@ -824,9 +1251,10 @@
 
       function renderAvatar(el, url, name) {
         el.innerHTML = "";
-        if (url) {
+        const safeUrl = isSafeMediaUrl(url);
+        if (safeUrl) {
           const img = document.createElement("img");
-          img.src = url;
+          img.src = safeUrl;
           img.alt = name || "";
           img.onerror = () => { el.textContent = initials(name); };
           el.appendChild(img);
@@ -922,6 +1350,7 @@
         document.getElementById("me-name").textContent = user.name || "Quacky User";
         document.getElementById("me-phone").textContent = user.phone_number || "";
         renderAvatar(document.getElementById("me-avatar"), user.avatar_url, user.name);
+        syncAlertButtonVisibility();
         loadConversations();
         connectWebSocket();
         startFallbackPolling();
@@ -931,8 +1360,12 @@
         if (state.ws) { try { state.ws.close(); } catch {} state.ws = null; }
         clearInterval(state.chatPollTimer);
         state.chatPollTimer = null;
+        cleanupCallUi();
+        closeGameModalLoop();
         state.user = null;
         state.activeConvId = null;
+        state.activePeerId = null;
+        state.activeConvObj = null;
         chatApp.classList.remove("active");
         authShell.style.display = "flex";
         if (message) showToast(message);
@@ -1005,17 +1438,30 @@
         }
       }
 
+      function markThreadMessagesRead(msgs) {
+        if (!state.user || !state.activeConvId || !Array.isArray(msgs)) return;
+        const hasUnread = msgs.some((m) => String(m.receiver_id) === String(state.user.id) && m.status !== "read");
+        if (!hasUnread) return;
+        apiFetch("/api/chat/messages/status", {
+          method: "POST",
+          body: JSON.stringify({ conversation_id: state.activeConvId, receiver_id: state.user.id, status: "read" }),
+        }).catch(() => {});
+      }
+
       async function openConversation(conv) {
         state.activeConvId = conv.conversation_id;
         state.activePeerId = conv.other_user_id;
         state.activeConvObj = conv;
+        state.replyTo = null;
+        renderReplyBar();
+        document.getElementById("thread-menu").classList.remove("open");
         conv.unread_count = 0;
         chatApp.setAttribute("data-mobile-view", "thread");
         document.getElementById("thread-empty").style.display = "none";
         document.getElementById("thread-active").style.display = "flex";
         document.getElementById("peer-name").textContent = conv.other_user_name || conv.other_user_phone || "Chat";
         renderAvatar(document.getElementById("peer-avatar"), conv.other_user_avatar, conv.other_user_name);
-        document.getElementById("secret-mode-pill").style.display = conv.is_secret_mode ? "inline-flex" : "none";
+        syncSecretModeUi(conv.is_secret_mode);
         renderConversations();
 
         const modeParam = conv.is_secret_mode && conv.secret_session_id
@@ -1028,10 +1474,12 @@
         state.lastPollIso = data.timestamp || new Date().toISOString();
         updatePeerStatus(data.peer_status);
         renderMessages(true);
+        markThreadMessagesRead(state.messages);
       }
 
       function updatePeerStatus(ps) {
         const el = document.getElementById("peer-status");
+        if (!el) return;
         if (!ps) {
           el.textContent = state.activeConvObj ? (state.activeConvObj.other_user_phone || "") : "";
           el.classList.remove("online");
@@ -1052,6 +1500,121 @@
         }
       }
 
+      function syncSecretModeUi(isSecret) {
+        const pill = document.getElementById("secret-mode-pill");
+        const menuBtn = document.getElementById("btn-toggle-secret");
+        if (pill) pill.style.display = isSecret ? "inline-flex" : "none";
+        if (menuBtn) menuBtn.textContent = isSecret ? "Exit Secret Mode" : "Enable Secret Mode";
+      }
+
+      function parseReplyEnvelope(rawText) {
+        const s = String(rawText || "");
+        if (!s.startsWith("[reply:")) return { quoted: null, body: s };
+        const nl = s.indexOf("]\n");
+        if (nl < 0) return { quoted: null, body: s };
+        const inner = s.slice(7, nl);
+        const parts = inner.split("|");
+        return {
+          quoted: {
+            sender: parts[0] || "Reply",
+            snippet: parts[1] || "",
+            mediaUrl: parts[2] || "",
+          },
+          body: s.slice(nl + 2),
+        };
+      }
+
+      function summarizeMessageText(rawText) {
+        const parsed = parseReplyEnvelope(rawText);
+        const body = (parsed.body || "").trim();
+        if (body.startsWith("[game:") && body.endsWith("]")) return "Game Invite";
+        if (body.startsWith("[game_end:") && body.endsWith("]")) return "Game Result";
+        if (body.startsWith("[contact|") && body.endsWith("]")) return "Contact Card";
+        return body || "Message";
+      }
+
+      function renderSpecialBubbleBody(bubble, bodyText, m) {
+        const clean = String(bodyText || "").trim();
+        if (clean.startsWith("[game:") && clean.endsWith("]")) {
+          const p = clean.slice(6, -1).split("|");
+          const gType = p[0] || "tictactoe";
+          const gId = p[1] || "";
+          const hName = p[3] || "Friend";
+          const card = document.createElement("div");
+          card.className = "game-card";
+          const title = document.createElement("div");
+          title.className = "game-card-title";
+          const sub = document.createElement("div");
+          sub.className = "game-card-sub";
+          if (gType === "tictactoe") {
+            title.textContent = "🎮 Tic Tac Toe";
+            sub.textContent = `${hName} invited you to a live match`;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "btn btn-primary btn-sm";
+            btn.textContent = "Open Board";
+            btn.addEventListener("click", () => joinOrOpenTicTacToe(gId));
+            card.append(title, sub, btn);
+          } else if (gType === "snakes_and_ladders") {
+            title.textContent = "🐍 Snakes & Ladders";
+            sub.textContent = `${hName} sent a Snakes & Ladders invite`;
+            card.append(title, sub);
+          } else if (gType === "triangle_chain") {
+            title.textContent = "🔺 Triangle Chain";
+            sub.textContent = `${hName} sent a Triangle Chain invite`;
+            card.append(title, sub);
+          } else {
+            title.textContent = `🎮 ${gType}`;
+            sub.textContent = `Hosted by ${hName}`;
+            card.append(title, sub);
+          }
+          bubble.appendChild(card);
+          return true;
+        }
+        if (clean.startsWith("[game_end:") && clean.endsWith("]")) {
+          const p = clean.slice(10, -1).split("|");
+          const card = document.createElement("div");
+          card.className = "game-card";
+          const title = document.createElement("div");
+          title.className = "game-card-title";
+          title.textContent = `🏁 ${p[0] === "tictactoe" ? "Tic Tac Toe" : (p[0] || "Game")} Finished`;
+          const sub = document.createElement("div");
+          sub.className = "game-card-sub";
+          sub.textContent = p[2] || "Match completed";
+          card.append(title, sub);
+          bubble.appendChild(card);
+          return true;
+        }
+        if (clean.startsWith("[contact|") && clean.endsWith("]")) {
+          const p = clean.slice(9, -1).split("|");
+          const card = document.createElement("div");
+          card.className = "game-card";
+          const title = document.createElement("div");
+          title.className = "game-card-title";
+          title.textContent = `👤 ${p[1] || "Contact"}`;
+          const sub = document.createElement("div");
+          sub.className = "game-card-sub";
+          sub.textContent = p[2] || "";
+          card.append(title, sub);
+          bubble.appendChild(card);
+          return true;
+        }
+        return false;
+      }
+
+      const EMOJI_CHOICES = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+
+      function renderReplyBar() {
+        const bar = document.getElementById("reply-bar");
+        if (!state.replyTo) {
+          bar.classList.remove("open");
+          return;
+        }
+        document.getElementById("reply-bar-sender").textContent = "Replying to " + state.replyTo.senderName;
+        document.getElementById("reply-bar-snippet").textContent = state.replyTo.snippet;
+        bar.classList.add("open");
+      }
+
       function renderMessages(scrollBottom) {
         const wrap = document.getElementById("messages-scroll");
         wrap.innerHTML = "";
@@ -1063,34 +1626,50 @@
           const bubble = document.createElement("div");
           bubble.className = "bubble";
 
-          if (m.media_url && !m.is_deleted_for_everyone) {
+          const parsed = parseReplyEnvelope(m.message_text);
+          if (parsed.quoted && !m.is_deleted_for_everyone) {
+            const qBox = document.createElement("div");
+            qBox.className = "quoted-box";
+            const qS = document.createElement("div");
+            qS.className = "quoted-sender";
+            qS.textContent = parsed.quoted.sender;
+            const qT = document.createElement("div");
+            qT.textContent = parsed.quoted.snippet || "Attachment";
+            qBox.append(qS, qT);
+            bubble.appendChild(qBox);
+          }
+
+          const safeMedia = isSafeMediaUrl(m.media_url);
+          if (safeMedia && !m.is_deleted_for_everyone) {
             if (m.media_type === "image") {
               const img = document.createElement("img");
               img.className = "msg-media";
-              img.src = m.media_url;
+              img.src = safeMedia;
               img.alt = m.file_name || "Photo";
               bubble.appendChild(img);
             } else if (m.media_type === "video") {
               const vid = document.createElement("video");
               vid.className = "msg-media";
-              vid.src = m.media_url;
+              vid.src = safeMedia;
               vid.controls = true;
               bubble.appendChild(vid);
             } else {
               const link = document.createElement("a");
-              link.href = m.media_url;
+              link.href = safeMedia;
               link.target = "_blank";
-              link.rel = "noopener";
+              link.rel = "noopener noreferrer";
               link.style.color = isOut ? "#ffffff" : "var(--primary)";
               link.textContent = m.file_name || "Download attachment";
               bubble.appendChild(link);
             }
           }
 
-          if (m.message_text) {
-            const txt = document.createElement("div");
-            txt.textContent = m.message_text;
-            bubble.appendChild(txt);
+          if (parsed.body) {
+            if (!renderSpecialBubbleBody(bubble, parsed.body, m)) {
+              const txt = document.createElement("div");
+              txt.textContent = parsed.body;
+              bubble.appendChild(txt);
+            }
           }
 
           const meta = document.createElement("div");
@@ -1099,9 +1678,13 @@
           tm.textContent = formatClock(m.created_at);
           meta.appendChild(tm);
           if (m.reaction) {
-            const rSpan = document.createElement("span");
-            rSpan.textContent = m.reaction;
-            meta.appendChild(rSpan);
+            const rChip = document.createElement("button");
+            rChip.type = "button";
+            rChip.className = "reaction-chip";
+            rChip.title = "Tap to clear reaction";
+            rChip.textContent = m.reaction;
+            rChip.addEventListener("click", () => reactToMessage(m.id, ""));
+            meta.appendChild(rChip);
           }
           if (isOut) {
             const tick = document.createElement("span");
@@ -1113,11 +1696,31 @@
           if (!m.is_deleted_for_everyone) {
             const actions = document.createElement("span");
             actions.className = "msg-actions";
+
+            const replyBtn = document.createElement("button");
+            replyBtn.type = "button";
+            replyBtn.title = "Reply";
+            replyBtn.textContent = "↩";
+            replyBtn.addEventListener("click", () => {
+              state.replyTo = {
+                id: m.id,
+                senderName: isOut ? (state.user.name || "You") : ((state.activeConvObj && state.activeConvObj.other_user_name) || "Friend"),
+                snippet: summarizeMessageText(m.message_text),
+                mediaUrl: safeMedia || "",
+              };
+              renderReplyBar();
+              document.getElementById("composer-input").focus();
+            });
+            actions.appendChild(replyBtn);
+
             const reactBtn = document.createElement("button");
             reactBtn.type = "button";
-            reactBtn.title = "React 👍";
-            reactBtn.textContent = "👍";
-            reactBtn.addEventListener("click", () => reactToMessage(m.id, m.reaction === "👍" ? "" : "👍"));
+            reactBtn.title = "React";
+            reactBtn.textContent = "😊";
+            reactBtn.addEventListener("click", () => {
+              state.reactionPickerFor = (String(state.reactionPickerFor) === String(m.id)) ? null : m.id;
+              renderMessages(false);
+            });
             actions.appendChild(reactBtn);
 
             const delBtn = document.createElement("button");
@@ -1130,6 +1733,23 @@
           }
 
           row.append(bubble, meta);
+
+          if (!m.is_deleted_for_everyone && String(state.reactionPickerFor) === String(m.id)) {
+            const picker = document.createElement("div");
+            picker.className = "reaction-picker";
+            for (const em of EMOJI_CHOICES) {
+              const eb = document.createElement("button");
+              eb.type = "button";
+              eb.textContent = em;
+              eb.addEventListener("click", () => {
+                state.reactionPickerFor = null;
+                reactToMessage(m.id, m.reaction === em ? "" : em);
+              });
+              picker.appendChild(eb);
+            }
+            row.appendChild(picker);
+          }
+
           wrap.appendChild(row);
         }
         if (scrollBottom) {
@@ -1139,10 +1759,17 @@
 
       async function sendTextMessage(text) {
         if (!state.user || !state.activePeerId || !text.trim()) return;
+        let finalBody = text.trim();
+        if (state.replyTo) {
+          const cleanSender = String(state.replyTo.senderName || "Reply").replace(/[|\]]/g, " ").trim();
+          const cleanSnippet = String(state.replyTo.snippet || "").replace(/[|\]]/g, " ").trim().slice(0, 80);
+          const mediaPart = state.replyTo.mediaUrl ? "|" + String(state.replyTo.mediaUrl).replace(/\]/g, ")") : "";
+          finalBody = `[reply:${cleanSender}|${cleanSnippet}${mediaPart}]\n${finalBody}`;
+        }
         const payload = {
           sender_id: state.user.id,
           receiver_id: state.activePeerId,
-          message_text: text.trim(),
+          message_text: finalBody,
           mode: state.activeConvObj && state.activeConvObj.is_secret_mode ? "secret" : "normal",
           secret_session_id: state.activeConvObj ? state.activeConvObj.secret_session_id : null,
         };
@@ -1151,11 +1778,32 @@
           body: JSON.stringify(payload),
         });
         if (res.ok && data.message) {
+          state.replyTo = null;
+          renderReplyBar();
           appendOrUpdateMessage(data.message);
           loadConversations();
         } else {
           showToast(data.error || "Could not send message");
         }
+      }
+
+      function handleIncomingChatMessage(msg, fromRealtime) {
+        if (!msg || !msg.id) return;
+        const isMine = state.user && String(msg.sender_id) === String(state.user.id);
+        const alreadyKnown = state.messages.some((x) => String(x.id) === String(msg.id));
+        const inActiveConv = state.activeConvId && String(msg.conversation_id) === String(state.activeConvId);
+
+        if (inActiveConv) {
+          appendOrUpdateMessage(msg);
+          if (!isMine && !document.hidden) {
+            markThreadMessagesRead([msg]);
+          }
+        }
+        if (!isMine && !alreadyKnown && fromRealtime) {
+          const title = msg.sender_name || "New Quacky Message";
+          notifyIncomingEvent(title, summarizeMessageText(msg.message_text), "msg");
+        }
+        loadConversations();
       }
 
       function appendOrUpdateMessage(msg) {
@@ -1176,7 +1824,11 @@
           method: "POST",
           body: JSON.stringify({ userId: state.user.id, reaction }),
         });
-        if (res.ok && data.message) appendOrUpdateMessage(data.message);
+        if (res.ok && data.message) {
+          appendOrUpdateMessage(data.message);
+        } else {
+          renderMessages(false);
+        }
       }
 
       async function deleteMessage(msgId, type) {
@@ -1207,16 +1859,27 @@
             try {
               const pkt = JSON.parse(ev.data);
               if (pkt.type === "message" && pkt.message) {
-                if (state.activeConvId && String(pkt.message.conversation_id) === String(state.activeConvId)) {
-                  appendOrUpdateMessage(pkt.message);
-                }
-                loadConversations();
+                handleIncomingChatMessage(pkt.message, true);
               } else if (pkt.type === "chat_status") {
                 appendOrUpdateMessage(pkt);
               } else if (pkt.type === "typing" && String(pkt.conversationId) === String(state.activeConvId)) {
                 updatePeerStatus({ isTyping: true });
                 clearTimeout(state.typingDebounce);
                 state.typingDebounce = setTimeout(() => updatePeerStatus({ isOnline: true }), 2600);
+              } else if (pkt.type === "call_incoming" || pkt.type === "incoming_call" || pkt.type === "call_signal") {
+                const c = pkt.call || pkt;
+                if (c && (c.status === "calling" || c.status === "ringing")) {
+                  handleIncomingCall(c);
+                } else if (c && state.activeCall && String(c.id || c.callId) === String(state.activeCall.id)) {
+                  handleActiveCallSignalUpdate({ ...c, id: c.id || c.callId });
+                }
+              } else if (pkt.type === "call_ended") {
+                const cid = pkt.callId || (pkt.call && pkt.call.id);
+                if (state.incomingCall && String(cid) === String(state.incomingCall.id)) {
+                  cleanupCallUi();
+                } else if (state.activeCall && String(cid) === String(state.activeCall.id)) {
+                  handleActiveCallSignalUpdate({ id: cid, status: pkt.status || pkt.reason || "ended" });
+                }
               } else if (pkt.type === "web_session_revoked") {
                 if (!pkt.sessionId || (state.session && String(pkt.sessionId) === String(state.session.id))) {
                   handleSessionEnded("Logged out from phone Linked Devices.");
@@ -1240,15 +1903,328 @@
           const { res, data } = await apiFetch(`/api/chat/poll?userId=${encodeURIComponent(state.user.id)}${convParam}${sinceParam}`);
           if (!res.ok) return;
           state.lastPollIso = data.timestamp || new Date().toISOString();
-          if (Array.isArray(data.messages)) {
-            for (const m of data.messages) appendOrUpdateMessage(m);
-            if (data.messages.length > 0) loadConversations();
+
+          const incomingList = Array.isArray(data.incoming) ? data.incoming : [];
+          for (const m of incomingList) {
+            handleIncomingChatMessage(m, true);
           }
-          if (Array.isArray(data.statusUpdates)) {
-            for (const st of data.statusUpdates) appendOrUpdateMessage(st);
+
+          const updatesList = Array.isArray(data.status_updates) ? data.status_updates : [];
+          for (const st of updatesList) {
+            appendOrUpdateMessage(st);
           }
-          if (data.peerStatus) updatePeerStatus(data.peerStatus);
-        }, 3500);
+
+          if (data.peer_status) updatePeerStatus(data.peer_status);
+
+          if (data.conversation_mode && state.activeConvObj) {
+            const m = data.conversation_mode;
+            state.activeConvObj.is_secret_mode = Boolean(m.isSecretMode !== undefined ? m.isSecretMode : m.is_secret_mode);
+            state.activeConvObj.secret_session_id = m.secretSessionId || m.secret_session_id || null;
+            syncSecretModeUi(state.activeConvObj.is_secret_mode);
+          }
+
+          if (data.incoming_call && (data.incoming_call.status === "calling" || data.incoming_call.status === "ringing")) {
+            handleIncomingCall(data.incoming_call);
+          }
+        }, 3000);
+      }
+
+      /* ===== TIC TAC TOE LIVE GAME ===== */
+      function closeGameModalLoop() {
+        if (state.gameEventsAbort) {
+          try { state.gameEventsAbort.abort(); } catch {}
+          state.gameEventsAbort = null;
+        }
+        state.activeGame = null;
+        document.getElementById("modal-game").classList.remove("open");
+      }
+
+      function renderGameModal(game) {
+        if (!game) return;
+        state.activeGame = game;
+        document.getElementById("modal-game").classList.add("open");
+        document.getElementById("game-round-label").textContent = `Round ${game.roundNumber || 1} · ${game.lifecycleState || game.status}`;
+        document.getElementById("game-host-label").textContent = `${game.hostName || "Host"} (X)`;
+        document.getElementById("game-guest-label").textContent = `${game.guestName || "Guest"} (O)`;
+        document.getElementById("game-host-score").textContent = String(game.hostScore || 0);
+        document.getElementById("game-draws-score").textContent = String(game.drawsCount || 0);
+        document.getElementById("game-guest-score").textContent = String(game.guestScore || 0);
+
+        const isMyTurn = state.user && String(game.currentTurn) === String(state.user.id);
+        const statusEl = document.getElementById("game-status-text");
+        const rematchBtn = document.getElementById("btn-game-rematch");
+        if (game.status === "won") {
+          const iWon = state.user && String(game.winnerId) === String(state.user.id);
+          statusEl.textContent = iWon ? "🎉 You won this round!" : `${String(game.winnerId) === String(game.hostId) ? game.hostName : game.guestName} won!`;
+          rematchBtn.style.display = "inline-flex";
+        } else if (game.status === "draw") {
+          statusEl.textContent = "🤝 Draw round!";
+          rematchBtn.style.display = "inline-flex";
+        } else if (game.status === "ended") {
+          statusEl.textContent = "Match ended";
+          rematchBtn.style.display = "none";
+        } else {
+          statusEl.textContent = isMyTurn ? "Your turn" : "Waiting for opponent's move…";
+          rematchBtn.style.display = "none";
+        }
+
+        const boardEl = document.getElementById("ttt-board");
+        boardEl.innerHTML = "";
+        const board = Array.isArray(game.board) ? game.board : ["","","","","","","","",""];
+        const winSet = new Set(Array.isArray(game.winningLine) ? game.winningLine : []);
+        const canClick = (game.status === "waiting" || game.status === "playing") && (isMyTurn || game.hostId === game.guestId);
+        for (let i = 0; i < 9; i++) {
+          const cell = document.createElement("button");
+          cell.type = "button";
+          const mark = board[i] || "";
+          cell.className = "ttt-cell" + (mark === "X" ? " x" : mark === "O" ? " o" : "") + (winSet.has(i) ? " win" : "");
+          cell.textContent = mark;
+          cell.disabled = !canClick || mark !== "";
+          cell.addEventListener("click", () => makeGameMove(game.id, i));
+          boardEl.appendChild(cell);
+        }
+      }
+
+      async function pumpGameEvents(gameId) {
+        if (state.gameEventsAbort) { try { state.gameEventsAbort.abort(); } catch {} }
+        const ctrl = new AbortController();
+        state.gameEventsAbort = ctrl;
+        while (!ctrl.signal.aborted && state.activeGame && String(state.activeGame.id) === String(gameId)) {
+          try {
+            const sinceVer = state.activeGame ? (state.activeGame.version || 0) : 0;
+            const res = await fetch(`/api/chat/game/${encodeURIComponent(gameId)}/events?sinceVersion=${sinceVer}`, {
+              credentials: "include",
+              signal: ctrl.signal,
+            });
+            if (!res.ok) {
+              await new Promise((r) => setTimeout(r, 2000));
+              continue;
+            }
+            const data = await res.json();
+            if (data.game) {
+              renderGameModal(data.game);
+              if (data.game.status === "ended") break;
+            }
+          } catch {
+            if (ctrl.signal.aborted) break;
+            await new Promise((r) => setTimeout(r, 2000));
+          }
+        }
+      }
+
+      async function joinOrOpenTicTacToe(gameId) {
+        if (!state.user || !gameId) return;
+        let { res, data } = await apiFetch(`/api/chat/game/${encodeURIComponent(gameId)}/join`, {
+          method: "POST",
+          body: JSON.stringify({ userId: state.user.id }),
+        });
+        if (!res.ok && res.status === 409 && data.game) {
+          renderGameModal(data.game);
+          return;
+        }
+        if (!res.ok || !data.game) {
+          const g = await apiFetch(`/api/chat/game/${encodeURIComponent(gameId)}`);
+          if (!g.res.ok || !g.data.game) {
+            showToast(data.error || "Unable to open game");
+            return;
+          }
+          data = g.data;
+        }
+        renderGameModal(data.game);
+        pumpGameEvents(data.game.id);
+      }
+
+      async function startNewTicTacToe() {
+        if (!state.user || !state.activePeerId) return;
+        const gameId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ("ttt-" + Date.now());
+        const peerName = (state.activeConvObj && state.activeConvObj.other_user_name) || "Friend";
+        const { res, data } = await apiFetch("/api/chat/game/create", {
+          method: "POST",
+          body: JSON.stringify({
+            gameId,
+            conversationId: state.activeConvId,
+            hostId: state.user.id,
+            guestId: state.activePeerId,
+            hostName: state.user.name || "Host",
+            guestName: peerName,
+            gameType: "tictactoe",
+          }),
+        });
+        if (!res.ok || !data.game) {
+          showToast(data.error || "Failed to start Tic Tac Toe");
+          return;
+        }
+        renderGameModal(data.game);
+        pumpGameEvents(data.game.id);
+        const inviteText = `[game:tictactoe|${data.game.id}|${state.user.id}|${(state.user.name || "Friend").replace(/[|\]]/g, " ")}]`;
+        await sendTextMessage(inviteText);
+      }
+
+      async function makeGameMove(gameId, cellIndex) {
+        if (!state.user) return;
+        const { res, data } = await apiFetch(`/api/chat/game/${encodeURIComponent(gameId)}/move`, {
+          method: "POST",
+          body: JSON.stringify({ userId: state.user.id, cellIndex }),
+        });
+        if (data.game) {
+          renderGameModal(data.game);
+        } else if (!res.ok) {
+          showToast(data.error || "Invalid move");
+        }
+      }
+
+      /* ===== VOICE & VIDEO CALLING ===== */
+      function cleanupCallUi() {
+        clearInterval(state.callStatusPollTimer);
+        state.callStatusPollTimer = null;
+        clearInterval(state.callTimerInterval);
+        state.callTimerInterval = null;
+        if (state.callSession) {
+          try { state.callSession.stop(); } catch {}
+          state.callSession = null;
+        }
+        if (state.lastRemoteFrameObjUrl) {
+          try { URL.revokeObjectURL(state.lastRemoteFrameObjUrl); } catch {}
+          state.lastRemoteFrameObjUrl = null;
+        }
+        state.incomingCall = null;
+        state.activeCall = null;
+        document.getElementById("modal-incoming-call").classList.remove("open");
+        document.getElementById("overlay-active-call").classList.remove("open");
+        const rImg = document.getElementById("call-remote-video");
+        rImg.style.display = "none";
+        rImg.removeAttribute("src");
+        document.getElementById("call-local-video").style.display = "none";
+        document.getElementById("call-remote-avatar").style.display = "inline-flex";
+      }
+
+      function handleIncomingCall(rawCall) {
+        if (!rawCall || !rawCall.id || !state.user) return;
+        const callerId = rawCall.caller_id || rawCall.callerId;
+        const calleeId = rawCall.callee_id || rawCall.calleeId;
+        const callType = String(rawCall.call_type || rawCall.callType || "audio").toLowerCase();
+        const convMatch = state.conversations.find((c) => String(c.other_user_id) === String(callerId));
+        const callerName = rawCall.caller_name || rawCall.callerName || (convMatch && convMatch.other_user_name) || "Quacky Friend";
+        const callerAvatar = rawCall.caller_avatar || rawCall.callerAvatar || (convMatch && convMatch.other_user_avatar) || null;
+        const call = {
+          ...rawCall,
+          caller_id: callerId,
+          callee_id: calleeId,
+          call_type: callType,
+          caller_name: callerName,
+          caller_avatar: callerAvatar,
+        };
+        if (state.activeCall && String(state.activeCall.id) === String(call.id)) return;
+        if (state.incomingCall && String(state.incomingCall.id) === String(call.id)) return;
+        if (state.activeCall) {
+          apiFetch("/api/call/respond", { method: "POST", body: JSON.stringify({ callId: call.id, action: "busy" }) }).catch(() => {});
+          return;
+        }
+        state.incomingCall = call;
+        document.getElementById("incoming-call-name").textContent = callerName;
+        document.getElementById("incoming-call-type").textContent = callType === "video" ? "Incoming Video Call" : "Incoming Voice Call";
+        renderAvatar(document.getElementById("incoming-call-avatar"), callerAvatar, callerName);
+        document.getElementById("modal-incoming-call").classList.add("open");
+        notifyIncomingEvent("Incoming Call", `${callerName} (${callType === "video" ? "Video" : "Voice"})`, "call");
+        apiFetch("/api/call/ringing", { method: "POST", body: JSON.stringify({ callId: call.id }) }).catch(() => {});
+      }
+
+      function handleActiveCallSignalUpdate(call) {
+        if (!call || !state.activeCall || String(call.id) !== String(state.activeCall.id)) return;
+        state.activeCall = { ...state.activeCall, ...call };
+        if (call.status === "accepted" || call.status === "connected" || call.status === "active") {
+          document.getElementById("call-state-label").textContent = "Connected";
+          startMediaBridgeIfNeeded();
+        } else if (call.status === "ended" || call.status === "rejected" || call.status === "missed" || call.status === "busy") {
+          showToast("Call " + call.status);
+          cleanupCallUi();
+        }
+      }
+
+      function startCallDurationClock() {
+        clearInterval(state.callTimerInterval);
+        state.callStartMs = Date.now();
+        document.getElementById("call-timer").textContent = "00:00";
+        state.callTimerInterval = setInterval(() => {
+          const sec = Math.max(0, Math.floor((Date.now() - state.callStartMs) / 1000));
+          const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+          const ss = String(sec % 60).padStart(2, "0");
+          document.getElementById("call-timer").textContent = `${mm}:${ss}`;
+        }, 1000);
+      }
+
+      async function startMediaBridgeIfNeeded() {
+        if (!state.activeCall || state.callSession || !window.QuackyCallEngine) return;
+        startCallDurationClock();
+        const isVideo = (state.activeCall.call_type || state.activeCall.callType) === "video";
+        const callerId = state.activeCall.caller_id || state.activeCall.callerId;
+        const calleeId = state.activeCall.callee_id || state.activeCall.calleeId;
+        const peerId = String(callerId) === String(state.user.id) ? calleeId : callerId;
+        const remoteImg = document.getElementById("call-remote-video");
+        const localVid = document.getElementById("call-local-video");
+        const avatarEl = document.getElementById("call-remote-avatar");
+        if (isVideo) localVid.style.display = "block";
+        state.callSession = new window.QuackyCallEngine.QuackyWebCallSession({
+          callId: state.activeCall.id,
+          userId: state.user.id,
+          peerId,
+          isVideo,
+          localVideoEl: localVid,
+          onRemoteFrame: (srcUrl, isObjUrl) => {
+            if (state.lastRemoteFrameObjUrl && state.lastRemoteFrameObjUrl !== srcUrl) {
+              try { URL.revokeObjectURL(state.lastRemoteFrameObjUrl); } catch {}
+            }
+            state.lastRemoteFrameObjUrl = isObjUrl ? srcUrl : null;
+            avatarEl.style.display = "none";
+            remoteImg.style.display = "block";
+            remoteImg.src = srcUrl;
+          },
+          onRemoteHangup: (reason) => {
+            showToast("Call " + (reason || "ended"));
+            cleanupCallUi();
+          },
+        });
+        await state.callSession.start();
+      }
+
+      function openActiveCallOverlay(call, peerName, peerAvatar, initialStatus) {
+        state.activeCall = call;
+        const isVideo = (call.call_type || call.callType) === "video";
+        document.getElementById("call-remote-name").textContent = peerName || "Quacky Call";
+        document.getElementById("call-state-label").textContent = initialStatus || "Calling…";
+        document.getElementById("call-timer").textContent = "00:00";
+        renderAvatar(document.getElementById("call-remote-avatar"), peerAvatar, peerName);
+        document.getElementById("btn-call-mute").textContent = "🎙️ Mute";
+        document.getElementById("btn-call-mute").classList.remove("active");
+        const camBtn = document.getElementById("btn-call-camera");
+        camBtn.style.display = isVideo ? "inline-flex" : "none";
+        camBtn.textContent = "📹 Cam Off";
+        camBtn.classList.remove("active");
+        document.getElementById("overlay-active-call").classList.add("open");
+
+        clearInterval(state.callStatusPollTimer);
+        state.callStatusPollTimer = setInterval(async () => {
+          if (!state.activeCall) return;
+          const { res, data } = await apiFetch(`/api/call/status?callId=${encodeURIComponent(state.activeCall.id)}`);
+          if (res.ok && data.status) {
+            handleActiveCallSignalUpdate({ ...state.activeCall, status: data.status });
+          }
+        }, 1800);
+      }
+
+      async function initiateCall(callType) {
+        if (!state.user || !state.activePeerId) return;
+        const peerName = (state.activeConvObj && state.activeConvObj.other_user_name) || "Quacky User";
+        const peerAvatar = state.activeConvObj ? state.activeConvObj.other_user_avatar : null;
+        const { res, data } = await apiFetch("/api/call/initiate", {
+          method: "POST",
+          body: JSON.stringify({ calleeId: state.activePeerId, callType }),
+        });
+        if (!res.ok || !data.call) {
+          showToast(data.error || "Unable to start call");
+          return;
+        }
+        openActiveCallOverlay(data.call, peerName, peerAvatar, callType === "video" ? "Video Calling…" : "Ringing…");
       }
 
       /* ===== COMPOSER, MODALS & LINKED DEVICES ===== */
@@ -1309,7 +2285,107 @@
 
       document.getElementById("input-search-convs").addEventListener("input", renderConversations);
 
+      document.getElementById("btn-cancel-reply").addEventListener("click", () => {
+        state.replyTo = null;
+        renderReplyBar();
+      });
+
+      document.getElementById("btn-enable-alerts").addEventListener("click", async () => {
+        if ("Notification" in window) {
+          const perm = await Notification.requestPermission();
+          syncAlertButtonVisibility();
+          showToast(perm === "granted" ? "Desktop notifications enabled" : "Notifications blocked in browser");
+        }
+      });
+
+      document.getElementById("btn-edit-profile").addEventListener("click", () => {
+        if (!state.user) return;
+        state.pendingAvatarUrl = state.user.avatar_url || null;
+        document.getElementById("input-profile-name").value = state.user.name || "";
+        document.getElementById("profile-avatar-status").textContent = "JPG, PNG or WebP up to 5 MB";
+        renderAvatar(document.getElementById("profile-preview-avatar"), state.pendingAvatarUrl, state.user.name);
+        document.getElementById("modal-profile").classList.add("open");
+      });
+
+      document.getElementById("btn-pick-avatar").addEventListener("click", () => {
+        document.getElementById("input-profile-avatar").click();
+      });
+
+      document.getElementById("input-profile-avatar").addEventListener("change", async (e) => {
+        const file = e.target.files && e.target.files[0];
+        e.target.value = "";
+        if (!file) return;
+        const fd = new FormData();
+        fd.append("avatar", file);
+        document.getElementById("profile-avatar-status").textContent = "Uploading avatar…";
+        const { res, data } = await apiFetch("/api/chat/upload-avatar", { method: "POST", body: fd });
+        if (!res.ok || !data.url) {
+          document.getElementById("profile-avatar-status").textContent = data.error || "Upload failed";
+          return;
+        }
+        state.pendingAvatarUrl = data.url;
+        renderAvatar(document.getElementById("profile-preview-avatar"), data.url, document.getElementById("input-profile-name").value);
+        document.getElementById("profile-avatar-status").textContent = "Ready — click Save Profile";
+      });
+
+      document.getElementById("form-profile").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (!state.user) return;
+        const newName = document.getElementById("input-profile-name").value.trim();
+        if (!newName) return;
+        const { res, data } = await apiFetch("/api/chat/profile", {
+          method: "POST",
+          body: JSON.stringify({
+            id: state.user.id,
+            phone_number: state.user.phone_number,
+            name: newName,
+            avatar_url: state.pendingAvatarUrl,
+          }),
+        });
+        if (!res.ok || !data.user) {
+          showToast(data.error || "Failed to update profile");
+          return;
+        }
+        state.user = { ...state.user, ...data.user };
+        document.getElementById("me-name").textContent = state.user.name || "Quacky User";
+        renderAvatar(document.getElementById("me-avatar"), state.user.avatar_url, state.user.name);
+        document.getElementById("modal-profile").classList.remove("open");
+        showToast("Profile updated");
+      });
+
+      document.getElementById("btn-thread-menu").addEventListener("click", (e) => {
+        e.stopPropagation();
+        document.getElementById("thread-menu").classList.toggle("open");
+      });
+      document.addEventListener("click", () => {
+        document.getElementById("thread-menu").classList.remove("open");
+      });
+
+      document.getElementById("btn-toggle-secret").addEventListener("click", async () => {
+        document.getElementById("thread-menu").classList.remove("open");
+        if (!state.user || !state.activeConvId) return;
+        const nextSecret = !(state.activeConvObj && state.activeConvObj.is_secret_mode);
+        const { res, data } = await apiFetch(`/api/chat/conversation/${state.activeConvId}/mode`, {
+          method: "POST",
+          body: JSON.stringify({ userId: state.user.id, isSecretMode: nextSecret }),
+        });
+        if (res.ok && (data.isSecretMode !== undefined || data.conversation)) {
+          const modeObj = data.conversation || data;
+          const enabled = Boolean(modeObj.isSecretMode !== undefined ? modeObj.isSecretMode : modeObj.is_secret_mode);
+          const sessId = modeObj.secretSessionId || modeObj.secret_session_id || null;
+          state.activeConvObj = { ...state.activeConvObj, is_secret_mode: enabled, secret_session_id: sessId };
+          syncSecretModeUi(enabled);
+          showToast(enabled ? "Secret mode enabled" : "Secret mode disabled");
+          openConversation({
+            ...state.activeConvObj,
+            conversation_id: state.activeConvId,
+            other_user_id: state.activePeerId,
+          });
+        }
+      });
+
       document.getElementById("btn-clear-chat").addEventListener("click", async () => {
+        document.getElementById("thread-menu").classList.remove("open");
         if (!state.user || !state.activeConvId) return;
         const { res } = await apiFetch(`/api/chat/conversations/${state.activeConvId}/clear`, {
           method: "POST",
@@ -1319,6 +2395,101 @@
           state.messages = [];
           renderMessages(false);
           showToast("Chat cleared");
+        }
+      });
+
+      document.getElementById("btn-delete-conv").addEventListener("click", async () => {
+        document.getElementById("thread-menu").classList.remove("open");
+        if (!state.user || !state.activeConvId) return;
+        const { res } = await apiFetch("/api/chat/conversations/delete", {
+          method: "POST",
+          body: JSON.stringify({ userId: state.user.id, conversationIds: [state.activeConvId] }),
+        });
+        if (res.ok) {
+          state.activeConvId = null;
+          state.activePeerId = null;
+          state.activeConvObj = null;
+          state.messages = [];
+          document.getElementById("thread-active").style.display = "none";
+          document.getElementById("thread-empty").style.display = "flex";
+          chatApp.setAttribute("data-mobile-view", "list");
+          await loadConversations();
+          showToast("Conversation deleted");
+        }
+      });
+
+      document.getElementById("btn-start-game").addEventListener("click", startNewTicTacToe);
+      document.getElementById("btn-close-game-modal").addEventListener("click", closeGameModalLoop);
+      document.getElementById("btn-game-rematch").addEventListener("click", async () => {
+        if (!state.activeGame || !state.user) return;
+        const { data } = await apiFetch(`/api/chat/game/${encodeURIComponent(state.activeGame.id)}/rematch`, {
+          method: "POST",
+          body: JSON.stringify({ userId: state.user.id }),
+        });
+        if (data.game) renderGameModal(data.game);
+      });
+      document.getElementById("btn-game-end").addEventListener("click", async () => {
+        if (!state.activeGame || !state.user) return;
+        const gId = state.activeGame.id;
+        await apiFetch(`/api/chat/game/${encodeURIComponent(gId)}/end`, {
+          method: "POST",
+          body: JSON.stringify({ userId: state.user.id }),
+        });
+        closeGameModalLoop();
+        showToast("Game ended");
+      });
+
+      document.getElementById("btn-audio-call").addEventListener("click", () => initiateCall("audio"));
+      document.getElementById("btn-video-call").addEventListener("click", () => initiateCall("video"));
+
+      document.getElementById("btn-accept-call").addEventListener("click", async () => {
+        if (!state.incomingCall || !state.user) return;
+        const call = state.incomingCall;
+        state.incomingCall = null;
+        document.getElementById("modal-incoming-call").classList.remove("open");
+        const { res, data } = await apiFetch("/api/call/respond", {
+          method: "POST",
+          body: JSON.stringify({ callId: call.id, action: "accept" }),
+        });
+        if (!res.ok) {
+          showToast((data && data.error) || "Could not answer call");
+          return;
+        }
+        openActiveCallOverlay(data.call || { ...call, status: "accepted" }, call.caller_name, call.caller_avatar, "Connected");
+        startMediaBridgeIfNeeded();
+      });
+
+      document.getElementById("btn-decline-call").addEventListener("click", async () => {
+        if (!state.incomingCall) return;
+        const cId = state.incomingCall.id;
+        state.incomingCall = null;
+        document.getElementById("modal-incoming-call").classList.remove("open");
+        await apiFetch("/api/call/respond", { method: "POST", body: JSON.stringify({ callId: cId, action: "reject" }) }).catch(() => {});
+      });
+
+      document.getElementById("btn-call-mute").addEventListener("click", (e) => {
+        if (!state.callSession) return;
+        const nextMuted = !state.callSession.muted;
+        state.callSession.setMuted(nextMuted);
+        e.currentTarget.classList.toggle("active", nextMuted);
+        e.currentTarget.textContent = nextMuted ? "🔇 Unmute" : "🎙️ Mute";
+      });
+
+      document.getElementById("btn-call-camera").addEventListener("click", (e) => {
+        if (!state.callSession) return;
+        const nextCam = !state.callSession.cameraOn;
+        state.callSession.setCameraOn(nextCam);
+        e.currentTarget.classList.toggle("active", !nextCam);
+        e.currentTarget.textContent = nextCam ? "📹 Cam Off" : "📷 Cam On";
+      });
+
+      document.getElementById("btn-call-end").addEventListener("click", async () => {
+        if (state.activeCall) {
+          const cId = state.activeCall.id;
+          cleanupCallUi();
+          await apiFetch("/api/call/end", { method: "POST", body: JSON.stringify({ callId: cId, reason: "ended" }) }).catch(() => {});
+        } else {
+          cleanupCallUi();
         }
       });
 

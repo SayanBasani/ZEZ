@@ -268,11 +268,14 @@ router.get("/profile/:idOrPhone", deviceOrWebAuth, async (req, res) => {
 
 // 3. Update user profile
 // POST /api/chat/profile
-router.post("/profile", deviceAuth, async (req, res) => {
+router.post("/profile", deviceOrWebAuth, async (req, res) => {
   try {
     const { id, name, avatar_url, status_message } = req.body;
     if (!id) {
       return res.status(400).json({ error: "User id is required." });
+    }
+    if (req.authenticatedChatUserId && String(id) !== String(req.authenticatedChatUserId)) {
+      return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Not authorized to update this profile." });
     }
     const ownerCheck = await pool.query("SELECT device_id FROM public.chat_users WHERE id = $1", [id]);
     if (ownerCheck.rows.length === 0) {
@@ -717,14 +720,18 @@ async function getOrCreateConversation(userA, userB) {
 router.get(["/conversation/:id/mode", "/conversations/:id/mode"], requireChatUserAuth, async (req, res) => {
   try {
     const convId = req.params.id;
+    const authUserId = req.authenticatedChatUserId;
     const result = await pool.query(
-      "SELECT id, is_secret_mode, secret_session_id, secret_mode_updated_at, secret_mode_by FROM public.chat_conversations WHERE id = $1",
+      "SELECT id, user1_id, user2_id, is_secret_mode, secret_session_id, secret_mode_updated_at, secret_mode_by FROM public.chat_conversations WHERE id = $1",
       [convId]
     );
     if (result.rows.length === 0) {
       return res.status(404).json({ error: "Conversation not found." });
     }
     const row = result.rows[0];
+    if (String(row.user1_id) !== String(authUserId) && String(row.user2_id) !== String(authUserId)) {
+      return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Access denied. You are not a participant in this conversation." });
+    }
     return res.json({
       success: true,
       conversationId: row.id,
@@ -744,8 +751,21 @@ router.get(["/conversation/:id/mode", "/conversations/:id/mode"], requireChatUse
 router.post(["/conversation/:id/mode", "/conversations/:id/mode"], requireChatUserAuth, async (req, res) => {
   try {
     const convId = req.params.id;
-    const { isSecretMode, userId } = req.body;
+    const authUserId = req.authenticatedChatUserId;
+    const { isSecretMode } = req.body || {};
     const modeBool = !!isSecretMode;
+
+    const ownerCheck = await pool.query(
+      "SELECT id, user1_id, user2_id FROM public.chat_conversations WHERE id = $1",
+      [convId]
+    );
+    if (ownerCheck.rows.length === 0) {
+      return res.status(404).json({ error: "Conversation not found." });
+    }
+    const conv = ownerCheck.rows[0];
+    if (String(conv.user1_id) !== String(authUserId) && String(conv.user2_id) !== String(authUserId)) {
+      return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Access denied. You are not a participant in this conversation." });
+    }
 
     let query;
     let values;
@@ -757,10 +777,10 @@ router.post(["/conversation/:id/mode", "/conversations/:id/mode"], requireChatUs
             secret_session_id = gen_random_uuid(),
             secret_mode_updated_at = NOW(),
             secret_mode_by = $2
-        WHERE id = $1
+        WHERE id = $1 AND (user1_id = $2 OR user2_id = $2)
         RETURNING id, is_secret_mode, secret_session_id, secret_mode_updated_at, secret_mode_by;
       `;
-      values = [convId, userId || null];
+      values = [convId, authUserId];
     } else {
       // Turning Secret Mode OFF
       query = `
@@ -768,10 +788,10 @@ router.post(["/conversation/:id/mode", "/conversations/:id/mode"], requireChatUs
         SET is_secret_mode = false,
             secret_mode_updated_at = NOW(),
             secret_mode_by = $2
-        WHERE id = $1
+        WHERE id = $1 AND (user1_id = $2 OR user2_id = $2)
         RETURNING id, is_secret_mode, secret_session_id, secret_mode_updated_at, secret_mode_by;
       `;
-      values = [convId, userId || null];
+      values = [convId, authUserId];
     }
 
     const result = await pool.query(query, values);
@@ -1019,6 +1039,12 @@ router.post(["/messages/send", "/messages"], requireChatUserAuth, async (req, re
 
     if (!sender_id || !receiver_id) {
       return res.status(400).json({ error: "sender_id and receiver_id are required." });
+    }
+    if (media_url !== undefined && media_url !== null && String(media_url).trim() !== "") {
+      const mUrl = String(media_url).trim();
+      if (!mUrl.startsWith("/") && !/^https?:\/\//i.test(mUrl)) {
+        return res.status(400).json({ success: false, error: "Unsafe media URL scheme." });
+      }
     }
 
     let finalMessageText = message_text ? String(message_text).trim() : "";
@@ -1455,9 +1481,17 @@ router.get("/poll", requireChatUserAuth, async (req, res) => {
 // POST /api/chat/messages/status
 router.post("/messages/status", requireChatUserAuth, async (req, res) => {
   try {
-    const { conversation_id, receiver_id, status = "read" } = req.body;
-    if (!conversation_id || !receiver_id) {
+    const authUserId = req.authenticatedChatUserId;
+    const { conversation_id, receiver_id, status = "read" } = req.body || {};
+    const targetReceiver = receiver_id || authUserId;
+    if (!conversation_id || !targetReceiver) {
       return res.status(400).json({ error: "conversation_id and receiver_id required." });
+    }
+    if (String(targetReceiver) !== String(authUserId)) {
+      return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Cannot update message read status for another user." });
+    }
+    if (status !== "delivered" && status !== "read") {
+      return res.status(400).json({ error: "Invalid message status value." });
     }
 
     const updRes = await pool.query(
@@ -1465,7 +1499,7 @@ router.post("/messages/status", requireChatUserAuth, async (req, res) => {
        SET status = $1, updated_at = NOW() 
        WHERE conversation_id = $2 AND receiver_id = $3 AND status != $1
        RETURNING id, conversation_id, sender_id, status`,
-      [status, conversation_id, receiver_id]
+      [status, conversation_id, authUserId]
     );
 
     if (updRes.rows.length > 0) {
@@ -1498,23 +1532,28 @@ router.post("/messages/status", requireChatUserAuth, async (req, res) => {
 router.post("/messages/:id/react", requireChatUserAuth, async (req, res) => {
   try {
     const messageId = req.params.id;
-    const { reaction, userId } = req.body;
-    const cleanReaction = reaction ? String(reaction).trim() : null;
+    const authUserId = req.authenticatedChatUserId;
+    const { reaction } = req.body || {};
+    const cleanReaction = reaction ? String(reaction).trim().slice(0, 16) : null;
 
     const result = await pool.query(
       `UPDATE public.chat_messages 
        SET reaction = $1, updated_at = NOW() 
-       WHERE id = $2 
+       WHERE id = $2 AND (sender_id = $3 OR receiver_id = $3)
        RETURNING id, conversation_id, sender_id, receiver_id, reaction, updated_at`,
-      [cleanReaction, messageId]
+      [cleanReaction, messageId, authUserId]
     );
 
     if (result.rows.length === 0) {
+      const exists = await pool.query("SELECT id FROM public.chat_messages WHERE id = $1", [messageId]);
+      if (exists.rowCount > 0) {
+        return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Access denied. You are not a participant in this message." });
+      }
       return res.status(404).json({ error: "Message not found." });
     }
 
     const updated = result.rows[0];
-    const targetId = (userId && String(updated.sender_id) === String(userId)) ? updated.receiver_id : updated.sender_id;
+    const targetId = String(updated.sender_id) === String(authUserId) ? updated.receiver_id : updated.sender_id;
     if (targetId) {
       chatEventEmitter.emit(`status:${targetId}`, {
         id: updated.id,
@@ -1535,10 +1574,9 @@ router.post("/messages/:id/react", requireChatUserAuth, async (req, res) => {
 router.post("/messages/:id/delete", requireChatUserAuth, async (req, res) => {
   try {
     const messageId = req.params.id;
-    const { userId, type } = req.body; // type: "for_everyone" or "for_me"
-    if (!userId) {
-      return res.status(400).json({ error: "userId is required." });
-    }
+    const authUserId = req.authenticatedChatUserId;
+    const { type } = req.body || {}; // type: "for_everyone" or "for_me"
+    const userId = authUserId;
 
     const checkRes = await pool.query("SELECT id, sender_id, receiver_id, conversation_id FROM public.chat_messages WHERE id = $1", [messageId]);
     if (checkRes.rows.length === 0) {
@@ -1593,11 +1631,8 @@ router.post("/messages/:id/delete", requireChatUserAuth, async (req, res) => {
 // POST /api/chat/conversations/delete
 router.post(["/conversations/delete", "/conversations/batch-delete"], requireChatUserAuth, async (req, res) => {
   try {
-    const { userId, conversationIds, conversationId } = req.body;
-    if (!userId) {
-      return res.status(400).json({ error: "userId parameter is required." });
-    }
-
+    const authUserId = req.authenticatedChatUserId;
+    const { conversationIds, conversationId } = req.body || {};
     const ids = Array.isArray(conversationIds) 
       ? conversationIds.filter(Boolean)
       : (conversationId ? [conversationId] : []);
@@ -1615,18 +1650,22 @@ router.post(["/conversations/delete", "/conversations/batch-delete"], requireCha
        END
        WHERE id = ANY($2::uuid[])
          AND (user1_id = $1 OR user2_id = $1)`,
-      [userId, ids]
+      [authUserId, ids]
     );
 
-    // 2. Also mark existing messages in these conversations as deleted for this user
+    // 2. Also mark existing messages ONLY in conversations where this user participates as deleted for this user
     await pool.query(
       `UPDATE public.chat_messages
        SET deleted_for_users = CASE 
          WHEN COALESCE(deleted_for_users, '[]'::jsonb) ? $1::text THEN deleted_for_users
          ELSE COALESCE(deleted_for_users, '[]'::jsonb) || jsonb_build_array($1::text)
        END
-       WHERE conversation_id = ANY($2::uuid[])`,
-      [userId, ids]
+       WHERE conversation_id = ANY($2::uuid[])
+         AND conversation_id IN (
+           SELECT id FROM public.chat_conversations
+           WHERE id = ANY($2::uuid[]) AND (user1_id = $1 OR user2_id = $1)
+         )`,
+      [authUserId, ids]
     );
 
     return res.json({ success: true, count: ids.length, deletedIds: ids });
@@ -1641,9 +1680,17 @@ router.post(["/conversations/delete", "/conversations/batch-delete"], requireCha
 router.post(["/conversations/:id/clear", "/conversation/:id/clear"], requireChatUserAuth, async (req, res) => {
   try {
     const conversationId = req.params.id;
-    const { userId } = req.body;
-    if (!conversationId || !userId) {
-      return res.status(400).json({ error: "conversationId and userId required." });
+    const authUserId = req.authenticatedChatUserId;
+    if (!conversationId) {
+      return res.status(400).json({ error: "conversationId required." });
+    }
+
+    const partCheck = await pool.query(
+      "SELECT id FROM public.chat_conversations WHERE id = $1 AND (user1_id = $2 OR user2_id = $2)",
+      [conversationId, authUserId]
+    );
+    if (partCheck.rowCount === 0) {
+      return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Access denied. You are not a participant in this conversation." });
     }
 
     await pool.query(
@@ -1653,7 +1700,7 @@ router.post(["/conversations/:id/clear", "/conversation/:id/clear"], requireChat
          ELSE COALESCE(deleted_for_users, '[]'::jsonb) || jsonb_build_array($1::text)
        END
        WHERE conversation_id = $2`,
-      [userId, conversationId]
+      [authUserId, conversationId]
     );
 
     return res.json({ success: true, message: "Chat messages cleared." });

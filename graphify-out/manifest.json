@@ -54,9 +54,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/chat.js": {
-    "mtime": 1797783802.3518064,
-    "seen": 1797784348.465889,
-    "ast_hash": "b3ebecc716af8f074807b7e3c0c4d80e",
+    "mtime": 1797785174.2379775,
+    "seen": 1797786496.190328,
+    "ast_hash": "220fbb4d672b746ac7ea5aa7549cd10b",
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/devices.js": {
@@ -276,9 +276,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/callSignaling.js": {
-    "mtime": 1796565058.6857238,
-    "seen": 1796565968.7450147,
-    "ast_hash": "2ed2e59c749ed0c562300b7e4275a983",
+    "mtime": 1797785174.8918946,
+    "seen": 1797786496.1903253,
+    "ast_hash": "3ea98a9a7ff14d624458f46ab2330a7d",
     "semantic_hash": ""
   },
   "Zez-Backend/scripts/analyze-admin.js": {
@@ -3252,9 +3252,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/public/chat/index.html": {
-    "mtime": 1797783926.9008298,
-    "seen": 1797784348.466175,
-    "ast_hash": "f76e9de3e86f4c76d52a3fce812c6cc3",
+    "mtime": 1797786173.367908,
+    "seen": 1797786496.1905067,
+    "ast_hash": "08912640988b3d5ea4340b5634aa5c76",
     "semantic_hash": ""
   },
   "Zez-Backend/src/public/home/index.html": {
@@ -3270,27 +3270,27 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/LinkedDevicesActivity.java": {
-    "mtime": 1797784014.8062224,
-    "seen": 1797784348.4654217,
-    "ast_hash": "502fc3ae3ee8f62fd95abe10c6f08d2e",
+    "mtime": 1797785486.4959812,
+    "seen": 1797786496.1900105,
+    "ast_hash": "faf7623ab8bdc0040c6f810af4bd7ba6",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/WebQrPayloadParser.java": {
-    "mtime": 1797784231.4569304,
-    "seen": 1797784348.4656827,
-    "ast_hash": "29a94588bc35f323f0710ae266900766",
+    "mtime": 1797785485.612146,
+    "seen": 1797786496.1901882,
+    "ast_hash": "6f860c0dc614cc26e2216d5c6454ad5f",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/test/java/com/zez/app/util/WebQrLoginTest.java": {
-    "mtime": 1797784232.1754155,
-    "seen": 1797784348.4657502,
-    "ast_hash": "9cc7cce499d0d6e452491fab103d084b",
+    "mtime": 1797785485.900594,
+    "seen": 1797786496.1902351,
+    "ast_hash": "8dda850b744fc39ecff9d556093b377d",
     "semantic_hash": ""
   },
   "Zez-Backend/src/middleware/webSessionAuth.js": {
-    "mtime": 1797783769.5156112,
-    "seen": 1797784348.4658747,
-    "ast_hash": "bf36cc8f56e82e9461307df136bf135c",
+    "mtime": 1797785126.7518559,
+    "seen": 1797786496.1903157,
+    "ast_hash": "1a9903a94c4a41f06288c93153925f6f",
     "semantic_hash": ""
   },
   "Zez-Backend/src/public/chat/qr.js": {
@@ -3300,15 +3300,27 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/webAuth.js": {
-    "mtime": 1797783769.9032216,
-    "seen": 1797784348.465899,
-    "ast_hash": "8abb4b0f93e0f561d0d07649340692ae",
+    "mtime": 1797785174.52996,
+    "seen": 1797786496.1903343,
+    "ast_hash": "d1979927de9a93fbfb1f1b1492fd4e85",
     "semantic_hash": ""
   },
   "Zez-Backend/tests/phase13_web_qr_chat.test.js": {
     "mtime": 1797784092.9302266,
     "seen": 1797784348.4659307,
     "ast_hash": "28f762c6bf47697b0f17c0c274beced3",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/src/public/chat/callEngine.js": {
+    "mtime": 1797785214.3587518,
+    "seen": 1797786496.1903179,
+    "ast_hash": "da3f6f9b0f656d04a23c0fea722c2028",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/tests/phase13_security_audit.test.js": {
+    "mtime": 1797785646.1808927,
+    "seen": 1797786496.1903555,
+    "ast_hash": "04cd73bafcf9e4213d66223f8293d436",
     "semantic_hash": ""
   },
   "Zez-Backend/package-lock.json": {

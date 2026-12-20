@@ -10,6 +10,7 @@ const {
   setWebSessionCookie,
   clearWebSessionCookie,
   summarizeUserAgent,
+  verifyCookieCsrf,
   resolveWebSession,
   webSessionAuth,
 } = require("../middleware/webSessionAuth");
@@ -315,6 +316,10 @@ router.get("/session", async (req, res, next) => {
 // POST /api/chat/web/logout
 router.post("/logout", async (req, res, next) => {
   try {
+    const csrf = verifyCookieCsrf(req);
+    if (!csrf.ok) {
+      return res.status(403).json({ success: false, code: "CSRF_FORBIDDEN", error: csrf.reason });
+    }
     const session = await resolveWebSession(req);
     if (session) {
       await pool.query("UPDATE public.web_chat_sessions SET is_revoked = TRUE WHERE id = $1", [session.sessionId]);

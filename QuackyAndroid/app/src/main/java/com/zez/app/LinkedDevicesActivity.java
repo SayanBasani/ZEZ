@@ -3,7 +3,10 @@ package com.zez.app;
 import android.Manifest;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.ImageFormat;
+import android.graphics.Matrix;
 import android.graphics.SurfaceTexture;
 import android.hardware.camera2.CameraCaptureSession;
 import android.hardware.camera2.CameraCharacteristics;
@@ -13,6 +16,7 @@ import android.hardware.camera2.CaptureRequest;
 import android.hardware.camera2.params.StreamConfigurationMap;
 import android.media.Image;
 import android.media.ImageReader;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -29,6 +33,8 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
@@ -49,7 +55,9 @@ import com.google.zxing.common.HybridBinarizer;
 import com.zez.app.theme.ThemeManager;
 import com.zez.app.util.ChatApiClient;
 import com.zez.app.util.ChatPreferencesHelper;
+import com.zez.app.util.WebQrPayloadParser;
 
+import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -73,7 +81,10 @@ public class LinkedDevicesActivity extends AppCompatActivity {
     private static final int REQ_CAMERA = 4102;
 
     private MaterialButton btnScanQr;
+    private MaterialButton btnUploadQr;
     private MaterialButton btnManualCode;
+    private final ActivityResultLauncher<String> pickQrImageLauncher =
+            registerForActivityResult(new ActivityResultContracts.GetContent(), this::handlePickedQrImageUri);
     private View scannerContainer;
     private TextureView tvCameraPreview;
     private TextView btnLogoutAll;
@@ -114,6 +125,7 @@ public class LinkedDevicesActivity extends AppCompatActivity {
         ImageButton btnBack = findViewById(R.id.btn_linked_back);
         ImageButton btnRefresh = findViewById(R.id.btn_linked_refresh);
         btnScanQr = findViewById(R.id.btn_link_device_scan);
+        btnUploadQr = findViewById(R.id.btn_link_device_gallery);
         btnManualCode = findViewById(R.id.btn_link_device_manual);
         scannerContainer = findViewById(R.id.layout_qr_scanner_container);
         tvCameraPreview = findViewById(R.id.tv_qr_camera_preview);
@@ -139,6 +151,15 @@ public class LinkedDevicesActivity extends AppCompatActivity {
             } else {
                 startScannerWithPermission();
             }
+        });
+
+        btnUploadQr.setOnClickListener(v -> {
+            if (!ChatPreferencesHelper.isChatRegistered(this)) {
+                Toast.makeText(this, "Set up your chat profile first before linking a browser.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (isScanning) stopScanner();
+            pickQrImageLauncher.launch("image/*");
         });
 
         btnManualCode.setOnClickListener(v -> {
@@ -416,6 +437,76 @@ public class LinkedDevicesActivity extends AppCompatActivity {
             stopScanner();
             confirmApproveChallenge(challenge);
         });
+    }
+
+    private void handlePickedQrImageUri(@Nullable Uri uri) {
+        if (uri == null) return;
+        pbLoading.setVisibility(View.VISIBLE);
+        new Thread(() -> {
+            String decodedText = decodeQrFromImageUri(uri);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                pbLoading.setVisibility(View.GONE);
+                if (decodedText == null || decodedText.trim().isEmpty()) {
+                    Toast.makeText(this, "No QR code found in that image.", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                handleScannedPayload(decodedText);
+            });
+        }, "qr-gallery-decode").start();
+    }
+
+    @Nullable
+    private String decodeQrFromImageUri(@NonNull Uri uri) {
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            try (InputStream is = getContentResolver().openInputStream(uri)) {
+                if (is == null) return null;
+                BitmapFactory.decodeStream(is, null, bounds);
+            }
+            int sample = 1;
+            int maxDim = Math.max(bounds.outWidth, bounds.outHeight);
+            while (maxDim / sample > 1400) {
+                sample *= 2;
+            }
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inSampleSize = sample;
+            Bitmap bitmap;
+            try (InputStream is = getContentResolver().openInputStream(uri)) {
+                if (is == null) return null;
+                bitmap = BitmapFactory.decodeStream(is, null, opts);
+            }
+            if (bitmap == null) return null;
+            try {
+                int[] angles = new int[]{0, 90, 180, 270};
+                for (int angle : angles) {
+                    Bitmap candidate = bitmap;
+                    if (angle != 0) {
+                        Matrix m = new Matrix();
+                        m.postRotate(angle);
+                        candidate = Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), m, true);
+                    }
+                    try {
+                        int w = candidate.getWidth();
+                        int h = candidate.getHeight();
+                        int[] pixels = new int[w * h];
+                        candidate.getPixels(pixels, 0, w, 0, 0, w, h);
+                        String decoded = WebQrPayloadParser.decodeQrFromArgbPixels(pixels, w, h);
+                        if (decoded != null) return decoded;
+                    } finally {
+                        if (candidate != bitmap) {
+                            candidate.recycle();
+                        }
+                    }
+                }
+                return null;
+            } finally {
+                bitmap.recycle();
+            }
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     private void showManualPairingDialog() {
