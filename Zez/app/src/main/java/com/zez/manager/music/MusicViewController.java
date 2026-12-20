@@ -1452,7 +1452,10 @@ public class MusicViewController implements MusicPlayerManager.PlayerListener {
         MusicTrack current = MusicPlayerManager.getInstance().getCurrentTrack();
         if (current != null) {
             onTrackChanged(current);
-            onPlaybackStateChanged(MusicPlayerManager.getInstance().isPlaying(), false);
+            onPlaybackStateChanged(
+                    MusicPlayerManager.getInstance().isPlaying(),
+                    MusicPlayerManager.getInstance().isBuffering()
+            );
         }
     }
 

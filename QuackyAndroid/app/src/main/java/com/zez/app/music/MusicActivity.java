@@ -1490,9 +1490,18 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
     @Override
     protected void onResume() {
         super.onResume();
+        MusicPlayerManager.getInstance().init(this);
         MusicPlayerManager.getInstance().registerListener(this);
         MusicDownloadManager.getInstance().addListener(downloadProgressListener);
         updateDownloadBadge();
+        MusicTrack current = MusicPlayerManager.getInstance().getCurrentTrack();
+        if (current != null) {
+            onTrackChanged(current);
+            onPlaybackStateChanged(
+                    MusicPlayerManager.getInstance().isPlaying(),
+                    MusicPlayerManager.getInstance().isBuffering()
+            );
+        }
     }
 
     @Override

@@ -193,6 +193,16 @@ public class ChatActivity extends AppCompatActivity {
     private boolean isCurrentlyTyping = false;
     private long lastTypingSentTime = 0;
 
+    // YMusic In-Chat Mini-Player
+    private View layoutChatMiniPlayer;
+    private ImageView ivChatMiniThumb;
+    private TextView tvChatMiniTitle;
+    private TextView tvChatMiniArtist;
+    private ImageButton btnChatMiniPlayPause;
+    private ImageButton btnChatMiniNext;
+    private ProgressBar pbChatMiniProgress;
+    private com.zez.app.music.player.MusicPlayerManager.PlayerListener chatMusicListener;
+
     private final Runnable stopTypingRunnable = () -> {
         isCurrentlyTyping = false;
         notifyTyping(false);
@@ -260,6 +270,7 @@ public class ChatActivity extends AppCompatActivity {
         initActivityLaunchers();
         initViews();
         setupRecyclerView();
+        setupChatMusicIntegration();
         com.zez.app.util.ActiveCallManager.getInstance().bindBanner(findViewById(R.id.banner_active_call), this);
         loadCachedMessages();
         loadMessages();
@@ -3575,6 +3586,13 @@ public class ChatActivity extends AppCompatActivity {
         ChatNotificationManager.getInstance().start(getApplicationContext());
         ChatNotificationManager.getInstance().setLiveMessageListener(liveMessageListener);
         ChatNotificationManager.getInstance().setLiveChatEventListener(liveChatEventListener);
+        if (chatMusicListener != null) {
+            com.zez.app.music.player.MusicPlayerManager.getInstance().registerListener(chatMusicListener);
+            syncChatMiniPlayer(
+                    com.zez.app.music.player.MusicPlayerManager.getInstance().getCurrentTrack(),
+                    com.zez.app.music.player.MusicPlayerManager.getInstance().isPlaying()
+            );
+        }
         updateModeUi();
         pollHandler.removeCallbacks(pollRunnable);
         pollHandler.postDelayed(pollRunnable, 150);
@@ -3592,6 +3610,9 @@ public class ChatActivity extends AppCompatActivity {
         isPollInFlight.set(false);
         ChatNotificationManager.getInstance().setLiveMessageListener(null);
         ChatNotificationManager.getInstance().setLiveChatEventListener(null);
+        if (chatMusicListener != null) {
+            com.zez.app.music.player.MusicPlayerManager.getInstance().unregisterListener(chatMusicListener);
+        }
         pollHandler.removeCallbacks(pollRunnable);
         typingHandler.removeCallbacks(stopTypingRunnable);
         if (isCurrentlyTyping) {
@@ -3766,6 +3787,92 @@ public class ChatActivity extends AppCompatActivity {
                 }
             }
         });
+    }
+
+    private void setupChatMusicIntegration() {
+        com.zez.app.music.player.MusicPlayerManager.getInstance().init(getApplicationContext());
+        layoutChatMiniPlayer = findViewById(R.id.layout_chat_mini_player);
+        if (layoutChatMiniPlayer == null) return;
+
+        ivChatMiniThumb = layoutChatMiniPlayer.findViewById(R.id.iv_mini_thumb);
+        tvChatMiniTitle = layoutChatMiniPlayer.findViewById(R.id.tv_mini_title);
+        tvChatMiniArtist = layoutChatMiniPlayer.findViewById(R.id.tv_mini_artist);
+        btnChatMiniPlayPause = layoutChatMiniPlayer.findViewById(R.id.btn_mini_play_pause);
+        btnChatMiniNext = layoutChatMiniPlayer.findViewById(R.id.btn_mini_next);
+        View btnChatMiniClose = layoutChatMiniPlayer.findViewById(R.id.btn_mini_close);
+        pbChatMiniProgress = layoutChatMiniPlayer.findViewById(R.id.pb_mini_progress);
+
+        layoutChatMiniPlayer.setOnClickListener(v ->
+                startActivity(new Intent(ChatActivity.this, com.zez.app.music.MusicActivity.class)));
+
+        if (btnChatMiniPlayPause != null) {
+            btnChatMiniPlayPause.setOnClickListener(v ->
+                    com.zez.app.music.player.MusicPlayerManager.getInstance().togglePlayPause());
+        }
+        if (btnChatMiniNext != null) {
+            btnChatMiniNext.setOnClickListener(v ->
+                    com.zez.app.music.player.MusicPlayerManager.getInstance().next());
+        }
+        if (btnChatMiniClose != null) {
+            btnChatMiniClose.setOnClickListener(v -> {
+                com.zez.app.music.player.MusicPlayerManager.getInstance().stop();
+                layoutChatMiniPlayer.setVisibility(View.GONE);
+            });
+        }
+
+        chatMusicListener = new com.zez.app.music.player.MusicPlayerManager.PlayerListener() {
+            @Override
+            public void onTrackChanged(com.zez.app.music.model.MusicTrack track) {
+                runOnUiThread(() -> syncChatMiniPlayer(
+                        track,
+                        com.zez.app.music.player.MusicPlayerManager.getInstance().isPlaying()
+                ));
+            }
+
+            @Override
+            public void onPlaybackStateChanged(boolean isPlaying, boolean isBuffering) {
+                runOnUiThread(() -> {
+                    if (btnChatMiniPlayPause != null) {
+                        btnChatMiniPlayPause.setImageResource(isPlaying ? R.drawable.ic_pause : R.drawable.ic_play_arrow);
+                    }
+                });
+            }
+
+            @Override
+            public void onProgressUpdate(int currentSeconds, int totalSeconds) {
+                runOnUiThread(() -> {
+                    if (totalSeconds > 0 && pbChatMiniProgress != null) {
+                        pbChatMiniProgress.setProgress((int) (((float) currentSeconds / totalSeconds) * 100));
+                    }
+                });
+            }
+
+            @Override
+            public void onError(String error) {
+                runOnUiThread(() -> Toast.makeText(ChatActivity.this, error, Toast.LENGTH_SHORT).show());
+            }
+        };
+    }
+
+    private void syncChatMiniPlayer(com.zez.app.music.model.MusicTrack track, boolean isPlaying) {
+        if (layoutChatMiniPlayer == null) return;
+        if (track == null) {
+            layoutChatMiniPlayer.setVisibility(View.GONE);
+            return;
+        }
+        layoutChatMiniPlayer.setVisibility(View.VISIBLE);
+        if (tvChatMiniTitle != null) tvChatMiniTitle.setText(track.getTitle());
+        if (tvChatMiniArtist != null) tvChatMiniArtist.setText(track.getArtist());
+        if (btnChatMiniPlayPause != null) {
+            btnChatMiniPlayPause.setImageResource(isPlaying ? R.drawable.ic_pause : R.drawable.ic_play_arrow);
+        }
+        if (ivChatMiniThumb != null) {
+            Glide.with(ChatActivity.this)
+                    .load(track.getThumbnailUrl())
+                    .placeholder(R.drawable.bg_search_input)
+                    .centerCrop()
+                    .into(ivChatMiniThumb);
+        }
     }
 
     @Override

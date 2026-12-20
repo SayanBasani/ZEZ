@@ -2,6 +2,7 @@ package com.zez.app.music;
 
 import com.zez.app.music.model.MusicTrack;
 import com.zez.app.music.util.MusicRecommendationEngine;
+import com.zez.app.music.util.YouTubeApiHelper;
 
 import org.junit.Test;
 
@@ -65,5 +66,35 @@ public class YMusicEngineTest {
         assertFalse(MusicRecommendationEngine.isCuratedSingleTrack(liveStream));
         assertFalse(MusicRecommendationEngine.isCuratedSingleTrack(countdown));
         assertTrue(MusicRecommendationEngine.isCuratedSingleTrack(single));
+    }
+
+    @Test
+    public void autoVideoSelection_prefersFastMuxedStreamAndRespectsExplicitQuality() {
+        YouTubeApiHelper.VideoStreamOption adaptive720 = new YouTubeApiHelper.VideoStreamOption(
+                "720p", 720, "https://example.com/720", 136, false, "video/mp4", 10_000_000L, YouTubeApiHelper.UA_VISIONOS);
+        YouTubeApiHelper.VideoStreamOption adaptive480 = new YouTubeApiHelper.VideoStreamOption(
+                "480p", 480, "https://example.com/480", 135, false, "video/mp4", 6_000_000L, YouTubeApiHelper.UA_VISIONOS);
+        YouTubeApiHelper.VideoStreamOption muxed360 = new YouTubeApiHelper.VideoStreamOption(
+                "360p", 360, "https://example.com/360", 18, true, "video/mp4", 4_000_000L, YouTubeApiHelper.UA_VISIONOS);
+
+        List<YouTubeApiHelper.VideoStreamOption> options = Arrays.asList(adaptive720, adaptive480, muxed360);
+        YouTubeApiHelper.VideoStreamOption autoPick = YouTubeApiHelper.selectPreferredVideoOption(options, "Auto");
+        assertNotNull(autoPick);
+        assertEquals("360p", autoPick.qualityLabel);
+        assertTrue(autoPick.hasAudio);
+
+        YouTubeApiHelper.VideoStreamOption explicitPick = YouTubeApiHelper.selectPreferredVideoOption(options, "720p");
+        assertNotNull(explicitPick);
+        assertEquals("720p", explicitPick.qualityLabel);
+    }
+
+    @Test
+    public void streamUserAgentResolution_matchesClientParameterInUrl() {
+        assertEquals(YouTubeApiHelper.UA_VISIONOS,
+                YouTubeApiHelper.resolveClientUserAgentFromUrl("https://rr1---sn.googlevideo.com/videoplayback?itag=140&c=VISIONOS"));
+        assertEquals(YouTubeApiHelper.UA_IOS,
+                YouTubeApiHelper.resolveClientUserAgentFromUrl("https://rr1---sn.googlevideo.com/videoplayback?itag=140&c%3DIOS"));
+        assertEquals(YouTubeApiHelper.UA_ANDROID_VR,
+                YouTubeApiHelper.resolveClientUserAgentFromUrl("https://rr1---sn.googlevideo.com/videoplayback?itag=140&c=ANDROID_VR"));
     }
 }

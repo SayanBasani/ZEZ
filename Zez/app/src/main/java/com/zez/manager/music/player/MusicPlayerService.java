@@ -136,6 +136,44 @@ public class MusicPlayerService extends Service implements AudioManager.OnAudioF
     private float currentSpeed = 1.0f;
     private float currentPitch = 1.0f;
     private int lastReportedPositionSeconds = 0;
+    private int fallbackAttempts = 0;
+    private final java.util.concurrent.atomic.AtomicLong playbackGeneration = new java.util.concurrent.atomic.AtomicLong(0L);
+    private okhttp3.OkHttpClient sharedStreamHttpClient;
+
+    private static final long BUFFERING_WATCHDOG_MS = 12000L;
+    private final Runnable bufferingWatchdogRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (isBuffering && currentVideoId != null && exoPlayer != null
+                    && exoPlayer.getPlaybackState() == Player.STATE_BUFFERING) {
+                Log.w(TAG, "Buffering watchdog triggered after " + BUFFERING_WATCHDOG_MS + "ms for " + currentVideoId);
+                long resumePosMs = Math.max(0L, exoPlayer.getCurrentPosition());
+                if (fallbackAttempts < 2) {
+                    triggerPlaybackFallback(currentVideoId, resumePosMs, "Stream timed out while buffering");
+                } else {
+                    isBuffering = false;
+                    isPlaying = false;
+                    stopProgressUpdates();
+                    MusicPlayerManager.getInstance().updatePlaybackState(false, false);
+                    MusicPlayerManager.getInstance().notifyError("Stream timed out — please try again");
+                    updateNotification();
+                }
+            }
+        }
+    };
+
+    private void armBufferingWatchdog() {
+        if (handler != null) {
+            handler.removeCallbacks(bufferingWatchdogRunnable);
+            handler.postDelayed(bufferingWatchdogRunnable, BUFFERING_WATCHDOG_MS);
+        }
+    }
+
+    private void disarmBufferingWatchdog() {
+        if (handler != null) {
+            handler.removeCallbacks(bufferingWatchdogRunnable);
+        }
+    }
 
     private static synchronized SimpleCache getSharedCache(Context context) {
         if (sharedMediaCache == null) {
@@ -323,9 +361,11 @@ public class MusicPlayerService extends Service implements AudioManager.OnAudioF
                 if (playbackState == Player.STATE_BUFFERING) {
                     isBuffering = true;
                     isPlaying = false;
+                    armBufferingWatchdog();
                     MusicPlayerManager.getInstance().updatePlaybackState(exoPlayer.getPlayWhenReady(), true);
                     updateNotification();
                 } else if (playbackState == Player.STATE_READY) {
+                    disarmBufferingWatchdog();
                     isBuffering = false;
                     isPlaying = exoPlayer.getPlayWhenReady();
                     long durMs = exoPlayer.getDuration();
@@ -343,6 +383,7 @@ public class MusicPlayerService extends Service implements AudioManager.OnAudioF
                     }
                     updateNotification();
                 } else if (playbackState == Player.STATE_ENDED) {
+                    disarmBufferingWatchdog();
                     isPlaying = false;
                     isBuffering = false;
                     releaseWakeLock();
@@ -374,26 +415,11 @@ public class MusicPlayerService extends Service implements AudioManager.OnAudioF
             @Override
             public void onPlayerError(@NonNull PlaybackException error) {
                 Log.w(TAG, "ExoPlayer error code=" + error.getErrorCodeName() + " msg=" + error.getMessage());
+                disarmBufferingWatchdog();
                 isBuffering = false;
-                if (currentVideoId != null && !hasRetriedWithFallback) {
-                    hasRetriedWithFallback = true;
+                if (currentVideoId != null && fallbackAttempts < 2) {
                     final long resumePosMs = exoPlayer != null ? Math.max(0L, exoPlayer.getCurrentPosition()) : 0L;
-                    final String vid = currentVideoId;
-                    streamExecutor.execute(() -> {
-                        YouTubeApiHelper api = YouTubeApiHelper.getInstance();
-                        api.invalidateCachedStream(vid);
-                        String fallbackUrl = api.getFallbackStreamUrlSync(vid);
-                        if (fallbackUrl == null || fallbackUrl.isEmpty()) {
-                            fallbackUrl = com.zez.manager.util.BackendFailoverManager.getActiveBackendUrl(getApplicationContext())
-                                    + "/api/music/stream?videoId=" + vid;
-                        }
-                        final String finalUrl = fallbackUrl;
-                        handler.post(() -> {
-                            if (exoPlayer != null && vid.equals(currentVideoId)) {
-                                prepareMediaSourceUrl(finalUrl, buildStreamHeaders(finalUrl), resumePosMs, playWhenReady);
-                            }
-                        });
-                    });
+                    triggerPlaybackFallback(currentVideoId, resumePosMs, "Playback error: " + error.getErrorCodeName());
                     return;
                 }
                 isPlaying = false;
@@ -404,27 +430,74 @@ public class MusicPlayerService extends Service implements AudioManager.OnAudioF
         });
     }
 
-    private DataSource.Factory createCacheDataSourceFactory(Map<String, String> headers) {
-        okhttp3.OkHttpClient streamClient = YouTubeApiHelper.getInstance().getHttpClient().newBuilder()
-                .addInterceptor(chain -> {
-                    okhttp3.Request req = chain.request();
-                    String url = req.url().toString();
-                    // Non-VisionOS clients (ANDROID_VR/IOS) return 403 on unbounded Range: bytes=X- or full GET.
-                    if (url.contains("googlevideo.com") && !YouTubeApiHelper.getInstance().isVisionOsStream(url)) {
-                        String range = req.header("Range");
-                        if (range == null || range.isEmpty()) {
-                            req = req.newBuilder().header("Range", "bytes=0-1572863").build();
-                        } else if (range.startsWith("bytes=") && range.endsWith("-")) {
-                            try {
-                                long start = Long.parseLong(range.substring(6, range.length() - 1).trim());
-                                req = req.newBuilder().header("Range", "bytes=" + start + "-" + (start + 1572863L)).build();
-                            } catch (Exception ignored) {}
+    private void triggerPlaybackFallback(String vid, long resumePosMs, String finalErrMsg) {
+        if (vid == null) return;
+        fallbackAttempts++;
+        hasRetriedWithFallback = fallbackAttempts >= 2;
+        final int attemptNum = fallbackAttempts;
+        final long gen = playbackGeneration.get();
+        isBuffering = true;
+        MusicPlayerManager.getInstance().updatePlaybackState(playWhenReady, true);
+        armBufferingWatchdog();
+        streamExecutor.execute(() -> {
+            YouTubeApiHelper api = YouTubeApiHelper.getInstance();
+            if (isVideoModeActive && attemptNum == 1) {
+                // First video error: try a fast single-stream muxed 360p fallback before dropping video
+                api.invalidateCachedStream(vid);
+                YouTubeApiHelper.VideoStreamOption muxedOpt = api.pickPreferredVideoOptionSync(vid, "360p");
+                if (muxedOpt != null && muxedOpt.hasAudio && muxedOpt.url != null) {
+                    handler.post(() -> {
+                        if (exoPlayer != null && vid.equals(currentVideoId) && gen == playbackGeneration.get()) {
+                            MusicPlayerManager.getInstance().setCurrentVideoQualityLabel(muxedOpt.qualityLabel);
+                            prepareMediaSourceUrl(muxedOpt.url, buildStreamHeaders(muxedOpt.url, muxedOpt.userAgent), resumePosMs, playWhenReady);
                         }
-                    }
-                    return chain.proceed(req);
-                })
-                .build();
-        OkHttpDataSource.Factory okFactory = new OkHttpDataSource.Factory(streamClient);
+                    });
+                    return;
+                }
+            }
+
+            api.invalidateCachedStream(vid);
+            String fallbackUrl = attemptNum == 1 ? api.getFallbackStreamUrlSync(vid) : null;
+            if (fallbackUrl == null || fallbackUrl.isEmpty()) {
+                fallbackUrl = com.zez.manager.util.BackendFailoverManager.getActiveBackendUrl(getApplicationContext())
+                        + "/api/music/stream?videoId=" + vid;
+            }
+            final String finalUrl = fallbackUrl;
+            handler.post(() -> {
+                if (exoPlayer != null && vid.equals(currentVideoId) && gen == playbackGeneration.get()) {
+                    prepareMediaSourceUrl(finalUrl, buildStreamHeaders(finalUrl), resumePosMs, playWhenReady);
+                }
+            });
+        });
+    }
+
+    private synchronized okhttp3.OkHttpClient getStreamHttpClient() {
+        if (sharedStreamHttpClient == null) {
+            sharedStreamHttpClient = YouTubeApiHelper.getInstance().getHttpClient().newBuilder()
+                    .addInterceptor(chain -> {
+                        okhttp3.Request req = chain.request();
+                        String url = req.url().toString();
+                        // ANDROID_VR returns 403 on unbounded Range: bytes=X- or full GET; VISIONOS/IOS do not.
+                        if (url.contains("googlevideo.com") && !YouTubeApiHelper.getInstance().isVisionOsStream(url)) {
+                            String range = req.header("Range");
+                            if (range == null || range.isEmpty()) {
+                                req = req.newBuilder().header("Range", "bytes=0-1572863").build();
+                            } else if (range.startsWith("bytes=") && range.endsWith("-")) {
+                                try {
+                                    long start = Long.parseLong(range.substring(6, range.length() - 1).trim());
+                                    req = req.newBuilder().header("Range", "bytes=" + start + "-" + (start + 1572863L)).build();
+                                } catch (Exception ignored) {}
+                            }
+                        }
+                        return chain.proceed(req);
+                    })
+                    .build();
+        }
+        return sharedStreamHttpClient;
+    }
+
+    private DataSource.Factory createCacheDataSourceFactory(Map<String, String> headers) {
+        OkHttpDataSource.Factory okFactory = new OkHttpDataSource.Factory(getStreamHttpClient());
         if (headers != null && !headers.isEmpty()) {
             okFactory.setDefaultRequestProperties(headers);
         }
@@ -622,6 +695,7 @@ public class MusicPlayerService extends Service implements AudioManager.OnAudioF
     }
 
     private void playTrack(MusicTrack track) {
+        final long gen = playbackGeneration.incrementAndGet();
         this.currentTrack = track;
         this.currentVideoId = track.getId();
         this.currentResolvedAudioUrl = null;
@@ -629,11 +703,14 @@ public class MusicPlayerService extends Service implements AudioManager.OnAudioF
         this.isBuffering = true;
         this.playWhenReady = true;
         this.hasRetriedWithFallback = false;
+        this.fallbackAttempts = 0;
 
+        disarmBufferingWatchdog();
         stopProgressUpdates();
         requestAudioFocus();
         loadThumbnailBitmap(track.getThumbnailUrl());
         updateNotification();
+        armBufferingWatchdog();
 
         int initialDur = parseDurationToSeconds(track.getDuration());
         MusicPlayerManager.getInstance().updatePlaybackState(false, true);
@@ -692,6 +769,8 @@ public class MusicPlayerService extends Service implements AudioManager.OnAudioF
     }
 
     private void playOnlineAudio(String videoId, long startPosMs, boolean autoPlay) {
+        final long gen = playbackGeneration.get();
+        armBufferingWatchdog();
         String cachedUrl = YouTubeApiHelper.getInstance().getCachedAudioStreamIfValid(videoId);
         if (cachedUrl != null && !cachedUrl.isEmpty()) {
             currentResolvedAudioUrl = cachedUrl;
@@ -702,7 +781,7 @@ public class MusicPlayerService extends Service implements AudioManager.OnAudioF
         YouTubeApiHelper.getInstance().extractAudioStream(videoId, new YouTubeApiHelper.Callback<String>() {
             @Override
             public void onSuccess(String streamUrl) {
-                if (currentVideoId == null || !currentVideoId.equals(videoId)) return;
+                if (currentVideoId == null || !currentVideoId.equals(videoId) || gen != playbackGeneration.get()) return;
                 currentResolvedAudioUrl = streamUrl;
                 MusicDownloadManager.getInstance().registerCapturedStreamUrl(videoId, streamUrl);
                 prepareMediaSourceUrl(streamUrl, buildStreamHeaders(streamUrl), startPosMs, autoPlay);
@@ -710,16 +789,15 @@ public class MusicPlayerService extends Service implements AudioManager.OnAudioF
 
             @Override
             public void onError(Exception e) {
-                if (currentVideoId == null || !currentVideoId.equals(videoId)) return;
-                String proxyUrl = com.zez.manager.util.BackendFailoverManager.getActiveBackendUrl(getApplicationContext())
-                        + "/api/music/stream?videoId=" + videoId;
-                hasRetriedWithFallback = true;
-                prepareMediaSourceUrl(proxyUrl, buildStreamHeaders(proxyUrl), startPosMs, autoPlay);
+                if (currentVideoId == null || !currentVideoId.equals(videoId) || gen != playbackGeneration.get()) return;
+                triggerPlaybackFallback(videoId, startPosMs, "Could not resolve audio stream");
             }
         });
     }
 
     private void playOnlineVideo(String videoId, long startPosMs, boolean autoPlay) {
+        final long gen = playbackGeneration.get();
+        armBufferingWatchdog();
         streamExecutor.execute(() -> {
             YouTubeApiHelper api = YouTubeApiHelper.getInstance();
             YouTubeApiHelper.VideoStreamOption opt = api.pickPreferredVideoOptionSync(videoId, requestedQualityLabel);
@@ -729,7 +807,7 @@ public class MusicPlayerService extends Service implements AudioManager.OnAudioF
             }
             final String resolvedAudio = audioUrl;
             handler.post(() -> {
-                if (currentVideoId == null || !currentVideoId.equals(videoId)) return;
+                if (currentVideoId == null || !currentVideoId.equals(videoId) || gen != playbackGeneration.get()) return;
                 if (opt == null || opt.url == null) {
                     playOnlineAudio(videoId, startPosMs, autoPlay);
                     return;
@@ -762,6 +840,7 @@ public class MusicPlayerService extends Service implements AudioManager.OnAudioF
     }
 
     private void pausePlayback() {
+        disarmBufferingWatchdog();
         playWhenReady = false;
         resumeOnFocusGain = false;
         if (exoPlayer != null) {
@@ -792,6 +871,8 @@ public class MusicPlayerService extends Service implements AudioManager.OnAudioF
     }
 
     private void stopPlayback() {
+        playbackGeneration.incrementAndGet();
+        disarmBufferingWatchdog();
         playWhenReady = false;
         isBuffering = false;
         resumeOnFocusGain = false;

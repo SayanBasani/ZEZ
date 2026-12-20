@@ -49,10 +49,14 @@ public class YouTubeApiHelper {
     private static class CachedStream {
         final String fastStreamUrl;
         final String fallbackStreamUrl;
+        final String fastUserAgent;
+        final String fallbackUserAgent;
         final long timestamp;
-        CachedStream(String fastStreamUrl, String fallbackStreamUrl) {
+        CachedStream(String fastStreamUrl, String fallbackStreamUrl, String fastUserAgent, String fallbackUserAgent) {
             this.fastStreamUrl = fastStreamUrl;
             this.fallbackStreamUrl = fallbackStreamUrl;
+            this.fastUserAgent = fastUserAgent;
+            this.fallbackUserAgent = fallbackUserAgent;
             this.timestamp = System.currentTimeMillis();
         }
         boolean isValid() {
@@ -91,6 +95,7 @@ public class YouTubeApiHelper {
 
     public static final String UA_ANDROID_VR = "com.google.android.apps.youtube.vr.oculus/1.71.26 (Linux; U; Android 12L; Quest 3 Build/SQ3A.220605.009.A1)";
     public static final String UA_VISIONOS = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
+    public static final String UA_IOS = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X; en_IN)";
 
     public OkHttpClient getHttpClient() {
         return httpClient;
@@ -115,11 +120,25 @@ public class YouTubeApiHelper {
             String ua = streamUserAgents.get(streamUrl);
             if (ua != null) return ua;
         }
+        return resolveClientUserAgentFromUrl(streamUrl);
+    }
+
+    /**
+     * Infers the Innertube client User-Agent directly from googlevideo query parameters
+     * so redirected or replayed URLs always keep matching headers.
+     */
+    public static String resolveClientUserAgentFromUrl(String streamUrl) {
+        if (streamUrl != null) {
+            if (streamUrl.contains("c=VISIONOS") || streamUrl.contains("c%3DVISIONOS")) return UA_VISIONOS;
+            if (streamUrl.contains("c=IOS") || streamUrl.contains("c%3DIOS")) return UA_IOS;
+            if (streamUrl.contains("c=ANDROID_VR") || streamUrl.contains("c%3DANDROID_VR")) return UA_ANDROID_VR;
+        }
         return UA_ANDROID_VR;
     }
 
     public boolean isVisionOsStream(String streamUrl) {
-        return UA_VISIONOS.equals(getStreamUserAgent(streamUrl));
+        String ua = getStreamUserAgent(streamUrl);
+        return UA_VISIONOS.equals(ua) || UA_IOS.equals(ua);
     }
 
     private static class CachedSearch {
@@ -185,6 +204,11 @@ public class YouTubeApiHelper {
                 })
                 .build();
         this.mainHandler = new Handler(Looper.getMainLooper());
+        warmVisitorDataAsync();
+    }
+
+    private void warmVisitorDataAsync() {
+        apiExecutor.execute(this::ensureVisitorData);
     }
 
     private static List<InetAddress> resolveFallback(String hostname) {
@@ -1177,15 +1201,59 @@ public class YouTubeApiHelper {
         if (cachedVisitorData != null && !cachedVisitorData.isEmpty()) {
             return cachedVisitorData;
         }
-        // 1. Fetch official VISITOR_DATA & STS from YouTube homepage (same reliable method as yt-dlp)
+        OkHttpClient fastClient = httpClient.newBuilder()
+                .connectTimeout(5, TimeUnit.SECONDS)
+                .readTimeout(6, TimeUnit.SECONDS)
+                .build();
+
+        // 1. Fast lightweight ~200B Innertube visitor_id probe first (avoids 700KB HTML stall on cold mobile launch)
+        try {
+            JsonObject clientObj = new JsonObject();
+            clientObj.addProperty("clientName", "WEB");
+            clientObj.addProperty("clientVersion", "2.20250101.01.00");
+            clientObj.addProperty("hl", "en");
+            clientObj.addProperty("gl", "IN");
+
+            JsonObject contextObj = new JsonObject();
+            contextObj.add("client", clientObj);
+
+            JsonObject bodyObj = new JsonObject();
+            bodyObj.add("context", contextObj);
+
+            Request req = new Request.Builder()
+                    .url("https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false")
+                    .post(RequestBody.create(bodyObj.toString(), JSON_MEDIA_TYPE))
+                    .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
+                    .header("Origin", "https://www.youtube.com")
+                    .header("Referer", "https://www.youtube.com/")
+                    .build();
+
+            try (Response resp = fastClient.newCall(req).execute()) {
+                if (resp.isSuccessful() && resp.body() != null) {
+                    JsonObject resJson = JsonParser.parseString(resp.body().string()).getAsJsonObject();
+                    if (resJson.has("responseContext")) {
+                        JsonObject ctx = resJson.getAsJsonObject("responseContext");
+                        if (ctx.has("visitorData")) {
+                            cachedVisitorData = ctx.get("visitorData").getAsString();
+                            Log.i(TAG, "Acquired visitorData fast length=" + cachedVisitorData.length());
+                            return cachedVisitorData;
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Fast visitor_id probe failed: " + e.getMessage());
+        }
+
+        // 2. Secondary: official homepage ytcfg scrape for VISITOR_DATA & STS
         try {
             Request req = new Request.Builder()
                     .url("https://www.youtube.com/")
-                    .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+                    .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
                     .header("Accept-Language", "en-US,en;q=0.9")
                     .build();
 
-            try (Response resp = httpClient.newCall(req).execute()) {
+            try (Response resp = fastClient.newCall(req).execute()) {
                 if (resp.isSuccessful() && resp.body() != null) {
                     String html = resp.body().string();
                     java.util.regex.Matcher m = java.util.regex.Pattern.compile("ytcfg\\.set\\((\\{.+?\\})\\);").matcher(html);
@@ -1199,53 +1267,11 @@ public class YouTubeApiHelper {
                             cachedSts = ytcfg.get("STS").getAsInt();
                             Log.i(TAG, "Acquired official STS=" + cachedSts);
                         }
-                        if (cachedVisitorData != null && !cachedVisitorData.isEmpty()) {
-                            return cachedVisitorData;
-                        }
                     }
                 }
             }
         } catch (Exception e) {
             Log.w(TAG, "Could not acquire VISITOR_DATA from homepage: " + e.getMessage());
-        }
-
-        // 2. Fallback: visitor_id endpoint
-        try {
-            JsonObject clientObj = new JsonObject();
-            clientObj.addProperty("clientName", "WEB");
-            clientObj.addProperty("clientVersion", "2.20240101.01.00");
-            clientObj.addProperty("hl", "en");
-            clientObj.addProperty("gl", "US");
-
-            JsonObject contextObj = new JsonObject();
-            contextObj.add("client", clientObj);
-
-            JsonObject bodyObj = new JsonObject();
-            bodyObj.add("context", contextObj);
-
-            Request req = new Request.Builder()
-                    .url("https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false")
-                    .post(RequestBody.create(bodyObj.toString(), JSON_MEDIA_TYPE))
-                    .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
-                    .header("Origin", "https://www.youtube.com")
-                    .header("Referer", "https://www.youtube.com/")
-                    .build();
-
-            try (Response resp = httpClient.newCall(req).execute()) {
-                if (resp.isSuccessful() && resp.body() != null) {
-                    JsonObject resJson = JsonParser.parseString(resp.body().string()).getAsJsonObject();
-                    if (resJson.has("responseContext")) {
-                        JsonObject ctx = resJson.getAsJsonObject("responseContext");
-                        if (ctx.has("visitorData")) {
-                            cachedVisitorData = ctx.get("visitorData").getAsString();
-                            Log.i(TAG, "Acquired visitorData from visitor_id endpoint: " + cachedVisitorData);
-                            return cachedVisitorData;
-                        }
-                    }
-                }
-            }
-        } catch (Exception e) {
-            Log.w(TAG, "Could not acquire visitorData from visitor_id endpoint: " + e.getMessage());
         }
         return cachedVisitorData;
     }
@@ -1311,15 +1337,26 @@ public class YouTubeApiHelper {
                 list = videoStreamCache.get(videoId);
             }
         }
+        return selectPreferredVideoOption(list, preferredLabel);
+    }
+
+    /**
+     * Picks the user's explicit video quality when set, or prefers fast single-stream muxed MP4
+     * (360p/480p with embedded audio) for Auto mode so video playback starts immediately without
+     * waiting for two separate adaptive streams to sync.
+     */
+    public static VideoStreamOption selectPreferredVideoOption(List<VideoStreamOption> list, String preferredLabel) {
         if (list == null || list.isEmpty()) return null;
         if (preferredLabel != null && !"Auto".equalsIgnoreCase(preferredLabel)) {
             for (VideoStreamOption o : list) {
                 if (preferredLabel.equalsIgnoreCase(o.qualityLabel)) return o;
             }
         }
-        // Prefer crisp 480p/360p muxed or 720p adaptive
         for (VideoStreamOption o : list) {
-            if (o.height == 480 || o.height == 360) return o;
+            if (o.hasAudio && o.height >= 360) return o;
+        }
+        for (VideoStreamOption o : list) {
+            if (o.height == 360 || o.height == 480) return o;
         }
         return list.get(list.size() - 1);
     }
@@ -1428,6 +1465,9 @@ public class YouTubeApiHelper {
                     String visionJson = playerResp.body().string();
                     String[] streams = parseAudioStreams(visionJson);
                     parseAndCacheVideoStreams(videoId, visionJson, UA_VISIONOS);
+                    if (streams[0] == null && streams[1] == null) {
+                        logPlayabilityFailure("VISIONOS", videoId, visionJson);
+                    }
                     return streams;
                 } else {
                     Log.w(TAG, "VISIONOS Player failed code=" + playerResp.code());
@@ -1437,6 +1477,69 @@ public class YouTubeApiHelper {
             Log.w(TAG, "VISIONOS error: " + e.getMessage());
         }
         return new String[]{null, null};
+    }
+
+    private String[] fetchPlayerFromIos(String videoId, String visitorData) {
+        try {
+            JsonObject clientObj = new JsonObject();
+            clientObj.addProperty("clientName", "IOS");
+            clientObj.addProperty("clientVersion", "20.10.4");
+            clientObj.addProperty("deviceMake", "Apple");
+            clientObj.addProperty("deviceModel", "iPhone16,2");
+            clientObj.addProperty("osName", "iPhone");
+            clientObj.addProperty("osVersion", "18.3.2.22D82");
+            clientObj.addProperty("hl", "en");
+            clientObj.addProperty("gl", "IN");
+            if (visitorData != null && !visitorData.isEmpty()) {
+                clientObj.addProperty("visitorData", visitorData);
+            }
+            JsonObject contextObj = new JsonObject();
+            contextObj.add("client", clientObj);
+
+            JsonObject body = new JsonObject();
+            body.add("context", contextObj);
+            body.addProperty("videoId", videoId);
+            body.addProperty("contentCheckOk", true);
+            body.addProperty("racyCheckOk", true);
+
+            Request.Builder reqBuilder = new Request.Builder()
+                    .url("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
+                    .post(RequestBody.create(body.toString(), JSON_MEDIA_TYPE))
+                    .header("User-Agent", UA_IOS)
+                    .header("X-YouTube-Client-Name", "5")
+                    .header("X-YouTube-Client-Version", "20.10.4");
+            if (visitorData != null && !visitorData.isEmpty()) {
+                reqBuilder.header("X-Goog-Visitor-Id", visitorData);
+            }
+            try (Response resp = httpClient.newCall(reqBuilder.build()).execute()) {
+                if (resp.isSuccessful() && resp.body() != null) {
+                    String json = resp.body().string();
+                    String[] streams = parseAudioStreams(json);
+                    parseAndCacheVideoStreams(videoId, json, UA_IOS);
+                    if (streams[0] == null && streams[1] == null) {
+                        logPlayabilityFailure("IOS", videoId, json);
+                    }
+                    return streams;
+                } else {
+                    Log.w(TAG, "IOS Player failed code=" + resp.code());
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "IOS error: " + e.getMessage());
+        }
+        return new String[]{null, null};
+    }
+
+    private void logPlayabilityFailure(String clientTag, String videoId, String json) {
+        try {
+            JsonObject root = JsonParser.parseString(json).getAsJsonObject();
+            if (root.has("playabilityStatus")) {
+                JsonObject ps = root.getAsJsonObject("playabilityStatus");
+                String status = ps.has("status") ? ps.get("status").getAsString() : "UNKNOWN";
+                String reason = ps.has("reason") ? ps.get("reason").getAsString() : "";
+                Log.w(TAG, clientTag + " no streams for " + videoId + ": status=" + status + " reason=" + reason);
+            }
+        } catch (Exception ignored) {}
     }
 
     private String[] fetchPlayerFromAndroidVr(String videoId, String visitorData) {
@@ -1537,15 +1640,25 @@ public class YouTubeApiHelper {
                 fallbackStream = streams[1];
             }
 
+            // 3. Fallback: IOS client if both VISIONOS and ANDROID_VR returned null
+            if (fastStream == null && fallbackStream == null) {
+                resolvedUa = UA_IOS;
+                streams = fetchPlayerFromIos(videoId, visitorData);
+                fastStream = streams[0];
+                fallbackStream = streams[1];
+            }
+
             if (fastStream != null || fallbackStream != null) {
-                Log.i(TAG, "Audio stream resolved via " + (UA_VISIONOS.equals(resolvedUa) ? "VISIONOS" : "ANDROID_VR")
+                String primary = fastStream != null ? fastStream : fallbackStream;
+                String secondary = fallbackStream != null ? fallbackStream : fastStream;
+                Log.i(TAG, "Audio stream resolved via " + resolvedUa
                         + " for " + videoId + " (fast=" + (fastStream != null) + ", fallback=" + (fallbackStream != null) + ")");
                 if (fastStream != null) streamUserAgents.put(fastStream, resolvedUa);
                 if (fallbackStream != null) streamUserAgents.put(fallbackStream, resolvedUa);
-                streamCache.put(videoId, new CachedStream(fastStream != null ? fastStream : fallbackStream, fallbackStream != null ? fallbackStream : fastStream));
-                return preferFastLowBandwidth ? (fastStream != null ? fastStream : fallbackStream) : (fallbackStream != null ? fallbackStream : fastStream);
+                streamCache.put(videoId, new CachedStream(primary, secondary, resolvedUa, resolvedUa));
+                return preferFastLowBandwidth ? primary : secondary;
             } else {
-                Log.w(TAG, "Both VISIONOS and ANDROID_VR returned null streams for " + videoId);
+                Log.w(TAG, "VISIONOS, ANDROID_VR, and IOS returned null streams for " + videoId);
             }
         } catch (Exception e) {
             Log.e(TAG, "Error resolving audio stream for " + videoId, e);

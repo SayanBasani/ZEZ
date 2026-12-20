@@ -333,6 +333,14 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
 
+    <!-- YMusic In-Chat Playback Controls -->
+    <include
+        android:id="@+id/layout_chat_mini_player"
+        layout="@layout/view_music_mini_player"
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:layout_marginTop="4dp" />
+
     <!-- Secret Mode Ephemeral Warning Banner -->
     <LinearLayout
         android:id="@+id/layout_secret_mode_banner"
