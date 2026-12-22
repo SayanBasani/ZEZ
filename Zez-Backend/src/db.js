@@ -27,45 +27,121 @@ const isCfWorker = Boolean(
   (typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers")
 );
 
-let pool;
+function normalizeDbUrl(raw) {
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    const mode = (parsed.searchParams.get("sslmode") || "").toLowerCase();
+    if (!mode || mode === "prefer" || mode === "require" || mode === "verify-ca") {
+      parsed.searchParams.set("sslmode", "verify-full");
+    }
+    return parsed.toString();
+  } catch {
+    return raw;
+  }
+}
 
-if (isCfWorker) {
-  // Stateless HTTP SQL driver for Cloudflare Workers: zero persistent WebSockets or cross-request I/O leaks
-  const { neon } = require("@neondatabase/serverless");
-  const sql = neon(connectionString, { fullResults: true });
-
-  pool = {
-    query(text, params = []) {
-      return sql.query(text, params);
-    },
-    async connect() {
-      return {
-        async query(text, params = []) {
-          const cmd = String(text || "").trim().toUpperCase();
-          if (cmd === "BEGIN" || cmd === "COMMIT" || cmd === "ROLLBACK") {
-            return { rows: [], rowCount: 0 };
-          }
-          return sql.query(text, params);
-        },
-        release() {},
-      };
-    },
-    on() {},
-    async end() {},
-  };
-} else {
+function createDriverPool(connStr) {
+  if (isCfWorker) {
+    // Stateless HTTP SQL driver for Cloudflare Workers: zero persistent WebSockets or cross-request I/O leaks
+    const { neon } = require("@neondatabase/serverless");
+    const sql = neon(connStr, { fullResults: true });
+    return {
+      query(text, params = []) {
+        return sql.query(text, params);
+      },
+      async connect() {
+        return {
+          async query(text, params = []) {
+            const cmd = String(text || "").trim().toUpperCase();
+            if (cmd === "BEGIN" || cmd === "COMMIT" || cmd === "ROLLBACK") {
+              return { rows: [], rowCount: 0 };
+            }
+            return sql.query(text, params);
+          },
+          release() {},
+        };
+      },
+      on() {},
+      async end() {},
+    };
+  }
   const { Pool } = require("pg");
-  pool = new Pool({
-    connectionString,
+  const p = new Pool({
+    connectionString: connStr,
     max: 15,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 30_000,
   });
-
-  pool.on("error", (error) => {
+  p.on("error", (error) => {
     console.error("Unexpected PostgreSQL pool error:", error.message);
   });
+  return p;
 }
+
+function isFailoverEligibleError(err) {
+  if (!err) return false;
+  const code = String(err.code || "");
+  const msg = String(err.message || "").toLowerCase();
+  return (
+    code === "53000" ||
+    code === "ECONNREFUSED" ||
+    code === "ENOTFOUND" ||
+    code === "ETIMEDOUT" ||
+    msg.includes("exceeded the quota") ||
+    msg.includes("http status 402") ||
+    msg.includes("connection terminated") ||
+    msg.includes("connect etimedout")
+  );
+}
+
+const primaryPool = createDriverPool(connectionString);
+const fallbackUrl = normalizeDbUrl(process.env.DATABASE_URL_FALLBACK);
+const fallbackPool = fallbackUrl ? createDriverPool(fallbackUrl) : null;
+let useFallbackUntil = 0;
+
+let pool = !fallbackPool
+  ? primaryPool
+  : {
+      async query(text, params = []) {
+        if (Date.now() < useFallbackUntil) {
+          return fallbackPool.query(text, params);
+        }
+        try {
+          return await primaryPool.query(text, params);
+        } catch (err) {
+          if (isFailoverEligibleError(err)) {
+            console.warn("[DB Failover] Primary DB unavailable/quota-exceeded, switching to DATABASE_URL_FALLBACK:", err.message);
+            useFallbackUntil = Date.now() + 60_000;
+            return fallbackPool.query(text, params);
+          }
+          throw err;
+        }
+      },
+      async connect() {
+        if (Date.now() < useFallbackUntil) {
+          return fallbackPool.connect();
+        }
+        try {
+          const client = await primaryPool.connect();
+          await client.query("SELECT 1");
+          return client;
+        } catch (err) {
+          if (isFailoverEligibleError(err)) {
+            console.warn("[DB Failover] Primary DB connect failed, switching to DATABASE_URL_FALLBACK:", err.message);
+            useFallbackUntil = Date.now() + 60_000;
+            return fallbackPool.connect();
+          }
+          throw err;
+        }
+      },
+      on(ev, fn) {
+        primaryPool.on(ev, fn);
+      },
+      async end() {
+        await Promise.all([primaryPool.end(), fallbackPool.end()]);
+      },
+    };
 
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString("hex");
