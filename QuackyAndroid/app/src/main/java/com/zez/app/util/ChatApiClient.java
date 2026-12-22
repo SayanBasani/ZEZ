@@ -875,6 +875,10 @@ public class ChatApiClient {
     }
 
     public static void sendMessage(Context context, String senderId, String receiverId, String text, String mediaUrl, String mediaType, String fileName, Long fileSize, String mode, String secretSessionId, ChatCallback<ChatMessage> callback) {
+        sendMessageInternal(context, senderId, receiverId, text, mediaUrl, mediaType, fileName, fileSize, mode, secretSessionId, true, callback);
+    }
+
+    private static void sendMessageInternal(Context context, String senderId, String receiverId, String text, String mediaUrl, String mediaType, String fileName, Long fileSize, String mode, String secretSessionId, boolean allowRetry, ChatCallback<ChatMessage> callback) {
         String url = getBaseUrl(context) + "/api/chat/messages/send";
         JsonObject body = new JsonObject();
         body.addProperty("sender_id", senderId);
@@ -906,6 +910,12 @@ public class ChatApiClient {
             public void onResponse(Call call, Response response) throws IOException {
                 try (Response resp = response) {
                     if (!resp.isSuccessful() || resp.body() == null) {
+                        if (allowRetry && (resp.code() == 401 || resp.code() == 404)) {
+                            if (ApiClient.registerDeviceSync(context)) {
+                                sendMessageInternal(context, senderId, receiverId, text, mediaUrl, mediaType, fileName, fileSize, mode, secretSessionId, false, callback);
+                                return;
+                            }
+                        }
                         postError(callback, "Send error HTTP " + resp.code());
                         return;
                     }
