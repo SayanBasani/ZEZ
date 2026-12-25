@@ -187,6 +187,73 @@ async function initializeDatabase() {
     );
   `);
 
+  // Ensure core devices and call_logs tables exist with all required columns
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS public.devices (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      androidid VARCHAR(255),
+      persistentid VARCHAR(255),
+      device_name VARCHAR(255),
+      custom_name VARCHAR(255),
+      device_model VARCHAR(255),
+      manufacturer VARCHAR(255),
+      brand VARCHAR(255),
+      platform VARCHAR(64) DEFAULT 'Android',
+      os_version VARCHAR(64),
+      app_version VARCHAR(64),
+      sim1_phone_number VARCHAR(64),
+      sim2_phone_number VARCHAR(64),
+      sim1_carrier VARCHAR(128),
+      sim2_carrier VARCHAR(128),
+      sim1_country_iso VARCHAR(16),
+      sim2_country_iso VARCHAR(16),
+      primary_phone_number VARCHAR(64),
+      token_hash TEXT,
+      device_details JSONB DEFAULT '{}'::jsonb,
+      registration_status VARCHAR(64) DEFAULT 'active',
+      location_requested_at TIMESTAMPTZ,
+      last_seen_at TIMESTAMPTZ DEFAULT NOW(),
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      updated_at TIMESTAMPTZ DEFAULT NOW()
+    );
+    ALTER TABLE public.devices
+      ADD COLUMN IF NOT EXISTS androidid VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS persistentid VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS custom_name VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS manufacturer VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS brand VARCHAR(255),
+      ADD COLUMN IF NOT EXISTS platform VARCHAR(64) DEFAULT 'Android',
+      ADD COLUMN IF NOT EXISTS sim1_phone_number VARCHAR(64),
+      ADD COLUMN IF NOT EXISTS sim2_phone_number VARCHAR(64),
+      ADD COLUMN IF NOT EXISTS sim1_carrier VARCHAR(128),
+      ADD COLUMN IF NOT EXISTS sim2_carrier VARCHAR(128),
+      ADD COLUMN IF NOT EXISTS sim1_country_iso VARCHAR(16),
+      ADD COLUMN IF NOT EXISTS sim2_country_iso VARCHAR(16),
+      ADD COLUMN IF NOT EXISTS primary_phone_number VARCHAR(64),
+      ADD COLUMN IF NOT EXISTS token_hash TEXT,
+      ADD COLUMN IF NOT EXISTS device_details JSONB DEFAULT '{}'::jsonb,
+      ADD COLUMN IF NOT EXISTS registration_status VARCHAR(64) DEFAULT 'active',
+      ADD COLUMN IF NOT EXISTS location_requested_at TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+
+    CREATE TABLE IF NOT EXISTS public.call_logs (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      device_id UUID REFERENCES public.devices(id) ON DELETE CASCADE,
+      external_id_hash VARCHAR(64),
+      phone_number VARCHAR(64),
+      contact_name VARCHAR(255),
+      call_type VARCHAR(32),
+      duration_seconds INTEGER DEFAULT 0,
+      call_timestamp TIMESTAMPTZ DEFAULT NOW(),
+      encrypted_payload TEXT,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+    ALTER TABLE public.call_logs
+      ADD COLUMN IF NOT EXISTS external_id_hash VARCHAR(64),
+      ADD COLUMN IF NOT EXISTS encrypted_payload TEXT;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_call_logs_device_external_hash ON public.call_logs (device_id, external_id_hash);
+  `);
+
   // Ensure app_releases table exists with multi-app release isolation
   await pool.query(`
     CREATE TABLE IF NOT EXISTS public.app_releases (
