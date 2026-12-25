@@ -1379,7 +1379,34 @@ public class SettingsViewController {
                 }
             }
 
-            ArrayAdapter<String> adapter = new ArrayAdapter<>(activity, android.R.layout.simple_spinner_item, displayLabels);
+            int surfaceBg = ThemeManager.isDarkMode(activity) ? 0xFF1E2430 : 0xFFFFFFFF;
+            int borderColor = ThemeManager.isDarkMode(activity) ? 0xFF334155 : 0xFFCBD5E1;
+            int textColor = ThemeManager.isDarkMode(activity) ? 0xFFF1F5F9 : 0xFF0F172A;
+
+            android.graphics.drawable.GradientDrawable popupBg = new android.graphics.drawable.GradientDrawable();
+            popupBg.setColor(surfaceBg);
+            popupBg.setCornerRadius(12f * activity.getResources().getDisplayMetrics().density);
+            popupBg.setStroke(Math.max(1, (int) activity.getResources().getDisplayMetrics().density), borderColor);
+            spinnerSettingBackendUrl.setPopupBackgroundDrawable(popupBg);
+
+            final int padH = (int) (16 * activity.getResources().getDisplayMetrics().density);
+            final int padV = (int) (12 * activity.getResources().getDisplayMetrics().density);
+            ArrayAdapter<String> adapter = new ArrayAdapter<String>(activity, android.R.layout.simple_spinner_item, displayLabels) {
+                @Override
+                public View getDropDownView(int position, View convertView, android.view.ViewGroup parent) {
+                    View v = super.getDropDownView(position, convertView, parent);
+                    if (v instanceof TextView) {
+                        TextView tv = (TextView) v;
+                        tv.setBackgroundColor(surfaceBg);
+                        tv.setTextColor(textColor);
+                        tv.setSingleLine(false);
+                        tv.setMaxLines(2);
+                        tv.setPadding(padH, padV, padH, padV);
+                        tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14);
+                    }
+                    return v;
+                }
+            };
             adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
             spinnerSettingBackendUrl.setAdapter(adapter);
             spinnerSettingBackendUrl.setSelection(selectedIdx, false);

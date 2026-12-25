@@ -40,10 +40,12 @@ public class BackendFailoverManager {
 
     public static final String LOCAL_EMULATOR_URL = "http://10.0.2.2:3000";
 
-    // Verified active production backends (dead/suspended Render hosts removed)
+    // All 4 configured production backends kept so quota-resetting hosts recover automatically
     public static final List<String> BACKEND_URLS = Collections.unmodifiableList(Arrays.asList(
             "https://zez-backend.sayanbasani1.workers.dev",
-            "https://zez-chat-backend.onrender.com"
+            "https://zez-chat-backend.onrender.com",
+            "https://zez-chat-backend0-1.onrender.com",
+            "https://zez-chat-backend-87vv.onrender.com"
     ));
 
     private static volatile String activeBackendUrl = BACKEND_URLS.get(0);
@@ -200,8 +202,11 @@ public class BackendFailoverManager {
 
     public static List<EndpointOption> getEndpointOptions(Context context) {
         List<EndpointOption> opts = new ArrayList<>();
-        opts.add(new EndpointOption("Cloudflare Edge", BACKEND_URLS.get(0), false));
-        opts.add(new EndpointOption("Render Primary", BACKEND_URLS.get(1), false));
+        String[] labels = {"Cloudflare Edge", "Render Primary", "Render Node 0-1", "Render Backup 87vv"};
+        for (int i = 0; i < BACKEND_URLS.size(); i++) {
+            String label = i < labels.length ? labels[i] : ("Backend " + (i + 1));
+            opts.add(new EndpointOption(label, BACKEND_URLS.get(i), false));
+        }
         for (String custom : getCustomUrls(context)) {
             opts.add(new EndpointOption("Custom", custom, true));
         }
