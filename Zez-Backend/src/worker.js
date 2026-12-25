@@ -12,26 +12,26 @@ if (typeof globalThis.__filename === 'undefined') {
 }
 
 let cachedApp = null;
-let initError = null;
+
+function injectEnv(env) {
+  if (env && typeof env === 'object') {
+    for (const [key, val] of Object.entries(env)) {
+      if (typeof val === 'string' && val.length > 0 && !process.env[key]) {
+        process.env[key] = val;
+      }
+    }
+  }
+}
 
 function getApp(env) {
-  if (initError) throw initError;
+  injectEnv(env);
   if (cachedApp) return cachedApp;
 
   try {
-    // Inject Cloudflare env variables into process.env if available
-    if (env && typeof env === 'object') {
-      for (const [key, val] of Object.entries(env)) {
-        if (typeof val === 'string' && !process.env[key]) {
-          process.env[key] = val;
-        }
-      }
-    }
-
     cachedApp = require('./server');
     return cachedApp;
   } catch (err) {
-    initError = err;
+    console.error('[CF Worker Init Error]', err && err.message ? err.message : String(err));
     throw err;
   }
 }
@@ -53,7 +53,8 @@ export default {
         status: 'ok',
         time: new Date().toISOString(),
         processEnvDb: Boolean(process.env.DATABASE_URL),
-        hasInitError: Boolean(initError)
+        hasFallbackDb: Boolean(process.env.DATABASE_URL_FALLBACK),
+        hasCachedApp: Boolean(cachedApp)
       }), {
         headers: { 'Content-Type': 'application/json' }
       });
@@ -64,6 +65,7 @@ export default {
     const isDynamicRoute =
       pathname === '/' ||
       pathname === '/health' ||
+      pathname === '/ready' ||
       pathname === '/api' ||
       pathname.startsWith('/api/') ||
       pathname.startsWith('/downloads/');
@@ -81,9 +83,14 @@ export default {
     try {
       app = getApp(env);
     } catch (err) {
+      const msg = String((err && err.message) || '');
+      const code = msg.includes('DATABASE_URL is not configured')
+        ? 'MISSING_DATABASE_URL'
+        : 'INIT_FAILED';
       return new Response(JSON.stringify({
         success: false,
-        error: 'Backend initialization failed.'
+        error: 'Backend initialization failed.',
+        code
       }), {
         status: 500,
         headers: { 'Content-Type': 'application/json' }

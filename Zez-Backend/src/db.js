@@ -96,8 +96,15 @@ function isFailoverEligibleError(err) {
 }
 
 const primaryPool = createDriverPool(connectionString);
-const fallbackUrl = normalizeDbUrl(process.env.DATABASE_URL_FALLBACK);
-const fallbackPool = fallbackUrl ? createDriverPool(fallbackUrl) : null;
+const fallbackUrl = normalizeDbUrl((process.env.DATABASE_URL_FALLBACK || "").trim());
+let fallbackPool = null;
+if (fallbackUrl && /^postgres(ql)?:\/\//i.test(fallbackUrl)) {
+  try {
+    fallbackPool = createDriverPool(fallbackUrl);
+  } catch (err) {
+    console.warn("[DB Failover] Ignoring invalid DATABASE_URL_FALLBACK:", err && err.message ? err.message : String(err));
+  }
+}
 let useFallbackUntil = 0;
 
 let pool = !fallbackPool
