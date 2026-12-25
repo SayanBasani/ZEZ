@@ -202,7 +202,9 @@ public class AppUpdateHelper {
                 String sha256 = json.has("sha256Checksum") && !json.get("sha256Checksum").isJsonNull()
                         ? json.get("sha256Checksum").getAsString()
                         : null;
-                String dlUrl = json.get("downloadUrl").getAsString();
+                String dlUrl = json.has("directDownloadUrl") && !json.get("directDownloadUrl").isJsonNull()
+                        ? json.get("directDownloadUrl").getAsString()
+                        : json.get("downloadUrl").getAsString();
 
                 if (dlUrl.startsWith("/")) {
                     dlUrl = baseUrl + dlUrl;
@@ -262,7 +264,9 @@ public class AppUpdateHelper {
                     String sha256 = json.has("sha256Checksum") && !json.get("sha256Checksum").isJsonNull()
                             ? json.get("sha256Checksum").getAsString()
                             : null;
-                    String dlUrl = json.get("downloadUrl").getAsString();
+                    String dlUrl = json.has("directDownloadUrl") && !json.get("directDownloadUrl").isJsonNull()
+                        ? json.get("directDownloadUrl").getAsString()
+                        : json.get("downloadUrl").getAsString();
                     if (dlUrl.startsWith("/")) {
                         dlUrl = baseUrl + dlUrl;
                     }
@@ -312,7 +316,9 @@ public class AppUpdateHelper {
                     String sha256 = json.has("sha256Checksum") && !json.get("sha256Checksum").isJsonNull()
                             ? json.get("sha256Checksum").getAsString()
                             : null;
-                    String dlUrl = json.get("downloadUrl").getAsString();
+                    String dlUrl = json.has("directDownloadUrl") && !json.get("directDownloadUrl").isJsonNull()
+                        ? json.get("directDownloadUrl").getAsString()
+                        : json.get("downloadUrl").getAsString();
                     if (dlUrl.startsWith("/")) {
                         dlUrl = baseUrl + dlUrl;
                     }

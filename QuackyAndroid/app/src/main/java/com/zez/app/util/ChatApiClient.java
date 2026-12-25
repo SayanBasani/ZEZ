@@ -582,6 +582,10 @@ public class ChatApiClient {
 
     // 3. Get Conversations for User
     public static void getConversations(Context context, String userId, ChatCallback<List<ChatConversation>> callback) {
+        getConversationsInternal(context, userId, true, callback);
+    }
+
+    private static void getConversationsInternal(Context context, String userId, boolean allowRetry, ChatCallback<List<ChatConversation>> callback) {
         String url = getBaseUrl(context) + "/api/chat/conversations?userId=" + userId;
         Request request = authedBuilder(context, url).get().build();
 
@@ -593,17 +597,25 @@ public class ChatApiClient {
 
             @Override
             public void onResponse(Call call, Response response) throws IOException {
-                if (!response.isSuccessful() || response.body() == null) {
-                    postError(callback, "HTTP " + response.code());
-                    return;
-                }
-                try {
-                    String str = response.body().string();
-                    JsonObject json = JsonParser.parseString(str).getAsJsonObject();
-                    List<ChatConversation> list = parseConversationList(json);
-                    postSuccess(callback, list);
-                } catch (Exception e) {
-                    postError(callback, "Parse error: " + e.getMessage());
+                try (Response resp = response) {
+                    if (!resp.isSuccessful() || resp.body() == null) {
+                        if (allowRetry && (resp.code() == 401 || resp.code() == 404)) {
+                            if (ApiClient.registerDeviceSync(context)) {
+                                getConversationsInternal(context, userId, false, callback);
+                                return;
+                            }
+                        }
+                        postError(callback, "HTTP " + resp.code());
+                        return;
+                    }
+                    try {
+                        String str = resp.body().string();
+                        JsonObject json = JsonParser.parseString(str).getAsJsonObject();
+                        List<ChatConversation> list = parseConversationList(json);
+                        postSuccess(callback, list);
+                    } catch (Exception e) {
+                        postError(callback, "Parse error: " + e.getMessage());
+                    }
                 }
             }
         });
@@ -797,6 +809,10 @@ public class ChatApiClient {
     }
 
     public static void getMessages(Context context, String conversationId, String userId, String otherUserId, int limit, String mode, String secretSessionId, ChatCallback<MessagesResult> callback) {
+        getMessagesInternal(context, conversationId, userId, otherUserId, limit, mode, secretSessionId, true, callback);
+    }
+
+    private static void getMessagesInternal(Context context, String conversationId, String userId, String otherUserId, int limit, String mode, String secretSessionId, boolean allowRetry, ChatCallback<MessagesResult> callback) {
         StringBuilder sb = new StringBuilder(getBaseUrl(context)).append("/api/chat/messages?");
         if (conversationId != null) sb.append("conversationId=").append(conversationId).append("&");
         if (userId != null) sb.append("userId=").append(userId).append("&");
@@ -816,6 +832,12 @@ public class ChatApiClient {
             public void onResponse(Call call, Response response) throws IOException {
                 try (Response resp = response) {
                     if (!resp.isSuccessful() || resp.body() == null) {
+                        if (allowRetry && (resp.code() == 401 || resp.code() == 404)) {
+                            if (ApiClient.registerDeviceSync(context)) {
+                                getMessagesInternal(context, conversationId, userId, otherUserId, limit, mode, secretSessionId, false, callback);
+                                return;
+                            }
+                        }
                         postError(callback, "HTTP " + resp.code());
                         return;
                     }

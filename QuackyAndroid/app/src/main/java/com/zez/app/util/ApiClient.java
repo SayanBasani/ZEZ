@@ -242,8 +242,22 @@ public class ApiClient {
                 Log.d(TAG, "Batch synced successfully: " + batch.size() + " calls");
                 return true;
             } else if (response.code() == 401) {
-                // Token may be invalidated - re-register next time
+                // Token invalidated (e.g., DB switched) — re-register immediately and retry once
                 PreferencesHelper.setDeviceToken(context, null);
+                if (registerDeviceSync(context)) {
+                    String newToken = PreferencesHelper.getDeviceToken(context);
+                    if (newToken != null && !newToken.trim().isEmpty()) {
+                        Request retry = request.newBuilder()
+                                .header("Authorization", "Bearer " + newToken)
+                                .build();
+                        try (Response retryResp = client.newCall(retry).execute()) {
+                            if (retryResp.isSuccessful() && retryResp.body() != null) {
+                                Log.d(TAG, "Batch synced on retry: " + batch.size() + " calls");
+                                return true;
+                            }
+                        }
+                    }
+                }
             }
         } catch (Exception e) {
             Log.e(TAG, "Batch sync error: " + e.getMessage());
