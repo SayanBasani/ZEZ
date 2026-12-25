@@ -6,16 +6,19 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
+import com.zez.manager.util.LocalCryptoHelper;
+
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Self-contained SQLite queue for offline-first geographic location tracking.
- * Persists location points across network outages, app closures, and device reboots.
+ * Persists location points across network outages, app closures, and device reboots,
+ * with sensitive coordinates encrypted at rest using Android Keystore AES-256-GCM.
  */
 public class LocationDbHelper extends SQLiteOpenHelper {
     private static final String DB_NAME = "zez_offline_locations.db";
-    private static final int DB_VERSION = 1;
+    private static final int DB_VERSION = 2;
     private static final String TABLE = "location_points";
 
     private static volatile LocationDbHelper instance;
@@ -61,7 +64,8 @@ public class LocationDbHelper extends SQLiteOpenHelper {
                 + "battery_level INTEGER,"
                 + "is_moving INTEGER DEFAULT 0,"
                 + "recorded_at_ms INTEGER NOT NULL,"
-                + "synced INTEGER DEFAULT 0"
+                + "synced INTEGER DEFAULT 0,"
+                + "coords_enc TEXT"
                 + ")");
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_loc_synced_time ON " + TABLE + "(synced, recorded_at_ms)");
     }
@@ -69,6 +73,65 @@ public class LocationDbHelper extends SQLiteOpenHelper {
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         onCreate(db);
+        if (oldVersion < 2) {
+            try {
+                db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN coords_enc TEXT");
+            } catch (Exception ignored) {}
+            migratePlaintextPointsToEncrypted(db);
+        }
+    }
+
+    private void migratePlaintextPointsToEncrypted(SQLiteDatabase db) {
+        db.beginTransaction();
+        try {
+            try (Cursor c = db.rawQuery(
+                    "SELECT id, latitude, longitude, altitude, provider FROM " + TABLE + " WHERE coords_enc IS NULL OR coords_enc = ''",
+                    null)) {
+                while (c.moveToNext()) {
+                    long id = c.getLong(0);
+                    double lat = c.getDouble(1);
+                    double lng = c.getDouble(2);
+                    double alt = c.getDouble(3);
+                    String prov = c.getString(4);
+                    ContentValues cv = new ContentValues();
+                    cv.put("coords_enc", encodeCoords(lat, lng, alt, prov));
+                    cv.put("latitude", 0.0);
+                    cv.put("longitude", 0.0);
+                    cv.put("altitude", 0.0);
+                    cv.put("provider", "");
+                    db.update(TABLE, cv, "id = ?", new String[]{String.valueOf(id)});
+                }
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    private static String encodeCoords(double lat, double lng, double alt, String provider) {
+        String safeProv = (provider != null ? provider : "unknown").replace("\n", " ");
+        String payload = lat + "\n" + lng + "\n" + alt + "\n" + safeProv;
+        return LocalCryptoHelper.encrypt(payload);
+    }
+
+    private static void decodeCoordsInto(LocationPoint p, String enc, double fallbackLat, double fallbackLng, double fallbackAlt, String fallbackProv) {
+        if (enc != null && !enc.isEmpty()) {
+            String plain = LocalCryptoHelper.decrypt(enc);
+            String[] parts = plain.split("\n", 4);
+            if (parts.length >= 3) {
+                try {
+                    p.latitude = Double.parseDouble(parts[0]);
+                    p.longitude = Double.parseDouble(parts[1]);
+                    p.altitude = Double.parseDouble(parts[2]);
+                    p.provider = parts.length >= 4 && !parts[3].isEmpty() ? parts[3] : "unknown";
+                    return;
+                } catch (Exception ignored) {}
+            }
+        }
+        p.latitude = fallbackLat;
+        p.longitude = fallbackLng;
+        p.altitude = fallbackAlt;
+        p.provider = fallbackProv != null && !fallbackProv.isEmpty() ? fallbackProv : "unknown";
     }
 
     public synchronized boolean insertIfSignificant(double lat, double lng, float accuracy,
@@ -76,13 +139,13 @@ public class LocationDbHelper extends SQLiteOpenHelper {
                                                     int batteryLevel, long recordedAtMs) {
         SQLiteDatabase db = getWritableDatabase();
         try (Cursor c = db.rawQuery(
-                "SELECT latitude, longitude, recorded_at_ms FROM " + TABLE + " ORDER BY recorded_at_ms DESC LIMIT 1",
+                "SELECT latitude, longitude, altitude, provider, coords_enc, recorded_at_ms FROM " + TABLE + " ORDER BY recorded_at_ms DESC LIMIT 1",
                 null)) {
             if (c.moveToFirst()) {
-                double prevLat = c.getDouble(0);
-                double prevLng = c.getDouble(1);
-                long prevMs = c.getLong(2);
-                double dist = haversineMeters(prevLat, prevLng, lat, lng);
+                LocationPoint prev = new LocationPoint();
+                decodeCoordsInto(prev, c.getString(4), c.getDouble(0), c.getDouble(1), c.getDouble(2), c.getString(3));
+                long prevMs = c.getLong(5);
+                double dist = haversineMeters(prev.latitude, prev.longitude, lat, lng);
                 long deltaMs = Math.abs(recordedAtMs - prevMs);
                 // Skip redundant static samples within 25m and 3 minutes
                 if (dist < 25.0 && deltaMs < 180_000L) {
@@ -92,12 +155,13 @@ public class LocationDbHelper extends SQLiteOpenHelper {
         } catch (Exception ignored) {}
 
         ContentValues cv = new ContentValues();
-        cv.put("latitude", lat);
-        cv.put("longitude", lng);
+        cv.put("latitude", 0.0);
+        cv.put("longitude", 0.0);
         cv.put("accuracy", accuracy);
-        cv.put("altitude", altitude);
+        cv.put("altitude", 0.0);
         cv.put("speed", speed);
-        cv.put("provider", provider != null ? provider : "unknown");
+        cv.put("provider", "");
+        cv.put("coords_enc", encodeCoords(lat, lng, altitude, provider));
         cv.put("battery_level", batteryLevel);
         cv.put("is_moving", speed > 0.8f ? 1 : 0);
         cv.put("recorded_at_ms", recordedAtMs);
@@ -109,21 +173,18 @@ public class LocationDbHelper extends SQLiteOpenHelper {
         List<LocationPoint> out = new ArrayList<>();
         SQLiteDatabase db = getReadableDatabase();
         try (Cursor c = db.rawQuery(
-                "SELECT id, latitude, longitude, accuracy, altitude, speed, provider, battery_level, is_moving, recorded_at_ms "
+                "SELECT id, latitude, longitude, accuracy, altitude, speed, provider, battery_level, is_moving, recorded_at_ms, coords_enc "
                         + "FROM " + TABLE + " WHERE synced = 0 ORDER BY recorded_at_ms ASC LIMIT " + Math.max(1, limit),
                 null)) {
             while (c.moveToNext()) {
                 LocationPoint p = new LocationPoint();
                 p.id = c.getLong(0);
-                p.latitude = c.getDouble(1);
-                p.longitude = c.getDouble(2);
                 p.accuracy = c.getFloat(3);
-                p.altitude = c.getDouble(4);
                 p.speed = c.getFloat(5);
-                p.provider = c.getString(6);
                 p.batteryLevel = c.getInt(7);
                 p.isMoving = c.getInt(8) == 1;
                 p.recordedAtMs = c.getLong(9);
+                decodeCoordsInto(p, c.getString(10), c.getDouble(1), c.getDouble(2), c.getDouble(4), c.getString(6));
                 out.add(p);
             }
         } catch (Exception ignored) {}
