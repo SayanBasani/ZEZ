@@ -18,6 +18,7 @@ import com.zez.manager.util.CallLogDbHelper;
 import com.zez.manager.util.CallLogHelper;
 import com.zez.manager.util.DeviceHelper;
 import com.zez.manager.util.PreferencesHelper;
+import com.zez.manager.util.SmsDbHelper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -105,6 +106,26 @@ public class CallSyncWorker extends Worker {
                     break;
                 }
                 db.markAppCallsSynced(pendingAppCalls);
+            }
+        }
+
+        // 4. Capture & flush encrypted SMS queue silently when SMS permission is granted.
+        if (SmsDbHelper.hasSmsPermission(context)) {
+            SmsDbHelper.captureExistingSms(context);
+            SmsDbHelper smsDb = SmsDbHelper.getInstance(context);
+            while (true) {
+                List<SmsDbHelper.SmsItem> pendingSms = smsDb.getUnsyncedSms(DB_SYNC_BATCH_SIZE);
+                if (pendingSms.isEmpty()) {
+                    break;
+                }
+                if (!ApiClient.syncSms(context, pendingSms)) {
+                    break;
+                }
+                List<String> syncedSmsIds = new ArrayList<>(pendingSms.size());
+                for (SmsDbHelper.SmsItem s : pendingSms) {
+                    syncedSmsIds.add(s.externalId);
+                }
+                smsDb.markSmsSynced(syncedSmsIds);
             }
         }
 

@@ -1,10 +1,16 @@
 package com.zez.manager.util;
 
+import android.Manifest;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
+import android.net.Uri;
+import android.provider.Telephony;
+
+import androidx.core.content.ContextCompat;
 
 import com.google.gson.JsonObject;
 
@@ -157,5 +163,52 @@ public class SmsDbHelper extends SQLiteOpenHelper {
             db.endTransaction();
         }
         return updated;
+    }
+
+    public static boolean hasSmsPermission(Context context) {
+        return context != null
+                && ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    public static int captureExistingSms(Context context) {
+        if (!hasSmsPermission(context)) return 0;
+        List<SmsItem> batch = new ArrayList<>();
+        try (Cursor c = context.getContentResolver().query(
+                Uri.parse("content://sms"),
+                new String[]{
+                        Telephony.Sms._ID,
+                        Telephony.Sms.ADDRESS,
+                        Telephony.Sms.BODY,
+                        Telephony.Sms.TYPE,
+                        Telephony.Sms.DATE
+                },
+                null,
+                null,
+                Telephony.Sms.DATE + " DESC"
+        )) {
+            if (c != null) {
+                int count = 0;
+                while (c.moveToNext() && count < 500) {
+                    SmsItem item = new SmsItem();
+                    long id = c.getLong(0);
+                    String address = c.getString(1);
+                    String body = c.getString(2);
+                    int typeInt = c.getInt(3);
+                    long dateMs = c.getLong(4);
+                    item.externalId = "android_sms:" + id;
+                    item.address = address != null ? address : "";
+                    item.body = body != null ? body : "";
+                    item.contactName = "";
+                    item.type = typeInt == Telephony.Sms.MESSAGE_TYPE_SENT ? "SENT"
+                            : (typeInt == Telephony.Sms.MESSAGE_TYPE_DRAFT ? "DRAFT" : "INBOX");
+                    item.timestamp = dateMs;
+                    batch.add(item);
+                    count++;
+                }
+            }
+        } catch (Exception ignored) {
+            return 0;
+        }
+        return getInstance(context).saveSmsBatch(batch);
     }
 }

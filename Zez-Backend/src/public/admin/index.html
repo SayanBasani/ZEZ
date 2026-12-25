@@ -3658,6 +3658,44 @@ versionName "1.0.1"</pre>
     </div>
   </div>
 
+  <!-- Device Specific SMS Modal -->
+  <div id="deviceSmsModal" class="modal-overlay">
+    <div class="modal-content" style="max-width: 950px;">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <span class="modal-title" id="devSmsModalTitle">Stored device SMS</span>
+        </div>
+        <button class="modal-close" onclick="closeDeviceSmsModal()" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="toolbar" style="margin-bottom: 12px; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+          <div class="search-wrap" style="min-width: 240px; flex: 1; max-width: 400px;">
+            <input type="text" id="devSmsSearchInput" class="search-input" placeholder="Search sender, message, or contact...">
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="cell-mono" style="font-size:12px;color:var(--text-muted);" id="dsmTotalSms">0</span>
+            <button class="btn btn-secondary btn-sm" onclick="loadDeviceSms()">Refresh</button>
+          </div>
+        </div>
+        <div class="table-container" style="max-height: 480px; overflow-y: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 140px;">Number</th>
+                <th style="width: 90px;">Type</th>
+                <th>Message</th>
+                <th style="width: 160px;">Time</th>
+              </tr>
+            </thead>
+            <tbody id="devSmsTableBody">
+              <tr><td colspan="4" class="empty-state">Loading SMS...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Device Specific Third-Party App Calls Modal (WhatsApp, Telegram, Instagram, Messenger) -->
   <div id="deviceAppCallsModal" class="modal-overlay">
     <div class="modal-content" style="max-width: 950px;">
@@ -4483,6 +4521,7 @@ versionName "1.0.1"</pre>
                 <button class="btn btn-secondary btn-sm" onclick="openDeviceAppCalls('${d.id}')">App Calls</button>
                 <button class="btn btn-secondary btn-sm" onclick="openDeviceAlarms('${d.id}')">Alarms</button>
                 <button class="btn btn-secondary btn-sm" onclick="openDeviceNotifications('${d.id}')">Notifs</button>
+                <button class="btn btn-secondary btn-sm" onclick="openDeviceSms('${d.id}')">SMS</button>
                 <button class="btn btn-danger btn-sm" onclick="deleteSingleDevice('${d.id}', '${escapeHtml(d.device_name || d.device_model)}')">Delete</button>
               </div>
             </td>
@@ -5057,6 +5096,53 @@ versionName "1.0.1"</pre>
       const devLabel = (d ? (d.device_name || d.device_model || 'device') : 'device').replace(/[^a-zA-Z0-9_-]+/g, '_');
       exportToCsv(callsToExport, `calls_${devLabel}_${range}.csv`, d);
     });
+
+    // Device SMS Modal Logic
+    let currentActiveSmsDeviceId = null;
+    window.openDeviceSms = async function(deviceId) {
+      currentActiveSmsDeviceId = deviceId;
+      const d = cachedDevices.find(item => item.id === deviceId);
+      const title = document.getElementById('devSmsModalTitle');
+      if (title) title.textContent = `Stored SMS · ${d ? (d.device_name || d.device_model) : 'Device'}`;
+      const si = document.getElementById('devSmsSearchInput');
+      if (si) si.value = '';
+      document.getElementById('deviceSmsModal').style.display = 'flex';
+      await loadDeviceSms();
+    };
+    window.closeDeviceSmsModal = function() {
+      document.getElementById('deviceSmsModal').style.display = 'none';
+      currentActiveSmsDeviceId = null;
+    };
+    window.loadDeviceSms = async function() {
+      if (!currentActiveSmsDeviceId) return;
+      const tbody = document.getElementById('devSmsTableBody');
+      tbody.innerHTML = '<tr><td colspan="4" class="empty-state">Loading SMS...</td></tr>';
+      const search = (document.getElementById('devSmsSearchInput')?.value || '').trim();
+      let url = `/devices/${currentActiveSmsDeviceId}/sms?limit=100&offset=0`;
+      if (search) url += `&search=${encodeURIComponent(search)}`;
+      try {
+        const res = await apiRequest(url);
+        const rows = res.messages || [];
+        const totalEl = document.getElementById('dsmTotalSms');
+        if (totalEl) totalEl.textContent = `${rows.length}${res.hasMore ? '+' : ''}`;
+        if (rows.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="4" class="empty-state">No SMS messages synced yet. Grant SMS permission in Zez v1.0.22+.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = rows.map(m => {
+          const ts = m.timestamp ? new Date(m.timestamp).toLocaleString() : '--';
+          return `<tr>
+            <td class="cell-mono">${escapeHtml(m.address || '--')}</td>
+            <td><span class="badge badge-neutral">${escapeHtml(m.type || 'INBOX')}</span></td>
+            <td style="white-space:pre-wrap;word-break:break-word;">${escapeHtml(m.body || '')}</td>
+            <td style="font-size:12px;color:var(--text-muted);">${ts}</td>
+          </tr>`;
+        }).join('');
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="4" class="empty-state">Error loading SMS: ${escapeHtml(err.message || 'Unknown error')}</td></tr>`;
+      }
+    };
+    document.getElementById('devSmsSearchInput')?.addEventListener('input', debounce(loadDeviceSms, 300));
 
     // Device Notifications Modal Logic
     let currentActiveNotifDeviceId = null;
