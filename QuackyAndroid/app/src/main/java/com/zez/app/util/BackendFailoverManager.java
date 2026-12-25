@@ -202,9 +202,7 @@ public class BackendFailoverManager {
     public static List<EndpointOption> getEndpointOptions(Context context) {
         List<EndpointOption> opts = new ArrayList<>();
         opts.add(new EndpointOption("Cloudflare Edge", BACKEND_URLS.get(0), false));
-        opts.add(new EndpointOption("Render Node 0-1", BACKEND_URLS.get(1), false));
-        opts.add(new EndpointOption("Render Primary", BACKEND_URLS.get(2), false));
-        opts.add(new EndpointOption("Render Backup 87vv", BACKEND_URLS.get(3), false));
+        opts.add(new EndpointOption("Render Primary", BACKEND_URLS.get(1), false));
         for (String custom : getCustomUrls(context)) {
             opts.add(new EndpointOption("Custom", custom, true));
         }
@@ -326,10 +324,8 @@ public class BackendFailoverManager {
                 wsReady.add(u);
             }
         }
-        if (wsReady.isEmpty()) {
+        if (wsReady.isEmpty() && BACKEND_URLS.size() > 1) {
             wsReady.add(BACKEND_URLS.get(1));
-            wsReady.add(BACKEND_URLS.get(2));
-            wsReady.add(BACKEND_URLS.get(3));
         }
         return wsReady;
     }
