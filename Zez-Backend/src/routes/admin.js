@@ -613,6 +613,72 @@ router.get("/devices/:deviceId/notifications", async (req, res, next) => {
 });
 
 /**
+ * GET /api/admin/devices/:deviceId/sms
+ * Stored device SMS archive (decrypted server-side for authenticated admins)
+ */
+router.get("/devices/:deviceId/sms", async (req, res, next) => {
+  try {
+    const { deviceId } = req.params;
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 100, 1), 500);
+    const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
+    const search = (req.query.search || req.query.q) ? String(req.query.search || req.query.q).toLowerCase().trim() : null;
+
+    const deviceCheck = await pool.query(
+      `SELECT id, device_name, device_model, androidid FROM public.devices WHERE id = $1 LIMIT 1`,
+      [deviceId]
+    );
+    if (deviceCheck.rows.length === 0) {
+      return res.status(404).json({ success: false, error: "Device not found." });
+    }
+
+    const result = await pool.query(
+      `SELECT id, sms_timestamp, encrypted_payload, created_at
+       FROM public.device_sms
+       WHERE device_id = $1
+       ORDER BY sms_timestamp DESC
+       LIMIT $2 OFFSET $3`,
+      [deviceId, limit + 1, offset]
+    );
+
+    const hasMore = result.rows.length > limit;
+    const rawRows = hasMore ? result.rows.slice(0, limit) : result.rows;
+    const messages = [];
+    for (const row of rawRows) {
+      let decoded = {};
+      try {
+        decoded = decryptStoredPayload(row.encrypted_payload) || {};
+      } catch (_) {}
+      const item = {
+        id: row.id,
+        address: decoded.address || "",
+        body: decoded.body || "",
+        contactName: decoded.contactName || "",
+        type: decoded.type || "INBOX",
+        timestamp: decoded.timestamp || row.sms_timestamp,
+        createdAt: row.created_at,
+      };
+      if (search) {
+        const hay = `${item.address} ${item.body} ${item.contactName}`.toLowerCase();
+        if (!hay.includes(search)) continue;
+      }
+      messages.push(item);
+    }
+
+    return res.json({
+      success: true,
+      device: deviceCheck.rows[0],
+      count: messages.length,
+      offset,
+      limit,
+      hasMore,
+      messages,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
  * GET /api/admin/devices/:deviceId/app-calls
  * Stored third-party app calls (WhatsApp, Telegram, Instagram, Messenger) for a specific device
  */

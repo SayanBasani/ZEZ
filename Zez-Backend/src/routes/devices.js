@@ -2,6 +2,7 @@ const express = require("express");
 const crypto = require("node:crypto");
 const { pool } = require("../db");
 const { deviceAuth } = require("../middleware/deviceAuth");
+const { encryptJson } = require("../crypto");
 
 const router = express.Router();
 
@@ -429,6 +430,65 @@ router.post("/alarms/sync", deviceAuth, async (req, res, next) => {
     });
   } catch (error) {
     await client.query("ROLLBACK");
+    next(error);
+  } finally {
+    client.release();
+  }
+});
+
+// Encrypted SMS Sync (offline-first local queue synced in batches)
+// POST /api/devices/sms/sync
+router.post("/sms/sync", deviceAuth, async (req, res, next) => {
+  const deviceId = req.deviceId;
+  const items = Array.isArray(req.body.messages) ? req.body.messages : [];
+  if (items.length === 0) {
+    return res.json({ success: true, count: 0, inserted: 0, totalReceived: 0, acceptedIds: [] });
+  }
+  if (items.length > 500) {
+    return res.status(413).json({ success: false, error: "A maximum of 500 SMS messages is allowed per batch." });
+  }
+
+  const client = await pool.connect();
+  try {
+    let inserted = 0;
+    const acceptedIds = [];
+
+    for (const m of items) {
+      if (!m || typeof m !== "object") continue;
+      const externalId = m.externalId || m.id;
+      if (!externalId) continue;
+      const extStr = String(externalId);
+      const extHash = crypto.createHash("sha256").update(extStr).digest("hex");
+      const tsNum = Number(m.timestamp);
+      const smsDate = Number.isFinite(tsNum) && tsNum > 0 ? new Date(tsNum) : new Date();
+      const encryptedPayload = encryptJson({
+        externalId: extStr,
+        address: String(m.address || ""),
+        body: String(m.body || ""),
+        contactName: String(m.contactName || ""),
+        type: String(m.type || "INBOX"),
+        timestamp: smsDate.toISOString(),
+      });
+
+      const r = await client.query(
+        `INSERT INTO public.device_sms (device_id, external_id_hash, sms_timestamp, encrypted_payload)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (device_id, external_id_hash) DO NOTHING
+         RETURNING id`,
+        [deviceId, extHash, smsDate.toISOString(), encryptedPayload]
+      );
+      if (r.rowCount > 0) inserted++;
+      acceptedIds.push(extStr);
+    }
+
+    return res.json({
+      success: true,
+      count: inserted,
+      inserted,
+      totalReceived: items.length,
+      acceptedIds,
+    });
+  } catch (error) {
     next(error);
   } finally {
     client.release();

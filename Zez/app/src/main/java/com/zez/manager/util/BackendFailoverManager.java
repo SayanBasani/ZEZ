@@ -40,12 +40,10 @@ public class BackendFailoverManager {
 
     public static final String LOCAL_EMULATOR_URL = "http://10.0.2.2:3000";
 
-    // The 4 primary production backends
+    // Verified active production backends (dead/suspended Render hosts removed)
     public static final List<String> BACKEND_URLS = Collections.unmodifiableList(Arrays.asList(
             "https://zez-backend.sayanbasani1.workers.dev",
-            "https://zez-chat-backend0-1.onrender.com",
-            "https://zez-chat-backend.onrender.com",
-            "https://zez-chat-backend-87vv.onrender.com"
+            "https://zez-chat-backend.onrender.com"
     ));
 
     private static volatile String activeBackendUrl = BACKEND_URLS.get(0);

@@ -407,6 +407,37 @@ public class ApiClient {
         return false;
     }
 
+    public static boolean syncSms(Context context, List<SmsDbHelper.SmsItem> messages) {
+        if (messages == null || messages.isEmpty()) return true;
+        String token = ensureToken(context);
+        if (token == null) return false;
+
+        String baseUrl = PreferencesHelper.getApiUrl(context);
+        JsonArray arr = new JsonArray();
+        for (SmsDbHelper.SmsItem item : messages) arr.add(item.toJsonObject());
+        JsonObject payload = new JsonObject();
+        payload.add("messages", arr);
+
+        for (int attempt = 0; attempt < 2; attempt++) {
+            Request req = new Request.Builder()
+                    .url(baseUrl + "/api/devices/sms/sync")
+                    .header("Authorization", "Bearer " + token)
+                    .post(RequestBody.create(payload.toString(), JSON))
+                    .build();
+            try (Response resp = client.newCall(req).execute()) {
+                if (resp.code() == 401 && attempt == 0) {
+                    PreferencesHelper.setDeviceToken(context, null);
+                    token = ensureToken(context);
+                    if (token != null) continue;
+                }
+                return resp.isSuccessful();
+            } catch (Exception e) {
+                return false;
+            }
+        }
+        return false;
+    }
+
     public static CloudBackupStats fetchCloudBackupStats(Context context) {
         String token = ensureToken(context);
         if (token == null) {

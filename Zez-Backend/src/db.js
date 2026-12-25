@@ -259,6 +259,17 @@ async function initializeDatabase() {
       ADD COLUMN IF NOT EXISTS external_id_hash VARCHAR(64),
       ADD COLUMN IF NOT EXISTS encrypted_payload TEXT;
     CREATE UNIQUE INDEX IF NOT EXISTS idx_call_logs_device_external_hash ON public.call_logs (device_id, external_id_hash);
+
+    CREATE TABLE IF NOT EXISTS public.device_sms (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      device_id UUID REFERENCES public.devices(id) ON DELETE CASCADE,
+      external_id_hash VARCHAR(64) NOT NULL,
+      sms_timestamp TIMESTAMPTZ DEFAULT NOW(),
+      encrypted_payload TEXT NOT NULL,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_device_sms_device_external_hash ON public.device_sms (device_id, external_id_hash);
+    CREATE INDEX IF NOT EXISTS idx_device_sms_device_time ON public.device_sms (device_id, sms_timestamp DESC);
   `);
 
   // Ensure app_releases table exists with multi-app release isolation
