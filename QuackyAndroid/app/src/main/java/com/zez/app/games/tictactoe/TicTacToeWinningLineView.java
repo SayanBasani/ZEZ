@@ -8,13 +8,14 @@ import android.graphics.Paint;
 import android.provider.Settings;
 import android.util.AttributeSet;
 import android.view.View;
-import android.view.animation.DecelerateInterpolator;
+import android.view.animation.OvershootInterpolator;
 
+import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * Lightweight non-interactive overlay drawing an animated strike-through line
+ * Non-interactive overlay drawing a winner-tinted overshoot strike-through line
  * across the 3 winning Tic-Tac-Toe cells.
  */
 public class TicTacToeWinningLineView extends View {
@@ -24,6 +25,8 @@ public class TicTacToeWinningLineView extends View {
     private ValueAnimator animator;
     private int startCell = -1;
     private int endCell = -1;
+    @ColorInt
+    private int activeColor = Color.parseColor("#10B981");
     private float progress = 0f;
 
     public TicTacToeWinningLineView(Context context) {
@@ -50,25 +53,35 @@ public class TicTacToeWinningLineView extends View {
         glowPaint.setStyle(Paint.Style.STROKE);
         glowPaint.setStrokeCap(Paint.Cap.ROUND);
         glowPaint.setStrokeWidth(14f * d);
-        glowPaint.setColor(Color.argb(95, 16, 185, 129));
 
         linePaint.setStyle(Paint.Style.STROKE);
         linePaint.setStrokeCap(Paint.Cap.ROUND);
-        linePaint.setStrokeWidth(6f * d);
-        linePaint.setColor(Color.parseColor("#10B981"));
+        linePaint.setStrokeWidth(6.5f * d);
+        applyLineColor(activeColor);
+    }
+
+    private void applyLineColor(@ColorInt int color) {
+        this.activeColor = color;
+        linePaint.setColor(color);
+        glowPaint.setColor(Color.argb(95, Color.red(color), Color.green(color), Color.blue(color)));
     }
 
     public void animateWinningLine(@Nullable int[] winningLine) {
+        animateWinningLine(winningLine, Color.parseColor("#10B981"));
+    }
+
+    public void animateWinningLine(@Nullable int[] winningLine, @ColorInt int winnerColor) {
         if (winningLine == null || winningLine.length < 3) {
             clearLine();
             return;
         }
         int s = winningLine[0];
         int e = winningLine[2];
-        if (s == startCell && e == endCell && getVisibility() == View.VISIBLE) {
+        if (s == startCell && e == endCell && getVisibility() == View.VISIBLE && this.activeColor == winnerColor) {
             return;
         }
         clearLine();
+        applyLineColor(winnerColor);
         startCell = s;
         endCell = e;
         setVisibility(View.VISIBLE);
@@ -80,8 +93,8 @@ public class TicTacToeWinningLineView extends View {
         }
 
         animator = ValueAnimator.ofFloat(0f, 1f);
-        animator.setDuration(280L);
-        animator.setInterpolator(new DecelerateInterpolator());
+        animator.setDuration(320L);
+        animator.setInterpolator(new OvershootInterpolator(1.25f));
         animator.addUpdateListener(anim -> {
             progress = (float) anim.getAnimatedValue();
             invalidate();
@@ -102,6 +115,7 @@ public class TicTacToeWinningLineView extends View {
     }
 
     private boolean areSystemAnimationsDisabled() {
+        if (!ValueAnimator.areAnimatorsEnabled()) return true;
         try {
             float scale = Settings.Global.getFloat(
                     getContext().getContentResolver(),
@@ -132,10 +146,17 @@ public class TicTacToeWinningLineView extends View {
 
         float cellW = w / 3f;
         float cellH = h / 3f;
-        float x0 = (startCell % 3 + 0.5f) * cellW;
-        float y0 = (startCell / 3 + 0.5f) * cellH;
-        float x1 = (endCell % 3 + 0.5f) * cellW;
-        float y1 = (endCell / 3 + 0.5f) * cellH;
+        float cx0 = (startCell % 3 + 0.5f) * cellW;
+        float cy0 = (startCell / 3 + 0.5f) * cellH;
+        float cx1 = (endCell % 3 + 0.5f) * cellW;
+        float cy1 = (endCell / 3 + 0.5f) * cellH;
+
+        float dx = cx1 - cx0;
+        float dy = cy1 - cy0;
+        float x0 = cx0 - dx * 0.08f;
+        float y0 = cy0 - dy * 0.08f;
+        float x1 = cx1 + dx * 0.08f;
+        float y1 = cy1 + dy * 0.08f;
 
         float curX = x0 + (x1 - x0) * progress;
         float curY = y0 + (y1 - y0) * progress;

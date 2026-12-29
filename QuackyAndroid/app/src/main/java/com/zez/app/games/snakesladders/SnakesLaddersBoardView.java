@@ -4,6 +4,7 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -12,9 +13,9 @@ import android.graphics.PathMeasure;
 import android.graphics.PointF;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.provider.Settings;
 import android.util.AttributeSet;
 import android.view.View;
-import android.view.animation.AccelerateDecelerateInterpolator;
 
 import androidx.annotation.Nullable;
 
@@ -24,8 +25,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Lightweight square 10x10 Snakes & Ladders board renderer with smooth path stepping,
- * ladder climb, and snake slide animations.
+ * High-FPS 10x10 Snakes & Ladders board renderer with offscreen static bitmap caching,
+ * off-board Start Rail (Pos 0), tapered snake shadows/heads, and zero onDraw() allocations.
  */
 public class SnakesLaddersBoardView extends View {
 
@@ -34,6 +35,7 @@ public class SnakesLaddersBoardView extends View {
     private final Map<String, PointF> animatedOverrides = new HashMap<>();
     private String activeTurnPlayerId = null;
 
+    // Pre-allocated Paints & reusable geometry (zero allocations in onDraw)
     private final Paint lightTilePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pastelTilePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint specialBadgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -41,13 +43,17 @@ public class SnakesLaddersBoardView extends View {
     private final Paint outerFramePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint numFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint subLabelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint startRailPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint startRailBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint startRailLabelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint startSlotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private final Paint ladderRailPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ladderHighlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ladderShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ladderRungPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    private final Paint snakeShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint snakeShadowFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint snakeBodyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint snakeSpotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint snakeTonguePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -77,6 +83,19 @@ public class SnakesLaddersBoardView extends View {
     };
 
     private final RectF boardRect = new RectF();
+    private final RectF startRailRect = new RectF();
+    private final PointF tempCenter = new PointF();
+    private final PointF tempStartPt = new PointF();
+    private final PointF tempEndPt = new PointF();
+    private final Path tempPath = new Path();
+    private final PathMeasure tempPathMeasure = new PathMeasure();
+    private final float[] tempPos = new float[2];
+    private final float[] tempTan = new float[2];
+
+    private Bitmap staticBoardBitmap;
+    private Canvas staticBoardCanvas;
+    private boolean staticBoardDirty = true;
+
     private Animator currentAnimator;
 
     public SnakesLaddersBoardView(Context context) {
@@ -113,6 +132,18 @@ public class SnakesLaddersBoardView extends View {
         subLabelPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
         subLabelPaint.setTextAlign(Paint.Align.CENTER);
 
+        startRailPaint.setStyle(Paint.Style.FILL);
+        startRailPaint.setColor(Color.parseColor("#3B1D0A"));
+        startRailBorderPaint.setStyle(Paint.Style.STROKE);
+        startRailBorderPaint.setColor(Color.parseColor("#92400E"));
+        startRailBorderPaint.setStrokeWidth(2.4f);
+        startRailLabelPaint.setColor(Color.parseColor("#FDE68A"));
+        startRailLabelPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        startRailLabelPaint.setTextAlign(Paint.Align.RIGHT);
+        startSlotPaint.setStyle(Paint.Style.STROKE);
+        startSlotPaint.setColor(Color.parseColor("#66FDE68A"));
+        startSlotPaint.setStrokeWidth(1.8f);
+
         ladderShadowPaint.setStyle(Paint.Style.STROKE);
         ladderShadowPaint.setStrokeCap(Paint.Cap.ROUND);
         ladderShadowPaint.setColor(Color.parseColor("#44000000"));
@@ -129,10 +160,8 @@ public class SnakesLaddersBoardView extends View {
         ladderRungPaint.setStrokeCap(Paint.Cap.ROUND);
         ladderRungPaint.setColor(Color.parseColor("#D97706"));
 
-        snakeShadowPaint.setStyle(Paint.Style.STROKE);
-        snakeShadowPaint.setStrokeCap(Paint.Cap.ROUND);
-        snakeShadowPaint.setStrokeJoin(Paint.Join.ROUND);
-        snakeShadowPaint.setColor(Color.parseColor("#38000000"));
+        snakeShadowFillPaint.setStyle(Paint.Style.FILL);
+        snakeShadowFillPaint.setColor(Color.parseColor("#38000000"));
 
         snakeBodyPaint.setStyle(Paint.Style.FILL);
         snakeSpotPaint.setStyle(Paint.Style.FILL);
@@ -165,13 +194,34 @@ public class SnakesLaddersBoardView extends View {
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int w = MeasureSpec.getSize(widthMeasureSpec);
         int h = MeasureSpec.getSize(heightMeasureSpec);
-        int size = (h > 0) ? Math.min(w, h) : w;
-        if (size <= 0) size = w;
-        setMeasuredDimension(size, size);
+        // Reserve extra height below the 10x10 square grid for the off-board Start Bench (Pos 0) rail
+        float heightFactor = 1.135f;
+        float maxGridByH = (h > 0) ? (h / heightFactor) : w;
+        int gridSide = Math.max(120, Math.round(Math.min(w, maxGridByH)));
+        int totalHeight = Math.round(gridSide * heightFactor);
+        if (h > 0 && totalHeight > h) totalHeight = h;
+        setMeasuredDimension(gridSide, totalHeight);
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        if (w > 0 && h > 0) {
+            if (staticBoardBitmap != null) {
+                staticBoardBitmap.recycle();
+                staticBoardBitmap = null;
+                staticBoardCanvas = null;
+            }
+            staticBoardBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            staticBoardCanvas = new Canvas(staticBoardBitmap);
+            staticBoardDirty = true;
+            ensureStaticBoardBitmap();
+        }
     }
 
     public void setBoardConfig(SnakesLaddersBoardConfig config) {
         this.boardConfig = config != null ? config : SnakesLaddersBoardConfig.defaultConfig();
+        staticBoardDirty = true;
         invalidate();
     }
 
@@ -198,8 +248,21 @@ public class SnakesLaddersBoardView extends View {
         invalidate();
     }
 
+    private float getAnimatorDurationScale() {
+        try {
+            return Settings.Global.getFloat(
+                    getContext().getContentResolver(),
+                    Settings.Global.ANIMATOR_DURATION_SCALE,
+                    1.0f
+            );
+        } catch (Exception ignored) {
+            return 1.0f;
+        }
+    }
+
     /**
-     * Animates step-by-step path traversal followed smoothly by ladder climb or snake slide.
+     * Animates step-by-step path traversal followed cleanly by ladder climb or snake slide.
+     * Defers moving the turn halo to nextTurnPlayerId until the animation completes.
      */
     public void animateMove(SnakesLaddersModels.MoveRecord move,
                             List<SnakesLaddersModels.PlayerState> targetPlayers,
@@ -211,13 +274,12 @@ public class SnakesLaddersBoardView extends View {
         }
 
         if (move == null || move.overshot || move.previousPosition == move.finalPosition
-                || !ValueAnimator.areAnimatorsEnabled() || getWidth() <= 0) {
+                || !ValueAnimator.areAnimatorsEnabled() || getAnimatorDurationScale() <= 0f || getWidth() <= 0) {
             setStateImmediate(targetPlayers, nextTurnPlayerId);
             if (onComplete != null) onComplete.run();
             return;
         }
 
-        // Preserve non-moving opponents at their current targets cleanly while animating mover
         players.clear();
         for (SnakesLaddersModels.PlayerState p : targetPlayers) {
             SnakesLaddersModels.PlayerState copy = new SnakesLaddersModels.PlayerState();
@@ -229,35 +291,43 @@ public class SnakesLaddersBoardView extends View {
             copy.connectedStatus = p.connectedStatus;
             players.add(copy);
         }
-        this.activeTurnPlayerId = nextTurnPlayerId;
+        // Keep active halo on the moving player until their hop/climb/slide finishes
+        this.activeTurnPlayerId = move.playerId;
 
-        float pad = Math.max(4f, getWidth() * 0.012f);
-        float side = Math.max(10f, getWidth() - pad * 2f);
-        float cell = side / Math.max(1, boardConfig.columns);
+        updateGeometryBounds(getWidth(), getHeight());
+        float cell = boardRect.width() / Math.max(1, boardConfig.columns);
         float baseRadius = Math.max(10f, cell * 0.32f);
         float margin = baseRadius + 4f;
 
         List<Integer> stepSquares = SnakesLaddersCoordinates.buildStepPath(move.previousPosition, move.normalDestination);
-        List<PointF> stepWaypoints = new ArrayList<>();
-        PointF startVisual = computeVisualCenter(players, move.playerId, cell, baseRadius);
+        List<PointF> stepWaypoints = new ArrayList<>(stepSquares.size() + 1);
+        PointF startVisual = new PointF();
+        computeVisualCenter(players, move.playerId, cell, baseRadius, startVisual);
         stepWaypoints.add(startVisual);
+
         for (int i = 0; i < stepSquares.size(); i++) {
             int sq = stepSquares.get(i);
+            PointF wp = new PointF();
             if (i == stepSquares.size() - 1 && !("LADDER".equals(move.specialMoveType) || "SNAKE".equals(move.specialMoveType))) {
-                // End smoothly at exact final visual position (respecting shared-square offset if landing on opponent)
-                stepWaypoints.add(computeVisualCenter(targetPlayers, move.playerId, cell, baseRadius));
+                computeVisualCenter(targetPlayers, move.playerId, cell, baseRadius, wp);
             } else {
-                stepWaypoints.add(clampToBoard(getPixelCenterForSquare(sq), margin));
+                getPixelCenterForSquare(sq, wp);
+                clampToView(wp, margin);
             }
+            stepWaypoints.add(wp);
         }
 
         boolean hasSpecial = "LADDER".equals(move.specialMoveType) || "SNAKE".equals(move.specialMoveType);
         Path specialPath = null;
         if (hasSpecial) {
-            PointF spStart = clampToBoard(getPixelCenterForSquare(move.normalDestination), margin);
-            PointF spEnd = computeVisualCenter(targetPlayers, move.playerId, cell, baseRadius);
+            PointF spStart = new PointF();
+            PointF spEnd = new PointF();
+            getPixelCenterForSquare(move.normalDestination, spStart);
+            clampToView(spStart, margin);
+            computeVisualCenter(targetPlayers, move.playerId, cell, baseRadius, spEnd);
             if ("SNAKE".equals(move.specialMoveType)) {
-                specialPath = buildSnakePath(spStart, spEnd, cell);
+                specialPath = new Path();
+                populateSnakePath(specialPath, spStart, spEnd, cell);
             } else {
                 specialPath = new Path();
                 specialPath.moveTo(spStart.x, spStart.y);
@@ -265,8 +335,8 @@ public class SnakesLaddersBoardView extends View {
             }
         }
 
-        final Path finalSpecialPath = specialPath;
         final PathMeasure specialMeasure = specialPath != null ? new PathMeasure(specialPath, false) : null;
+        final float specialLen = specialMeasure != null ? specialMeasure.getLength() : 0f;
 
         final int numSteps = Math.max(1, stepWaypoints.size() - 1);
         final long stepDuration = numSteps * 220L;
@@ -277,7 +347,14 @@ public class SnakesLaddersBoardView extends View {
         final float stepPhaseEnd = (float) stepDuration / totalDuration;
         final float pausePhaseEnd = (float) (stepDuration + pauseDuration) / totalDuration;
 
-        animatedOverrides.put(move.playerId, new PointF(startVisual.x, startVisual.y));
+        final PointF overridePt = new PointF(startVisual.x, startVisual.y);
+        animatedOverrides.put(move.playerId, overridePt);
+
+        final PointF endVisualFallback = new PointF();
+        computeVisualCenter(targetPlayers, move.playerId, cell, baseRadius, endVisualFallback);
+        final PointF specialDestCenter = new PointF();
+        if (hasSpecial) getPixelCenterForSquare(move.normalDestination, specialDestCenter);
+        final float[] animPos = new float[2];
 
         ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
         animator.setDuration(Math.max(300L, totalDuration));
@@ -285,10 +362,7 @@ public class SnakesLaddersBoardView extends View {
 
         animator.addUpdateListener(anim -> {
             float t = (float) anim.getAnimatedValue();
-            PointF pt = new PointF();
-
             if (t <= stepPhaseEnd) {
-                // Step-by-step hopping square by square (e.g. 10 -> 11 -> 12 -> 13 -> 14 -> 15)
                 float stepFraction = stepPhaseEnd > 0 ? (t / stepPhaseEnd) : 1f;
                 float scaled = stepFraction * numSteps;
                 int stepIdx = Math.min(numSteps - 1, (int) scaled);
@@ -296,35 +370,28 @@ public class SnakesLaddersBoardView extends View {
 
                 PointF a = stepWaypoints.get(stepIdx);
                 PointF b = stepWaypoints.get(stepIdx + 1);
-
-                // Distinct parabolic hop arc for each individual square jump
-                float hopHeight = Math.max(14f, getWidth() * 0.05f);
+                float hopHeight = Math.max(14f, boardRect.width() * 0.05f);
                 float arc = (float) (Math.sin(stepFrac * Math.PI) * hopHeight);
 
-                pt.x = a.x + (b.x - a.x) * stepFrac;
-                pt.y = a.y + (b.y - a.y) * stepFrac - arc;
+                overridePt.x = a.x + (b.x - a.x) * stepFrac;
+                overridePt.y = a.y + (b.y - a.y) * stepFrac - arc;
             } else if (t <= pausePhaseEnd) {
-                // Settle on the square where the snake head or ladder bottom is
-                PointF dest = getPixelCenterForSquare(move.normalDestination);
-                pt.x = dest.x;
-                pt.y = dest.y;
+                overridePt.x = specialDestCenter.x;
+                overridePt.y = specialDestCenter.y;
             } else {
-                // Smoothly slide along snake or climb up ladder
                 float specialFrac = (pausePhaseEnd < 1f) ? (t - pausePhaseEnd) / (1f - pausePhaseEnd) : 1f;
                 float eased = (float) (0.5f - 0.5f * Math.cos(specialFrac * Math.PI));
-                float[] pos = new float[2];
                 if (specialMeasure != null) {
-                    specialMeasure.getPosTan(specialMeasure.getLength() * Math.min(1f, Math.max(0f, eased)), pos, null);
-                    pt.x = pos[0];
-                    pt.y = pos[1];
+                    specialMeasure.getPosTan(specialLen * Math.min(1f, Math.max(0f, eased)), animPos, null);
+                    overridePt.x = animPos[0];
+                    overridePt.y = animPos[1];
                 } else {
-                    PointF end = computeVisualCenter(targetPlayers, move.playerId, cell, baseRadius);
-                    pt.x = end.x;
-                    pt.y = end.y;
+                    overridePt.x = endVisualFallback.x;
+                    overridePt.y = endVisualFallback.y;
                 }
             }
 
-            animatedOverrides.put(move.playerId, clampToBoard(pt, margin));
+            clampToView(overridePt, margin);
             postInvalidateOnAnimation();
         });
 
@@ -349,66 +416,92 @@ public class SnakesLaddersBoardView extends View {
         animator.start();
     }
 
-    private PointF clampToBoard(PointF pt, float margin) {
-        int w = Math.max(1, getWidth());
-        int h = Math.max(1, getHeight());
-        return new PointF(
-                Math.max(margin, Math.min(w - margin, pt.x)),
-                Math.max(margin, Math.min(h - margin, pt.y))
-        );
+    private void updateGeometryBounds(int w, int h) {
+        float pad = Math.max(4f, w * 0.012f);
+        float gap = Math.max(4f, w * 0.016f);
+        float maxGridByW = w - pad * 2f;
+        float maxGridByH = Math.max(40f, h - pad * 2f - gap) / 1.115f;
+        float gridSide = Math.min(maxGridByW, maxGridByH);
+        float left = (w - gridSide) * 0.5f;
+        boardRect.set(left, pad, left + gridSide, pad + gridSide);
+
+        float railTop = boardRect.bottom + gap;
+        float railBottom = Math.max(railTop + 18f, h - pad);
+        startRailRect.set(boardRect.left, railTop, boardRect.right, railBottom);
     }
 
-    private PointF computeVisualCenter(List<SnakesLaddersModels.PlayerState> stateList,
-                                       String targetUserId, float cell, float baseRadius) {
+    private void clampToView(PointF pt, float margin) {
+        int w = Math.max(1, getWidth());
+        int h = Math.max(1, getHeight());
+        pt.x = Math.max(margin, Math.min(w - margin, pt.x));
+        pt.y = Math.max(margin, Math.min(h - margin, pt.y));
+    }
+
+    private void computeVisualCenter(List<SnakesLaddersModels.PlayerState> stateList,
+                                     String targetUserId, float cell, float baseRadius, PointF out) {
         SnakesLaddersModels.PlayerState target = null;
-        for (SnakesLaddersModels.PlayerState p : stateList) {
+        int totalCount = stateList.size();
+        for (int i = 0; i < totalCount; i++) {
+            SnakesLaddersModels.PlayerState p = stateList.get(i);
             if (p.userId != null && p.userId.equals(targetUserId)) {
                 target = p;
                 break;
             }
         }
-        if (target == null) return getPixelCenterForSquare(0);
-        PointF center = getPixelCenterForSquare(target.currentPosition);
-        List<SnakesLaddersModels.PlayerState> sameSquare = new ArrayList<>();
-        for (SnakesLaddersModels.PlayerState p : stateList) {
+        if (target == null) {
+            getPixelCenterForSquare(0, out);
+            return;
+        }
+        int sameCount = 0;
+        int rank = 0;
+        for (int i = 0; i < totalCount; i++) {
+            SnakesLaddersModels.PlayerState p = stateList.get(i);
             if (p.currentPosition == target.currentPosition) {
-                sameSquare.add(p);
+                if (p == target) rank = sameCount;
+                sameCount++;
             }
         }
-        if (sameSquare.size() > 1) {
-            int idx = sameSquare.indexOf(target);
-            float spread = cell * 0.20f;
-            float angle = (float) ((2 * Math.PI * idx) / sameSquare.size());
-            center = new PointF(
-                    center.x + (float) Math.cos(angle) * spread,
-                    center.y + (float) Math.sin(angle) * spread
-            );
+        if (target.currentPosition <= 0) {
+            getStartRailSlotCenter(rank, Math.max(1, sameCount), out);
+            return;
         }
-        return clampToBoard(center, baseRadius + 4f);
+        getPixelCenterForSquare(target.currentPosition, out);
+        if (sameCount > 1) {
+            float spread = cell * 0.20f;
+            float angle = (float) ((2 * Math.PI * rank) / sameCount);
+            out.x += (float) Math.cos(angle) * spread;
+            out.y += (float) Math.sin(angle) * spread;
+        }
+        clampToView(out, baseRadius + 4f);
     }
 
-    private PointF getPixelCenterForSquare(int square) {
+    private void getStartRailSlotCenter(int slotIndex, int totalAtStart, PointF out) {
+        float slotSpacing = Math.max(startRailRect.height() * 0.95f, startRailRect.width() * 0.11f);
+        float firstX = startRailRect.left + startRailRect.height() * 0.72f;
+        out.set(firstX + slotIndex * slotSpacing, startRailRect.centerY());
+    }
+
+    private void getPixelCenterForSquare(int square, PointF out) {
         int rows = boardConfig.rows;
         int cols = boardConfig.columns;
-        float pad = Math.max(4f, getWidth() * 0.012f);
-        float side = Math.max(10f, getWidth() - pad * 2f);
         if (square <= 0) {
-            return new PointF(pad + (side / cols) * 0.35f, pad + side - (side / rows) * 0.25f);
+            getStartRailSlotCenter(0, 1, out);
+            return;
         }
         float nx = SnakesLaddersCoordinates.normalizedCenterX(square, rows, cols);
         float ny = SnakesLaddersCoordinates.normalizedCenterY(square, rows, cols);
-        return new PointF(pad + nx * side, pad + ny * side);
+        out.set(boardRect.left + nx * boardRect.width(), boardRect.top + ny * boardRect.height());
     }
 
-    private Path buildSnakePath(PointF head, PointF tail, float cell) {
-        Path p = new Path();
-        p.moveTo(head.x, head.y);
+    private void populateSnakePath(Path outPath, PointF head, PointF tail, float cell) {
+        outPath.reset();
+        outPath.moveTo(head.x, head.y);
         float dx = tail.x - head.x;
         float dy = tail.y - head.y;
         float dist = (float) Math.hypot(dx, dy);
         if (dist < 1f) {
-            p.lineTo(tail.x, tail.y);
-            return p;
+            outPath.lineTo(tail.x, tail.y);
+            return;
         }
         float nx = -dy / dist;
         float ny = dx / dist;
@@ -421,9 +514,101 @@ public class SnakesLaddersBoardView extends View {
         float cx2 = head.x + dx * 0.67f - nx * wave;
         float cy2 = head.y + dy * 0.67f - ny * wave;
 
-        p.quadTo(cx1, cy1, midX, midY);
-        p.quadTo(cx2, cy2, tail.x, tail.y);
-        return p;
+        outPath.quadTo(cx1, cy1, midX, midY);
+        outPath.quadTo(cx2, cy2, tail.x, tail.y);
+    }
+
+    private void ensureStaticBoardBitmap() {
+        int w = getWidth();
+        int h = getHeight();
+        if (w <= 0 || h <= 0) return;
+        if (staticBoardBitmap == null || staticBoardBitmap.getWidth() != w || staticBoardBitmap.getHeight() != h) {
+            if (staticBoardBitmap != null) staticBoardBitmap.recycle();
+            staticBoardBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            staticBoardCanvas = new Canvas(staticBoardBitmap);
+            staticBoardDirty = true;
+        }
+        if (!staticBoardDirty || staticBoardCanvas == null) return;
+
+        staticBoardBitmap.eraseColor(Color.TRANSPARENT);
+        updateGeometryBounds(w, h);
+
+        int rows = boardConfig.rows;
+        int cols = boardConfig.columns;
+        float cellW = boardRect.width() / cols;
+        float cellH = boardRect.height() / rows;
+
+        numFillPaint.setTextSize(cellH * 0.27f);
+        subLabelPaint.setTextSize(cellH * 0.19f);
+
+        // 1. 10x10 Pastel Checkerboard Tiles & Numbers
+        for (int row = 0; row < rows; row++) {
+            for (int col = 0; col < cols; col++) {
+                float left = boardRect.left + col * cellW;
+                float top = boardRect.top + row * cellH;
+                int sq = SnakesLaddersCoordinates.gridToSquare(row, col, rows, cols);
+
+                if (sq == 100) {
+                    pastelTilePaint.setColor(Color.parseColor("#FDE68A"));
+                    staticBoardCanvas.drawRect(left, top, left + cellW, top + cellH, pastelTilePaint);
+                } else if (sq == 1) {
+                    pastelTilePaint.setColor(Color.parseColor("#D1FAE5"));
+                    staticBoardCanvas.drawRect(left, top, left + cellW, top + cellH, pastelTilePaint);
+                } else if (((row + col) % 2) == 0) {
+                    pastelTilePaint.setColor(PASTEL_TILES[(row + (col / 2)) % PASTEL_TILES.length]);
+                    staticBoardCanvas.drawRect(left, top, left + cellW, top + cellH, pastelTilePaint);
+                } else {
+                    staticBoardCanvas.drawRect(left, top, left + cellW, top + cellH, lightTilePaint);
+                }
+
+                if (boardConfig.isLadderStart(sq)) {
+                    specialBadgePaint.setColor(Color.parseColor("#2410B981"));
+                    staticBoardCanvas.drawRect(left + 1.5f, top + 1.5f, left + cellW - 1.5f, top + cellH - 1.5f, specialBadgePaint);
+                } else if (boardConfig.isSnakeHead(sq)) {
+                    specialBadgePaint.setColor(Color.parseColor("#24EF4444"));
+                    staticBoardCanvas.drawRect(left + 1.5f, top + 1.5f, left + cellW - 1.5f, top + cellH - 1.5f, specialBadgePaint);
+                }
+
+                staticBoardCanvas.drawRect(left, top, left + cellW, top + cellH, gridBorderPaint);
+
+                float numX = left + cellW * 0.12f;
+                float numY = top + cellH * 0.34f;
+                numFillPaint.setColor(sq == 100 ? Color.parseColor("#92400E") : Color.parseColor("#334155"));
+                staticBoardCanvas.drawText(String.valueOf(sq), numX, numY, numFillPaint);
+
+                float cx = left + cellW * 0.5f;
+                if (sq == 1) {
+                    subLabelPaint.setColor(Color.parseColor("#047857"));
+                    staticBoardCanvas.drawText("START", cx, top + cellH * 0.84f, subLabelPaint);
+                } else if (sq == 100) {
+                    subLabelPaint.setColor(Color.parseColor("#B45309"));
+                    staticBoardCanvas.drawText("WIN", cx, top + cellH * 0.84f, subLabelPaint);
+                }
+            }
+        }
+
+        staticBoardCanvas.drawRect(boardRect, outerFramePaint);
+
+        // 2. Dedicated Off-Board Start Bench (Pos 0)
+        float railCorner = Math.min(14f, startRailRect.height() * 0.35f);
+        staticBoardCanvas.drawRoundRect(startRailRect, railCorner, railCorner, startRailPaint);
+        staticBoardCanvas.drawRoundRect(startRailRect, railCorner, railCorner, startRailBorderPaint);
+        float slotR = Math.max(8f, Math.min(cellW * 0.28f, startRailRect.height() * 0.34f));
+        for (int s = 0; s < 4; s++) {
+            getStartRailSlotCenter(s, 4, tempCenter);
+            staticBoardCanvas.drawCircle(tempCenter.x, tempCenter.y, slotR, startSlotPaint);
+        }
+        startRailLabelPaint.setTextSize(Math.max(10f, startRailRect.height() * 0.34f));
+        float railLabelY = startRailRect.centerY() - ((startRailLabelPaint.descent() + startRailLabelPaint.ascent()) * 0.5f);
+        staticBoardCanvas.drawText("START BENCH · POS 0", startRailRect.right - railCorner, railLabelY, startRailLabelPaint);
+
+        // 3. Ladders
+        drawLadders(staticBoardCanvas, cellW);
+
+        // 4. Multi-Colored Snakes with Tapered Shadows & Tangent-Aligned Heads
+        drawSnakes(staticBoardCanvas, cellW);
+
+        staticBoardDirty = false;
     }
 
     @Override
@@ -433,73 +618,12 @@ public class SnakesLaddersBoardView extends View {
         int h = getHeight();
         if (w <= 0 || h <= 0) return;
 
-        float pad = Math.max(4f, w * 0.012f);
-        float side = w - pad * 2f;
-        boardRect.set(pad, pad, pad + side, pad + side);
-
-        int rows = boardConfig.rows;
-        int cols = boardConfig.columns;
-        float cellW = side / cols;
-        float cellH = side / rows;
-
-        numFillPaint.setTextSize(cellH * 0.27f);
-        subLabelPaint.setTextSize(cellH * 0.19f);
-
-        // 1. Draw 10x10 Play Store pastel checkerboard tiles and numbers 1..100
-        for (int row = 0; row < rows; row++) {
-            for (int col = 0; col < cols; col++) {
-                float left = pad + col * cellW;
-                float top = pad + row * cellH;
-                int sq = SnakesLaddersCoordinates.gridToSquare(row, col, rows, cols);
-
-                if (sq == 100) {
-                    pastelTilePaint.setColor(Color.parseColor("#FDE68A"));
-                    canvas.drawRect(left, top, left + cellW, top + cellH, pastelTilePaint);
-                } else if (sq == 1) {
-                    pastelTilePaint.setColor(Color.parseColor("#D1FAE5"));
-                    canvas.drawRect(left, top, left + cellW, top + cellH, pastelTilePaint);
-                } else if (((row + col) % 2) == 0) {
-                    pastelTilePaint.setColor(PASTEL_TILES[(row + (col / 2)) % PASTEL_TILES.length]);
-                    canvas.drawRect(left, top, left + cellW, top + cellH, pastelTilePaint);
-                } else {
-                    canvas.drawRect(left, top, left + cellW, top + cellH, lightTilePaint);
-                }
-
-                if (boardConfig.isLadderStart(sq)) {
-                    specialBadgePaint.setColor(Color.parseColor("#2410B981"));
-                    canvas.drawRect(left + 1.5f, top + 1.5f, left + cellW - 1.5f, top + cellH - 1.5f, specialBadgePaint);
-                } else if (boardConfig.isSnakeHead(sq)) {
-                    specialBadgePaint.setColor(Color.parseColor("#24EF4444"));
-                    canvas.drawRect(left + 1.5f, top + 1.5f, left + cellW - 1.5f, top + cellH - 1.5f, specialBadgePaint);
-                }
-
-                canvas.drawRect(left, top, left + cellW, top + cellH, gridBorderPaint);
-
-                float numX = left + cellW * 0.12f;
-                float numY = top + cellH * 0.34f;
-                numFillPaint.setColor(sq == 100 ? Color.parseColor("#92400E") : Color.parseColor("#334155"));
-                canvas.drawText(String.valueOf(sq), numX, numY, numFillPaint);
-
-                float cx = left + cellW * 0.5f;
-                if (sq == 1) {
-                    subLabelPaint.setColor(Color.parseColor("#047857"));
-                    canvas.drawText("START", cx, top + cellH * 0.84f, subLabelPaint);
-                } else if (sq == 100) {
-                    subLabelPaint.setColor(Color.parseColor("#B45309"));
-                    canvas.drawText("WIN", cx, top + cellH * 0.84f, subLabelPaint);
-                }
-            }
+        ensureStaticBoardBitmap();
+        if (staticBoardBitmap != null) {
+            canvas.drawBitmap(staticBoardBitmap, 0f, 0f, null);
         }
 
-        canvas.drawRect(boardRect, outerFramePaint);
-
-        // 2. Draw Ladders
-        drawLadders(canvas, cellW);
-
-        // 3. Draw Multi-Colored Tapered Snakes
-        drawSnakes(canvas, cellW);
-
-        // 4. Draw Glossy Player Tokens
+        float cellW = boardRect.width() / Math.max(1, boardConfig.columns);
         drawTokens(canvas, cellW);
     }
 
@@ -513,39 +637,35 @@ public class SnakesLaddersBoardView extends View {
         ladderRungPaint.setStrokeWidth(rungWidth);
 
         for (SnakesLaddersBoardConfig.LadderDef ladder : boardConfig.ladders) {
-            PointF start = getPixelCenterForSquare(ladder.start);
-            PointF end = getPixelCenterForSquare(ladder.end);
-            float dx = end.x - start.x;
-            float dy = end.y - start.y;
+            getPixelCenterForSquare(ladder.start, tempStartPt);
+            getPixelCenterForSquare(ladder.end, tempEndPt);
+            float dx = tempEndPt.x - tempStartPt.x;
+            float dy = tempEndPt.y - tempStartPt.y;
             float len = (float) Math.hypot(dx, dy);
             if (len < 1f) continue;
             float nx = (-dy / len) * railHalf;
             float ny = (dx / len) * railHalf;
 
-            // Shadow rails
-            canvas.drawLine(start.x + nx + 2f, start.y + ny + 3f, end.x + nx + 2f, end.y + ny + 3f, ladderShadowPaint);
-            canvas.drawLine(start.x - nx + 2f, start.y - ny + 3f, end.x - nx + 2f, end.y - ny + 3f, ladderShadowPaint);
+            canvas.drawLine(tempStartPt.x + nx + 2f, tempStartPt.y + ny + 3f, tempEndPt.x + nx + 2f, tempEndPt.y + ny + 3f, ladderShadowPaint);
+            canvas.drawLine(tempStartPt.x - nx + 2f, tempStartPt.y - ny + 3f, tempEndPt.x - nx + 2f, tempEndPt.y - ny + 3f, ladderShadowPaint);
 
-            // Rungs
             int rungs = Math.max(3, Math.round(len / (cell * 0.42f)));
             for (int r = 1; r < rungs; r++) {
                 float t = (float) r / rungs;
-                float mx = start.x + dx * t;
-                float my = start.y + dy * t;
+                float mx = tempStartPt.x + dx * t;
+                float my = tempStartPt.y + dy * t;
                 canvas.drawLine(mx - nx, my - ny, mx + nx, my + ny, ladderRungPaint);
             }
 
-            // Wooden side rails + subtle sunlit highlight
-            canvas.drawLine(start.x + nx, start.y + ny, end.x + nx, end.y + ny, ladderRailPaint);
-            canvas.drawLine(start.x - nx, start.y - ny, end.x - nx, end.y - ny, ladderRailPaint);
-            canvas.drawLine(start.x + nx - 1f, start.y + ny - 1f, end.x + nx - 1f, end.y + ny - 1f, ladderHighlightPaint);
-            canvas.drawLine(start.x - nx - 1f, start.y - ny - 1f, end.x - nx - 1f, end.y - ny - 1f, ladderHighlightPaint);
+            canvas.drawLine(tempStartPt.x + nx, tempStartPt.y + ny, tempEndPt.x + nx, tempEndPt.y + ny, ladderRailPaint);
+            canvas.drawLine(tempStartPt.x - nx, tempStartPt.y - ny, tempEndPt.x - nx, tempEndPt.y - ny, ladderRailPaint);
+            canvas.drawLine(tempStartPt.x + nx - 1f, tempStartPt.y + ny - 1f, tempEndPt.x + nx - 1f, tempEndPt.y + ny - 1f, ladderHighlightPaint);
+            canvas.drawLine(tempStartPt.x - nx - 1f, tempStartPt.y - ny - 1f, tempEndPt.x - nx - 1f, tempEndPt.y - ny - 1f, ladderHighlightPaint);
         }
     }
 
     private void drawSnakes(Canvas canvas, float cell) {
         float strokeW = Math.max(5f, cell * 0.23f);
-        snakeShadowPaint.setStrokeWidth(strokeW + 2.5f);
         snakeTonguePaint.setStrokeWidth(Math.max(1.5f, cell * 0.036f));
 
         for (int sIdx = 0; sIdx < boardConfig.snakes.size(); sIdx++) {
@@ -554,27 +674,29 @@ public class SnakesLaddersBoardView extends View {
             int mainColor = pal[0];
             int accentColor = pal[1];
 
-            PointF head = getPixelCenterForSquare(snake.head);
-            PointF tail = getPixelCenterForSquare(snake.tail);
-            Path path = buildSnakePath(head, tail, cell);
+            getPixelCenterForSquare(snake.head, tempStartPt);
+            getPixelCenterForSquare(snake.tail, tempEndPt);
+            populateSnakePath(tempPath, tempStartPt, tempEndPt, cell);
 
-            canvas.save();
-            canvas.translate(2f, 3.5f);
-            canvas.drawPath(path, snakeShadowPaint);
-            canvas.restore();
-
-            // Tapered body sampled smoothly from head (thick) down to pointed tail (thin)
-            PathMeasure pm = new PathMeasure(path, false);
-            float totalLen = pm.getLength();
-            float[] pt = new float[2];
-            float[] tan = new float[2];
+            tempPathMeasure.setPath(tempPath, false);
+            float totalLen = tempPathMeasure.getLength();
             int segs = Math.max(20, Math.round(totalLen / Math.max(3f, cell * 0.09f)));
+
+            // Tapered drop shadow pass matching exact body taper all the way to tail tip
+            for (int i = segs; i >= 0; i--) {
+                float frac = (float) i / segs;
+                tempPathMeasure.getPosTan(totalLen * frac, tempPos, null);
+                float r = (strokeW * 0.56f) * (1.0f - frac * 0.78f) + 1.4f;
+                canvas.drawCircle(tempPos[0] + 2f, tempPos[1] + 3.2f, r, snakeShadowFillPaint);
+            }
+
+            // Tapered body pass
             snakeBodyPaint.setColor(mainColor);
             for (int i = segs; i >= 0; i--) {
                 float frac = (float) i / segs;
-                pm.getPosTan(totalLen * frac, pt, tan);
+                tempPathMeasure.getPosTan(totalLen * frac, tempPos, null);
                 float r = (strokeW * 0.56f) * (1.0f - frac * 0.78f);
-                canvas.drawCircle(pt[0], pt[1], r, snakeBodyPaint);
+                canvas.drawCircle(tempPos[0], tempPos[1], r, snakeBodyPaint);
             }
 
             // Dorsal scale spots along spine
@@ -582,94 +704,112 @@ public class SnakesLaddersBoardView extends View {
             int spots = Math.max(4, Math.round(totalLen / (cell * 0.38f)));
             for (int i = 1; i < spots; i++) {
                 float frac = (float) i / spots;
-                pm.getPosTan(totalLen * frac, pt, null);
+                tempPathMeasure.getPosTan(totalLen * frac, tempPos, null);
                 float spotR = (strokeW * 0.25f) * (1.0f - frac * 0.65f);
-                canvas.drawCircle(pt[0], pt[1], spotR, snakeSpotPaint);
+                canvas.drawCircle(tempPos[0], tempPos[1], spotR, snakeSpotPaint);
             }
 
-            // Cute forked tongue pointing outward near head
-            float tongueLen = strokeW * 0.70f;
-            float tx = head.x;
-            float ty = head.y - strokeW * 0.55f;
-            canvas.drawLine(tx, ty, tx, ty - tongueLen * 0.6f, snakeTonguePaint);
-            canvas.drawLine(tx, ty - tongueLen * 0.6f, tx - tongueLen * 0.28f, ty - tongueLen, snakeTonguePaint);
-            canvas.drawLine(tx, ty - tongueLen * 0.6f, tx + tongueLen * 0.28f, ty - tongueLen, snakeTonguePaint);
+            // Align snake head, eyes, and forked tongue outward along the neck tangent vector
+            float headAngleDeg = 0f;
+            if (totalLen > 1f) {
+                tempPathMeasure.getPosTan(0f, tempPos, tempTan);
+                // Path runs head -> tail; outward mouth faces opposite (-tan[0], -tan[1]).
+                // Local forked tongue points along -Y, so rotate by atan2(vy, vx) + 90 deg.
+                headAngleDeg = (float) Math.toDegrees(Math.atan2(-tempTan[1], -tempTan[0])) + 90f;
+            }
 
-            // Friendly shaded snake head & expressive eyes
             float headRadius = strokeW * 0.82f;
+            canvas.save();
+            canvas.rotate(headAngleDeg, tempStartPt.x, tempStartPt.y);
+
+            float tongueLen = strokeW * 0.70f;
+            float ty = tempStartPt.y - strokeW * 0.55f;
+            canvas.drawLine(tempStartPt.x, ty, tempStartPt.x, ty - tongueLen * 0.6f, snakeTonguePaint);
+            canvas.drawLine(tempStartPt.x, ty - tongueLen * 0.6f, tempStartPt.x - tongueLen * 0.28f, ty - tongueLen, snakeTonguePaint);
+            canvas.drawLine(tempStartPt.x, ty - tongueLen * 0.6f, tempStartPt.x + tongueLen * 0.28f, ty - tongueLen, snakeTonguePaint);
+
             snakeSpotPaint.setColor(accentColor);
-            canvas.drawCircle(head.x, head.y + 1.5f, headRadius, snakeSpotPaint);
+            canvas.drawCircle(tempStartPt.x, tempStartPt.y + 1.5f, headRadius, snakeSpotPaint);
             snakeBodyPaint.setColor(mainColor);
-            canvas.drawCircle(head.x, head.y, headRadius * 0.94f, snakeBodyPaint);
+            canvas.drawCircle(tempStartPt.x, tempStartPt.y, headRadius * 0.94f, snakeBodyPaint);
 
             float eyeOffset = headRadius * 0.42f;
             float eyeR = headRadius * 0.34f;
-            canvas.drawCircle(head.x - eyeOffset, head.y - eyeOffset * 0.22f, eyeR, snakeEyeWhitePaint);
-            canvas.drawCircle(head.x + eyeOffset, head.y - eyeOffset * 0.22f, eyeR, snakeEyeWhitePaint);
-            canvas.drawCircle(head.x - eyeOffset, head.y - eyeOffset * 0.18f, eyeR * 0.54f, snakePupilPaint);
-            canvas.drawCircle(head.x + eyeOffset, head.y - eyeOffset * 0.18f, eyeR * 0.54f, snakePupilPaint);
+            canvas.drawCircle(tempStartPt.x - eyeOffset, tempStartPt.y - eyeOffset * 0.22f, eyeR, snakeEyeWhitePaint);
+            canvas.drawCircle(tempStartPt.x + eyeOffset, tempStartPt.y - eyeOffset * 0.22f, eyeR, snakeEyeWhitePaint);
+            canvas.drawCircle(tempStartPt.x - eyeOffset, tempStartPt.y - eyeOffset * 0.18f, eyeR * 0.54f, snakePupilPaint);
+            canvas.drawCircle(tempStartPt.x + eyeOffset, tempStartPt.y - eyeOffset * 0.18f, eyeR * 0.54f, snakePupilPaint);
+            canvas.restore();
         }
-    }
-
-    private Paint createFillCirclePaint(int color) {
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setStyle(Paint.Style.FILL);
-        p.setColor(color);
-        return p;
     }
 
     private void drawTokens(Canvas canvas, float cell) {
-        if (players.isEmpty()) return;
-
-        // Group static players by position to apply clean horizontal/radial offsets on shared squares
-        Map<Integer, List<SnakesLaddersModels.PlayerState>> bySquare = new HashMap<>();
-        for (SnakesLaddersModels.PlayerState p : players) {
-            if (animatedOverrides.containsKey(p.userId)) continue;
-            bySquare.computeIfAbsent(p.currentPosition, k -> new ArrayList<>()).add(p);
-        }
+        int count = players.size();
+        if (count == 0) return;
 
         float baseRadius = Math.max(10f, cell * 0.32f);
         tokenRimPaint.setStrokeWidth(Math.max(2.5f, cell * 0.06f));
         tokenTextPaint.setTextSize(baseRadius * 1.15f);
 
-        for (SnakesLaddersModels.PlayerState p : players) {
-            PointF center = animatedOverrides.get(p.userId);
+        for (int i = 0; i < count; i++) {
+            SnakesLaddersModels.PlayerState p = players.get(i);
+            PointF override = animatedOverrides.get(p.userId);
             float radius = baseRadius;
-            if (center == null) {
-                center = getPixelCenterForSquare(p.currentPosition);
-                List<SnakesLaddersModels.PlayerState> group = bySquare.get(p.currentPosition);
-                if (group != null && group.size() > 1) {
-                    int idx = group.indexOf(p);
-                    float spread = cell * 0.20f;
-                    float angle = (float) ((2 * Math.PI * idx) / group.size());
-                    center = new PointF(center.x + (float) Math.cos(angle) * spread,
-                            center.y + (float) Math.sin(angle) * spread);
-                    radius = baseRadius * 0.85f;
+            float cx;
+            float cy;
+
+            if (override != null) {
+                cx = override.x;
+                cy = override.y;
+            } else {
+                // Count co-located static tokens without HashMap/List allocations
+                int sameCount = 0;
+                int rank = 0;
+                for (int j = 0; j < count; j++) {
+                    SnakesLaddersModels.PlayerState other = players.get(j);
+                    if (animatedOverrides.containsKey(other.userId)) continue;
+                    if (other.currentPosition == p.currentPosition) {
+                        if (j == i) rank = sameCount;
+                        sameCount++;
+                    }
                 }
-                float margin = radius + 4f;
-                center.x = Math.max(margin, Math.min(getWidth() - margin, center.x));
-                center.y = Math.max(margin, Math.min(getHeight() - margin, center.y));
+                if (p.currentPosition <= 0) {
+                    getStartRailSlotCenter(rank, Math.max(1, sameCount), tempCenter);
+                    radius = Math.min(baseRadius * 0.90f, startRailRect.height() * 0.33f);
+                } else {
+                    getPixelCenterForSquare(p.currentPosition, tempCenter);
+                    if (sameCount > 1) {
+                        float spread = cell * 0.20f;
+                        float angle = (float) ((2 * Math.PI * rank) / sameCount);
+                        tempCenter.x += (float) Math.cos(angle) * spread;
+                        tempCenter.y += (float) Math.sin(angle) * spread;
+                        radius = baseRadius * 0.85f;
+                    }
+                    clampToView(tempCenter, radius + 4f);
+                }
+                cx = tempCenter.x;
+                cy = tempCenter.y;
             }
 
             int fillColor = resolveTokenColor(p.tokenColor);
             if (p.userId != null && p.userId.equals(activeTurnPlayerId)) {
                 tokenHaloPaint.setStyle(Paint.Style.FILL);
                 tokenHaloPaint.setColor(Color.argb(90, Color.red(fillColor), Color.green(fillColor), Color.blue(fillColor)));
-                canvas.drawCircle(center.x, center.y, radius * 1.38f, tokenHaloPaint);
+                canvas.drawCircle(cx, cy, radius * 1.38f, tokenHaloPaint);
             }
 
-            canvas.drawCircle(center.x + 2f, center.y + 4f, radius, tokenShadowPaint);
+            canvas.drawCircle(cx + 2f, cy + 4f, radius, tokenShadowPaint);
             tokenFillPaint.setStyle(Paint.Style.FILL);
             tokenFillPaint.setColor(fillColor);
-            canvas.drawCircle(center.x, center.y, radius, tokenFillPaint);
-            canvas.drawCircle(center.x - radius * 0.26f, center.y - radius * 0.28f, radius * 0.26f, tokenHighlightPaint);
-            canvas.drawCircle(center.x, center.y, radius, tokenRimPaint);
+            canvas.drawCircle(cx, cy, radius, tokenFillPaint);
+            canvas.drawCircle(cx - radius * 0.26f, cy - radius * 0.28f, radius * 0.26f, tokenHighlightPaint);
+            canvas.drawCircle(cx, cy, radius, tokenRimPaint);
 
             String initial = (p.name != null && !p.name.trim().isEmpty())
                     ? String.valueOf(Character.toUpperCase(p.name.trim().charAt(0)))
                     : "P";
-            float textY = center.y - ((tokenTextPaint.descent() + tokenTextPaint.ascent()) / 2f);
-            canvas.drawText(initial, center.x, textY, tokenTextPaint);
+            float textY = cy - ((tokenTextPaint.descent() + tokenTextPaint.ascent()) / 2f);
+            canvas.drawText(initial, cx, textY, tokenTextPaint);
         }
     }
 
@@ -685,6 +825,11 @@ public class SnakesLaddersBoardView extends View {
         if (currentAnimator != null) {
             currentAnimator.cancel();
             currentAnimator = null;
+        }
+        if (staticBoardBitmap != null) {
+            staticBoardBitmap.recycle();
+            staticBoardBitmap = null;
+            staticBoardCanvas = null;
         }
         super.onDetachedFromWindow();
     }

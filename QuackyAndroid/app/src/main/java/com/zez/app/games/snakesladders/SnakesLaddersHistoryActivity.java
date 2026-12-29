@@ -10,6 +10,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -73,9 +74,7 @@ public class SnakesLaddersHistoryActivity extends AppCompatActivity {
                 tvWinRate.setText(data.winRatePercent + "%");
                 tvPlayTime.setText(formatDuration(data.totalPlaySeconds));
 
-                items.clear();
-                items.addAll(data.matches);
-                adapter.notifyDataSetChanged();
+                adapter.submitList(data.matches);
                 tvEmpty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
                 if (items.isEmpty()) {
                     tvEmpty.setText("No finished Snakes & Ladders matches yet.");
@@ -99,9 +98,51 @@ public class SnakesLaddersHistoryActivity extends AppCompatActivity {
 
     private static class HistoryAdapter extends RecyclerView.Adapter<HistoryAdapter.VH> {
         private final List<SnakesLaddersModels.HistoryMatch> data;
+        private final SimpleDateFormat dateFmt = new SimpleDateFormat("MMM d, h:mm a", Locale.getDefault());
 
         HistoryAdapter(List<SnakesLaddersModels.HistoryMatch> data) {
             this.data = data;
+        }
+
+        void submitList(List<SnakesLaddersModels.HistoryMatch> next) {
+            final List<SnakesLaddersModels.HistoryMatch> oldCopy = new ArrayList<>(data);
+            final List<SnakesLaddersModels.HistoryMatch> newCopy = next != null ? new ArrayList<>(next) : new ArrayList<>();
+            DiffUtil.DiffResult diff = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+                @Override
+                public int getOldListSize() {
+                    return oldCopy.size();
+                }
+
+                @Override
+                public int getNewListSize() {
+                    return newCopy.size();
+                }
+
+                @Override
+                public boolean areItemsTheSame(int oldPos, int newPos) {
+                    SnakesLaddersModels.HistoryMatch a = oldCopy.get(oldPos);
+                    SnakesLaddersModels.HistoryMatch b = newCopy.get(newPos);
+                    if (a.finishedAt != null && b.finishedAt != null) {
+                        return a.finishedAt.equals(b.finishedAt)
+                                && String.valueOf(a.opponentName).equals(String.valueOf(b.opponentName));
+                    }
+                    return a == b;
+                }
+
+                @Override
+                public boolean areContentsTheSame(int oldPos, int newPos) {
+                    SnakesLaddersModels.HistoryMatch a = oldCopy.get(oldPos);
+                    SnakesLaddersModels.HistoryMatch b = newCopy.get(newPos);
+                    return a.didWin == b.didWin
+                            && a.myFinalPosition == b.myFinalPosition
+                            && a.opponentFinalPosition == b.opponentFinalPosition
+                            && a.durationSeconds == b.durationSeconds
+                            && String.valueOf(a.opponentName).equals(String.valueOf(b.opponentName));
+                }
+            });
+            data.clear();
+            data.addAll(newCopy);
+            diff.dispatchUpdatesTo(this);
         }
 
         @NonNull
@@ -136,7 +177,7 @@ public class SnakesLaddersHistoryActivity extends AppCompatActivity {
             if (iso == null || iso.isEmpty()) return "Recent";
             try {
                 Date d = Date.from(java.time.Instant.parse(iso));
-                return new SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()).format(d);
+                return dateFmt.format(d);
             } catch (Exception e) {
                 return iso.length() > 10 ? iso.substring(0, 10) : iso;
             }

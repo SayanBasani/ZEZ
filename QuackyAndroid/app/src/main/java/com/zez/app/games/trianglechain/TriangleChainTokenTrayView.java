@@ -2,6 +2,7 @@ package com.zez.app.games.trianglechain;
 
 import android.animation.ValueAnimator;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.CornerPathEffect;
@@ -13,7 +14,6 @@ import android.view.View;
 
 import androidx.annotation.Nullable;
 
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -21,8 +21,8 @@ import java.util.Set;
  * Tilted corner triangular token rack matching the Triango reference:
  * - Top-left tray (pointRight = true): vertical left edge, apex pointing right.
  * - Bottom-right tray (pointRight = false): vertical right edge, apex pointing left.
- * Displays 21 Y-shaped wedge token slots (6 columns: 6+5+4+3+2+1 or 1+2+3+4+5+6)
- * that deplete from the apex inward for both players.
+ * Caches static triangular chassis & 21 recessed empty sockets to an offscreen Bitmap
+ * so active turn glow and filled token rendering require zero allocations per frame.
  */
 public class TriangleChainTokenTrayView extends View {
 
@@ -49,6 +49,21 @@ public class TriangleChainTokenTrayView extends View {
 
     private final Path trayShadowPath = new Path();
     private final Path trayPath = new Path();
+    private final float[] slotX = new float[TOTAL_TOKENS];
+    private final float[] slotY = new float[TOTAL_TOKENS];
+    private float cachedTokArm = 10f;
+    private final int[] tempWinLoc = new int[2];
+
+    private Bitmap staticTrayBitmap;
+    private Canvas staticTrayCanvas;
+    private Bitmap staticGlowBitmap;
+    private Canvas staticGlowCanvas;
+    private Bitmap staticActiveBorderBitmap;
+    private Canvas staticActiveBorderCanvas;
+    private Bitmap staticInactiveBorderBitmap;
+    private Canvas staticInactiveBorderCanvas;
+    private final Paint bitmapAlphaPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private boolean staticTrayDirty = true;
 
     public TriangleChainTokenTrayView(Context context) {
         super(context);
@@ -104,17 +119,24 @@ public class TriangleChainTokenTrayView extends View {
     }
 
     public void setAccentColor(int color) {
-        this.accentColor = color;
-        applyAccentColor(color);
-        invalidate();
+        if (this.accentColor != color) {
+            this.accentColor = color;
+            applyAccentColor(color);
+            staticTrayDirty = true;
+            invalidate();
+        }
     }
 
     /**
      * @param invert true for bottom-right tray (pointing left); false for top-left tray (pointing right).
      */
     public void setInvertVertical(boolean invert) {
-        this.pointRight = !invert;
-        invalidate();
+        boolean nextPointRight = !invert;
+        if (this.pointRight != nextPointRight) {
+            this.pointRight = nextPointRight;
+            staticTrayDirty = true;
+            invalidate();
+        }
     }
 
     public void setRemainingCount(int remaining) {
@@ -137,10 +159,6 @@ public class TriangleChainTokenTrayView extends View {
         invalidate();
     }
 
-    /**
-     * Pure-Java slot fill rule ensuring BOTH Player 1 (pointRight = true) and Player 2
-     * (pointRight = false) deplete from their apex inward toward the base.
-     */
     public static boolean isSlotFilled(int slotIndex, int remainingCount, boolean pointRight) {
         int clamped = Math.max(0, Math.min(TOTAL_TOKENS, remainingCount));
         if (slotIndex < 0 || slotIndex >= TOTAL_TOKENS) return false;
@@ -152,10 +170,6 @@ public class TriangleChainTokenTrayView extends View {
         }
     }
 
-    /**
-     * Returns the slot index of the next apex-most token consumed when transitioning from
-     * previousRemaining to (previousRemaining - stepOffset - 1).
-     */
     public static int getConsumedSlotIndex(int previousRemaining, int stepOffset, boolean pointRight) {
         int targetRemaining = Math.max(1, Math.min(TOTAL_TOKENS, previousRemaining - stepOffset));
         if (pointRight) {
@@ -181,32 +195,11 @@ public class TriangleChainTokenTrayView extends View {
         float h = getHeight();
         if (w <= 4f || h <= 4f || slotIndex < 0 || slotIndex >= TOTAL_TOKENS) return false;
 
-        float pad = Math.min(w, h) * 0.06f;
-        int cols = 6;
-        float innerW = w - pad * 2f - w * 0.14f;
-        float innerLeft = pointRight ? (pad + w * 0.04f) : (pad + w * 0.10f);
-        float colStep = innerW / cols;
-        float tokArm = Math.min(colStep * 0.25f, h / 23f);
-        float rowStep = tokArm * 2.85f;
-
-        int index = 0;
-        for (int c = 0; c < cols; c++) {
-            int countInCol = pointRight ? (cols - c) : (c + 1);
-            float cx = innerLeft + (c + 0.5f) * colStep;
-            float colHeight = (countInCol - 1) * rowStep;
-            float startY = (h - colHeight) * 0.5f;
-            for (int r = 0; r < countInCol; r++) {
-                if (index == slotIndex) {
-                    int[] winLoc = new int[2];
-                    getLocationInWindow(winLoc);
-                    outXY[0] = Math.round(winLoc[0] + cx);
-                    outXY[1] = Math.round(winLoc[1] + startY + r * rowStep);
-                    return true;
-                }
-                index++;
-            }
-        }
-        return false;
+        ensureStaticTrayBitmap();
+        getLocationInWindow(tempWinLoc);
+        outXY[0] = Math.round(tempWinLoc[0] + slotX[slotIndex]);
+        outXY[1] = Math.round(tempWinLoc[1] + slotY[slotIndex]);
+        return true;
     }
 
     public void setActiveTurn(boolean active) {
@@ -223,6 +216,13 @@ public class TriangleChainTokenTrayView extends View {
             stopGlowAnimator();
         }
         invalidate();
+    }
+
+    public void restartGlowIfNeeded() {
+        if (activeTurn) {
+            startGlowAnimator();
+            invalidate();
+        }
     }
 
     public boolean isActiveTurn() {
@@ -255,6 +255,7 @@ public class TriangleChainTokenTrayView extends View {
     }
 
     private boolean areSystemAnimationsDisabled() {
+        if (!ValueAnimator.areAnimatorsEnabled()) return true;
         try {
             float scale = Settings.Global.getFloat(
                     getContext().getContentResolver(),
@@ -266,9 +267,55 @@ public class TriangleChainTokenTrayView extends View {
     }
 
     @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        if (w > 4 && h > 4) {
+            allocateStaticBitmaps(w, h);
+            staticTrayDirty = true;
+            ensureStaticTrayBitmap();
+        }
+    }
+
+    @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         stopGlowAnimator();
+        recycleStaticBitmaps();
+    }
+
+    private void allocateStaticBitmaps(int w, int h) {
+        recycleStaticBitmaps();
+        staticTrayBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        staticTrayCanvas = new Canvas(staticTrayBitmap);
+        staticGlowBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        staticGlowCanvas = new Canvas(staticGlowBitmap);
+        staticActiveBorderBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        staticActiveBorderCanvas = new Canvas(staticActiveBorderBitmap);
+        staticInactiveBorderBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        staticInactiveBorderCanvas = new Canvas(staticInactiveBorderBitmap);
+    }
+
+    private void recycleStaticBitmaps() {
+        if (staticTrayBitmap != null) {
+            staticTrayBitmap.recycle();
+            staticTrayBitmap = null;
+            staticTrayCanvas = null;
+        }
+        if (staticGlowBitmap != null) {
+            staticGlowBitmap.recycle();
+            staticGlowBitmap = null;
+            staticGlowCanvas = null;
+        }
+        if (staticActiveBorderBitmap != null) {
+            staticActiveBorderBitmap.recycle();
+            staticActiveBorderBitmap = null;
+            staticActiveBorderCanvas = null;
+        }
+        if (staticInactiveBorderBitmap != null) {
+            staticInactiveBorderBitmap.recycle();
+            staticInactiveBorderBitmap = null;
+            staticInactiveBorderCanvas = null;
+        }
     }
 
     private void applyAccentColor(int color) {
@@ -284,6 +331,74 @@ public class TriangleChainTokenTrayView extends View {
         tokenFillPaint.setColor(color);
     }
 
+    private void ensureStaticTrayBitmap() {
+        int w = getWidth();
+        int h = getHeight();
+        if (w <= 4 || h <= 4) return;
+        if (staticTrayBitmap == null || staticGlowBitmap == null
+                || staticActiveBorderBitmap == null || staticInactiveBorderBitmap == null
+                || staticTrayBitmap.getWidth() != w || staticTrayBitmap.getHeight() != h) {
+            allocateStaticBitmaps(w, h);
+            staticTrayDirty = true;
+        }
+        if (!staticTrayDirty || staticTrayCanvas == null) return;
+
+        staticTrayBitmap.eraseColor(Color.TRANSPARENT);
+        staticGlowBitmap.eraseColor(Color.TRANSPARENT);
+        staticActiveBorderBitmap.eraseColor(Color.TRANSPARENT);
+        staticInactiveBorderBitmap.eraseColor(Color.TRANSPARENT);
+        float pad = Math.min(w, h) * 0.06f;
+        float d = getResources().getDisplayMetrics().density;
+
+        buildTrianglePath(trayShadowPath, w, h, pad, 4f * d);
+        buildTrianglePath(trayPath, w, h, pad, 0f);
+
+        staticTrayCanvas.drawPath(trayShadowPath, trayShadowPaint);
+        staticTrayCanvas.drawPath(trayPath, trayBgPaint);
+
+        int accentR = Color.red(accentColor);
+        int accentG = Color.green(accentColor);
+        int accentB = Color.blue(accentColor);
+        trayGlowPaint.setColor(Color.argb(255, accentR, accentG, accentB));
+        staticGlowCanvas.drawPath(trayPath, trayGlowPaint);
+
+        trayBorderPaint.setStrokeWidth(2.2f * d);
+        trayBorderPaint.setColor(Color.argb(240, accentR, accentG, accentB));
+        staticActiveBorderCanvas.drawPath(trayPath, trayBorderPaint);
+
+        trayBorderPaint.setStrokeWidth(1.4f * d);
+        trayBorderPaint.setColor(Color.argb(95, accentR, accentG, accentB));
+        staticInactiveBorderCanvas.drawPath(trayPath, trayBorderPaint);
+
+        int cols = 6;
+        float innerW = w - pad * 2f - w * 0.14f;
+        float innerLeft = pointRight ? (pad + w * 0.04f) : (pad + w * 0.10f);
+        float colStep = innerW / cols;
+        cachedTokArm = Math.min(colStep * 0.25f, h / 23f);
+
+        tokenShadowPaint.setStrokeWidth(cachedTokArm * 0.72f);
+        tokenFillPaint.setStrokeWidth(cachedTokArm * 0.58f);
+        tokenSlotPaint.setStrokeWidth(cachedTokArm * 0.58f);
+        tokenHighlightPaint.setStrokeWidth(cachedTokArm * 0.20f);
+
+        float rowStep = cachedTokArm * 2.85f;
+        int index = 0;
+        for (int c = 0; c < cols; c++) {
+            int countInCol = pointRight ? (cols - c) : (c + 1);
+            float cx = innerLeft + (c + 0.5f) * colStep;
+            float colHeight = (countInCol - 1) * rowStep;
+            float startY = (h - colHeight) * 0.5f;
+            for (int r = 0; r < countInCol && index < TOTAL_TOKENS; r++) {
+                float cy = startY + r * rowStep;
+                slotX[index] = cx;
+                slotY[index] = cy;
+                drawYToken(staticTrayCanvas, cx, cy, cachedTokArm, tokenSlotPaint);
+                index++;
+            }
+        }
+        staticTrayDirty = false;
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
@@ -291,58 +406,32 @@ public class TriangleChainTokenTrayView extends View {
         float h = getHeight();
         if (w <= 4f || h <= 4f) return;
 
-        float pad = Math.min(w, h) * 0.06f;
-        float d = getResources().getDisplayMetrics().density;
-
-        buildTrianglePath(trayShadowPath, w, h, pad, 4f * d);
-        buildTrianglePath(trayPath, w, h, pad, 0f);
-
-        canvas.drawPath(trayShadowPath, trayShadowPaint);
-        canvas.drawPath(trayPath, trayBgPaint);
-        if (activeTurn) {
-            int glowAlpha = Math.round(55 + 80 * glowPhase);
-            trayGlowPaint.setColor(Color.argb(glowAlpha, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)));
-            trayBorderPaint.setStrokeWidth(2.2f * d);
-            trayBorderPaint.setColor(Color.argb(240, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)));
-            canvas.drawPath(trayPath, trayGlowPaint);
-        } else {
-            trayBorderPaint.setStrokeWidth(1.4f * d);
-            trayBorderPaint.setColor(Color.argb(95, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)));
+        ensureStaticTrayBitmap();
+        if (staticTrayBitmap != null) {
+            canvas.drawBitmap(staticTrayBitmap, 0f, 0f, null);
         }
-        canvas.drawPath(trayPath, trayBorderPaint);
 
-        // Draw 21 Y-shaped token slots in 6 vertical columns (6+5+4+3+2+1 or 1+2+3+4+5+6)
-        int cols = 6;
-        float innerW = w - pad * 2f - w * 0.14f;
-        float innerLeft = pointRight ? (pad + w * 0.04f) : (pad + w * 0.10f);
-        float colStep = innerW / cols;
-        float tokArm = Math.min(colStep * 0.25f, h / 23f);
+        if (activeTurn) {
+            if (staticGlowBitmap != null) {
+                bitmapAlphaPaint.setAlpha(Math.round(55 + 80 * glowPhase));
+                canvas.drawBitmap(staticGlowBitmap, 0f, 0f, bitmapAlphaPaint);
+            }
+            if (staticActiveBorderBitmap != null) {
+                canvas.drawBitmap(staticActiveBorderBitmap, 0f, 0f, null);
+            }
+        } else if (staticInactiveBorderBitmap != null) {
+            canvas.drawBitmap(staticInactiveBorderBitmap, 0f, 0f, null);
+        }
 
-        tokenShadowPaint.setStrokeWidth(tokArm * 0.72f);
-        tokenFillPaint.setStrokeWidth(tokArm * 0.58f);
-        tokenSlotPaint.setStrokeWidth(tokArm * 0.58f);
-        tokenHighlightPaint.setStrokeWidth(tokArm * 0.20f);
-
-        int index = 0;
-        for (int c = 0; c < cols; c++) {
-            int countInCol = pointRight ? (cols - c) : (c + 1);
-            float cx = innerLeft + (c + 0.5f) * colStep;
-            float rowStep = tokArm * 2.85f;
-            float colHeight = (countInCol - 1) * rowStep;
-            float startY = (h - colHeight) * 0.5f;
-
-            for (int r = 0; r < countInCol; r++) {
-                float cy = startY + r * rowStep;
-                boolean filled = isSlotFilled(index, remainingCount, pointRight)
-                        && !inFlightHiddenSlots.contains(index);
-                if (filled) {
-                    drawYToken(canvas, cx, cy + 1.5f, tokArm, tokenShadowPaint);
-                    drawYToken(canvas, cx, cy, tokArm, tokenFillPaint);
-                    drawYToken(canvas, cx, cy - 0.8f, tokArm * 0.85f, tokenHighlightPaint);
-                } else {
-                    drawYToken(canvas, cx, cy, tokArm, tokenSlotPaint);
-                }
-                index++;
+        for (int index = 0; index < TOTAL_TOKENS; index++) {
+            boolean filled = isSlotFilled(index, remainingCount, pointRight)
+                    && !inFlightHiddenSlots.contains(index);
+            if (filled) {
+                float cx = slotX[index];
+                float cy = slotY[index];
+                drawYToken(canvas, cx, cy + 1.5f, cachedTokArm, tokenShadowPaint);
+                drawYToken(canvas, cx, cy, cachedTokArm, tokenFillPaint);
+                drawYToken(canvas, cx, cy - 0.8f, cachedTokArm * 0.85f, tokenHighlightPaint);
             }
         }
     }

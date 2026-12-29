@@ -192,18 +192,41 @@ public class TriangleChainActivity extends AppCompatActivity {
         styleDarkPlayerCard(cardP2, false, TriangleChainBoardView.COLOR_P2_CORAL);
     }
 
+    private android.graphics.drawable.GradientDrawable cardP1Bg;
+    private android.graphics.drawable.GradientDrawable cardP2Bg;
+
     private void styleDarkPlayerCard(LinearLayout card, boolean isTurn, int accentColor) {
         if (card == null) return;
         float d = getResources().getDisplayMetrics().density;
-        android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
-        gd.setCornerRadius(14f * d);
+        android.graphics.drawable.GradientDrawable gd;
+        if (card == cardP1) {
+            if (cardP1Bg == null) {
+                cardP1Bg = new android.graphics.drawable.GradientDrawable();
+                cardP1Bg.setCornerRadius(14f * d);
+                card.setBackgroundTintList(null);
+                card.setBackground(cardP1Bg);
+            }
+            gd = cardP1Bg;
+        } else if (card == cardP2) {
+            if (cardP2Bg == null) {
+                cardP2Bg = new android.graphics.drawable.GradientDrawable();
+                cardP2Bg.setCornerRadius(14f * d);
+                card.setBackgroundTintList(null);
+                card.setBackground(cardP2Bg);
+            }
+            gd = cardP2Bg;
+        } else {
+            gd = new android.graphics.drawable.GradientDrawable();
+            gd.setCornerRadius(14f * d);
+            card.setBackgroundTintList(null);
+            card.setBackground(gd);
+        }
         int baseBg = Color.parseColor("#1B2336");
         gd.setColor(isTurn
                 ? androidx.core.graphics.ColorUtils.blendARGB(baseBg, accentColor, 0.14f)
                 : baseBg);
         gd.setStroke(Math.round((isTurn ? 2f : 1f) * d),
                 isTurn ? accentColor : Color.parseColor("#2E3B56"));
-        card.setBackground(gd);
     }
 
     private void updateSoundIcon() {
@@ -734,20 +757,31 @@ public class TriangleChainActivity extends AppCompatActivity {
         }
         if (text == null) return;
 
-        // Position near the scoring player's tray sloped edge so the center board remains unobstructed
+        // Position using translationX/Y without mutating LayoutParams or toggling GONE (prevents mid-turn layout shifts)
         float d = getResources().getDisplayMetrics().density;
-        android.widget.FrameLayout.LayoutParams lp = (android.widget.FrameLayout.LayoutParams) comboView.getLayoutParams();
-        if (eval.scoringPlayerIndex == 1) {
-            lp.gravity = android.view.Gravity.BOTTOM | android.view.Gravity.END;
-            lp.setMargins(0, 0, Math.round(18f * d), Math.round(190f * d));
+        View parentView = (View) comboView.getParent();
+        int pw = parentView != null ? parentView.getWidth() : 0;
+        int ph = parentView != null ? parentView.getHeight() : 0;
+        if (eval.scoringPlayerIndex == 1 && pw > 0 && ph > 0) {
+            comboView.setTranslationX(Math.max(0f, pw - comboView.getWidth() - 18f * d));
+            comboView.setTranslationY(Math.max(0f, ph - comboView.getHeight() - 190f * d));
         } else {
-            lp.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
-            lp.setMargins(Math.round(14f * d), Math.round(225f * d), 0, 0);
+            comboView.setTranslationX(14f * d);
+            comboView.setTranslationY(225f * d);
         }
-        comboView.setLayoutParams(lp);
         comboView.configure(text, accent, isTriango);
 
         comboView.animate().cancel();
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            comboView.setAlpha(1f);
+            comboView.setScaleX(1f);
+            comboView.setScaleY(1f);
+            comboView.setVisibility(View.VISIBLE);
+            comboView.postDelayed(() -> {
+                if (comboView != null) comboView.setVisibility(View.INVISIBLE);
+            }, 900);
+            return;
+        }
         comboView.setAlpha(0f);
         comboView.setScaleX(0.6f);
         comboView.setScaleY(0.6f);
@@ -762,7 +796,7 @@ public class TriangleChainActivity extends AppCompatActivity {
                             .setStartDelay(1200)
                             .setDuration(260)
                             .withEndAction(() -> {
-                                if (comboView != null) comboView.setVisibility(View.GONE);
+                                if (comboView != null) comboView.setVisibility(View.INVISIBLE);
                             })
                             .start();
                 })
@@ -901,7 +935,7 @@ public class TriangleChainActivity extends AppCompatActivity {
                     if (layoutResultOverlay != null) layoutResultOverlay.setVisibility(View.GONE);
                     if (comboView != null) {
                         comboView.animate().cancel();
-                        comboView.setVisibility(View.GONE);
+                        comboView.setVisibility(View.INVISIBLE);
                     }
                     applySessionSnapshot(data);
                     startLiveSessionLoop();
@@ -962,6 +996,9 @@ public class TriangleChainActivity extends AppCompatActivity {
         if (audioManager != null) {
             audioManager.onActivityResumed();
         }
+        if (p1TrayView != null) p1TrayView.restartGlowIfNeeded();
+        if (p2TrayView != null) p2TrayView.restartGlowIfNeeded();
+        if (boardView != null) boardView.restartPulseIfNeeded();
     }
 
     @Override

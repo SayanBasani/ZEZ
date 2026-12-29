@@ -33,6 +33,7 @@ public class TriangleChainComboView extends View {
     private int lastW = -1;
     private int lastH = -1;
     private int lastGlowColor = 0;
+    private Paint.FontMetrics cachedFontMetrics;
 
     public TriangleChainComboView(Context context) {
         super(context);
@@ -74,6 +75,7 @@ public class TriangleChainComboView extends View {
         fillPaint.setTextSize(34f * d);
         fillPaint.setLetterSpacing(0.05f);
         fillPaint.setShadowLayer(10f * d, 0f, 3f * d, Color.argb(180, 8, 12, 22));
+        cachedFontMetrics = fillPaint.getFontMetrics();
     }
 
     public void configure(@NonNull String text, @ColorInt int color, boolean isTriango) {
@@ -85,6 +87,7 @@ public class TriangleChainComboView extends View {
         strokePaint.setStrokeWidth((isTriango ? 8.5f : 7.5f) * d);
         fillPaint.setTextSize(textSizePx);
         fillPaint.setColor(color);
+        cachedFontMetrics = fillPaint.getFontMetrics();
         lastGlowColor = 0;
         invalidate();
     }
@@ -126,8 +129,8 @@ public class TriangleChainComboView extends View {
 
         canvas.save();
         canvas.rotate(TILT_DEGREES, cx, cy);
-        Paint.FontMetrics fm = fillPaint.getFontMetrics();
-        float baseline = cy - (fm.ascent + fm.descent) * 0.5f;
+        if (cachedFontMetrics == null) cachedFontMetrics = fillPaint.getFontMetrics();
+        float baseline = cy - (cachedFontMetrics.ascent + cachedFontMetrics.descent) * 0.5f;
         canvas.drawText(label, cx, baseline, strokePaint);
         canvas.drawText(label, cx, baseline, fillPaint);
         canvas.restore();

@@ -6,6 +6,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.provider.Settings;
 import android.util.AttributeSet;
 import android.view.View;
 import android.view.animation.LinearInterpolator;
@@ -13,6 +14,8 @@ import android.view.animation.LinearInterpolator;
 import androidx.annotation.Nullable;
 
 import com.zez.app.theme.ThemeManager;
+
+import java.util.Random;
 
 /**
  * Lightweight animated 6-sided dice view. Animation only visualizes rolling;
@@ -24,6 +27,7 @@ public class SnakesLaddersDiceView extends View {
     private ValueAnimator rollAnimator;
     private int animatedPreviewValue = 1;
     private float tiltDegrees = 0f;
+    private int lastRollTickStep = -1;
 
     private final Paint bodyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint bevelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -32,6 +36,8 @@ public class SnakesLaddersDiceView extends View {
     private final Paint pipPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
     private final RectF bevelRect = new RectF();
+    private final RectF glossRect = new RectF();
+    private final Random random = new Random();
 
     public SnakesLaddersDiceView(Context context) {
         super(context);
@@ -64,27 +70,46 @@ public class SnakesLaddersDiceView extends View {
         invalidate();
     }
 
+    private boolean animatorsEnabled() {
+        if (!ValueAnimator.areAnimatorsEnabled()) return false;
+        try {
+            return Settings.Global.getFloat(
+                    getContext().getContentResolver(),
+                    Settings.Global.ANIMATOR_DURATION_SCALE,
+                    1.0f
+            ) > 0f;
+        } catch (Exception ignored) {
+            return true;
+        }
+    }
+
     public void rollDiceToValue(int diceValue, long durationMs, Runnable onSettled) {
         stopRollingAnimation();
         final int target = Math.max(1, Math.min(6, diceValue));
         this.value = target;
 
-        if (!ValueAnimator.areAnimatorsEnabled()) {
+        if (!animatorsEnabled()) {
             setValue(target);
             if (onSettled != null) onSettled.run();
             return;
         }
 
+        lastRollTickStep = -1;
         rollAnimator = ValueAnimator.ofFloat(0f, 1f);
         rollAnimator.setDuration(Math.max(500L, durationMs));
         rollAnimator.setInterpolator(new android.view.animation.DecelerateInterpolator(1.4f));
 
-        final java.util.Random rnd = new java.util.Random();
         rollAnimator.addUpdateListener(anim -> {
             float f = (float) anim.getAnimatedValue();
             if (f < 0.80f) {
-                animatedPreviewValue = 1 + rnd.nextInt(6);
-                tiltDegrees = (float) Math.sin(f * Math.PI * 8.0) * (22f * (1f - f * 0.5f));
+                // Crisp discrete ~75ms tick steps instead of unreadable 60fps jitter
+                int step = (int) (f * 7.5f);
+                if (step != lastRollTickStep) {
+                    lastRollTickStep = step;
+                    int next = 1 + ((animatedPreviewValue + random.nextInt(5)) % 6);
+                    animatedPreviewValue = next;
+                }
+                tiltDegrees = (float) Math.sin(f * Math.PI * 8.0) * (20f * (1f - f * 0.5f));
                 float scale = 1.0f + (float) Math.sin(f * Math.PI) * 0.16f;
                 setScaleX(scale);
                 setScaleY(scale);
@@ -125,7 +150,8 @@ public class SnakesLaddersDiceView extends View {
 
     public void startRollingAnimation() {
         stopRollingAnimation();
-        if (!ValueAnimator.areAnimatorsEnabled()) return;
+        if (!animatorsEnabled()) return;
+        lastRollTickStep = -1;
         rollAnimator = ValueAnimator.ofFloat(0f, 1f);
         rollAnimator.setDuration(420);
         rollAnimator.setRepeatCount(ValueAnimator.INFINITE);
@@ -176,6 +202,13 @@ public class SnakesLaddersDiceView extends View {
         canvas.rotate(tiltDegrees, w / 2f, h / 2f);
         canvas.drawRoundRect(bevelRect, radius, radius, bevelPaint);
         canvas.drawRoundRect(rect, radius, radius, bodyPaint);
+
+        // Specular upper gloss bevel highlight for tactile 3D sheen
+        glossRect.set(rect.left + rect.width() * 0.10f, rect.top + rect.height() * 0.07f,
+                rect.right - rect.width() * 0.10f, rect.top + rect.height() * 0.36f);
+        glossPaint.setColor(dark ? Color.argb(120, 255, 255, 255) : Color.argb(145, 255, 255, 255));
+        canvas.drawRoundRect(glossRect, radius * 0.65f, radius * 0.65f, glossPaint);
+
         canvas.drawRoundRect(rect, radius, radius, borderPaint);
 
         float cx = rect.centerX();

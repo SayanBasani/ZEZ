@@ -3,7 +3,6 @@ package com.zez.app;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
 import android.media.AudioManager;
 import android.media.ToneGenerator;
 import android.os.Bundle;
@@ -23,6 +22,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.zez.app.games.tictactoe.TicTacToeBotEngine;
+import com.zez.app.games.tictactoe.TicTacToeCellView;
 import com.zez.app.games.tictactoe.TicTacToeLocalEngine;
 import com.zez.app.games.tictactoe.TicTacToeWinningLineView;
 import com.zez.app.games.trianglechain.TriangleChainAudioManager;
@@ -50,13 +50,18 @@ public class TicTacToeActivity extends AppCompatActivity {
     private static final long HUMAN_PLACE_ANIM_MS = 240L;
     private static final long BOT_THINK_DELAY_MS = 1050L;
 
-    private final TextView[] cells = new TextView[9];
+    private final TicTacToeCellView[] cells = new TicTacToeCellView[9];
     private LinearLayout cardPlayerX;
     private LinearLayout cardPlayerO;
+    private TextView tvXSymbol;
+    private TextView tvOSymbol;
     private TextView tvXName;
     private TextView tvOName;
     private TextView tvXScore;
     private TextView tvOScore;
+    private int xAccentColor;
+    private int oAccentColor;
+    private int winAccentColor;
     private TextView tvDrawsScore;
     private TextView tvRound;
     private TextView tvStatus;
@@ -152,8 +157,16 @@ public class TicTacToeActivity extends AppCompatActivity {
     }
 
     private void bindViews() {
+        boolean isDark = com.zez.app.theme.ThemeManager.isDarkMode(this);
+        // Ensure >= 4.5:1 WCAG contrast on both dark and light card surfaces
+        xAccentColor = Color.parseColor(isDark ? "#38BDF8" : "#0369A1");
+        oAccentColor = Color.parseColor(isDark ? "#FB7185" : "#BE123C");
+        winAccentColor = Color.parseColor(isDark ? "#10B981" : "#047857");
+
         cardPlayerX = findViewById(R.id.card_player_x);
         cardPlayerO = findViewById(R.id.card_player_o);
+        tvXSymbol = findViewById(R.id.tv_x_symbol);
+        tvOSymbol = findViewById(R.id.tv_o_symbol);
         tvXName = findViewById(R.id.tv_x_name);
         tvOName = findViewById(R.id.tv_o_name);
         tvXScore = findViewById(R.id.tv_x_score);
@@ -169,10 +182,16 @@ public class TicTacToeActivity extends AppCompatActivity {
         gridBoard = findViewById(R.id.grid_ttt_board);
         winningLineView = findViewById(R.id.ttt_winning_line_view);
 
+        if (tvXSymbol != null) tvXSymbol.setTextColor(xAccentColor);
+        if (tvXScore != null) tvXScore.setTextColor(xAccentColor);
+        if (tvOSymbol != null) tvOSymbol.setTextColor(oAccentColor);
+        if (tvOScore != null) tvOScore.setTextColor(oAccentColor);
+
         if (tvModeBadge != null && gameMode == TicTacToeLocalEngine.GameMode.BOT) {
             tvModeBadge.setText("AI BOT · " + botDifficulty.displayName.toUpperCase());
-            tvModeBadge.setTextColor(Color.parseColor("#38BDF8"));
-            tvModeBadge.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#2238BDF8")));
+            tvModeBadge.setTextColor(xAccentColor);
+            tvModeBadge.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                    Color.argb(34, Color.red(xAccentColor), Color.green(xAccentColor), Color.blue(xAccentColor))));
         }
 
         int[] ids = {
@@ -182,6 +201,9 @@ public class TicTacToeActivity extends AppCompatActivity {
         };
         for (int i = 0; i < 9; i++) {
             cells[i] = findViewById(ids[i]);
+            if (cells[i] != null) {
+                cells[i].setContentDescription("Board cell " + (i + 1) + ", empty");
+            }
         }
 
         if (extraHostName != null && !extraHostName.isEmpty()) tvXName.setText(extraHostName);
@@ -453,8 +475,8 @@ public class TicTacToeActivity extends AppCompatActivity {
         boolean isXTurn = xActive && g.hostId != null && g.hostId.equals(g.currentTurn);
         boolean isOTurn = xActive && g.guestId != null && g.guestId.equals(g.currentTurn) && !isXTurn;
 
-        stylePlayerCard(cardPlayerX, isXTurn, Color.parseColor("#38BDF8"));
-        stylePlayerCard(cardPlayerO, isOTurn, Color.parseColor("#FB7185"));
+        stylePlayerCard(cardPlayerX, isXTurn, xAccentColor);
+        stylePlayerCard(cardPlayerO, isOTurn, oAccentColor);
 
         boolean[] isWinningCell = new boolean[9];
         if (g.winningLine != null) {
@@ -463,38 +485,22 @@ public class TicTacToeActivity extends AppCompatActivity {
             }
         }
 
+        int winnerAccent = winAccentColor;
+        if ("won".equals(g.status) && g.winnerId != null) {
+            winnerAccent = g.winnerId.equals(g.hostId) ? xAccentColor : oAccentColor;
+        }
+
         boolean isEnded = "ended".equals(g.status);
         for (int i = 0; i < 9; i++) {
             String val = g.board[i] != null ? g.board[i] : "";
             String prev = lastRenderedBoard[i];
-            cells[i].setText(val);
-            if ("X".equals(val)) {
-                cells[i].setTextColor(Color.parseColor("#38BDF8"));
-            } else if ("O".equals(val)) {
-                cells[i].setTextColor(Color.parseColor("#FB7185"));
-            }
-
-            if (!val.isEmpty() && !val.equals(prev)) {
-                if (!areSystemAnimationsDisabled()) {
-                    cells[i].setScaleX(0.45f);
-                    cells[i].setScaleY(0.45f);
-                    cells[i].setAlpha(0.3f);
-                    cells[i].animate()
-                            .scaleX(1f)
-                            .scaleY(1f)
-                            .alpha(1f)
-                            .setInterpolator(new android.view.animation.OvershootInterpolator(1.6f))
-                            .setDuration(HUMAN_PLACE_ANIM_MS)
-                            .start();
-                } else {
-                    cells[i].setScaleX(1f);
-                    cells[i].setScaleY(1f);
-                    cells[i].setAlpha(1f);
-                }
-            }
+            int cellMarkColor = "X".equals(val) ? xAccentColor : oAccentColor;
+            boolean animateNewMark = !val.isEmpty() && !val.equals(prev);
+            cells[i].setMark(val, cellMarkColor, animateNewMark);
+            cells[i].setContentDescription("Row " + ((i / 3) + 1) + " column " + ((i % 3) + 1) + ", " + (val.isEmpty() ? "empty" : val));
             lastRenderedBoard[i] = val;
 
-            styleBoardCell(cells[i], isWinningCell[i], !isEnded);
+            styleBoardCell(cells[i], isWinningCell[i], !isEnded, winnerAccent);
             if (isWinningCell[i] && !areSystemAnimationsDisabled()) {
                 cells[i].animate().scaleX(1.06f).scaleY(1.06f).setDuration(220).start();
             } else if (val.isEmpty()) {
@@ -506,7 +512,7 @@ public class TicTacToeActivity extends AppCompatActivity {
 
         if (winningLineView != null) {
             if ("won".equals(g.status) && g.winningLine != null) {
-                winningLineView.animateWinningLine(g.winningLine);
+                winningLineView.animateWinningLine(g.winningLine, winnerAccent);
             } else {
                 winningLineView.clearLine();
             }
@@ -573,21 +579,17 @@ public class TicTacToeActivity extends AppCompatActivity {
         com.zez.app.games.GameUiHelper.stylePlayerCard(card, highlighted, activeStrokeColor);
     }
 
-    private void styleBoardCell(TextView cell, boolean isWinning, boolean enabled) {
+    private void styleBoardCell(TicTacToeCellView cell, boolean isWinning, boolean enabled, int winColor) {
         float density = getResources().getDisplayMetrics().density;
         int surface = com.google.android.material.color.MaterialColors.getColor(cell, R.attr.colorThemeSurface, 0xFF161D2E);
         int border = com.google.android.material.color.MaterialColors.getColor(cell, R.attr.colorThemeBorder, 0xFF2E364D);
-        GradientDrawable gd = new GradientDrawable();
-        gd.setCornerRadius(16 * density);
         if (isWinning) {
-            gd.setColor(Color.parseColor("#2210B981"));
-            gd.setStroke((int) (2.5f * density), Color.parseColor("#10B981"));
+            int winFill = Color.argb(34, Color.red(winColor), Color.green(winColor), Color.blue(winColor));
+            cell.applyPooledAppearance(winFill, winColor, Math.round(2.5f * density), 16f * density);
             com.zez.app.games.GameUiHelper.pulseWin(cell);
         } else {
-            gd.setColor(surface);
-            gd.setStroke((int) (1.2f * density), border);
+            cell.applyPooledAppearance(surface, border, Math.max(1, Math.round(1.2f * density)), 16f * density);
         }
-        cell.setBackground(gd);
         cell.setEnabled(enabled);
     }
 
