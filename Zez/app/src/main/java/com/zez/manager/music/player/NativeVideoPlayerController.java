@@ -1,7 +1,7 @@
 package com.zez.manager.music.player;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.pm.ActivityInfo;
@@ -536,7 +536,7 @@ public class NativeVideoPlayerController {
             labels[i] = o.qualityLabel + (o.hasAudio ? "" : " (HD)");
             if (o.qualityLabel.equalsIgnoreCase(activeLabel)) checked = i;
         }
-        new AlertDialog.Builder(uiContext)
+        new MaterialAlertDialogBuilder(uiContext)
                 .setTitle("Video Quality")
                 .setSingleChoiceItems(labels, checked, (dialog, which) -> {
                     dialog.dismiss();

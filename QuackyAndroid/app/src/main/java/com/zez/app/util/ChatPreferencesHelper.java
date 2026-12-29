@@ -196,4 +196,82 @@ public class ChatPreferencesHelper {
         if (context == null) return;
         getPrefs(context).edit().putBoolean(KEY_ALWAYS_ON_CALL_LISTENER, enabled).apply();
     }
+
+    private static boolean containsId(Context context, String key, String id) {
+        if (context == null || id == null || id.trim().isEmpty()) return false;
+        return getPrefs(context).getStringSet(key, new java.util.HashSet<>()).contains(id.trim());
+    }
+
+    private static void setIdMembership(Context context, String key, String id, boolean present) {
+        if (context == null || id == null || id.trim().isEmpty()) return;
+        String trimmed = id.trim();
+        java.util.Set<String> updated = new java.util.HashSet<>(
+                getPrefs(context).getStringSet(key, new java.util.HashSet<>())
+        );
+        if (present) {
+            updated.add(trimmed);
+        } else {
+            updated.remove(trimmed);
+        }
+        getPrefs(context).edit().putStringSet(key, updated).apply();
+    }
+
+    // Archived Conversations
+    private static final String KEY_ARCHIVED_CONVERSATIONS = "archived_conversations_set";
+
+    public static java.util.Set<String> getArchivedConversations(Context context) {
+        if (context == null) return new java.util.HashSet<>();
+        return new java.util.HashSet<>(getPrefs(context).getStringSet(KEY_ARCHIVED_CONVERSATIONS, new java.util.HashSet<>()));
+    }
+
+    public static boolean isConversationArchived(Context context, String conversationId) {
+        return containsId(context, KEY_ARCHIVED_CONVERSATIONS, conversationId);
+    }
+
+    public static void setConversationArchived(Context context, String conversationId, boolean archived) {
+        setIdMembership(context, KEY_ARCHIVED_CONVERSATIONS, conversationId, archived);
+    }
+
+    // Manually Marked Unread Conversations
+    private static final String KEY_MARKED_UNREAD_CONVERSATIONS = "marked_unread_conversations_set";
+
+    public static boolean isConversationMarkedUnread(Context context, String conversationId) {
+        return containsId(context, KEY_MARKED_UNREAD_CONVERSATIONS, conversationId);
+    }
+
+    public static void setConversationMarkedUnread(Context context, String conversationId, boolean markedUnread) {
+        setIdMembership(context, KEY_MARKED_UNREAD_CONVERSATIONS, conversationId, markedUnread);
+    }
+
+    // Favorite Conversations
+    private static final String KEY_FAVORITE_CONVERSATIONS = "favorite_conversations_set";
+
+    public static java.util.Set<String> getFavoriteConversations(Context context) {
+        if (context == null) return new java.util.HashSet<>();
+        return new java.util.HashSet<>(getPrefs(context).getStringSet(KEY_FAVORITE_CONVERSATIONS, new java.util.HashSet<>()));
+    }
+
+    public static boolean isConversationFavorite(Context context, String conversationId) {
+        return containsId(context, KEY_FAVORITE_CONVERSATIONS, conversationId);
+    }
+
+    public static void setConversationFavorite(Context context, String conversationId, boolean favorite) {
+        setIdMembership(context, KEY_FAVORITE_CONVERSATIONS, conversationId, favorite);
+    }
+
+    // Blocked Users (by userId)
+    private static final String KEY_BLOCKED_USERS = "blocked_users_set";
+
+    public static java.util.Set<String> getBlockedUsers(Context context) {
+        if (context == null) return new java.util.HashSet<>();
+        return new java.util.HashSet<>(getPrefs(context).getStringSet(KEY_BLOCKED_USERS, new java.util.HashSet<>()));
+    }
+
+    public static boolean isUserBlocked(Context context, String userId) {
+        return containsId(context, KEY_BLOCKED_USERS, userId);
+    }
+
+    public static void setUserBlocked(Context context, String userId, boolean blocked) {
+        setIdMembership(context, KEY_BLOCKED_USERS, userId, blocked);
+    }
 }

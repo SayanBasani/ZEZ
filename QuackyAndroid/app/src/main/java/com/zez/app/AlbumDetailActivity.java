@@ -1,6 +1,6 @@
 package com.zez.app;
 
-import android.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -282,7 +282,7 @@ public class AlbumDetailActivity extends AppCompatActivity {
         }
         String sizeFormatted = String.format("%.2f MB", totalBytes / (1024.0 * 1024.0));
 
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Album Info")
                 .setMessage("Name: " + albumName + "\n" +
                         "Total Items: " + currentAlbumMedia.size() + " (" + photoCount + " photos, " + videoCount + " videos)\n" +

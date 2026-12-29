@@ -6,6 +6,7 @@ const { pool } = require("../db");
 const b2Storage = require("../services/b2StorageService");
 const { saveToStorageCache } = require("./storage");
 const chatEventEmitter = require("../services/realtimeEvents");
+const { dispatchRealtimeEvent, getRoutingSnapshot } = require("../services/routingService");
 const { deviceAuth } = require("../middleware/deviceAuth");
 const { resolveWebSession, webSessionAuth } = require("../middleware/webSessionAuth");
 const { mapChatGameLifecycle, recordGameFailure } = require("../services/gameLifecycle");
@@ -925,7 +926,8 @@ router.get("/messages", requireChatUserAuth, async (req, res) => {
       });
     }
 
-    const queryParams = [convId, parseInt(limit, 10) || 50];
+    const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 200);
+    const queryParams = [convId, safeLimit + 1];
 
     let userDeleteClause = "";
     if (userId) {
@@ -983,8 +985,11 @@ router.get("/messages", requireChatUserAuth, async (req, res) => {
         : Promise.resolve({ rows: [] }),
     ]);
 
+    const hasMore = result.rows.length > safeLimit;
+    const pageRows = hasMore ? result.rows.slice(0, safeLimit) : result.rows;
+
     // Auto mark received unread messages as 'read' only when unread rows actually exist in the fetched slice
-    const hasUnread = result.rows.some(
+    const hasUnread = pageRows.some(
       (m) => String(m.receiver_id) === cleanUid && m.status !== "read"
     );
     if (hasUnread) {
@@ -999,7 +1004,7 @@ router.get("/messages", requireChatUserAuth, async (req, res) => {
     }
 
     // Return in ascending chronological order for chat view
-    const messages = result.rows.reverse();
+    const messages = pageRows.reverse();
 
     // Query peer status for accurate online / last seen indicator
     let peerStatus = null;
@@ -1020,6 +1025,7 @@ router.get("/messages", requireChatUserAuth, async (req, res) => {
       isSecretMode: convRow ? !!convRow.is_secret_mode : false,
       secretSessionId: convRow ? convRow.secret_session_id : null,
       peer_status: peerStatus,
+      has_more: hasMore,
       messages
     });
   } catch (err) {
@@ -1126,8 +1132,8 @@ router.post(["/messages/send", "/messages"], requireChatUserAuth, async (req, re
       enrichedMessage.sender_phone = senderRes.rows[0].phone_number;
     }
 
-    // Immediately dispatch real-time event to wake receiver's live connection (<1ms)
-    chatEventEmitter.emit(`message:${receiver_id}`, enrichedMessage);
+    // Immediately dispatch real-time event across hosts to wake receiver's live socket (<100ms)
+    dispatchRealtimeEvent(`message:${receiver_id}`, enrichedMessage, req);
 
     return res.json({ success: true, message: sentMessage });
   } catch (err) {
@@ -1277,6 +1283,79 @@ router.get("/live-updates", requireChatUserAuth, async (req, res) => {
   }
 });
 
+// 7a-bis. Unified 3-in-1 lightweight delta pulse for fallback mode (chat + call + alarms + shared backend route)
+// GET /api/chat/pulse?userId=...&since=...
+router.get("/pulse", requireChatUserAuth, async (req, res) => {
+  try {
+    const userId = req.authenticatedUserId;
+    const deviceId = req.deviceId || null;
+    const since = req.query.since;
+
+    let sinceDate = null;
+    if (since) {
+      const parsed = new Date(since);
+      if (!isNaN(parsed.getTime()) && parsed.getTime() <= Date.now() + 2000) {
+        sinceDate = parsed;
+      }
+    }
+
+    const msgPromise = sinceDate
+      ? pool.query(
+          `SELECT 1 FROM public.chat_messages
+           WHERE receiver_id = $1 AND sender_id != $1
+             AND (status = 'sent' OR (status != 'read' AND created_at > $2))
+           LIMIT 1`,
+          [userId, sinceDate]
+        ).catch(() => ({ rowCount: 0 }))
+      : pool.query(
+          `SELECT 1 FROM public.chat_messages
+           WHERE receiver_id = $1 AND sender_id != $1 AND status = 'sent'
+           LIMIT 1`,
+          [userId]
+        ).catch(() => ({ rowCount: 0 }));
+
+    const callPromise = pool.query(
+      `SELECT id FROM public.active_calls
+       WHERE callee_id = $1 AND status IN ('calling', 'ringing')
+         AND started_at > NOW() - INTERVAL '60 seconds'
+       ORDER BY started_at DESC LIMIT 1`,
+      [userId]
+    ).catch(() => ({ rowCount: 0, rows: [] }));
+
+    const alarmPromise = deviceId
+      ? pool.query(
+          `SELECT COUNT(*)::int AS cnt,
+                  COALESCE(FLOOR(EXTRACT(EPOCH FROM MAX(updated_at)))::bigint, 0) AS max_ts
+             FROM public.device_alarms
+            WHERE device_id = $1`,
+          [deviceId]
+        ).catch(() => ({ rows: [{ cnt: 0, max_ts: 0 }] }))
+      : Promise.resolve({ rows: [{ cnt: 0, max_ts: 0 }] });
+
+    const [msgRes, callRes, alarmRes, routing] = await Promise.all([
+      msgPromise,
+      callPromise,
+      alarmPromise,
+      getRoutingSnapshot().catch(() => null),
+    ]);
+
+    const aRow = alarmRes.rows && alarmRes.rows[0] ? alarmRes.rows[0] : { cnt: 0, max_ts: 0 };
+    const alarmsVersion = `${aRow.cnt || 0}:${aRow.max_ts || 0}`;
+
+    return res.json({
+      success: true,
+      hasNewMessages: msgRes.rowCount > 0,
+      hasIncomingCall: callRes.rowCount > 0,
+      incomingCallId: callRes.rowCount > 0 ? callRes.rows[0].id : null,
+      alarmsVersion,
+      routing,
+    });
+  } catch (err) {
+    console.error("Error in /api/chat/pulse:", err);
+    return res.status(500).json({ success: false, error: "Internal server error in pulse." });
+  }
+});
+
 // 7b. Update typing indicator status
 // POST /api/chat/typing
 // Body: { conversationId, userId, isTyping }
@@ -1308,11 +1387,11 @@ router.post("/typing", requireChatUserAuth, async (req, res) => {
     if (peers) {
       for (const pId of peers) {
         if (String(pId) !== String(userId)) {
-          chatEventEmitter.emit(`typing:${pId}`, {
+          dispatchRealtimeEvent(`typing:${pId}`, {
             conversation_id: String(conversationId),
             sender_id: String(userId),
             is_typing: isTyping,
-          });
+          }, req);
         }
       }
     }
@@ -1539,11 +1618,11 @@ router.post("/messages/status", requireChatUserAuth, async (req, res) => {
       const messageIds = updRes.rows.map(r => r.id);
       for (const sid of senderIds) {
         rememberConversationPeers(conversation_id, sid, receiver_id);
-        chatEventEmitter.emit(`status:${sid}`, {
+        dispatchRealtimeEvent(`status:${sid}`, {
           conversation_id: String(conversation_id),
           status,
           messageIds,
-        });
+        }, req);
       }
     }
 
@@ -1582,11 +1661,11 @@ router.post("/messages/:id/react", requireChatUserAuth, async (req, res) => {
     const updated = result.rows[0];
     const targetId = String(updated.sender_id) === String(authUserId) ? updated.receiver_id : updated.sender_id;
     if (targetId) {
-      chatEventEmitter.emit(`status:${targetId}`, {
+      dispatchRealtimeEvent(`status:${targetId}`, {
         id: updated.id,
         conversation_id: updated.conversation_id,
         reaction: updated.reaction,
-      });
+      }, req);
     }
 
     return res.json({ success: true, message: updated });
@@ -1630,11 +1709,11 @@ router.post("/messages/:id/delete", requireChatUserAuth, async (req, res) => {
         [messageId]
       );
       if (msg.receiver_id) {
-        chatEventEmitter.emit(`status:${msg.receiver_id}`, {
+        dispatchRealtimeEvent(`status:${msg.receiver_id}`, {
           id: messageId,
           conversation_id: msg.conversation_id,
           is_deleted_for_everyone: true,
-        });
+        }, req);
       }
       return res.json({ success: true, type: "for_everyone", id: messageId });
     } else {

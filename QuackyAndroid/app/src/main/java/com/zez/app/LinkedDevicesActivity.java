@@ -38,6 +38,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -518,7 +519,7 @@ public class LinkedDevicesActivity extends AppCompatActivity {
         wrap.setPadding(pad, pad / 2, pad, 0);
         wrap.addView(et);
 
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Paste Pairing Code")
                 .setMessage("Copy the pairing code shown under the QR code in Quacky Web and paste it here.")
                 .setView(wrap)
@@ -537,7 +538,7 @@ public class LinkedDevicesActivity extends AppCompatActivity {
 
     private void confirmApproveChallenge(ChatApiClient.QrPairChallenge challenge) {
         if (isApproving) return;
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Link Quacky Web?")
                 .setMessage("Approving this QR code signs the browser into your Quacky chats until you log it out from Linked Devices.")
                 .setPositiveButton("Link Browser", (d, w) -> executeApprove(challenge))
@@ -567,7 +568,7 @@ public class LinkedDevicesActivity extends AppCompatActivity {
     }
 
     private void confirmRevokeDevice(ChatApiClient.LinkedWebDevice dev) {
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Log out " + dev.browserLabel + "?")
                 .setMessage("This browser will immediately lose access to your Quacky chats.")
                 .setPositiveButton("Log out", (d, w) -> {
@@ -589,7 +590,7 @@ public class LinkedDevicesActivity extends AppCompatActivity {
     }
 
     private void confirmLogoutAll() {
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Log out all web devices?")
                 .setMessage("All browsers currently linked to your account will be signed out immediately.")
                 .setPositiveButton("Log out all", (d, w) -> {

@@ -727,13 +727,59 @@ public class ChatApiClient {
         public IncomingCallInfo incomingCall = null;
     }
 
+    public static class PulseResult {
+        public boolean endpointUnsupported = false;
+        public boolean hasNewMessages = false;
+        public boolean hasIncomingCall = false;
+        public String incomingCallId = null;
+        public String alarmsVersion = null;
+    }
+
+    /**
+     * Unified 3-in-1 lightweight delta check for fallback polling (chat + call + alarms + backend routing).
+     */
+    public static PulseResult fetchPulseSync(Context context, String userId, String sinceTimestamp) {
+        if (context == null || userId == null) return null;
+        StringBuilder sb = new StringBuilder(getBaseUrl(context))
+                .append("/api/chat/pulse?userId=").append(Uri.encode(userId));
+        if (sinceTimestamp != null && !sinceTimestamp.trim().isEmpty()) {
+            sb.append("&since=").append(Uri.encode(sinceTimestamp.trim()));
+        }
+        Request request = authedBuilder(context, sb.toString()).get().build();
+        try (Response response = client.newCall(request).execute()) {
+            if (response.code() == 404) {
+                PulseResult unsupported = new PulseResult();
+                unsupported.endpointUnsupported = true;
+                return unsupported;
+            }
+            if (!response.isSuccessful() || response.body() == null) return null;
+            JsonObject json = JsonParser.parseString(response.body().string()).getAsJsonObject();
+            if (json.has("routing") && json.get("routing").isJsonObject()) {
+                BackendFailoverManager.applyServerRoutingJson(context, json.getAsJsonObject("routing"));
+            }
+            PulseResult res = new PulseResult();
+            res.hasNewMessages = json.has("hasNewMessages") && !json.get("hasNewMessages").isJsonNull() && json.get("hasNewMessages").getAsBoolean();
+            res.hasIncomingCall = json.has("hasIncomingCall") && !json.get("hasIncomingCall").isJsonNull() && json.get("hasIncomingCall").getAsBoolean();
+            res.incomingCallId = optStr(json, "incomingCallId", null);
+            res.alarmsVersion = optStr(json, "alarmsVersion", null);
+            return res;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     public static LiveUpdateResult listenForLiveUpdatesSync(Context context, String userId) {
         return listenForLiveUpdatesSync(context, userId, null);
     }
 
     public static LiveUpdateResult listenForLiveUpdatesSync(Context context, String userId, String sinceTimestamp) {
         if (context == null || userId == null) return null;
-        StringBuilder sb = new StringBuilder(getBaseUrl(context))
+        // Long-polling must hit a persistent Node/WS host rather than stateless Cloudflare Workers
+        String base = BackendFailoverManager.getActiveWsUrl(context);
+        if (base == null || base.isEmpty() || BackendFailoverManager.isLocalDevUrl(getBaseUrl(context))) {
+            base = getBaseUrl(context);
+        }
+        StringBuilder sb = new StringBuilder(base)
                 .append("/api/chat/live-updates?userId=").append(Uri.encode(userId));
         if (sinceTimestamp != null && !sinceTimestamp.trim().isEmpty()) {
             sb.append("&since=").append(Uri.encode(sinceTimestamp.trim()));

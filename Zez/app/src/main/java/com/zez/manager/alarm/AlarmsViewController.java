@@ -17,6 +17,7 @@ import android.widget.ToggleButton;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -191,7 +192,7 @@ public class AlarmsViewController {
                     Toast.makeText(activity, "Select alarms first", Toast.LENGTH_SHORT).show();
                     return;
                 }
-                new AlertDialog.Builder(activity)
+                new MaterialAlertDialogBuilder(activity)
                         .setTitle("Delete Alarms")
                         .setMessage("Delete " + sel.size() + " selected alarm(s)?")
                         .setPositiveButton("Delete", (dialog, which) -> {
@@ -232,8 +233,11 @@ public class AlarmsViewController {
             String lbl = (next.label != null && !next.label.isEmpty()) ? next.label : "Alarm";
             tvAlarmsSummary.setText(lbl + " · " + next.getFormattedTime12() + " " + next.getAmPm()
                     + (next.isJitMode ? " · ⚡ JIT" : ""));
+        } else if (list == null || list.isEmpty()) {
+            tvAlarmsNextCountdown.setText("No alarms set");
+            tvAlarmsSummary.setText("Tap + to create your first alarm");
         } else {
-            int count = list != null ? list.size() : 0;
+            int count = list.size();
             tvAlarmsNextCountdown.setText("All alarms turned off");
             tvAlarmsSummary.setText(count + " saved alarm" + (count == 1 ? "" : "s") + " · Tap any to enable");
         }

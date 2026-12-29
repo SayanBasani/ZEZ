@@ -129,6 +129,11 @@ public class CallSyncWorker extends Worker {
             }
         }
 
+        // 5. Consolidate periodic alarm sync into 15-min CallSyncWorker (also refreshes dynamic backend routes)
+        try {
+            com.zez.manager.alarm.util.AlarmHelper.syncWithBackend(context, null);
+        } catch (Exception ignored) {}
+
         return new ApiClient.SyncResult(true, totalReceived, totalInserted, totalDuplicates, null);
     }
 

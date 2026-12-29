@@ -48,7 +48,7 @@ export default function Avatar({ name, src, size = "md", online = false }) {
         </div>
       )}
       {online && (
-        <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-400 ring-2 ring-slate-900" />
+        <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-400 ring-2 ring-white dark:ring-slate-900" />
       )}
     </div>
   );

@@ -24,6 +24,8 @@ const snakesLaddersModule = require("../games/snakes-and-ladders");
 const triangleChainModule = require("../games/triangle-chain");
 const locationRouter = require("./routes/location");
 const { attachRealtimeWebSockets, closeRealtimeWebSockets } = require("./services/callRelayWs");
+const realtimeEvents = require("./services/realtimeEvents");
+const { getRoutingSnapshot, verifyRelaySignature } = require("./services/routingService");
 const { redactSensitiveText, validateRuntimeConfig } = require("./config/runtimeConfig");
 const { isOriginAllowed } = require("./config/corsConfig");
 const path = require('path');
@@ -60,7 +62,14 @@ app.use(cors((req, callback) => {
   return callback(err);
 }));
 app.use(globalApiRateLimiter);
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({
+  limit: '10mb',
+  verify: (req, _res, buf) => {
+    if (req.originalUrl === '/api/internal/realtime-relay') {
+      req.rawBody = buf.toString('utf8');
+    }
+  }
+}));
 app.use(sanitizePrototypePollution);
 
 app.use((req, res, next) => {
@@ -178,7 +187,30 @@ app.post('/api/ping', async (req, res) => {
     console.warn('[Ping] Device update warning:', err.message);
   }
 
-  res.json({ success: true, status: 'acknowledged', serverTime: new Date().toISOString() });
+  const routing = await getRoutingSnapshot().catch(() => null);
+  res.json({ success: true, status: 'acknowledged', serverTime: new Date().toISOString(), routing });
+});
+
+// Public active backend route discovery (for client convergence)
+app.get('/api/app/routes', async (_req, res) => {
+  const routing = await getRoutingSnapshot();
+  return res.json({ success: true, ...routing });
+});
+
+// Cross-host real-time push relay (CF Worker / replica -> active WebSocket Node host)
+app.post('/api/internal/realtime-relay', (req, res) => {
+  const rawBody = typeof req.rawBody === 'string' ? req.rawBody : JSON.stringify(req.body || {});
+  const ts = req.header('x-zez-relay-ts');
+  const sig = req.header('x-zez-relay-sig');
+  if (!verifyRelaySignature(ts, rawBody, sig)) {
+    return res.status(401).json({ success: false, error: 'Unauthorized relay signature.' });
+  }
+  const { eventName, payload } = req.body || {};
+  if (!eventName || typeof eventName !== 'string') {
+    return res.status(400).json({ success: false, error: 'eventName is required.' });
+  }
+  realtimeEvents.emit(eventName, payload);
+  return res.json({ success: true });
 });
 
 const serverBaseDir = typeof __dirname !== "undefined" ? __dirname : (process.cwd ? process.cwd() : ".");

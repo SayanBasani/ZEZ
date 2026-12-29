@@ -66,7 +66,125 @@ export function summarizeMessageText(rawText) {
   return body || "Message";
 }
 
+const THEME_KEY = "quacky_web_theme";
+const MUTE_KEY = "quacky_web_muted";
+
+export function getStoredTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === "light" || saved === "dark") return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return "dark";
+}
+
+export function applyTheme(theme) {
+  const next = theme === "light" ? "light" : "dark";
+  try {
+    localStorage.setItem(THEME_KEY, next);
+  } catch {
+    // ignore
+  }
+  if (typeof document !== "undefined") {
+    document.documentElement.classList.toggle("dark", next === "dark");
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", next === "dark" ? "#0f172a" : "#ffffff");
+  }
+  return next;
+}
+
+export function getStoredMute() {
+  try {
+    return localStorage.getItem(MUTE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function saveMute(muted) {
+  const next = Boolean(muted);
+  try {
+    localStorage.setItem(MUTE_KEY, next ? "1" : "0");
+  } catch {
+    // ignore
+  }
+  return next;
+}
+
+export async function copyTextToClipboard(text) {
+  const val = String(text || "");
+  if (!val) return false;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(val);
+      return true;
+    }
+  } catch {
+    // fallback below
+  }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = val;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return Boolean(ok);
+  } catch {
+    return false;
+  }
+}
+
+export function isAutoMediaPlaceholder(body, mediaUrl) {
+  if (!mediaUrl) return false;
+  const trimmed = String(body || "").trim();
+  return (
+    !trimmed ||
+    trimmed === "📷 Photo" ||
+    trimmed === "🎥 Video" ||
+    trimmed === "🎵 Audio" ||
+    trimmed === "📎 Attachment" ||
+    trimmed.startsWith("📄 ")
+  );
+}
+
+export function getDateDividerKey(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export function formatDateDivider(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) return "Today";
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (d.toDateString() === yesterday.toDateString()) return "Yesterday";
+  const opts =
+    d.getFullYear() === now.getFullYear()
+      ? { weekday: "short", month: "short", day: "numeric" }
+      : { month: "short", day: "numeric", year: "numeric" };
+  return d.toLocaleDateString([], opts);
+}
+
+export function formatBytes(bytes) {
+  const n = Number(bytes || 0);
+  if (!Number.isFinite(n) || n <= 0) return "";
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+}
+
 export function playChime(kind = "msg") {
+  if (getStoredMute()) return;
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;

@@ -2644,6 +2644,60 @@
             </div>
           </div>
         </div>
+
+        <!-- Card 3: Dynamic Backend Routes Control Registry -->
+        <div class="admin-card" id="backendRoutesCard" style="margin-top: 20px;">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+              <div>
+                <h3 style="font-size: 15px; font-weight: 600;">Dynamic Backend Routes Control</h3>
+                <div style="font-size: 12px; color: var(--text-secondary);">Control shared active endpoints for Quacky &amp; Zez without rebuilding APKs.</div>
+              </div>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+              <span id="backendRoutesSummaryBadge" class="badge" style="background: var(--surface-deep); border: 1px solid var(--hairline); font-size: 11px;">Loading routes...</span>
+              <button class="btn btn-secondary btn-sm" id="btnProbeAllRoutes" type="button">Probe all</button>
+              <button class="btn btn-secondary btn-sm" id="btnRefreshBackendRoutes" type="button">Refresh</button>
+            </div>
+          </div>
+
+          <div id="backendRoutesAlert" class="auth-alert" style="display: none; margin-bottom: 14px;"></div>
+
+          <form id="addBackendRouteForm" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; padding: 14px; background: var(--surface-deep); border: 1px solid var(--hairline); border-radius: 6px;">
+            <span style="font-size: 12px; font-weight: 600; color: var(--text-primary);">Add New HTTPS Backend Route</span>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+              <input type="url" id="newRouteUrl" class="form-input" style="flex: 2 1 260px; min-width: 0;" placeholder="https://example.onrender.com" required>
+              <input type="text" id="newRouteLabel" class="form-input" style="flex: 1 1 160px; min-width: 0;" placeholder="Label (e.g. Render Node 2)">
+              <input type="number" id="newRoutePriority" class="form-input" style="width: 92px;" min="1" max="9999" value="50" title="Route Priority (lower = preferred)">
+              <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); cursor: pointer;">
+                <input type="checkbox" id="newRouteSupportsWs" checked>
+                <span>Supports WS</span>
+              </label>
+              <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); cursor: pointer;">
+                <input type="checkbox" id="newRouteIsPrimary">
+                <span>Set Primary</span>
+              </label>
+              <button type="submit" class="btn btn-primary btn-sm" style="height: 38px; flex: 0 0 auto;">Add route</button>
+            </div>
+          </form>
+
+          <div class="table-container" style="overflow-x: auto;">
+            <table style="min-width: 640px; width: 100%;">
+              <thead>
+                <tr>
+                  <th>Endpoint URL &amp; Label</th>
+                  <th>Capabilities</th>
+                  <th>Latency</th>
+                  <th style="text-align: right;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="backendRoutesTableBody">
+                <tr><td colspan="4" class="empty-state">Loading backend routes...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
 
       <!-- ================= SECTION 4: APP RELEASES & UPDATES ================= -->
@@ -4198,6 +4252,7 @@ versionName "1.0.1"</pre>
     tabSettingsBtn.addEventListener('click', () => {
       setActiveTab('settings');
       loadAdminUsers();
+      loadBackendRoutes();
       const user = localStorage.getItem('zez_admin_user') || 'admin';
       document.getElementById('settingsCurrentUsernameInput').value = user;
     });
@@ -4235,6 +4290,7 @@ versionName "1.0.1"</pre>
       closeMobileDrawer();
       setActiveTab('settings');
       loadAdminUsers();
+      loadBackendRoutes();
       const user = localStorage.getItem('zez_admin_user') || 'admin';
       document.getElementById('settingsCurrentUsernameInput').value = user;
     });
@@ -4293,7 +4349,7 @@ versionName "1.0.1"</pre>
           await loadAdminChats();
         }
         if (tabSettingsBtn.classList.contains('active')) {
-          await loadAdminUsers();
+          await Promise.all([loadAdminUsers(), loadBackendRoutes()]);
         }
         if (tabSystemBtn.classList.contains('active')) {
           await Promise.all([loadSystemDashboard(), loadSystemFiles()]);
@@ -6304,6 +6360,191 @@ versionName "1.0.1"</pre>
         showToast('Error: ' + err.message);
       }
     };
+
+    // ==========================================
+    // DYNAMIC BACKEND ROUTES MANAGEMENT (Phase 31)
+    // ==========================================
+    let cachedBackendRoutes = [];
+    const routeProbeCache = new Map();
+
+    function showBackendRoutesAlert(msg, isError = true) {
+      const box = document.getElementById('backendRoutesAlert');
+      if (!box) return;
+      if (!msg) {
+        box.style.display = 'none';
+        box.textContent = '';
+        return;
+      }
+      box.textContent = msg;
+      box.style.display = 'block';
+      box.style.borderColor = isError ? 'rgba(239, 68, 68, 0.45)' : 'rgba(16, 185, 129, 0.45)';
+      box.style.color = isError ? '#f87171' : '#34d399';
+    }
+
+    function formatProbeBadge(routeId) {
+      const p = routeProbeCache.get(String(routeId));
+      if (!p) return '<span class="cell-mono" style="color: var(--text-muted); font-size: 12px;">Not probed</span>';
+      if (p.loading) return '<span class="cell-mono" style="color: var(--text-secondary); font-size: 12px;">Probing...</span>';
+      if (p.reachable) {
+        return `<span class="badge" style="background: rgba(16, 185, 129, 0.14); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.35); font-size: 11px;">HTTP ${p.httpStatus} · ${p.latencyMs}ms</span>`;
+      }
+      const errTxt = p.httpStatus ? `HTTP ${p.httpStatus}` : (p.error || 'Offline');
+      return `<span class="badge" style="background: rgba(239, 68, 68, 0.14); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); font-size: 11px;">${escapeHtml(errTxt)} · ${p.latencyMs}ms</span>`;
+    }
+
+    function renderBackendRoutesTable() {
+      const tbody = document.getElementById('backendRoutesTableBody');
+      if (!tbody) return;
+      const summaryBadge = document.getElementById('backendRoutesSummaryBadge');
+      const activeRoutes = cachedBackendRoutes.filter((r) => r.isActive);
+      const activeCount = activeRoutes.length;
+      const primary = activeRoutes.find((r) => r.isPrimary) || activeRoutes[0] || null;
+      if (summaryBadge) {
+        summaryBadge.textContent = primary
+          ? `${activeCount} active · Primary: ${primary.label || primary.url.replace(/^https:\/\//i, '')}`
+          : `${activeCount} active routes`;
+      }
+
+      if (!cachedBackendRoutes.length) {
+        tbody.innerHTML = '<tr><td colspan="4" class="empty-state">No backend routes registered.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = cachedBackendRoutes.map((r) => {
+        const isLastActive = r.isActive && activeCount <= 1;
+        const primaryBadge = r.isPrimary
+          ? '<span class="badge" style="background: rgba(59, 130, 246, 0.15); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.35); font-size: 10px;">PRIMARY</span>'
+          : '';
+        const statusBadge = r.isActive
+          ? '<span class="badge" style="background: rgba(16, 185, 129, 0.14); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.35); font-size: 10px;">ACTIVE</span>'
+          : '<span class="badge" style="background: rgba(148, 163, 184, 0.15); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.3); font-size: 10px;">DISABLED</span>';
+        const wsBadge = r.supportsWs
+          ? '<span class="badge" style="background: rgba(139, 92, 246, 0.14); color: #a78bfa; border: 1px solid rgba(139, 92, 246, 0.35); font-size: 10px;">WS + HTTP</span>'
+          : '<span class="badge" style="background: var(--surface-raised); color: var(--text-secondary); border: 1px solid var(--hairline); font-size: 10px;">HTTP Edge</span>';
+
+        return `
+          <tr data-route-row-id="${r.id}">
+            <td>
+              <div style="font-weight: 600; font-size: 13px; color: var(--text-primary); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                <span>${escapeHtml(r.label || r.url)}</span>
+                ${primaryBadge}
+                ${statusBadge}
+              </div>
+              <div class="cell-mono" style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">${escapeHtml(r.url)}</div>
+            </td>
+            <td>
+              <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+                ${wsBadge}
+                <span class="cell-mono" style="font-size: 11px; color: var(--text-muted);">prio ${r.priority}</span>
+              </div>
+            </td>
+            <td>${formatProbeBadge(r.id)}</td>
+            <td style="text-align: right;">
+              <div style="display: inline-flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end;">
+                <button type="button" class="btn btn-secondary btn-xs" data-route-action="probe" data-route-id="${r.id}">Probe</button>
+                ${!r.isPrimary ? `<button type="button" class="btn btn-secondary btn-xs" data-route-action="primary" data-route-id="${r.id}">Set Primary</button>` : ''}
+                <button type="button" class="btn btn-secondary btn-xs" data-route-action="toggle" data-route-id="${r.id}" ${isLastActive ? 'disabled title="Cannot disable the last active route"' : ''}>${r.isActive ? 'Disable' : 'Enable'}</button>
+                <button type="button" class="btn btn-secondary btn-xs" data-route-action="delete" data-route-id="${r.id}" style="color: #f87171;" ${isLastActive ? 'disabled title="Cannot remove the last active route"' : ''}>Remove</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function loadBackendRoutes() {
+      showBackendRoutesAlert('');
+      const tbody = document.getElementById('backendRoutesTableBody');
+      if (!tbody) return;
+      try {
+        const res = await apiRequest('/backend-routes');
+        cachedBackendRoutes = Array.isArray(res.routes) ? res.routes : [];
+        renderBackendRoutesTable();
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="4" class="empty-state">${escapeHtml(err.message)}</td></tr>`;
+      }
+    }
+
+    async function probeBackendRouteById(routeId) {
+      routeProbeCache.set(String(routeId), { loading: true });
+      renderBackendRoutesTable();
+      try {
+        const res = await apiRequest(`/backend-routes/${routeId}/probe`, { method: 'POST' });
+        routeProbeCache.set(String(routeId), res);
+      } catch (err) {
+        routeProbeCache.set(String(routeId), { reachable: false, httpStatus: 0, latencyMs: 0, error: err.message });
+      }
+      renderBackendRoutesTable();
+    }
+
+    document.getElementById('btnRefreshBackendRoutes')?.addEventListener('click', () => loadBackendRoutes());
+    document.getElementById('btnProbeAllRoutes')?.addEventListener('click', async () => {
+      if (!cachedBackendRoutes.length) return;
+      await Promise.allSettled(cachedBackendRoutes.map((r) => probeBackendRouteById(r.id)));
+      showToast('Probed all backend routes');
+    });
+
+    document.getElementById('addBackendRouteForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      showBackendRoutesAlert('');
+      const url = document.getElementById('newRouteUrl').value.trim();
+      const label = document.getElementById('newRouteLabel').value.trim();
+      const priority = Number(document.getElementById('newRoutePriority').value) || 50;
+      const supportsWs = document.getElementById('newRouteSupportsWs').checked;
+      const isPrimary = document.getElementById('newRouteIsPrimary').checked;
+
+      try {
+        await apiRequest('/backend-routes', {
+          method: 'POST',
+          body: JSON.stringify({ url, label, priority, supportsWs, isActive: true, isPrimary }),
+        });
+        document.getElementById('newRouteUrl').value = '';
+        document.getElementById('newRouteLabel').value = '';
+        document.getElementById('newRouteIsPrimary').checked = false;
+        showToast('Backend route added and synced');
+        await loadBackendRoutes();
+      } catch (err) {
+        showBackendRoutesAlert(err.message, true);
+      }
+    });
+
+    document.getElementById('backendRoutesTableBody')?.addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-route-action]');
+      if (!btn || btn.disabled) return;
+      const action = btn.getAttribute('data-route-action');
+      const routeId = Number(btn.getAttribute('data-route-id'));
+      const route = cachedBackendRoutes.find((x) => Number(x.id) === routeId);
+      if (!route) return;
+
+      showBackendRoutesAlert('');
+      try {
+        if (action === 'probe') {
+          await probeBackendRouteById(routeId);
+        } else if (action === 'primary') {
+          await apiRequest(`/backend-routes/${routeId}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ isPrimary: true, isActive: true }),
+          });
+          showToast(`Primary backend switched to ${route.label || route.url}`);
+          await loadBackendRoutes();
+        } else if (action === 'toggle') {
+          await apiRequest(`/backend-routes/${routeId}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ isActive: !route.isActive }),
+          });
+          showToast(`Route ${route.isActive ? 'disabled' : 'enabled'}`);
+          await loadBackendRoutes();
+        } else if (action === 'delete') {
+          if (!confirm(`Remove backend route '${route.label || route.url}'?`)) return;
+          await apiRequest(`/backend-routes/${routeId}`, { method: 'DELETE' });
+          routeProbeCache.delete(String(routeId));
+          showToast('Backend route removed');
+          await loadBackendRoutes();
+        }
+      } catch (err) {
+        showBackendRoutesAlert(err.message, true);
+      }
+    });
 
     // ==========================================
     // CHAT MONITOR & CONVERSATION INSPECTOR

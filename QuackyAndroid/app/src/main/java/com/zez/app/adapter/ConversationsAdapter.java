@@ -192,6 +192,15 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
         boolean pinA = context != null && com.zez.app.util.ChatPreferencesHelper.isConversationPinned(context, a.getConversationId());
         boolean pinB = context != null && com.zez.app.util.ChatPreferencesHelper.isConversationPinned(context, b.getConversationId());
         if (pinA != pinB) return false;
+        boolean muteA = context != null && com.zez.app.util.ChatPreferencesHelper.isConversationMuted(context, a.getConversationId());
+        boolean muteB = context != null && com.zez.app.util.ChatPreferencesHelper.isConversationMuted(context, b.getConversationId());
+        if (muteA != muteB) return false;
+        boolean favA = context != null && com.zez.app.util.ChatPreferencesHelper.isConversationFavorite(context, a.getConversationId());
+        boolean favB = context != null && com.zez.app.util.ChatPreferencesHelper.isConversationFavorite(context, b.getConversationId());
+        if (favA != favB) return false;
+        boolean unreadA = context != null && com.zez.app.util.ChatPreferencesHelper.isConversationMarkedUnread(context, a.getConversationId());
+        boolean unreadB = context != null && com.zez.app.util.ChatPreferencesHelper.isConversationMarkedUnread(context, b.getConversationId());
+        if (unreadA != unreadB) return false;
         return java.util.Objects.equals(a.getConversationId(), b.getConversationId())
                 && java.util.Objects.equals(a.getLastMessageText(), b.getLastMessageText())
                 && java.util.Objects.equals(a.getLastMessageTime(), b.getLastMessageTime())
@@ -242,6 +251,8 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
         ImageView ivTick;
         TextView tvLastMessage;
         TextView tvUnreadBadge;
+        ImageView ivMute;
+        ImageView ivFavorite;
         ImageView ivPin;
 
         ViewHolder(@NonNull View itemView) {
@@ -256,6 +267,8 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
             ivTick = itemView.findViewById(R.id.iv_conv_tick);
             tvLastMessage = itemView.findViewById(R.id.tv_conv_last_message);
             tvUnreadBadge = itemView.findViewById(R.id.tv_conv_unread_badge);
+            ivMute = itemView.findViewById(R.id.iv_conv_mute);
+            ivFavorite = itemView.findViewById(R.id.iv_conv_favorite);
             ivPin = itemView.findViewById(R.id.iv_conv_pin);
         }
 
@@ -404,9 +417,12 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
 
             // Unread badge & time emphasis
             int accentColor = com.zez.app.util.PreferencesHelper.getAccentColorInt(itemView.getContext());
-            if (item.getUnreadCount() > 0) {
+            boolean markedUnread = com.zez.app.util.ChatPreferencesHelper.isConversationMarkedUnread(
+                    itemView.getContext(), item.getConversationId());
+            if (item.getUnreadCount() > 0 || markedUnread) {
                 tvUnreadBadge.setVisibility(View.VISIBLE);
-                tvUnreadBadge.setText(item.getUnreadCount() > 99 ? "99+" : String.valueOf(item.getUnreadCount()));
+                tvUnreadBadge.setText(item.getUnreadCount() > 99 ? "99+"
+                        : (item.getUnreadCount() > 0 ? String.valueOf(item.getUnreadCount()) : "•"));
                 if (tvUnreadBadge.getBackground() != null) {
                     tvUnreadBadge.getBackground().mutate().setTint(accentColor);
                 }
@@ -420,7 +436,15 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
                 tvLastMessage.setTextColor(itemView.getContext().getResources().getColor(R.color.theme_text_secondary));
             }
 
-            // Pin badge
+            // Mute / Favorite / Pin badges
+            boolean isMuted = com.zez.app.util.ChatPreferencesHelper.isConversationMuted(itemView.getContext(), item.getConversationId());
+            if (ivMute != null) {
+                ivMute.setVisibility(isMuted ? View.VISIBLE : View.GONE);
+            }
+            boolean isFavorite = com.zez.app.util.ChatPreferencesHelper.isConversationFavorite(itemView.getContext(), item.getConversationId());
+            if (ivFavorite != null) {
+                ivFavorite.setVisibility(isFavorite ? View.VISIBLE : View.GONE);
+            }
             boolean isPinned = com.zez.app.util.ChatPreferencesHelper.isConversationPinned(itemView.getContext(), item.getConversationId());
             if (ivPin != null) {
                 ivPin.setVisibility(isPinned ? View.VISIBLE : View.GONE);

@@ -16,6 +16,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.zez.app.R;
@@ -309,7 +310,7 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
         SnakesLaddersModels.SessionState s = currentSession;
         if (s != null && "ACTIVE".equals(s.status)) {
             if (gameMode == SnakesLaddersLocalEngine.GameMode.BOT) {
-                new AlertDialog.Builder(this)
+                new MaterialAlertDialogBuilder(this)
                         .setTitle("Leave Bot Match?")
                         .setMessage("Leaving ends your current offline match against the AI Bot.")
                         .setPositiveButton("Exit to Chat", (d, w) -> finish())
@@ -317,7 +318,7 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
                         .show();
                 return;
             }
-            new AlertDialog.Builder(this)
+            new MaterialAlertDialogBuilder(this)
                     .setTitle("Leave Match Screen?")
                     .setMessage("Your game stays saved on the server so you can return anytime from chat, or you can resign.")
                     .setPositiveButton("Save & Return to Chat", (d, w) -> finish())
@@ -344,7 +345,7 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
                 openHistory();
                 return true;
             } else if (item.getItemId() == 3) {
-                new AlertDialog.Builder(this)
+                new MaterialAlertDialogBuilder(this)
                         .setTitle("Resign Game?")
                         .setMessage("Resigning ends the match and awards the win to your opponent.")
                         .setPositiveButton("Resign", (d, w) -> performResign())
@@ -370,7 +371,7 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
                 GameAudioManager.isSoundEnabled(this),
                 GameAudioManager.isHapticsEnabled(this)
         };
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Audio & Haptics")
                 .setMultiChoiceItems(labels, checked, (dialog, which, isChecked) -> {
                     if (which == 0) {
@@ -389,7 +390,7 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
     }
 
     private void showRulesDialog() {
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Snakes & Ladders Rules")
                 .setMessage(
                         "• Both players begin outside the board (Pos 0).\n" +

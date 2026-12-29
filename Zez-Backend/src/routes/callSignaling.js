@@ -2,8 +2,8 @@ const express = require("express");
 const { pool } = require("../db");
 const { deviceAuth } = require("../middleware/deviceAuth");
 const { webSessionAuth } = require("../middleware/webSessionAuth");
-const realtimeEvents = require("../services/realtimeEvents");
 const { notifyCallEnded } = require("../services/callRelayWs");
+const { dispatchRealtimeEvent } = require("../services/routingService");
 
 const router = express.Router();
 
@@ -182,7 +182,7 @@ router.post("/initiate", async (req, res, next) => {
       startedAt: call.started_at
     };
 
-    realtimeEvents.emit(`call_incoming:${calleeId}`, callPayload);
+    dispatchRealtimeEvent(`call_incoming:${calleeId}`, callPayload, req);
 
     res.status(201).json({
       success: true,
@@ -241,7 +241,7 @@ router.get("/incoming", async (req, res, next) => {
 });
 
 // Helper to log call outcome directly as a chat message in the conversation
-async function logCallToChat(call, finalStatus, durationSeconds) {
+async function logCallToChat(call, finalStatus, durationSeconds, req = null) {
   try {
     const callerId = call.caller_id;
     const calleeId = call.callee_id;
@@ -306,8 +306,8 @@ async function logCallToChat(call, finalStatus, durationSeconds) {
 
     if (insertedCallMsg.rows[0]) {
       const msgPayload = insertedCallMsg.rows[0];
-      realtimeEvents.emit(`message:${calleeId}`, msgPayload);
-      realtimeEvents.emit(`message:${callerId}`, msgPayload);
+      dispatchRealtimeEvent(`message:${calleeId}`, msgPayload, req);
+      dispatchRealtimeEvent(`message:${callerId}`, msgPayload, req);
     }
   } catch (e) {
     console.error("logCallToChat error:", e.message);
@@ -341,7 +341,7 @@ router.post("/ringing", async (req, res, next) => {
     );
     if (updateRes.rowCount > 0) {
       const call = updateRes.rows[0];
-      realtimeEvents.emit(`call_status:${call.caller_id}`, { callId: call.id, status: "ringing" });
+      dispatchRealtimeEvent(`call_status:${call.caller_id}`, { callId: call.id, status: "ringing" }, req);
       return res.json({ success: true, callId: call.id, status: call.status });
     }
     const existing = await pool.query("SELECT id, status FROM public.active_calls WHERE id = $1", [callId]);
@@ -407,9 +407,9 @@ router.post("/respond", async (req, res, next) => {
     if (!isConnected) {
       clearCallCaches(callId);
       notifyCallEnded(callId, newStatus);
-      realtimeEvents.emit(`call_ended:${call.caller_id}`, { callId: call.id, status: newStatus });
-      realtimeEvents.emit(`call_ended:${call.callee_id}`, { callId: call.id, status: newStatus });
-      await logCallToChat(call, newStatus, 0);
+      dispatchRealtimeEvent(`call_ended:${call.caller_id}`, { callId: call.id, status: newStatus }, req);
+      dispatchRealtimeEvent(`call_ended:${call.callee_id}`, { callId: call.id, status: newStatus }, req);
+      await logCallToChat(call, newStatus, 0, req);
     }
 
     res.json({
@@ -546,11 +546,11 @@ router.post("/end", async (req, res, next) => {
     // Clean up in-memory media frame cache
     clearCallCaches(callId);
     notifyCallEnded(callId, "ended");
-    realtimeEvents.emit(`call_ended:${call.caller_id}`, { callId: call.id, status: "ended" });
-    realtimeEvents.emit(`call_ended:${call.callee_id}`, { callId: call.id, status: "ended" });
+    dispatchRealtimeEvent(`call_ended:${call.caller_id}`, { callId: call.id, status: "ended" }, req);
+    dispatchRealtimeEvent(`call_ended:${call.callee_id}`, { callId: call.id, status: "ended" }, req);
 
     // Automatically record call log entry into chat conversation
-    await logCallToChat(call, "ended", call.duration_seconds);
+    await logCallToChat(call, "ended", call.duration_seconds, req);
 
     res.json({
       success: true,

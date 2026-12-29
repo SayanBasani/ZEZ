@@ -36,7 +36,11 @@ public class BackendFailoverManager {
     private static final String TAG = "BackendFailoverManager";
     private static final String PREF_NAME = "backend_failover_prefs";
     private static final String KEY_ACTIVE_URL = "active_backend_url";
+    private static final String KEY_ACTIVE_WS_URL = "active_ws_url";
     private static final String KEY_CUSTOM_URLS = "custom_backend_urls";
+    private static final String KEY_DYNAMIC_ROUTES = "dynamic_backend_routes";
+    private static final String KEY_DYNAMIC_ROUTE_LABELS = "dynamic_backend_route_labels";
+    private static final String KEY_DYNAMIC_WS_ROUTES = "dynamic_ws_routes";
 
     public static final String LOCAL_EMULATOR_URL = "http://10.0.2.2:3000";
 
@@ -203,16 +207,50 @@ public class BackendFailoverManager {
 
     public static List<EndpointOption> getEndpointOptions(Context context) {
         List<EndpointOption> opts = new ArrayList<>();
-        String[] labels = {"Cloudflare Edge", "Render Primary", "Render Node 0-1", "Render Backup 87vv"};
-        for (int i = 0; i < BACKEND_URLS.size(); i++) {
-            String label = i < labels.length ? labels[i] : ("Backend " + (i + 1));
-            opts.add(new EndpointOption(label, BACKEND_URLS.get(i), false));
+        String[] builtInLabels = {"Cloudflare Edge", "Render Primary", "Render Node 0-1", "Render Backup 87vv"};
+        List<String> dynamicUrls = context != null ? getDynamicRoutes(context, false) : Collections.emptyList();
+        if (!dynamicUrls.isEmpty()) {
+            org.json.JSONObject labelMap = getDynamicRouteLabelsMap(context);
+            for (String u : dynamicUrls) {
+                String lbl = labelMap.optString(u, "");
+                if (lbl.isEmpty()) lbl = "Managed Route";
+                opts.add(new EndpointOption(lbl, u, false));
+            }
+            for (int i = 0; i < BACKEND_URLS.size(); i++) {
+                String fallbackUrl = BACKEND_URLS.get(i);
+                if (!containsIgnoreCase(dynamicUrls, fallbackUrl)) {
+                    String fbLabel = (i < builtInLabels.length ? builtInLabels[i] : "Backend") + " (Fallback)";
+                    opts.add(new EndpointOption(fbLabel, fallbackUrl, false));
+                }
+            }
+        } else {
+            for (int i = 0; i < BACKEND_URLS.size(); i++) {
+                String label = i < builtInLabels.length ? builtInLabels[i] : ("Backend " + (i + 1));
+                opts.add(new EndpointOption(label, BACKEND_URLS.get(i), false));
+            }
         }
         for (String custom : getCustomUrls(context)) {
             opts.add(new EndpointOption("Custom", custom, true));
         }
         opts.add(new EndpointOption("Local Dev Emulator", LOCAL_EMULATOR_URL, false));
         return opts;
+    }
+
+    private static org.json.JSONObject getDynamicRouteLabelsMap(Context context) {
+        if (context == null) return new org.json.JSONObject();
+        try {
+            return new org.json.JSONObject(getPrefs(context).getString(KEY_DYNAMIC_ROUTE_LABELS, "{}"));
+        } catch (Exception ignored) {
+            return new org.json.JSONObject();
+        }
+    }
+
+    private static boolean containsIgnoreCase(List<String> list, String target) {
+        if (list == null || target == null) return false;
+        for (String item : list) {
+            if (target.equalsIgnoreCase(item)) return true;
+        }
+        return false;
     }
 
     public static boolean addCustomUrl(Context context, String url) {
@@ -276,12 +314,24 @@ public class BackendFailoverManager {
                 String clean = cleanUrl(candidate);
                 if (clean.isEmpty()) continue;
                 try {
-                    Request req = new Request.Builder().url(clean + "/health").get().build();
-                    try (Response resp = probeClient.newCall(req).execute()) {
-                        if (resp.isSuccessful()) {
+                    Request routesReq = new Request.Builder().url(clean + "/api/app/routes").get().build();
+                    try (Response rResp = probeClient.newCall(routesReq).execute()) {
+                        if (rResp.isSuccessful() && rResp.body() != null) {
+                            com.google.gson.JsonObject rJson = com.google.gson.JsonParser.parseString(rResp.body().string()).getAsJsonObject();
                             markBackendHealthy(clean);
-                            promoteHealthyBackend(appCtx, clean);
+                            applyServerRoutingJson(appCtx, rJson);
                             break;
+                        } else if (rResp.code() == 404) {
+                            Request hReq = new Request.Builder().url(clean + "/health").get().build();
+                            try (Response hResp = probeClient.newCall(hReq).execute()) {
+                                if (hResp.isSuccessful()) {
+                                    markBackendHealthy(clean);
+                                    promoteHealthyBackend(appCtx, clean);
+                                    break;
+                                } else {
+                                    markBackendUnhealthy(clean);
+                                }
+                            }
                         } else {
                             markBackendUnhealthy(clean);
                         }
@@ -298,41 +348,213 @@ public class BackendFailoverManager {
         }, "BackendHealthProbe").start();
     }
 
+    public static List<String> getDynamicRoutes(Context context, boolean wsOnly) {
+        List<String> list = new ArrayList<>();
+        if (context == null) return list;
+        try {
+            String raw = getPrefs(context).getString(wsOnly ? KEY_DYNAMIC_WS_ROUTES : KEY_DYNAMIC_ROUTES, "[]");
+            JSONArray arr = new JSONArray(raw);
+            for (int i = 0; i < arr.length(); i++) {
+                String u = cleanUrl(arr.optString(i, ""));
+                if (!u.isEmpty() && !list.contains(u)) {
+                    list.add(u);
+                }
+            }
+        } catch (Exception ignored) {}
+        return list;
+    }
+
+    public static String getActiveWsUrl(Context context) {
+        if (context == null) return BACKEND_URLS.get(1);
+        try {
+            String saved = cleanUrl(getPrefs(context).getString(KEY_ACTIVE_WS_URL, ""));
+            if (!saved.isEmpty() && !saved.toLowerCase().contains(".workers.dev")) {
+                return saved;
+            }
+        } catch (Exception ignored) {}
+        List<String> ws = getWebSocketCandidateUrls(context);
+        return ws.isEmpty() ? BACKEND_URLS.get(1) : ws.get(0);
+    }
+
+    public static boolean isLocalDevUrl(String url) {
+        if (url == null) return false;
+        String lower = url.toLowerCase();
+        return lower.contains("10.0.2.2") || lower.contains("localhost") || lower.contains("127.0.0.1");
+    }
+
+    public static void applyServerRoutingJson(Context context, com.google.gson.JsonObject routingObj) {
+        if (context == null || routingObj == null) return;
+        try {
+            String nextHttp = routingObj.has("activeBackendUrl") && !routingObj.get("activeBackendUrl").isJsonNull()
+                    ? cleanUrl(routingObj.get("activeBackendUrl").getAsString()) : "";
+            String nextWs = routingObj.has("activeWsUrl") && !routingObj.get("activeWsUrl").isJsonNull()
+                    ? cleanUrl(routingObj.get("activeWsUrl").getAsString()) : "";
+            List<String> allRoutes = new ArrayList<>();
+            List<String> wsRoutes = new ArrayList<>();
+            org.json.JSONObject labelMap = new org.json.JSONObject();
+            if (routingObj.has("routes") && routingObj.get("routes").isJsonArray()) {
+                com.google.gson.JsonArray arr = routingObj.getAsJsonArray("routes");
+                for (int i = 0; i < arr.size(); i++) {
+                    if (!arr.get(i).isJsonObject()) continue;
+                    com.google.gson.JsonObject r = arr.get(i).getAsJsonObject();
+                    String u = r.has("url") && !r.get("url").isJsonNull() ? cleanUrl(r.get("url").getAsString()) : "";
+                    String lbl = r.has("label") && !r.get("label").isJsonNull() ? r.get("label").getAsString().trim() : "";
+                    boolean active = !r.has("isActive") || r.get("isActive").isJsonNull() || r.get("isActive").getAsBoolean();
+                    boolean supportsWs = !r.has("supportsWs") || r.get("supportsWs").isJsonNull() || r.get("supportsWs").getAsBoolean();
+                    if (!u.isEmpty() && active) {
+                        if (!allRoutes.contains(u)) allRoutes.add(u);
+                        if (supportsWs && !wsRoutes.contains(u)) wsRoutes.add(u);
+                        if (!lbl.isEmpty()) labelMap.put(u, lbl);
+                    }
+                }
+            }
+            getPrefs(context).edit().putString(KEY_DYNAMIC_ROUTE_LABELS, labelMap.toString()).apply();
+            applyServerRoutingSnapshot(context, nextHttp, nextWs, allRoutes, wsRoutes);
+        } catch (Exception e) {
+            Log.w(TAG, "applyServerRoutingJson error: " + e.getMessage());
+        }
+    }
+
+    public static synchronized void applyServerRoutingSnapshot(
+            Context context,
+            String serverActiveBackend,
+            String serverActiveWs,
+            List<String> routes,
+            List<String> wsRoutes
+    ) {
+        if (context == null) return;
+        Context appCtx = context.getApplicationContext();
+        SharedPreferences.Editor ed = getPrefs(appCtx).edit();
+        if (routes != null && !routes.isEmpty()) {
+            JSONArray arr = new JSONArray();
+            for (String r : routes) {
+                String clean = cleanUrl(r);
+                if (!clean.isEmpty()) arr.put(clean);
+            }
+            ed.putString(KEY_DYNAMIC_ROUTES, arr.toString());
+        }
+        if (wsRoutes != null && !wsRoutes.isEmpty()) {
+            JSONArray arr = new JSONArray();
+            for (String r : wsRoutes) {
+                String clean = cleanUrl(r);
+                if (!clean.isEmpty()) arr.put(clean);
+            }
+            ed.putString(KEY_DYNAMIC_WS_ROUTES, arr.toString());
+        }
+        String cleanWs = cleanUrl(serverActiveWs);
+        boolean wsChanged = false;
+        if (!cleanWs.isEmpty()) {
+            String prevWs = cleanUrl(getPrefs(appCtx).getString(KEY_ACTIVE_WS_URL, ""));
+            if (!cleanWs.equalsIgnoreCase(prevWs)) {
+                ed.putString(KEY_ACTIVE_WS_URL, cleanWs);
+                wsChanged = true;
+            }
+        }
+        ed.apply();
+
+        // Never override explicit local emulator/dev backend
+        if (isLocalDevUrl(activeBackendUrl)) {
+            return;
+        }
+
+        String cleanHttp = cleanUrl(serverActiveBackend);
+        boolean httpChanged = !cleanHttp.isEmpty()
+                && !cleanHttp.equalsIgnoreCase(cleanUrl(activeBackendUrl))
+                && !isBackendInCooldown(cleanHttp);
+        if (httpChanged) {
+            activeBackendUrl = cleanHttp;
+            persistActiveUrl(appCtx, cleanHttp);
+            Log.i(TAG, "Converged active backend from DB flag: " + cleanHttp);
+        }
+        if (httpChanged || wsChanged) {
+            notifyListeners(activeBackendUrl);
+        }
+    }
+
     public static List<String> getCandidateUrls(Context context) {
         if (!initialized && context != null) {
             init(context);
         }
-        Set<String> all = new LinkedHashSet<>();
-        String current = cleanUrl(activeBackendUrl);
-        if (!current.isEmpty()) {
-            all.add(current);
+        List<String> dynamicRoutes = context != null ? getDynamicRoutes(context, false) : Collections.emptyList();
+        List<String> customRoutes = context != null ? getCustomUrls(context) : Collections.emptyList();
+        return orderCandidateUrls(activeBackendUrl, dynamicRoutes, customRoutes, BACKEND_URLS);
+    }
+
+    /**
+     * Orders candidate URLs so active/dynamic/custom routes (healthy then cooled-down) are attempted first,
+     * keeping hardcoded BACKEND_URLS strictly as an emergency offline fallback when dynamic routes are populated.
+     */
+    public static List<String> orderCandidateUrls(
+            String currentActiveUrl,
+            List<String> dynamicRoutes,
+            List<String> customRoutes,
+            List<String> emergencyFallbacks
+    ) {
+        boolean hasDynamicRegistry = dynamicRoutes != null && !dynamicRoutes.isEmpty();
+        Set<String> primaryPool = new LinkedHashSet<>();
+        String current = cleanUrl(currentActiveUrl);
+        if (!current.isEmpty() && (!hasDynamicRegistry || isLocalDevUrl(current)
+                || containsIgnoreCase(dynamicRoutes, current)
+                || containsIgnoreCase(customRoutes, current))) {
+            primaryPool.add(current);
         }
-        all.addAll(BACKEND_URLS);
-        if (context != null) {
-            all.addAll(getCustomUrls(context));
+        if (hasDynamicRegistry) {
+            for (String d : dynamicRoutes) {
+                String clean = cleanUrl(d);
+                if (!clean.isEmpty()) primaryPool.add(clean);
+            }
+        } else if (emergencyFallbacks != null) {
+            for (String b : emergencyFallbacks) {
+                String clean = cleanUrl(b);
+                if (!clean.isEmpty()) primaryPool.add(clean);
+            }
         }
+        if (customRoutes != null) {
+            for (String c : customRoutes) {
+                String clean = cleanUrl(c);
+                if (!clean.isEmpty()) primaryPool.add(clean);
+            }
+        }
+
         List<String> healthy = new ArrayList<>();
         List<String> cooledDown = new ArrayList<>();
-        for (String url : all) {
+        for (String url : primaryPool) {
             if (isBackendInCooldown(url)) cooledDown.add(url);
             else healthy.add(url);
         }
         healthy.addAll(cooledDown);
+
+        if (hasDynamicRegistry && emergencyFallbacks != null) {
+            for (String fb : emergencyFallbacks) {
+                String clean = cleanUrl(fb);
+                if (!clean.isEmpty() && !containsIgnoreCase(healthy, clean)) {
+                    healthy.add(clean);
+                }
+            }
+        }
         return healthy;
     }
 
     public static List<String> getWebSocketCandidateUrls(Context context) {
-        List<String> all = getCandidateUrls(context);
-        List<String> wsReady = new ArrayList<>();
-        for (String u : all) {
+        Set<String> wsSet = new LinkedHashSet<>();
+        if (context != null) {
+            try {
+                String preferredWs = cleanUrl(getPrefs(context).getString(KEY_ACTIVE_WS_URL, ""));
+                if (!preferredWs.isEmpty() && !preferredWs.toLowerCase().contains(".workers.dev")) {
+                    wsSet.add(preferredWs);
+                }
+            } catch (Exception ignored) {}
+            wsSet.addAll(getDynamicRoutes(context, true));
+        }
+        for (String u : getCandidateUrls(context)) {
             if (!u.toLowerCase().contains(".workers.dev")) {
-                wsReady.add(u);
+                wsSet.add(u);
             }
         }
-        if (wsReady.isEmpty() && BACKEND_URLS.size() > 1) {
-            wsReady.add(BACKEND_URLS.get(1));
+        if (wsSet.isEmpty() && BACKEND_URLS.size() > 1) {
+            wsSet.add(BACKEND_URLS.get(1));
         }
-        return wsReady;
+        return new ArrayList<>(wsSet);
     }
 
     public static String getActiveBackendUrl(Context context) {
@@ -586,7 +808,8 @@ public class BackendFailoverManager {
                         boolean isJson = ct != null && ct.toLowerCase().contains("application/json");
                         String path = requestToExecute.url().encodedPath();
                         boolean isBinaryEndpoint = path.startsWith("/api/storage/file/") || path.startsWith("/api/app/download/") || path.startsWith("/downloads/") || path.startsWith("/api/music/");
-                        boolean nonJsonErrorPage = !isBinaryEndpoint && !isJson && (code == 403 || code == 404);
+                        boolean allowMissingEndpoint404 = (code == 404) && ("/api/chat/pulse".equals(path) || "/api/app/routes".equals(path));
+                        boolean nonJsonErrorPage = !allowMissingEndpoint404 && !isBinaryEndpoint && !isJson && (code == 403 || code == 404);
 
                         boolean appChannelMismatch = false;
                         if (!serverUnhealthy && !nonJsonErrorPage && expectedAppChannel != null && code == 200 && path.startsWith("/api/app/latest")) {

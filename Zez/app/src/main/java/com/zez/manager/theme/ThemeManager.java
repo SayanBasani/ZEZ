@@ -5,6 +5,7 @@ import android.app.Application;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
 import android.util.TypedValue;
@@ -122,6 +123,46 @@ public final class ThemeManager {
             return typedValue.data;
         }
         return ContextCompat.getColor(context, R.color.primary);
+    }
+
+    public static Context wrapContext(Context newBase) {
+        float fontScale = PreferencesHelper.getFontScale(newBase);
+        Configuration config = new Configuration(newBase.getResources().getConfiguration());
+        if (Math.abs(config.fontScale - fontScale) < 0.001f) {
+            return newBase;
+        }
+        config.fontScale = fontScale;
+        return newBase.createConfigurationContext(config);
+    }
+
+    public static Typeface getTypefaceForFamily(String family) {
+        if (family == null) return Typeface.SANS_SERIF;
+        switch (family) {
+            case PreferencesHelper.FONT_FAMILY_LIGHT:
+                return Typeface.create("sans-serif-light", Typeface.NORMAL);
+            case PreferencesHelper.FONT_FAMILY_CONDENSED:
+                return Typeface.create("sans-serif-condensed", Typeface.NORMAL);
+            case PreferencesHelper.FONT_FAMILY_MEDIUM:
+                return Typeface.create("sans-serif-medium", Typeface.NORMAL);
+            case PreferencesHelper.FONT_FAMILY_BLACK:
+                return Typeface.create("sans-serif-black", Typeface.NORMAL);
+            case PreferencesHelper.FONT_FAMILY_SERIF:
+                return Typeface.SERIF;
+            case PreferencesHelper.FONT_FAMILY_MONOSPACE:
+                return Typeface.MONOSPACE;
+            case PreferencesHelper.FONT_FAMILY_CASUAL:
+                return Typeface.create("casual", Typeface.NORMAL);
+            case PreferencesHelper.FONT_FAMILY_CURSIVE:
+                return Typeface.create("cursive", Typeface.NORMAL);
+            case PreferencesHelper.FONT_FAMILY_SANS:
+            default:
+                return Typeface.SANS_SERIF;
+        }
+    }
+
+    public static int getContrastTextColor(int backgroundColor) {
+        double lum = androidx.core.graphics.ColorUtils.calculateLuminance(backgroundColor);
+        return lum > 0.45 ? Color.parseColor("#0F172A") : Color.WHITE;
     }
 
     /**

@@ -12,9 +12,9 @@
     "semantic_hash": "b5318fa003631b97782bdab1080191fd"
   },
   "Zez-Backend/src/db.js": {
-    "mtime": 1798538195.158331,
-    "seen": 1798538614.8489006,
-    "ast_hash": "44f93ada1a3c3f941ad60abf716ec198",
+    "mtime": 1798559051.1608603,
+    "seen": 1798559910.1895852,
+    "ast_hash": "414e32ea9aa6225b47a3495abd9331f6",
     "semantic_hash": ""
   },
   "Zez-Backend/src/middleware/adminAuth.js": {
@@ -30,9 +30,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/admin.js": {
-    "mtime": 1798538328.6762903,
-    "seen": 1798538614.8489356,
-    "ast_hash": "5c3fdc034c560fcf5b3e04beef3fdada",
+    "mtime": 1798560628.1560338,
+    "seen": 1798561097.7634344,
+    "ast_hash": "469bc63a77d6148007877284e2e1c1e8",
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/appRelease.js": {
@@ -54,21 +54,21 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/chat.js": {
-    "mtime": 1798538267.248019,
-    "seen": 1798538614.8489559,
-    "ast_hash": "28c0a9e38ec7f0b4c9760ac656201506",
+    "mtime": 1798565233.9989686,
+    "seen": 1798565947.7656593,
+    "ast_hash": "564d67959ae7c0a1f00f559f5b1cc65b",
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/devices.js": {
-    "mtime": 1798538233.1700578,
-    "seen": 1798538614.8489592,
-    "ast_hash": "f5df4873cee3b1262d8906469e6627ac",
+    "mtime": 1798559052.927085,
+    "seen": 1798559910.1896408,
+    "ast_hash": "9184473531ac0f7847accc5ceaf4d0fb",
     "semantic_hash": ""
   },
   "Zez-Backend/src/server.js": {
-    "mtime": 1798538082.4315004,
-    "seen": 1798538614.8489773,
-    "ast_hash": "cec3768a231ce5e7ca6adbd4baa3256a",
+    "mtime": 1798559051.5112422,
+    "seen": 1798559910.1896539,
+    "ast_hash": "8aa4598bba6d21a9fc776a450429e1d0",
     "semantic_hash": ""
   },
   "Zez-Backend/test_backend_suite.js": {
@@ -114,9 +114,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/public/admin/index.html": {
-    "mtime": 1798537218.2839274,
-    "seen": 1798537697.4681036,
-    "ast_hash": "ac3990858daf83a8c3591c6355c505f2",
+    "mtime": 1798560693.6505654,
+    "seen": 1798561097.7639184,
+    "ast_hash": "591cdddeaf7f83ea98b9ecddde2b938c",
     "semantic_hash": ""
   },
   "Zez-Backend/src/types/index.d.ts": {
@@ -276,9 +276,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/callSignaling.js": {
-    "mtime": 1798210996.3115628,
-    "seen": 1798211277.7834046,
-    "ast_hash": "3ea98a9a7ff14d624458f46ab2330a7d",
+    "mtime": 1798559134.3263042,
+    "seen": 1798559910.1896334,
+    "ast_hash": "b0f6123b4cf0223d8e16a402989a64ff",
     "semantic_hash": ""
   },
   "Zez-Backend/scripts/analyze-admin.js": {
@@ -396,9 +396,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/services/callRelayWs.js": {
-    "mtime": 1797783815.3014588,
-    "seen": 1797784348.465905,
-    "ast_hash": "32e8a4624004e8b3fc3bb9a4f10ce418",
+    "mtime": 1798559115.4784153,
+    "seen": 1798559910.1896586,
+    "ast_hash": "980a0ee1f0ddcde422a20ec1a910433a",
     "semantic_hash": ""
   },
   "Zez-Backend/src/services/realtimeEvents.js": {
@@ -426,9 +426,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/AlbumDetailActivity.java": {
-    "mtime": 1797779309.1652296,
-    "seen": 1797779564.7662656,
-    "ast_hash": "7c3c810712294d63da8a7202d7d0129d",
+    "mtime": 1798562197.4624166,
+    "seen": 1798562524.6581774,
+    "ast_hash": "2d4eaf534fa2365596757e46546732d2",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/CallActivity.java": {
@@ -438,15 +438,15 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/ChatActivity.java": {
-    "mtime": 1798542896.67581,
-    "seen": 1798555540.2071655,
-    "ast_hash": "3bb30148edc1802304b0b56b75c947fa",
+    "mtime": 1798562197.468084,
+    "seen": 1798562524.658184,
+    "ast_hash": "ac0c821c5c3b08eb54f5d495b4099e01",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/ContactsActivity.java": {
-    "mtime": 1796544467.9790673,
-    "seen": 1796544622.201893,
-    "ast_hash": "30ac4659617a89cb28c47d52ea878da4",
+    "mtime": 1798562197.4728677,
+    "seen": 1798562524.6581893,
+    "ast_hash": "6a59d33f4b0f26e22f5702360c3ac48d",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/ImageEditActivity.java": {
@@ -456,9 +456,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/ImageViewerActivity.java": {
-    "mtime": 1797779309.4181654,
-    "seen": 1797779564.7662868,
-    "ast_hash": "ddcab1010345540c67b729390b200b8e",
+    "mtime": 1798562197.474679,
+    "seen": 1798562524.6581933,
+    "ast_hash": "8606847420080f5a61a4b8d39d922237",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/IncomingCallActivity.java": {
@@ -468,21 +468,21 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/MainActivity.java": {
-    "mtime": 1798555267.7176914,
-    "seen": 1798555540.2071767,
-    "ast_hash": "fa49e4e5b654d7d927b6fc90778a2076",
+    "mtime": 1798562178.6923068,
+    "seen": 1798562524.6582005,
+    "ast_hash": "4f25288421fa87fb5ea068908b937d57",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/ManageStorageActivity.java": {
-    "mtime": 1796544468.0148373,
-    "seen": 1796544622.2018998,
-    "ast_hash": "7adef2e6a6f77d9b0728ea19163cd83c",
+    "mtime": 1798562197.4782126,
+    "seen": 1798562524.6582026,
+    "ast_hash": "f4f2517790943f0b34b0082085f5e0e3",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/PdfGeneratorActivity.java": {
-    "mtime": 1796575078.1356163,
-    "seen": 1796575349.0906475,
-    "ast_hash": "69a692d65145984a7085e4fda8799830",
+    "mtime": 1798562197.4809866,
+    "seen": 1798562524.6582043,
+    "ast_hash": "c5ddf6d13d6ee50854d27b0ebf1b1379",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/QuickCameraActivity.java": {
@@ -492,9 +492,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/TicTacToeActivity.java": {
-    "mtime": 1798541060.9768074,
-    "seen": 1798541562.9890792,
-    "ast_hash": "277c6ba3c24829195bfe575a42775505",
+    "mtime": 1798562197.4834971,
+    "seen": 1798562524.6582084,
+    "ast_hash": "98f0d56b1fb520918b2bc55eb703087a",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/ZezApplication.java": {
@@ -534,9 +534,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/adapter/ConversationsAdapter.java": {
-    "mtime": 1798542635.7656019,
-    "seen": 1798555540.2071924,
-    "ast_hash": "3808ffd10fb70a159118e2353abc67a4",
+    "mtime": 1798561837.9623573,
+    "seen": 1798562524.658223,
+    "ast_hash": "227e42abaddbc6522a7c9ee3f132200d",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/adapter/FilmstripAdapter.java": {
@@ -570,9 +570,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/snakesladders/SnakesAndLaddersActivity.java": {
-    "mtime": 1798541021.236212,
-    "seen": 1798541562.9892027,
-    "ast_hash": "236210474d788b84bb8ed4724a6b76e3",
+    "mtime": 1798562197.4915822,
+    "seen": 1798562524.6582477,
+    "ast_hash": "0ce1115c2a8ad3c3be64f780402ae545",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/snakesladders/SnakesLaddersApiClient.java": {
@@ -690,9 +690,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/music/MusicActivity.java": {
-    "mtime": 1797782212.2390053,
-    "seen": 1797782577.2738638,
-    "ast_hash": "ffcf4162299994b499886e22c8059d49",
+    "mtime": 1798562197.5130904,
+    "seen": 1798562524.6583247,
+    "ast_hash": "5c772ddd913eb29fa361d01aaa302d7d",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/music/adapter/ActiveDownloadAdapter.java": {
@@ -720,9 +720,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/music/download/MusicDownloadHelper.java": {
-    "mtime": 1796222375.6503913,
-    "seen": 1796222740.0025427,
-    "ast_hash": "2920bc802c3efcac3cd0b06643470c6c",
+    "mtime": 1798562197.5140927,
+    "seen": 1798562524.6583347,
+    "ast_hash": "79a1abc3442a547472c22c062f96fd7a",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/music/download/MusicDownloadManager.java": {
@@ -768,9 +768,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/receiver/AlarmReceiver.java": {
-    "mtime": 1795496936.5945647,
-    "seen": 1795684416.7002954,
-    "ast_hash": "866467091dc39eeb2fa7242e594e367a",
+    "mtime": 1798559301.473598,
+    "seen": 1798559910.189235,
+    "ast_hash": "c20e840b968eb5c8bb59cd418224fc09",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/receiver/BootReceiver.java": {
@@ -792,9 +792,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/receiver/QuackyRestartReceiver.java": {
-    "mtime": 1797778615.5338752,
-    "seen": 1797778990.4286377,
-    "ast_hash": "b8bcaa3135a790f153ff6892a4e25069",
+    "mtime": 1798559324.860862,
+    "seen": 1798559910.1892455,
+    "ast_hash": "4f3568d3fb9448d163dbf0f4a8d6a6b7",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/service/AlarmRingingService.java": {
@@ -804,9 +804,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/service/CallSyncWorker.java": {
-    "mtime": 1795759474.5612519,
-    "seen": 1795761859.6382885,
-    "ast_hash": "2276699be0debd9f0c7ddd02a139b0fd",
+    "mtime": 1798559325.2167737,
+    "seen": 1798559910.1892505,
+    "ast_hash": "f59dba645899fdef40031406dfd4f700",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/service/NotificationCaptureService.java": {
@@ -834,15 +834,15 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/AlarmHelper.java": {
-    "mtime": 1797748813.222182,
-    "seen": 1797749897.8052776,
-    "ast_hash": "959685264a3fcc93e4dda93f10271c6c",
+    "mtime": 1798559301.087146,
+    "seen": 1798559910.1892636,
+    "ast_hash": "522fe80fe7abcf39a369d6632e93dfe5",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/ApiClient.java": {
-    "mtime": 1798210996.3084254,
-    "seen": 1798211277.783137,
-    "ast_hash": "a1d5ebbe485dcd389f49914e3e8c275e",
+    "mtime": 1798559300.3964424,
+    "seen": 1798559910.189266,
+    "ast_hash": "b8f321f3dc4c703c79bf3cc4d9ba996c",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/AppCallDetector.java": {
@@ -870,9 +870,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/ChatApiClient.java": {
-    "mtime": 1798537140.6775925,
-    "seen": 1798537697.4667454,
-    "ast_hash": "aa8babe4625c19755851224626b4b145",
+    "mtime": 1798559725.3883922,
+    "seen": 1798559910.189284,
+    "ast_hash": "48c6d844da8c5a67cdd909c475b5b523",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/ChatLocalDbHelper.java": {
@@ -882,21 +882,21 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/ChatNotificationHelper.java": {
-    "mtime": 1797778642.5188851,
-    "seen": 1797778990.428689,
-    "ast_hash": "961e88593def905df4dc9a50b07f3213",
+    "mtime": 1798561824.4179502,
+    "seen": 1798562524.6584034,
+    "ast_hash": "20d14e05e6eb053d3f959fb4cca2b0f0",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/ChatNotificationManager.java": {
-    "mtime": 1797778643.0836244,
-    "seen": 1797778990.4286911,
-    "ast_hash": "7993106f445de050decf66ed08ddf714",
+    "mtime": 1798559773.344833,
+    "seen": 1798559910.1892912,
+    "ast_hash": "3aa04bcb99c98c91ed034d68ae8c7256",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/ChatPreferencesHelper.java": {
-    "mtime": 1797778614.5178778,
-    "seen": 1797778990.428694,
-    "ast_hash": "7a61454c6cfbea771bd9b0c8cef74bf5",
+    "mtime": 1798561824.0170734,
+    "seen": 1798562524.658407,
+    "ast_hash": "5169fc9f92930468dde393d1f0a93f46",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/DeviceHelper.java": {
@@ -948,9 +948,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/MediaLinksDocsHelper.java": {
-    "mtime": 1795459505.4802337,
-    "seen": 1795684416.7003713,
-    "ast_hash": "e0b736a394b7fa55ebc578f838759ab1",
+    "mtime": 1798562197.5196226,
+    "seen": 1798562524.658428,
+    "ast_hash": "cfc778ac2f510485abe8001269e622e3",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/PdfDocumentHelper.java": {
@@ -972,9 +972,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/PreferencesHelper.java": {
-    "mtime": 1796662505.392055,
-    "seen": 1796662899.8170946,
-    "ast_hash": "19664d6230f9b5c6089893280bf38065",
+    "mtime": 1798561850.0520487,
+    "seen": 1798562524.6584353,
+    "ast_hash": "2634afa3078855bad953b05c2c59df1b",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/QuackyStorageHelper.java": {
@@ -1194,9 +1194,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/MainActivity.java": {
-    "mtime": 1798542380.690292,
-    "seen": 1798555540.2075763,
-    "ast_hash": "cc50662bec422d41c9853e47916611a8",
+    "mtime": 1798562041.1129866,
+    "seen": 1798562524.6587963,
+    "ast_hash": "276c162fb6271637c7676ceae9ba197c",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/ZezManagerApplication.java": {
@@ -1242,9 +1242,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/service/CallSyncWorker.java": {
-    "mtime": 1798203129.291667,
-    "seen": 1798203796.5874963,
-    "ast_hash": "07ef9707fedcb89fcfd2c41edd643c84",
+    "mtime": 1798559417.708888,
+    "seen": 1798559910.1899319,
+    "ast_hash": "f76f486afc20a9b063155c05d2e594a9",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/service/NotificationCaptureService.java": {
@@ -1254,9 +1254,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/util/ApiClient.java": {
-    "mtime": 1798184731.7467692,
-    "seen": 1798185188.4398923,
-    "ast_hash": "8c5d6c14d21d9ec10cd4bd1c1c64ddd6",
+    "mtime": 1798559416.1591928,
+    "seen": 1798559910.1899364,
+    "ast_hash": "7573500c06af6c48a3bd9c0bc7a609ae",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/util/AppCallDetector.java": {
@@ -1266,9 +1266,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/util/AppUpdateHelper.java": {
-    "mtime": 1796228478.5410292,
-    "seen": 1796228631.172173,
-    "ast_hash": "5cc34eb8dcaf34017494854cd45d74d4",
+    "mtime": 1798562197.461421,
+    "seen": 1798562524.6589227,
+    "ast_hash": "0776486014c61e289e04b2aabc776ecd",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/util/BackupManager.java": {
@@ -1290,9 +1290,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/util/PreferencesHelper.java": {
-    "mtime": 1796566498.252482,
-    "seen": 1796566886.5649967,
-    "ast_hash": "8458eb4f381ff2fc3f77898af011c261",
+    "mtime": 1798562014.8733897,
+    "seen": 1798562524.6589382,
+    "ast_hash": "e4618f1dfac697c1c35b8f3d898c371d",
     "semantic_hash": ""
   },
   "Zez/app/src/test/java/com/zez/manager/CallLogModelTest.java": {
@@ -1314,9 +1314,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/music/MusicViewController.java": {
-    "mtime": 1797782212.5963876,
-    "seen": 1797782577.2743242,
-    "ast_hash": "70bb5f7049dd19725bcecf9fa5952ded",
+    "mtime": 1798562197.449874,
+    "seen": 1798562524.6588717,
+    "ast_hash": "8b61123106466ad45a19a8f8c6be4df2",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/music/adapter/ActiveDownloadAdapter.java": {
@@ -1344,9 +1344,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/music/download/MusicDownloadHelper.java": {
-    "mtime": 1796222380.4112053,
-    "seen": 1796222740.002881,
-    "ast_hash": "a4c8e44b86b47836d0e7ef703a219eb1",
+    "mtime": 1798562197.4533696,
+    "seen": 1798562524.658881,
+    "ast_hash": "911065f9f3158f59692cf98e8ccfe162",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/music/download/MusicDownloadManager.java": {
@@ -1404,9 +1404,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/alarm/AlarmsViewController.java": {
-    "mtime": 1798542381.0624084,
-    "seen": 1798555540.207582,
-    "ast_hash": "c34c04e0ff9fdb2cd3f01c74528a12b7",
+    "mtime": 1798562197.442331,
+    "seen": 1798562524.6588044,
+    "ast_hash": "138d50bd772b427e405c66adb0eb3546",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/alarm/adapter/AlarmAdapter.java": {
@@ -1422,9 +1422,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/alarm/receiver/AlarmReceiver.java": {
-    "mtime": 1795718647.7117586,
-    "seen": 1795719049.2396226,
-    "ast_hash": "ad0b9ecc152de3f1a064eae6ec9e59e9",
+    "mtime": 1798559416.9527001,
+    "seen": 1798559910.189842,
+    "ast_hash": "45619e537a0cca1cabd48dcde8c56099",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/alarm/service/AlarmRingingService.java": {
@@ -1434,15 +1434,15 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/alarm/util/AlarmHelper.java": {
-    "mtime": 1797748812.8508964,
-    "seen": 1797749897.8055203,
-    "ast_hash": "81e564e2a2fead25d347da852223227d",
+    "mtime": 1798559416.548795,
+    "seen": 1798559910.189846,
+    "ast_hash": "966fa05a8c9510b29975a438f3b469f7",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/gallery/AlbumDetailActivity.java": {
-    "mtime": 1797779309.95482,
-    "seen": 1797779564.7672198,
-    "ast_hash": "b1acef90d1bb90da80a2dd6080fc797d",
+    "mtime": 1798562197.4438424,
+    "seen": 1798562524.6588178,
+    "ast_hash": "ad72f2493754e5e94e1638ec593428cb",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/gallery/GalleryViewController.java": {
@@ -1458,15 +1458,15 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/gallery/ImageViewerActivity.java": {
-    "mtime": 1797779310.2635796,
-    "seen": 1797779564.7672243,
-    "ast_hash": "4231a1667963a32b209ae4bdc8ed2020",
+    "mtime": 1798562197.4463565,
+    "seen": 1798562524.6588235,
+    "ast_hash": "a5d9930d9e5658fb7ae2d6fac5e14b97",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/gallery/PdfGeneratorActivity.java": {
-    "mtime": 1795719917.2896366,
-    "seen": 1795720610.3645775,
-    "ast_hash": "608d1310530e89ffed0d70b2c9058fc0",
+    "mtime": 1798562197.4473774,
+    "seen": 1798562524.658825,
+    "ast_hash": "4f0ced65159fb87ee7c88bef077334c9",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/gallery/adapter/AlbumsAdapter.java": {
@@ -1560,15 +1560,15 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/controller/SettingsViewController.java": {
-    "mtime": 1798542420.9923248,
-    "seen": 1798555540.20759,
-    "ast_hash": "1014b42a26836f15ab4e62cf7eeba613",
+    "mtime": 1798562330.4594307,
+    "seen": 1798562524.658816,
+    "ast_hash": "ed3baa2d5d70a961c52feb6d4480bcb1",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/theme/ThemeManager.java": {
-    "mtime": 1797588159.0117276,
-    "seen": 1797747746.9707923,
-    "ast_hash": "f3331bbd453a43700759058db2c731e1",
+    "mtime": 1798562015.2682326,
+    "seen": 1798562524.6589172,
+    "ast_hash": "2f92c572be212b91a427f842dcdef27e",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/util/HardwareInfoHelper.java": {
@@ -1584,9 +1584,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/middleware/security.js": {
-    "mtime": 1798537217.473488,
-    "seen": 1798537697.4672658,
-    "ast_hash": "4e8d9304af50bdf7aafcbc4e7c52e219",
+    "mtime": 1798559115.7463071,
+    "seen": 1798559910.1895926,
+    "ast_hash": "219b1440fa21e14f4f49de1ffd29e7f2",
     "semantic_hash": ""
   },
   "Zez-Backend/tests/security_audit_test.js": {
@@ -1620,15 +1620,15 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/BackendFailoverManager.java": {
-    "mtime": 1798206002.1873336,
-    "seen": 1798206544.8442917,
-    "ast_hash": "e187db85327908cfb9fccfb9f6d47fca",
+    "mtime": 1798560771.6316319,
+    "seen": 1798561097.7631023,
+    "ast_hash": "bf050b647365bc2acfa8a44ea6accd22",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/util/BackendFailoverManager.java": {
-    "mtime": 1798206001.9026134,
-    "seen": 1798206544.8449345,
-    "ast_hash": "837aa6e1ef5a408483df62fb81243784",
+    "mtime": 1798560771.907079,
+    "seen": 1798561097.7638197,
+    "ast_hash": "eea53facdb915ebbb1de5791bc0e3811",
     "semantic_hash": ""
   },
   "Zez-Backend/scripts/check_releases.js": {
@@ -1668,15 +1668,15 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/music/player/NativeVideoPlayerController.java": {
-    "mtime": 1797782182.4901156,
-    "seen": 1797782577.2738872,
-    "ast_hash": "f1113d769a0c47f904ecf307aad07dcd",
+    "mtime": 1798562197.5156024,
+    "seen": 1798562524.658347,
+    "ast_hash": "547b049b025fcee11f4d79ccf72f9c26",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/music/player/NativeVideoPlayerController.java": {
-    "mtime": 1797782182.8409271,
-    "seen": 1797782577.2743454,
-    "ast_hash": "effe8990be4385f096361db977729ab4",
+    "mtime": 1798562197.455367,
+    "seen": 1798562524.6588926,
+    "ast_hash": "669c984df3267b30136a922b4eb168f7",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/wallpaper/BuiltinSceneDrawable.java": {
@@ -1758,9 +1758,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/trianglechain/TriangleChainActivity.java": {
-    "mtime": 1798541059.5976007,
-    "seen": 1798541562.9892857,
-    "ast_hash": "1f1b822f67ef11c65c6a963f7ca460e8",
+    "mtime": 1798562197.495645,
+    "seen": 1798562524.6582766,
+    "ast_hash": "d6772ba304d2b19e1a5a454751e7d296",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/trianglechain/TriangleChainApiClient.java": {
@@ -2052,9 +2052,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/GameSetupActivity.java": {
-    "mtime": 1798540930.422786,
-    "seen": 1798541562.9891791,
-    "ast_hash": "6fb5a712aa8914ba22e8d1f9c199d1a4",
+    "mtime": 1798562197.4882839,
+    "seen": 1798562524.6582408,
+    "ast_hash": "c5c702d18a4da4b4865c8610cc85b41d",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/GameSetupStateMachine.java": {
@@ -2214,9 +2214,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/music/ui/YMusicDialogs.java": {
-    "mtime": 1797596513.1960876,
-    "seen": 1797747746.970407,
-    "ast_hash": "f4e65fd9fa6329bd73931a6182191b83",
+    "mtime": 1798562197.5176127,
+    "seen": 1798562524.6583488,
+    "ast_hash": "67d52c9365e992b5751836dc032f169f",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/music/util/MusicPlaylistManager.java": {
@@ -2244,9 +2244,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/music/ui/YMusicDialogs.java": {
-    "mtime": 1797596167.9437432,
-    "seen": 1797747746.9707756,
-    "ast_hash": "2492863e80be33145aaf429cdb2e0781",
+    "mtime": 1798562301.272318,
+    "seen": 1798562524.6588943,
+    "ast_hash": "1d56e932f145cc1d93ae652adc79fd5b",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/music/util/MusicPlaylistManager.java": {
@@ -2274,15 +2274,15 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/test/java/com/zez/app/Phase6AlarmHelperTest.java": {
-    "mtime": 1797749400.3745303,
-    "seen": 1797749897.8053372,
-    "ast_hash": "a1f49ab210172d70f2530336086f2555",
+    "mtime": 1798557853.4864602,
+    "seen": 1798557928.2950978,
+    "ast_hash": "df0db33061645cfa84d133f9655fc356",
     "semantic_hash": ""
   },
   "Zez/app/src/test/java/com/zez/manager/Phase6AlarmHelperTest.java": {
-    "mtime": 1797749400.0375164,
-    "seen": 1797749897.805615,
-    "ast_hash": "6c3d6650bafaeab61d79769c4327a7f1",
+    "mtime": 1798557853.860151,
+    "seen": 1798557928.2955427,
+    "ast_hash": "456eebc62199019507d5bc15418692ec",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/GalleryDeleteSheetHelper.java": {
@@ -2334,9 +2334,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/public/chat/index.html": {
-    "mtime": 1798537324.2263598,
-    "seen": 1798537697.468106,
-    "ast_hash": "639a8622946389745fd43e847b01ce9b",
+    "mtime": 1798565549.6387062,
+    "seen": 1798565947.7658787,
+    "ast_hash": "580808fdb344ce58ffa56291618eb5d2",
     "semantic_hash": ""
   },
   "Zez-Backend/src/public/home/index.html": {
@@ -2352,9 +2352,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/LinkedDevicesActivity.java": {
-    "mtime": 1797785486.4959812,
-    "seen": 1797786496.1900105,
-    "ast_hash": "faf7623ab8bdc0040c6f810af4bd7ba6",
+    "mtime": 1798562197.476206,
+    "seen": 1798562524.6581986,
+    "ast_hash": "6152284e77ba4a18a1df251ca30bcc74",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/WebQrPayloadParser.java": {
@@ -2424,9 +2424,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/receiver/SmsReceiver.java": {
-    "mtime": 1798184685.9854672,
-    "seen": 1798185188.4398334,
-    "ast_hash": "b9e91d364a887f584294045fca531ec4",
+    "mtime": 1798559417.3281965,
+    "seen": 1798559910.1899302,
+    "ast_hash": "50104a1014195957f9c97f76731d49c0",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/util/SmsDbHelper.java": {
@@ -2454,15 +2454,15 @@
     "semantic_hash": ""
   },
   "Zez-Backend/web-chat/src/App.jsx": {
-    "mtime": 1798537302.7801547,
-    "seen": 1798537697.4675262,
-    "ast_hash": "8f45ae567cc77040c746406c51f7111c",
+    "mtime": 1798565480.2470026,
+    "seen": 1798565947.765721,
+    "ast_hash": "a0af78aaa7149c38f6489aab20da0481",
     "semantic_hash": ""
   },
   "Zez-Backend/web-chat/src/components/Avatar.jsx": {
-    "mtime": 1798516555.6913054,
-    "seen": 1798516928.7386642,
-    "ast_hash": "b609663f149c955d2dad77b44ec21c5f",
+    "mtime": 1798565385.4171216,
+    "seen": 1798565947.7657235,
+    "ast_hash": "e820da5bcd98d355fb7a6fc3665f36a9",
     "semantic_hash": ""
   },
   "Zez-Backend/web-chat/src/components/CallOverlay.jsx": {
@@ -2472,45 +2472,45 @@
     "semantic_hash": ""
   },
   "Zez-Backend/web-chat/src/components/ChatThread.jsx": {
-    "mtime": 1798537287.0790668,
-    "seen": 1798537697.4675417,
-    "ast_hash": "a63225686d0adc509e31163f93964890",
+    "mtime": 1798565479.8856006,
+    "seen": 1798565947.7657273,
+    "ast_hash": "cca75c3f3df8b0af042fd6584fe8121f",
     "semantic_hash": ""
   },
   "Zez-Backend/web-chat/src/components/LinkedDevicesModal.jsx": {
-    "mtime": 1798516557.7155194,
-    "seen": 1798516928.7386677,
-    "ast_hash": "265ccc7a11f81f0b067c4026fc0c7ccc",
+    "mtime": 1798565387.2056441,
+    "seen": 1798565947.76573,
+    "ast_hash": "4a013ffea46b19da2aa2a027c19d1d43",
     "semantic_hash": ""
   },
   "Zez-Backend/web-chat/src/components/NewChatModal.jsx": {
-    "mtime": 1798516557.3175259,
-    "seen": 1798516928.7386692,
-    "ast_hash": "77d78ffeebc1a9f163de3b5fe679745d",
+    "mtime": 1798565386.8390408,
+    "seen": 1798565947.7657309,
+    "ast_hash": "e0261f76b41637952b93e76835a2ee6f",
     "semantic_hash": ""
   },
   "Zez-Backend/web-chat/src/components/ProfileModal.jsx": {
-    "mtime": 1798537251.4455004,
-    "seen": 1798537697.4675584,
-    "ast_hash": "85d9428e409b8d8ebfc22d729e8fe54b",
+    "mtime": 1798565386.4728475,
+    "seen": 1798565947.765732,
+    "ast_hash": "5bad230b881e9b4569441b1bbd0f7e05",
     "semantic_hash": ""
   },
   "Zez-Backend/web-chat/src/components/QrLogin.jsx": {
-    "mtime": 1798537287.4338367,
-    "seen": 1798537697.4675639,
-    "ast_hash": "69045708bc3e7a07236afb4bd059ec07",
+    "mtime": 1798565386.1221285,
+    "seen": 1798565947.7657335,
+    "ast_hash": "88b7954adfcbee5085d060a20a48b74f",
     "semantic_hash": ""
   },
   "Zez-Backend/web-chat/src/components/Sidebar.jsx": {
-    "mtime": 1798516633.8050332,
-    "seen": 1798516928.7386727,
-    "ast_hash": "78c849df8ba263b2df5d6ad7574c257f",
+    "mtime": 1798565479.530065,
+    "seen": 1798565947.7657344,
+    "ast_hash": "b8591c2c2166c4bde7f31fe686ffa7a9",
     "semantic_hash": ""
   },
   "Zez-Backend/web-chat/src/components/TicTacToeModal.jsx": {
-    "mtime": 1798516556.917363,
-    "seen": 1798516928.7386742,
-    "ast_hash": "c83a7ee5f4a9742ff4e6b07e014370b8",
+    "mtime": 1798565387.5680292,
+    "seen": 1798565947.7657356,
+    "ast_hash": "875c58be1f3d4ca83c4f4f4d4fd44451",
     "semantic_hash": ""
   },
   "Zez-Backend/web-chat/src/components/TickIcon.jsx": {
@@ -2520,15 +2520,15 @@
     "semantic_hash": ""
   },
   "Zez-Backend/web-chat/src/lib/api.js": {
-    "mtime": 1798520100.0518084,
-    "seen": 1798537697.4675844,
-    "ast_hash": "02000f0415220b20940900454647c9d3",
+    "mtime": 1798565302.381361,
+    "seen": 1798565947.765738,
+    "ast_hash": "57f4810a883032fcb32a863ad358091a",
     "semantic_hash": ""
   },
   "Zez-Backend/web-chat/src/main.jsx": {
-    "mtime": 1798211566.4359953,
-    "seen": 1798516928.7386775,
-    "ast_hash": "f491eb9d2ca83bfe148b840e3f29dd96",
+    "mtime": 1798565534.6895692,
+    "seen": 1798565947.7657392,
+    "ast_hash": "c49c8817e5bb07a1167ec6ed8db20933",
     "semantic_hash": ""
   },
   "Zez-Backend/web-chat/vite.config.js": {
@@ -2538,21 +2538,15 @@
     "semantic_hash": ""
   },
   "Zez-Backend/web-chat/index.html": {
-    "mtime": 1798516503.9151912,
-    "seen": 1798516928.738833,
-    "ast_hash": "022dc4cedc9420380168fe4b94e32d6e",
+    "mtime": 1798565510.9559402,
+    "seen": 1798565947.7658813,
+    "ast_hash": "afab171aa49326cb4b10dd006fa8f968",
     "semantic_hash": ""
   },
   "roadmap.md": {
-    "mtime": 1798555507.0060813,
-    "seen": 1798555540.2077148,
-    "ast_hash": "b761055536f5ca9c51d80542bd83d0d2",
-    "semantic_hash": ""
-  },
-  "Zez-Backend/src/public/chat/assets/index-DpaPNdER.js": {
-    "mtime": 1798537324.2269337,
-    "seen": 1798537697.4672756,
-    "ast_hash": "4fc311ad2ac3ae095987d8fdbd51264d",
+    "mtime": 1798565918.8870735,
+    "seen": 1798565947.7658844,
+    "ast_hash": "d5bc64a77bb8d5d9c12b59190c204886",
     "semantic_hash": ""
   },
   "Zez-Backend/tests/phase19_audit_fixpack.test.js": {
@@ -2667,6 +2661,102 @@
     "mtime": 1798540665.5302546,
     "seen": 1798541562.9914863,
     "ast_hash": "db4a1373fd4d17fd191fa6a95fcc2e37",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/src/services/routingService.js": {
+    "mtime": 1798560627.7487955,
+    "seen": 1798561097.763477,
+    "ast_hash": "af89264865d2b5ab0fc4f56226e69b05",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/tests/phase29_routing_and_pulse.test.js": {
+    "mtime": 1798559475.1430657,
+    "seen": 1798559910.189739,
+    "ast_hash": "03e4c23b28d1d9aa58e3245e408c1e2c",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/test/java/com/zez/app/BackendFailoverRoutingTest.java": {
+    "mtime": 1798560809.64318,
+    "seen": 1798561097.7632105,
+    "ast_hash": "cc487762ab8ad21ecabcb1412fe1f912",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/tests/phase31_admin_backend_routes.test.js": {
+    "mtime": 1798560809.2531967,
+    "seen": 1798561097.7635484,
+    "ast_hash": "078fb5fe7adf1165f8951ed89cbe43c5",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/test/java/com/zez/manager/BackendFailoverRoutingTest.java": {
+    "mtime": 1798560810.0168996,
+    "seen": 1798561097.7638543,
+    "ast_hash": "c606340db35e11b61fd0ec5cde327ef5",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/src/public/chat/assets/index-C5wEILWS.js": {
+    "mtime": 1798565549.6387062,
+    "seen": 1798565947.7656457,
+    "ast_hash": "5abe139501e82064327132ac1767f3d8",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/src/public/chat/manifest.json": {
+    "mtime": 1798565510.6666589,
+    "seen": 1798565947.76565,
+    "ast_hash": "8a3d75daa998ced7617f0c52d44b0719",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/tests/phase25_web_chat_parity.test.js": {
+    "mtime": 1798565596.9061985,
+    "seen": 1798565947.7657077,
+    "ast_hash": "3b48d4947c8efbb3701cbedb8a12f959",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/web-chat/public/manifest.json": {
+    "mtime": 1798565510.6666589,
+    "seen": 1798565947.7657185,
+    "ast_hash": "8a3d75daa998ced7617f0c52d44b0719",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/web-chat/src/components/AudioNotePlayer.jsx": {
+    "mtime": 1798565306.2803864,
+    "seen": 1798565947.765722,
+    "ast_hash": "252a0ec623f18dcb4c06c82eaca4a987",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/web-chat/src/components/ChatOverlays.jsx": {
+    "mtime": 1798565310.1182895,
+    "seen": 1798565947.7657259,
+    "ast_hash": "4eb560d019fabe1641c468e7d2904ccf",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/web-chat/src/components/EmojiPickerPopover.jsx": {
+    "mtime": 1798565324.144324,
+    "seen": 1798565947.7657285,
+    "ast_hash": "73afde2d3595aa5608605cc6dd4f71fb",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/src/public/chat/icon-192.png": {
+    "mtime": 1798565511.896695,
+    "seen": 1798565947.765905,
+    "ast_hash": "3d907a4a28f923fcf023b156c1c701b1",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/src/public/chat/icon-512.png": {
+    "mtime": 1798565511.978362,
+    "seen": 1798565947.765906,
+    "ast_hash": "9eac8fa590d581d6fa1e04e73ba4bc3c",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/web-chat/public/icon-192.png": {
+    "mtime": 1798565511.896695,
+    "seen": 1798565947.7659087,
+    "ast_hash": "3d907a4a28f923fcf023b156c1c701b1",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/web-chat/public/icon-512.png": {
+    "mtime": 1798565511.978362,
+    "seen": 1798565947.76591,
+    "ast_hash": "9eac8fa590d581d6fa1e04e73ba4bc3c",
     "semantic_hash": ""
   },
   "Zez-Backend/package-lock.json": {

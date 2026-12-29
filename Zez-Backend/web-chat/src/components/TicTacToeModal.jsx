@@ -66,18 +66,18 @@ export default function TicTacToeModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-sm rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+      <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <h2 className="text-base font-semibold text-white">Tic Tac Toe</h2>
-            <p className="text-[11px] text-slate-400">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-white">Tic Tac Toe</h2>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
               Round {game.roundNumber || 1} • {game.lifecycleState || game.status}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -85,21 +85,21 @@ export default function TicTacToeModal({
 
         <div className="p-5 space-y-4">
           <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-2">
-              <div className="text-[11px] text-emerald-400 truncate">{game.hostName || "Host"} (X)</div>
-              <div className="text-lg font-semibold text-white">{game.hostScore || 0}</div>
+            <div className="rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 p-2">
+              <div className="text-[11px] text-emerald-600 dark:text-emerald-400 truncate">{game.hostName || "Host"} (X)</div>
+              <div className="text-lg font-semibold text-slate-900 dark:text-white">{game.hostScore || 0}</div>
             </div>
-            <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-2">
-              <div className="text-[11px] text-slate-400">Draws</div>
-              <div className="text-lg font-semibold text-white">{game.drawsCount || 0}</div>
+            <div className="rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 p-2">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">Draws</div>
+              <div className="text-lg font-semibold text-slate-900 dark:text-white">{game.drawsCount || 0}</div>
             </div>
-            <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-2">
-              <div className="text-[11px] text-sky-400 truncate">{game.guestName || "Guest"} (O)</div>
-              <div className="text-lg font-semibold text-white">{game.guestScore || 0}</div>
+            <div className="rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 p-2">
+              <div className="text-[11px] text-sky-600 dark:text-sky-400 truncate">{game.guestName || "Guest"} (O)</div>
+              <div className="text-lg font-semibold text-slate-900 dark:text-white">{game.guestScore || 0}</div>
             </div>
           </div>
 
-          <div className="text-center text-xs font-medium text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded-xl py-2">
+          <div className="text-center text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded-xl py-2">
             {statusText}
           </div>
 
@@ -115,8 +115,8 @@ export default function TicTacToeModal({
                   className={`aspect-square rounded-2xl text-3xl font-bold flex items-center justify-center border transition cursor-pointer disabled:cursor-default ${
                     isWin
                       ? "bg-emerald-500/25 border-emerald-400 shadow-lg"
-                      : "bg-slate-950/80 border-slate-800 hover:border-emerald-500/60"
-                  } ${mark === "X" ? "text-emerald-400" : mark === "O" ? "text-sky-400" : "text-transparent"}`}
+                      : "bg-slate-50 dark:bg-slate-950/80 border-slate-200 dark:border-slate-800 hover:border-emerald-500/60"
+                  } ${mark === "X" ? "text-emerald-500 dark:text-emerald-400" : mark === "O" ? "text-sky-500 dark:text-sky-400" : "text-transparent"}`}
                 >
                   {mark || "·"}
                 </button>

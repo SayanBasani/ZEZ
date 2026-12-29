@@ -496,6 +496,9 @@ function handleNotifySocket(urlObj, client, authenticatedUserId, options = {}) {
   const onWebSessionRevoked = (payload) => {
     client.sendText(JSON.stringify({ type: "web_session_revoked", ...payload }));
   };
+  const onRoutingSync = (routing) => {
+    client.sendText(JSON.stringify({ type: "routing_sync", routing }));
+  };
 
   realtimeEvents.on(`message:${userId}`, onMessageEvent);
   realtimeEvents.on(`status:${userId}`, onStatusEvent);
@@ -503,6 +506,7 @@ function handleNotifySocket(urlObj, client, authenticatedUserId, options = {}) {
   realtimeEvents.on(`call_incoming:${userId}`, onCallEvent);
   realtimeEvents.on(`call_ended:${userId}`, onCallEndedEvent);
   realtimeEvents.on(`web_session_revoked:${userId}`, onWebSessionRevoked);
+  realtimeEvents.on("routing_sync:all", onRoutingSync);
 
   const queryPendingCall = typeof options.queryPendingCall === "function"
     ? options.queryPendingCall
@@ -555,6 +559,7 @@ function handleNotifySocket(urlObj, client, authenticatedUserId, options = {}) {
     realtimeEvents.removeListener(`call_incoming:${userId}`, onCallEvent);
     realtimeEvents.removeListener(`call_ended:${userId}`, onCallEndedEvent);
     realtimeEvents.removeListener(`web_session_revoked:${userId}`, onWebSessionRevoked);
+    realtimeEvents.removeListener("routing_sync:all", onRoutingSync);
     const set = notifySubscribers.get(userId);
     if (set) {
       set.delete(client);

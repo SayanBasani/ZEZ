@@ -43,7 +43,9 @@ public class AlarmReceiver extends BroadcastReceiver {
             new Thread(() -> {
                 try {
                     AlarmHelper.syncWithBackend(context.getApplicationContext(), null);
-                    com.zez.app.util.ChatNotificationManager.getInstance().pollSync(context.getApplicationContext());
+                    if (!com.zez.app.util.ChatNotificationManager.getInstance().isNotifyWebSocketConnected()) {
+                        com.zez.app.util.ChatNotificationManager.getInstance().pollSync(context.getApplicationContext());
+                    }
                 } catch (Exception ignored) {
                 } finally {
                     pr.finish();
@@ -53,16 +55,15 @@ public class AlarmReceiver extends BroadcastReceiver {
         }
 
         if (ACTION_SYNC_ALARMS.equals(action)) {
-            Log.d(TAG, "ACTION_SYNC_ALARMS received: syncing alarms and chat notifications with backend in background");
+            Log.d(TAG, "ACTION_SYNC_ALARMS received: syncing alarms once and cancelling legacy 1-min repeat");
             final PendingResult pr = goAsync();
             new Thread(() -> {
                 try {
                     AlarmHelper.syncWithBackend(context.getApplicationContext(), null);
-                    com.zez.app.util.ChatNotificationManager.getInstance().pollSync(context.getApplicationContext());
                 } catch (Exception e) {
-                    Log.e(TAG, "Error in background alarm/chat sync: " + e.getMessage());
+                    Log.e(TAG, "Error in background alarm sync: " + e.getMessage());
                 } finally {
-                    AlarmHelper.schedulePeriodicAlarmSync(context.getApplicationContext());
+                    AlarmHelper.cancelPeriodicAlarmSync(context.getApplicationContext());
                     pr.finish();
                 }
             }).start();

@@ -119,7 +119,6 @@ public class MainActivity extends AppCompatActivity {
     private boolean isSyncingPagerTab = false;
 
     // Settings UI elements
-    private android.widget.Spinner spinnerSettingTheme;
     private TextView tvSettingThemeCurrent;
     private TextView tvSettingFontCurrent;
     private TextView tvSettingWallpaperCurrent;
@@ -129,7 +128,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvSettingVersionInfo;
     private TextView tvSettingHardwareSummary;
     private TextView tvSettingServerCurrent;
-    private android.widget.Spinner spinnerSettingBackendUrl;
+    private com.google.android.material.textfield.MaterialAutoCompleteTextView spinnerSettingBackendUrl;
     private com.google.android.material.textfield.TextInputEditText etSettingBackendUrl;
     private com.google.android.material.button.MaterialButton btnSettingSaveUrl;
     private com.google.android.material.button.MaterialButton btnSettingResetUrl;
@@ -356,7 +355,7 @@ public class MainActivity extends AppCompatActivity {
         }
         initViews();
         applyThemeColors();
-        checkAndRequestPermissions();
+        maybeRequestOnboardingPermissions();
         initDeviceAndSync();
 
         // Register background sync job asynchronously (zero main thread blocking)
@@ -419,7 +418,6 @@ public class MainActivity extends AppCompatActivity {
         scrollSettings = slot.findViewById(R.id.scroll_settings);
 
         // Settings Views
-        spinnerSettingTheme = slot.findViewById(R.id.spinner_setting_theme);
         tvSettingThemeCurrent = slot.findViewById(R.id.tv_setting_theme_current);
         tvSettingFontCurrent = slot.findViewById(R.id.tv_setting_font_current);
         tvSettingWallpaperCurrent = slot.findViewById(R.id.tv_setting_wallpaper_current);
@@ -480,6 +478,8 @@ public class MainActivity extends AppCompatActivity {
             rowChatAccountInfo.setOnClickListener(v -> {
                 if (!ChatPreferencesHelper.isChatRegistered(this)) {
                     showChatRegistrationDialog();
+                } else {
+                    startActivity(new Intent(MainActivity.this, ChatProfileActivity.class));
                 }
             });
         }
@@ -525,7 +525,6 @@ public class MainActivity extends AppCompatActivity {
             tvFooterAppVersion.setOnClickListener(devTapListener);
         }
 
-        initThemeSpinner();
         if (btnSettingUpdate != null) {
             btnSettingUpdate.setOnClickListener(v -> showUpdateDialog(true));
         }
@@ -1168,20 +1167,10 @@ public class MainActivity extends AppCompatActivity {
             });
         }
         if (btnChatsSelectionMute != null) {
-            btnChatsSelectionMute.setOnClickListener(v -> {
-                if (conversationsAdapter != null) {
-                    Toast.makeText(this, "Muted notifications for selected chat(s)", Toast.LENGTH_SHORT).show();
-                    conversationsAdapter.clearSelection();
-                }
-            });
+            btnChatsSelectionMute.setOnClickListener(v -> handleSelectionMuteAction());
         }
         if (btnChatsSelectionArchive != null) {
-            btnChatsSelectionArchive.setOnClickListener(v -> {
-                if (conversationsAdapter != null) {
-                    Toast.makeText(this, "Archived " + conversationsAdapter.getSelectedCount() + " chat(s)", Toast.LENGTH_SHORT).show();
-                    conversationsAdapter.clearSelection();
-                }
-            });
+            btnChatsSelectionArchive.setOnClickListener(v -> handleSelectionArchiveAction());
         }
         if (btnChatsSelectionDelete != null) {
             btnChatsSelectionDelete.setOnClickListener(v -> showDeleteConversationsDialog());
@@ -1485,8 +1474,13 @@ public class MainActivity extends AppCompatActivity {
         loadBinData();
     }
 
+    private static final int CHAT_FILTER_ALL = 0;
+    private static final int CHAT_FILTER_ARCHIVED = 1;
+    private static final int CHAT_FILTER_FAVORITES = 2;
+
     private final List<ChatConversation> allLoadedConversations = new ArrayList<>();
-    private android.app.AlertDialog chatRegDialog;
+    private androidx.appcompat.app.AlertDialog chatRegDialog;
+    private int currentChatFilter = CHAT_FILTER_ALL;
 
     @Override
     protected void onResume() {
@@ -1564,12 +1558,7 @@ public class MainActivity extends AppCompatActivity {
         if (currentTab == R.id.nav_chats) {
             allLoadedConversations.clear();
             allLoadedConversations.addAll(filtered);
-            if (layoutChatsEmpty != null) {
-                layoutChatsEmpty.setVisibility(allLoadedConversations.isEmpty() ? View.VISIBLE : View.GONE);
-            }
-            if (conversationsAdapter != null) {
-                conversationsAdapter.setConversations(allLoadedConversations);
-            }
+            applyChatsFilterAndRender();
         }
     }
 
@@ -1696,6 +1685,10 @@ public class MainActivity extends AppCompatActivity {
 
     private void openChatConversation(ChatConversation conv) {
         if (conv == null) return;
+        if (conv.getConversationId() != null && ChatPreferencesHelper.isConversationMarkedUnread(this, conv.getConversationId())) {
+            ChatPreferencesHelper.setConversationMarkedUnread(this, conv.getConversationId(), false);
+            applyChatsFilterAndRender();
+        }
         Intent intent = new Intent(this, ChatActivity.class);
         intent.putExtra("extra_conversation_id", conv.getConversationId());
         intent.putExtra("extra_other_user_id", conv.getOtherUserId());
@@ -1717,7 +1710,7 @@ public class MainActivity extends AppCompatActivity {
         List<ChatConversation> selected = conversationsAdapter.getSelectedConversations();
         if (selected.isEmpty()) return;
 
-        new AlertDialog.Builder(this)
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                 .setTitle("Delete " + selected.size() + " chat" + (selected.size() > 1 ? "s" : "") + "?")
                 .setMessage("Messages will be removed from your device.")
                 .setPositiveButton("Delete", (d, w) -> {
@@ -1756,42 +1749,184 @@ public class MainActivity extends AppCompatActivity {
                 .show();
     }
 
-    private void showChatsSelectionOverflowMenu(View anchor) {
-        PopupMenu popup = new PopupMenu(this, anchor);
-        popup.getMenu().add(0, 1, 0, "Add chat shortcut");
-        popup.getMenu().add(0, 2, 1, "View contact");
-        popup.getMenu().add(0, 3, 2, "Mark as unread");
-        popup.getMenu().add(0, 4, 3, "Select all");
-        popup.getMenu().add(0, 5, 4, "Lock chat");
-        popup.getMenu().add(0, 6, 5, "Add to Favorites");
-        popup.getMenu().add(0, 7, 6, "Add to list");
-        popup.getMenu().add(0, 8, 7, "Clear chat");
-        popup.getMenu().add(0, 9, 8, "Block");
+    private void handleSelectionMuteAction() {
+        if (conversationsAdapter == null) return;
+        List<ChatConversation> selected = conversationsAdapter.getSelectedConversations();
+        if (selected.isEmpty()) return;
 
+        boolean allMuted = true;
+        for (ChatConversation c : selected) {
+            if (!ChatPreferencesHelper.isConversationMuted(this, c.getConversationId())) {
+                allMuted = false;
+                break;
+            }
+        }
+        if (allMuted) {
+            for (ChatConversation c : selected) {
+                ChatPreferencesHelper.muteConversation(this, c.getConversationId(), 0L);
+            }
+            conversationsAdapter.clearSelection();
+            applyChatsFilterAndRender();
+            Toast.makeText(this, "Unmuted notifications for " + selected.size() + " chat(s)", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        String[] durations = new String[]{"8 hours", "1 week", "Always"};
+        long[] durationMs = new long[]{8L * 60 * 60 * 1000L, 7L * 24 * 60 * 60 * 1000L, Long.MAX_VALUE};
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle("Mute notifications for " + selected.size() + " chat" + (selected.size() > 1 ? "s" : ""))
+                .setItems(durations, (d, which) -> {
+                    for (ChatConversation c : selected) {
+                        ChatPreferencesHelper.muteConversation(this, c.getConversationId(), durationMs[which]);
+                    }
+                    conversationsAdapter.clearSelection();
+                    applyChatsFilterAndRender();
+                    Toast.makeText(this, "Muted for " + durations[which], Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void handleSelectionArchiveAction() {
+        if (conversationsAdapter == null) return;
+        List<ChatConversation> selected = conversationsAdapter.getSelectedConversations();
+        if (selected.isEmpty()) return;
+
+        boolean targetArchive = (currentChatFilter != CHAT_FILTER_ARCHIVED);
+        for (ChatConversation c : selected) {
+            ChatPreferencesHelper.setConversationArchived(this, c.getConversationId(), targetArchive);
+        }
+        conversationsAdapter.clearSelection();
+        applyChatsFilterAndRender();
+        Toast.makeText(this,
+                (targetArchive ? "Archived " : "Unarchived ") + selected.size() + " chat(s)",
+                Toast.LENGTH_SHORT).show();
+    }
+
+    private void showChatsSelectionOverflowMenu(View anchor) {
+        if (conversationsAdapter == null) return;
+        List<ChatConversation> selected = conversationsAdapter.getSelectedConversations();
+        if (selected.isEmpty()) return;
+
+        boolean allFavorite = true;
+        boolean anyUnread = false;
+        for (ChatConversation c : selected) {
+            if (!ChatPreferencesHelper.isConversationFavorite(this, c.getConversationId())) {
+                allFavorite = false;
+            }
+            if (ChatPreferencesHelper.isConversationMarkedUnread(this, c.getConversationId()) || c.getUnreadCount() > 0) {
+                anyUnread = true;
+            }
+        }
+        ChatConversation primary = selected.get(0);
+        boolean primaryBlocked = primary.getOtherUserId() != null
+                && ChatPreferencesHelper.isUserBlocked(this, primary.getOtherUserId());
+
+        PopupMenu popup = new PopupMenu(this, anchor);
+        if (selected.size() == 1) {
+            popup.getMenu().add(0, 1, 0, "Add chat shortcut");
+            popup.getMenu().add(0, 2, 1, "View contact");
+        }
+        popup.getMenu().add(0, 3, 2, anyUnread ? "Mark as read" : "Mark as unread");
+        popup.getMenu().add(0, 4, 3, "Select all");
+        popup.getMenu().add(0, 5, 4, allFavorite ? "Remove from Favorites" : "Add to Favorites");
+        popup.getMenu().add(0, 6, 5, "Clear chat");
+        if (selected.size() == 1 && primary.getOtherUserId() != null) {
+            popup.getMenu().add(0, 7, 6, primaryBlocked ? "Unblock contact" : "Block contact");
+        }
+
+        final boolean targetUnread = !anyUnread;
+        final boolean targetFavorite = !allFavorite;
         popup.setOnMenuItemClickListener(item -> {
             int id = item.getItemId();
             if (id == 4) {
-                if (conversationsAdapter != null) conversationsAdapter.selectAll();
+                conversationsAdapter.selectAll();
                 return true;
             } else if (id == 2) {
-                if (conversationsAdapter != null) {
-                    List<ChatConversation> selected = conversationsAdapter.getSelectedConversations();
-                    if (!selected.isEmpty()) {
-                        openChatConversation(selected.get(0));
-                    }
-                    conversationsAdapter.clearSelection();
-                }
+                showContactProfileDialog(primary);
+                conversationsAdapter.clearSelection();
                 return true;
-            } else if (id == 8) {
+            } else if (id == 1) {
+                createPinnedChatShortcut(primary);
+                conversationsAdapter.clearSelection();
+                return true;
+            } else if (id == 3) {
+                for (ChatConversation c : selected) {
+                    ChatPreferencesHelper.setConversationMarkedUnread(this, c.getConversationId(), targetUnread);
+                    if (!targetUnread) {
+                        c.setUnreadCount(0);
+                    }
+                }
+                conversationsAdapter.clearSelection();
+                applyChatsFilterAndRender();
+                Toast.makeText(this, targetUnread ? "Marked as unread" : "Marked as read", Toast.LENGTH_SHORT).show();
+                return true;
+            } else if (id == 5) {
+                for (ChatConversation c : selected) {
+                    ChatPreferencesHelper.setConversationFavorite(this, c.getConversationId(), targetFavorite);
+                }
+                conversationsAdapter.clearSelection();
+                applyChatsFilterAndRender();
+                Toast.makeText(this, targetFavorite ? "Added to Favorites" : "Removed from Favorites", Toast.LENGTH_SHORT).show();
+                return true;
+            } else if (id == 6) {
                 showDeleteConversationsDialog();
                 return true;
-            } else {
-                Toast.makeText(this, item.getTitle() + " applied", Toast.LENGTH_SHORT).show();
-                if (conversationsAdapter != null) conversationsAdapter.clearSelection();
+            } else if (id == 7) {
+                confirmToggleBlockContact(primary, !primaryBlocked);
                 return true;
             }
+            return false;
         });
         popup.show();
+    }
+
+    private void createPinnedChatShortcut(ChatConversation conv) {
+        if (conv == null || conv.getConversationId() == null) return;
+        if (!androidx.core.content.pm.ShortcutManagerCompat.isRequestPinShortcutSupported(this)) {
+            Toast.makeText(this, "Launcher does not support pinned shortcuts", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String myUserId = ChatPreferencesHelper.getUserId(this);
+        String label = (conv.getOtherUserId() != null && conv.getOtherUserId().equals(myUserId))
+                ? "Notes to self"
+                : com.zez.app.util.PhoneHelper.resolveContactName(this, conv.getOtherUserPhone(), conv.getOtherUserName());
+        if (label == null || label.trim().isEmpty()) label = "Quacky Chat";
+
+        Intent launch = new Intent(this, ChatActivity.class);
+        launch.setAction(Intent.ACTION_VIEW);
+        launch.putExtra("extra_conversation_id", conv.getConversationId());
+        launch.putExtra("extra_other_user_id", conv.getOtherUserId());
+        launch.putExtra("extra_other_user_name", label);
+        launch.putExtra("extra_other_user_phone", conv.getOtherUserPhone());
+        launch.putExtra("extra_other_user_avatar", conv.getOtherUserAvatar());
+
+        androidx.core.content.pm.ShortcutInfoCompat shortcut =
+                new androidx.core.content.pm.ShortcutInfoCompat.Builder(this, "chat_" + conv.getConversationId())
+                        .setShortLabel(label)
+                        .setIcon(androidx.core.graphics.drawable.IconCompat.createWithResource(this, R.drawable.ic_chat))
+                        .setIntent(launch)
+                        .build();
+        androidx.core.content.pm.ShortcutManagerCompat.requestPinShortcut(this, shortcut, null);
+        Toast.makeText(this, "Shortcut added for " + label, Toast.LENGTH_SHORT).show();
+    }
+
+    private void confirmToggleBlockContact(ChatConversation conv, boolean block) {
+        if (conv == null || conv.getOtherUserId() == null) return;
+        String name = com.zez.app.util.PhoneHelper.resolveContactName(this, conv.getOtherUserPhone(), conv.getOtherUserName());
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle((block ? "Block " : "Unblock ") + name + "?")
+                .setMessage(block
+                        ? "Blocked contacts will be hidden from your active inbox and muted."
+                        : "Messages from this contact will appear in your inbox again.")
+                .setPositiveButton(block ? "Block" : "Unblock", (d, w) -> {
+                    ChatPreferencesHelper.setUserBlocked(this, conv.getOtherUserId(), block);
+                    if (conversationsAdapter != null) conversationsAdapter.clearSelection();
+                    applyChatsFilterAndRender();
+                    Toast.makeText(this, (block ? "Blocked " : "Unblocked ") + name, Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private void loadChatsData() {
@@ -1836,8 +1971,7 @@ public class MainActivity extends AppCompatActivity {
             if (!validCached.isEmpty()) {
                 allLoadedConversations.clear();
                 allLoadedConversations.addAll(validCached);
-                if (layoutChatsEmpty != null) layoutChatsEmpty.setVisibility(View.GONE);
-                if (conversationsAdapter != null) conversationsAdapter.setConversations(allLoadedConversations);
+                applyChatsFilterAndRender();
             } else if (allLoadedConversations.isEmpty() && layoutChatsEmpty != null) {
                 layoutChatsEmpty.setVisibility(View.VISIBLE);
             }
@@ -1865,14 +1999,7 @@ public class MainActivity extends AppCompatActivity {
                     }
                 }
 
-                if (allLoadedConversations.isEmpty()) {
-                    if (layoutChatsEmpty != null) layoutChatsEmpty.setVisibility(View.VISIBLE);
-                } else {
-                    if (layoutChatsEmpty != null) layoutChatsEmpty.setVisibility(View.GONE);
-                }
-                if (conversationsAdapter != null) {
-                    conversationsAdapter.setConversations(allLoadedConversations);
-                }
+                applyChatsFilterAndRender();
             }
 
             @Override
@@ -1886,21 +2013,67 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void filterChats(String query) {
+        applyChatsFilterAndRender(query);
+    }
+
+    private void applyChatsFilterAndRender() {
+        String q = (etSearchChats != null && etSearchChats.getText() != null)
+                ? etSearchChats.getText().toString()
+                : "";
+        applyChatsFilterAndRender(q);
+    }
+
+    private void applyChatsFilterAndRender(String query) {
         if (conversationsAdapter == null) return;
-        if (query == null || query.trim().isEmpty()) {
-            conversationsAdapter.setConversations(allLoadedConversations);
-            return;
-        }
-        String lower = query.toLowerCase(java.util.Locale.ROOT).trim();
-        List<ChatConversation> filtered = new ArrayList<>();
+        String lower = query != null ? query.toLowerCase(java.util.Locale.ROOT).trim() : "";
+        List<ChatConversation> result = new ArrayList<>();
+
         for (ChatConversation c : allLoadedConversations) {
-            boolean matchesText = (c.getLastMessageText() != null && c.getLastMessageText().toLowerCase(java.util.Locale.ROOT).contains(lower));
-            boolean matchesUser = com.zez.app.util.PhoneHelper.matchesSearch(query, c.getOtherUserName(), c.getOtherUserPhone());
-            if (matchesText || matchesUser) {
-                filtered.add(c);
+            if (c == null) continue;
+            if (c.getOtherUserId() != null && ChatPreferencesHelper.isUserBlocked(this, c.getOtherUserId())) {
+                continue;
+            }
+            boolean isArchived = ChatPreferencesHelper.isConversationArchived(this, c.getConversationId());
+            if (currentChatFilter == CHAT_FILTER_ARCHIVED) {
+                if (!isArchived) continue;
+            } else {
+                if (isArchived) continue;
+                if (currentChatFilter == CHAT_FILTER_FAVORITES
+                        && !ChatPreferencesHelper.isConversationFavorite(this, c.getConversationId())) {
+                    continue;
+                }
+            }
+
+            if (!lower.isEmpty()) {
+                boolean matchesText = (c.getLastMessageText() != null
+                        && c.getLastMessageText().toLowerCase(java.util.Locale.ROOT).contains(lower));
+                boolean matchesUser = com.zez.app.util.PhoneHelper.matchesSearch(
+                        query, c.getOtherUserName(), c.getOtherUserPhone());
+                if (!matchesText && !matchesUser) continue;
+            }
+            result.add(c);
+        }
+
+        if (layoutChatsEmpty != null && ChatPreferencesHelper.isChatRegistered(this)) {
+            TextView tvTitleEmpty = layoutChatsEmpty.findViewById(R.id.tv_chats_empty_title);
+            TextView tvSubEmpty = layoutChatsEmpty.findViewById(R.id.tv_chats_empty_subtitle);
+            if (result.isEmpty()) {
+                layoutChatsEmpty.setVisibility(View.VISIBLE);
+                if (currentChatFilter == CHAT_FILTER_ARCHIVED) {
+                    if (tvTitleEmpty != null) tvTitleEmpty.setText("No archived chats");
+                    if (tvSubEmpty != null) tvSubEmpty.setText("Long-press a conversation to archive it");
+                } else if (currentChatFilter == CHAT_FILTER_FAVORITES) {
+                    if (tvTitleEmpty != null) tvTitleEmpty.setText("No favorite chats");
+                    if (tvSubEmpty != null) tvSubEmpty.setText("Long-press a chat and add it to Favorites");
+                } else {
+                    if (tvTitleEmpty != null) tvTitleEmpty.setText("No conversations yet");
+                    if (tvSubEmpty != null) tvSubEmpty.setText("Tap the message button below to start a chat with your contacts");
+                }
+            } else {
+                layoutChatsEmpty.setVisibility(View.GONE);
             }
         }
-        conversationsAdapter.setConversations(filtered);
+        conversationsAdapter.setConversations(result);
     }
 
     private void checkIncomingChatNotifications(List<ChatConversation> conversations) {
@@ -1992,7 +2165,10 @@ public class MainActivity extends AppCompatActivity {
             if (!isChatListPolling || !ChatPreferencesHelper.isChatRegistered(MainActivity.this)) {
                 return;
             }
-            checkIncomingCalls();
+            boolean wsUp = ChatNotificationManager.getInstance().isNotifyWebSocketConnected();
+            if (!wsUp) {
+                checkIncomingCalls();
+            }
             String userId = ChatPreferencesHelper.getUserId(MainActivity.this);
             if (userId != null) {
                 ChatApiClient.getConversations(MainActivity.this, userId, new ChatApiClient.ChatCallback<List<ChatConversation>>() {
@@ -2006,29 +2182,26 @@ public class MainActivity extends AppCompatActivity {
                             if (currentTab == R.id.nav_chats) {
                                 allLoadedConversations.clear();
                                 allLoadedConversations.addAll(conversations);
-                                if (layoutChatsEmpty != null) {
-                                    layoutChatsEmpty.setVisibility(allLoadedConversations.isEmpty() ? View.VISIBLE : View.GONE);
-                                }
-                                if (conversationsAdapter != null) {
-                                    conversationsAdapter.setConversations(allLoadedConversations);
-                                }
+                                applyChatsFilterAndRender();
                             }
                         }
                         if (isChatListPolling) {
-                            chatListPollHandler.postDelayed(chatListPollRunnable, 4000);
+                            long nextDelay = ChatNotificationManager.getInstance().isNotifyWebSocketConnected() ? 30_000L : 8_000L;
+                            chatListPollHandler.postDelayed(chatListPollRunnable, nextDelay);
                         }
                     }
 
                     @Override
                     public void onError(String errorMessage) {
                         if (isChatListPolling) {
-                            chatListPollHandler.postDelayed(chatListPollRunnable, 5000);
+                            long nextDelay = ChatNotificationManager.getInstance().isNotifyWebSocketConnected() ? 30_000L : 10_000L;
+                            chatListPollHandler.postDelayed(chatListPollRunnable, nextDelay);
                         }
                     }
                 });
             } else {
                 if (isChatListPolling) {
-                    chatListPollHandler.postDelayed(chatListPollRunnable, 4000);
+                    chatListPollHandler.postDelayed(chatListPollRunnable, 15_000L);
                 }
             }
         }
@@ -2052,7 +2225,10 @@ public class MainActivity extends AppCompatActivity {
         popup.getMenu().add(0, 1, 0, "Profile & Settings");
         popup.getMenu().add(0, 4, 1, "Chat Wallpaper");
         popup.getMenu().add(0, 3, 2, "Linked Devices (Web)");
-        popup.getMenu().add(0, 2, 3, "Refresh Chats");
+        popup.getMenu().add(0, 5, 3, currentChatFilter == CHAT_FILTER_ARCHIVED ? "Back to All Chats" : "Archived Chats");
+        popup.getMenu().add(0, 6, 4, currentChatFilter == CHAT_FILTER_FAVORITES ? "Show All Chats" : "Favorite Chats");
+        popup.getMenu().add(0, 7, 5, "Blocked Contacts");
+        popup.getMenu().add(0, 2, 6, "Refresh Chats");
         popup.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case 1:
@@ -2068,10 +2244,61 @@ public class MainActivity extends AppCompatActivity {
                 case 3:
                     startActivity(new Intent(MainActivity.this, LinkedDevicesActivity.class));
                     return true;
+                case 5:
+                    currentChatFilter = (currentChatFilter == CHAT_FILTER_ARCHIVED) ? CHAT_FILTER_ALL : CHAT_FILTER_ARCHIVED;
+                    if (tvTitle != null) {
+                        tvTitle.setText(currentChatFilter == CHAT_FILTER_ARCHIVED ? "Archived Chats" : "Chats");
+                    }
+                    applyChatsFilterAndRender();
+                    return true;
+                case 6:
+                    currentChatFilter = (currentChatFilter == CHAT_FILTER_FAVORITES) ? CHAT_FILTER_ALL : CHAT_FILTER_FAVORITES;
+                    if (tvTitle != null) {
+                        tvTitle.setText(currentChatFilter == CHAT_FILTER_FAVORITES ? "Favorites" : "Chats");
+                    }
+                    applyChatsFilterAndRender();
+                    return true;
+                case 7:
+                    showBlockedContactsDialog();
+                    return true;
             }
             return false;
         });
         popup.show();
+    }
+
+    private void showBlockedContactsDialog() {
+        java.util.Set<String> blockedIds = ChatPreferencesHelper.getBlockedUsers(this);
+        if (blockedIds.isEmpty()) {
+            new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                    .setTitle("Blocked Contacts")
+                    .setMessage("No contacts are currently blocked.")
+                    .setPositiveButton("OK", null)
+                    .show();
+            return;
+        }
+        List<String> idList = new ArrayList<>(blockedIds);
+        String[] labels = new String[idList.size()];
+        for (int i = 0; i < idList.size(); i++) {
+            String uid = idList.get(i);
+            String label = uid;
+            for (ChatConversation c : allLoadedConversations) {
+                if (c != null && uid.equals(c.getOtherUserId())) {
+                    label = com.zez.app.util.PhoneHelper.resolveContactName(this, c.getOtherUserPhone(), c.getOtherUserName());
+                    break;
+                }
+            }
+            labels[i] = label + " (Tap to unblock)";
+        }
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle("Blocked Contacts")
+                .setItems(labels, (d, which) -> {
+                    ChatPreferencesHelper.setUserBlocked(this, idList.get(which), false);
+                    applyChatsFilterAndRender();
+                    Toast.makeText(this, "Contact unblocked", Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("Close", null)
+                .show();
     }
 
     private void showChatProfileDialog() {
@@ -2107,21 +2334,34 @@ public class MainActivity extends AppCompatActivity {
         if (isFinishing() || isDestroyed()) return;
         if (chatRegDialog != null && chatRegDialog.isShowing()) return;
 
-        android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(this);
         View dialogView = getLayoutInflater().inflate(R.layout.dialog_chat_register, null);
-        builder.setView(dialogView);
-        builder.setCancelable(true);
-        chatRegDialog = builder.create();
+        chatRegDialog = new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setView(dialogView)
+                .setCancelable(true)
+                .create();
         chatRegDialog.setCanceledOnTouchOutside(true);
         if (chatRegDialog.getWindow() != null) {
             chatRegDialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         }
 
+        com.google.android.material.textfield.TextInputLayout tilPhone = dialogView.findViewById(R.id.til_chat_phone);
+        com.google.android.material.textfield.TextInputLayout tilName = dialogView.findViewById(R.id.til_chat_name);
         com.google.android.material.textfield.TextInputEditText etPhone = dialogView.findViewById(R.id.et_chat_phone);
         com.google.android.material.textfield.TextInputEditText etName = dialogView.findViewById(R.id.et_chat_name);
         com.google.android.material.button.MaterialButton btnRegister = dialogView.findViewById(R.id.btn_chat_register);
         com.google.android.material.button.MaterialButton btnCancel = dialogView.findViewById(R.id.btn_chat_cancel);
-        ProgressBar pbLoading = dialogView.findViewById(R.id.pb_chat_register);
+        View pbLoading = dialogView.findViewById(R.id.pb_chat_register);
+
+        android.text.TextWatcher clearErrorWatcher = new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                if (tilPhone != null) tilPhone.setError(null);
+                if (tilName != null) tilName.setError(null);
+            }
+            @Override public void afterTextChanged(android.text.Editable s) {}
+        };
+        if (etPhone != null) etPhone.addTextChangedListener(clearErrorWatcher);
+        if (etName != null) etName.addTextChangedListener(clearErrorWatcher);
 
         if (btnCancel != null) {
             btnCancel.setOnClickListener(v -> {
@@ -2132,20 +2372,23 @@ public class MainActivity extends AppCompatActivity {
         }
 
         btnRegister.setOnClickListener(v -> {
-            String rawPhone = etPhone.getText() != null ? etPhone.getText().toString().trim() : "";
+            String rawPhone = etPhone != null && etPhone.getText() != null ? etPhone.getText().toString().trim() : "";
             String phone = com.zez.app.util.PhoneHelper.normalize(rawPhone);
-            String name = etName.getText() != null ? etName.getText().toString().trim() : "";
+            String name = etName != null && etName.getText() != null ? etName.getText().toString().trim() : "";
 
-            if (phone.isEmpty()) {
-                etPhone.setError("Phone number required");
+            if (phone.isEmpty() || phone.length() < 7) {
+                if (tilPhone != null) tilPhone.setError("Enter a valid phone number");
+                else if (etPhone != null) etPhone.setError("Phone number required");
                 return;
             }
             if (name.isEmpty()) {
-                etName.setError("Name required");
+                if (tilName != null) tilName.setError("Enter your display name");
+                else if (etName != null) etName.setError("Name required");
                 return;
             }
 
             btnRegister.setEnabled(false);
+            if (btnCancel != null) btnCancel.setEnabled(false);
             if (pbLoading != null) pbLoading.setVisibility(View.VISIBLE);
 
             ChatApiClient.registerUser(this, phone, name, null, "Hey there! I am using Zez.", new ChatApiClient.ChatCallback<ChatUser>() {
@@ -2156,17 +2399,20 @@ public class MainActivity extends AppCompatActivity {
                         chatRegDialog.dismiss();
                     }
                     ChatPreferencesHelper.saveChatUser(MainActivity.this, user.getId(), user.getPhoneNumber(), user.getName(), user.getAvatarUrl(), user.getStatusMessage());
-                    Toast.makeText(MainActivity.this, "Welcome to Zez Chat, " + user.getName() + "!", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, "Welcome to Quacky, " + user.getName() + "!", Toast.LENGTH_SHORT).show();
                     ChatNotificationManager.getInstance().start(MainActivity.this);
                     com.zez.app.service.QuackyBackgroundService.ensureRunning(MainActivity.this);
                     loadChatsData();
+                    loadSettingsData();
                     startChatListPolling();
                 }
 
                 @Override
                 public void onError(String errorMessage) {
                     btnRegister.setEnabled(true);
+                    if (btnCancel != null) btnCancel.setEnabled(true);
                     if (pbLoading != null) pbLoading.setVisibility(View.GONE);
+                    if (tilPhone != null) tilPhone.setError(errorMessage);
                     Toast.makeText(MainActivity.this, "Registration error: " + errorMessage, Toast.LENGTH_LONG).show();
                 }
             });
@@ -2205,37 +2451,25 @@ public class MainActivity extends AppCompatActivity {
         ActivityCompat.requestPermissions(this, perms.toArray(new String[0]), PERMISSION_REQ_CODE);
     }
 
-    private void checkAndRequestPermissions() {
-        List<String> permissions = new ArrayList<>();
-        permissions.add(Manifest.permission.RECORD_AUDIO);
-        permissions.add(Manifest.permission.CAMERA);
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            permissions.add(Manifest.permission.READ_MEDIA_IMAGES);
-            permissions.add(Manifest.permission.READ_MEDIA_VIDEO);
-            permissions.add(Manifest.permission.READ_MEDIA_AUDIO);
-            permissions.add("android.permission.READ_MEDIA_VISUAL_USER_SELECTED");
-            permissions.add(Manifest.permission.POST_NOTIFICATIONS);
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            permissions.add(Manifest.permission.READ_MEDIA_IMAGES);
-            permissions.add(Manifest.permission.READ_MEDIA_VIDEO);
-            permissions.add(Manifest.permission.READ_MEDIA_AUDIO);
-            permissions.add(Manifest.permission.POST_NOTIFICATIONS);
-        } else {
-            permissions.add(Manifest.permission.READ_EXTERNAL_STORAGE);
-        }
-
-        List<String> needed = new ArrayList<>();
-        for (String p : permissions) {
-            if (ContextCompat.checkSelfPermission(this, p) != PackageManager.PERMISSION_GRANTED) {
-                needed.add(p);
+    private void maybeRequestOnboardingPermissions() {
+        // Staged contextual onboarding: only ask for notification delivery upfront on Android 13+;
+        // Camera, microphone, and media storage are requested contextually when used.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED
+                    && !PreferencesHelper.hasPromptedNotifOnboarding(this)) {
+                PreferencesHelper.setPromptedNotifOnboarding(this, true);
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                        .setTitle("Enable Message & Call Alerts")
+                        .setMessage("Quacky needs Notification permission to ring for incoming calls and show instant message alerts.\n\nCamera, microphone, and gallery access will only be requested when you place a call or attach media.")
+                        .setIcon(R.drawable.ic_notifications)
+                        .setPositiveButton("Allow Notifications", (d, w) -> ActivityCompat.requestPermissions(
+                                MainActivity.this,
+                                new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                                PERMISSION_REQ_CODE))
+                        .setNegativeButton("Not Now", null)
+                        .show();
             }
-        }
-
-        if (!needed.isEmpty()) {
-            ActivityCompat.requestPermissions(this, needed.toArray(new String[0]), PERMISSION_REQ_CODE);
-        } else if (currentTab == R.id.nav_calls) {
-            loadCallsData();
         }
     }
 
@@ -2890,6 +3124,9 @@ public class MainActivity extends AppCompatActivity {
                 String lbl = (next.label != null && !next.label.isEmpty()) ? next.label : "Alarm";
                 tvAlarmsSummary.setText(lbl + " · " + next.getFormattedTime12() + " " + next.getAmPm()
                         + (next.isJitMode ? " · ⚡ JIT" : ""));
+            } else if (alarms.isEmpty()) {
+                tvAlarmsNextCountdown.setText("No alarms set");
+                tvAlarmsSummary.setText("Tap + to create your first alarm");
             } else {
                 int count = alarms.size();
                 tvAlarmsNextCountdown.setText("All alarms turned off");
@@ -3101,62 +3338,6 @@ public class MainActivity extends AppCompatActivity {
                 })
                 .setNegativeButton("Cancel", (dialog, which) -> dialog.dismiss())
                 .show();
-    }
-
-    private void initThemeSpinner() {
-        if (spinnerSettingTheme == null) return;
-        String[] options = new String[] {
-                "System default",
-                "Light mode",
-                "Dark mode"
-        };
-        android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<>(
-                this,
-                R.layout.item_spinner_theme_selected,
-                options
-        );
-        adapter.setDropDownViewResource(R.layout.item_spinner_theme_dropdown);
-        spinnerSettingTheme.setAdapter(adapter);
-
-        int currentMode = PreferencesHelper.getThemeMode(this);
-        int selectionIndex = 0;
-        if (currentMode == PreferencesHelper.THEME_LIGHT) selectionIndex = 1;
-        else if (currentMode == PreferencesHelper.THEME_DARK) selectionIndex = 2;
-
-        spinnerSettingTheme.setSelection(selectionIndex, false);
-        spinnerSettingTheme.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
-            private boolean isFirstTrigger = true;
-
-            @Override
-            public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
-                if (isFirstTrigger) {
-                    isFirstTrigger = false;
-                    return;
-                }
-                int selectedMode;
-                String toastMsg;
-                if (position == 1) {
-                    selectedMode = PreferencesHelper.THEME_LIGHT;
-                    toastMsg = "Light theme enabled";
-                } else if (position == 2) {
-                    selectedMode = PreferencesHelper.THEME_DARK;
-                    toastMsg = "Dark theme enabled";
-                } else {
-                    selectedMode = PreferencesHelper.THEME_SYSTEM;
-                    toastMsg = "Following device theme";
-                }
-
-                if (selectedMode != PreferencesHelper.getThemeMode(MainActivity.this)) {
-                    PreferencesHelper.setThemeMode(MainActivity.this, selectedMode);
-                    androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(selectedMode);
-                    Toast.makeText(MainActivity.this, toastMsg, Toast.LENGTH_SHORT).show();
-                    loadSettingsData();
-                }
-            }
-
-            @Override
-            public void onNothingSelected(android.widget.AdapterView<?> parent) {}
-        });
     }
 
     private void openFontPage() {
@@ -4072,7 +4253,7 @@ public class MainActivity extends AppCompatActivity {
             if (ChatPreferencesHelper.isChatRegistered(this)) {
                 String name = ChatPreferencesHelper.getUserName(this);
                 String phone = ChatPreferencesHelper.getUserPhone(this);
-                tvSettingChatAccountStatus.setText("Registered: " + name + " (" + phone + ")");
+                tvSettingChatAccountStatus.setText(name + " (" + phone + ") · Tap to edit profile");
                 tvSettingChatAccountStatus.setTextColor(ContextCompat.getColor(this, R.color.call_incoming));
             } else {
                 tvSettingChatAccountStatus.setText("Not registered (Tap to create)");
@@ -4154,21 +4335,19 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void executeDeleteChatAccount(String userId) {
-        android.app.ProgressDialog progress = new android.app.ProgressDialog(this);
-        progress.setMessage("Deleting chat account and data...");
-        progress.setCancelable(false);
+        androidx.appcompat.app.AlertDialog progress = createIndeterminateMaterialProgress("Deleting chat account and data...");
         progress.show();
 
         ChatApiClient.deleteAccount(this, userId, new ChatApiClient.ChatCallback<Boolean>() {
             @Override
             public void onSuccess(Boolean result) {
-                if (progress.isShowing()) progress.dismiss();
+                if (!isFinishing() && !isDestroyed() && progress.isShowing()) progress.dismiss();
                 finalizeChatAccountDeletion();
             }
 
             @Override
             public void onError(String errorMessage) {
-                if (progress.isShowing()) progress.dismiss();
+                if (!isFinishing() && !isDestroyed() && progress.isShowing()) progress.dismiss();
                 finalizeChatAccountDeletion();
             }
         });
@@ -4357,7 +4536,7 @@ public class MainActivity extends AppCompatActivity {
             rowNotifications.setOnClickListener(v -> {
                 boolean isMuted = ChatPreferencesHelper.isConversationMuted(this, convId);
                 String[] options = isMuted ? new String[]{"Unmute notifications", "8 hours", "1 week", "Always"} : new String[]{"8 hours", "1 week", "Always"};
-                new AlertDialog.Builder(this)
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                         .setTitle("Mute notifications")
                         .setItems(options, (d, which) -> {
                             String choice = options[which];
@@ -4391,7 +4570,7 @@ public class MainActivity extends AppCompatActivity {
             rowVisibility.setOnClickListener(v -> {
                 int current = ChatPreferencesHelper.getMediaVisibility(this, convId);
                 String[] options = new String[]{"Default (Yes)", "Yes", "No"};
-                new AlertDialog.Builder(this)
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                         .setTitle("Media visibility")
                         .setSingleChoiceItems(options, current, (d, which) -> {
                             ChatPreferencesHelper.setMediaVisibility(this, convId, which);
@@ -4919,11 +5098,13 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void promptAdminPinForServerConfig() {
-        android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(this);
+        com.google.android.material.dialog.MaterialAlertDialogBuilder builder =
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(this);
         builder.setTitle("Developer Options");
         builder.setMessage("Enter Admin PIN to unlock Backend Server Configuration:");
 
-        final EditText input = new EditText(this);
+        final com.google.android.material.textfield.TextInputEditText input =
+                new com.google.android.material.textfield.TextInputEditText(this);
         input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         input.setHint("Enter PIN");
 
@@ -4961,25 +5142,19 @@ public class MainActivity extends AppCompatActivity {
     private void initBackendUrlSpinner() {
         if (spinnerSettingBackendUrl == null) return;
         refreshBackendUrlSpinnerSelection(PreferencesHelper.getApiUrl(this));
-        spinnerSettingBackendUrl.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
-                if (isUpdatingBackendSpinner) return;
-                if (position >= 0 && position < currentEndpointOptions.size()) {
-                    com.zez.app.util.BackendFailoverManager.EndpointOption opt = currentEndpointOptions.get(position);
-                    if (opt.url == null) {
-                        if (etSettingBackendUrl != null) {
-                            etSettingBackendUrl.setText("");
-                            etSettingBackendUrl.requestFocus();
-                        }
-                    } else if (etSettingBackendUrl != null) {
-                        etSettingBackendUrl.setText(opt.url);
+        spinnerSettingBackendUrl.setOnItemClickListener((parent, view, position, id) -> {
+            if (isUpdatingBackendSpinner) return;
+            if (position >= 0 && position < currentEndpointOptions.size()) {
+                com.zez.app.util.BackendFailoverManager.EndpointOption opt = currentEndpointOptions.get(position);
+                if (opt.url == null) {
+                    if (etSettingBackendUrl != null) {
+                        etSettingBackendUrl.setText("");
+                        etSettingBackendUrl.requestFocus();
                     }
+                } else if (etSettingBackendUrl != null) {
+                    etSettingBackendUrl.setText(opt.url);
                 }
             }
-
-            @Override
-            public void onNothingSelected(android.widget.AdapterView<?> parent) {}
         });
     }
 
@@ -5005,12 +5180,13 @@ public class MainActivity extends AppCompatActivity {
 
             android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<>(
                     this,
-                    android.R.layout.simple_spinner_item,
+                    android.R.layout.simple_list_item_1,
                     displayLabels
             );
-            adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
             spinnerSettingBackendUrl.setAdapter(adapter);
-            spinnerSettingBackendUrl.setSelection(selectedIdx, false);
+            if (!displayLabels.isEmpty() && selectedIdx < displayLabels.size()) {
+                spinnerSettingBackendUrl.setText(displayLabels.get(selectedIdx), false);
+            }
         } finally {
             isUpdatingBackendSpinner = false;
         }
@@ -5034,11 +5210,13 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(this);
+        com.google.android.material.dialog.MaterialAlertDialogBuilder builder =
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(this);
         builder.setTitle("Add Custom Backend URL");
         builder.setMessage("Enter a new server base URL (e.g. https://my-backend.onrender.com):");
 
-        final EditText input = new EditText(this);
+        final com.google.android.material.textfield.TextInputEditText input =
+                new com.google.android.material.textfield.TextInputEditText(this);
         input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
         input.setHint("https://...");
         FrameLayout container = new FrameLayout(this);
@@ -5105,16 +5283,17 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showServerConfigDialog() {
-        android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(this);
+        com.google.android.material.dialog.MaterialAlertDialogBuilder builder =
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(this);
         builder.setTitle("Backend Server URL (Developer Mode)");
         builder.setMessage("Switch between backend nodes or enter a custom URL (auto-failover enabled):");
 
+        float density = getResources().getDisplayMetrics().density;
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
-        int marginPx = (int) (20 * getResources().getDisplayMetrics().density);
-        container.setPadding(marginPx, (int) (8 * getResources().getDisplayMetrics().density), marginPx, (int) (8 * getResources().getDisplayMetrics().density));
+        int marginPx = (int) (20 * density);
+        container.setPadding(marginPx, (int) (8 * density), marginPx, (int) (8 * density));
 
-        final android.widget.Spinner dialogSpinner = new android.widget.Spinner(this);
         final java.util.List<com.zez.app.util.BackendFailoverManager.EndpointOption> opts = new java.util.ArrayList<>(
                 com.zez.app.util.BackendFailoverManager.getEndpointOptions(this)
         );
@@ -5127,38 +5306,42 @@ public class MainActivity extends AppCompatActivity {
             labels.add(o.url != null ? o.toString() : o.label);
             if (o.url != null && o.url.equalsIgnoreCase(currentUrl)) selIdx = i;
         }
-        android.widget.ArrayAdapter<String> spinnerAdapter = new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_item, labels);
-        spinnerAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        dialogSpinner.setAdapter(spinnerAdapter);
-        dialogSpinner.setSelection(selIdx, false);
-        container.addView(dialogSpinner);
 
-        final EditText input = new EditText(this);
+        final com.google.android.material.textfield.TextInputLayout tilDropdown =
+                new com.google.android.material.textfield.TextInputLayout(
+                        this, null, com.google.android.material.R.attr.textInputOutlinedExposedDropdownMenuStyle);
+        tilDropdown.setHint("Preset Node");
+        final com.google.android.material.textfield.MaterialAutoCompleteTextView dropdown =
+                new com.google.android.material.textfield.MaterialAutoCompleteTextView(tilDropdown.getContext());
+        dropdown.setInputType(android.text.InputType.TYPE_NULL);
+        android.widget.ArrayAdapter<String> spinnerAdapter = new android.widget.ArrayAdapter<>(
+                this, android.R.layout.simple_list_item_1, labels);
+        dropdown.setAdapter(spinnerAdapter);
+        if (selIdx >= 0 && selIdx < labels.size()) dropdown.setText(labels.get(selIdx), false);
+        tilDropdown.addView(dropdown);
+        container.addView(tilDropdown);
+
+        final com.google.android.material.textfield.TextInputEditText input =
+                new com.google.android.material.textfield.TextInputEditText(this);
         input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
         input.setText(currentUrl);
         input.setSelectAllOnFocus(true);
+        LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        inputLp.topMargin = (int) (10 * density);
+        input.setLayoutParams(inputLp);
         container.addView(input);
 
-        final boolean[] ignoreFirst = {true};
-        dialogSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(android.widget.AdapterView<?> parent, View view, int pos, long id) {
-                if (ignoreFirst[0]) {
-                    ignoreFirst[0] = false;
-                    return;
-                }
-                if (pos >= 0 && pos < opts.size()) {
-                    com.zez.app.util.BackendFailoverManager.EndpointOption chosen = opts.get(pos);
-                    if (chosen.url == null) {
-                        input.setText("");
-                        input.requestFocus();
-                    } else {
-                        input.setText(chosen.url);
-                    }
+        dropdown.setOnItemClickListener((parent, view, pos, id) -> {
+            if (pos >= 0 && pos < opts.size()) {
+                com.zez.app.util.BackendFailoverManager.EndpointOption chosen = opts.get(pos);
+                if (chosen.url == null) {
+                    input.setText("");
+                    input.requestFocus();
+                } else {
+                    input.setText(chosen.url);
                 }
             }
-            @Override
-            public void onNothingSelected(android.widget.AdapterView<?> parent) {}
         });
 
         builder.setView(container);
@@ -5196,16 +5379,40 @@ public class MainActivity extends AppCompatActivity {
         builder.show();
     }
 
+    private androidx.appcompat.app.AlertDialog createIndeterminateMaterialProgress(String message) {
+        float density = getResources().getDisplayMetrics().density;
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        int pad = (int) (24 * density);
+        row.setPadding(pad, pad, pad, pad);
+
+        com.google.android.material.progressindicator.CircularProgressIndicator spinner =
+                new com.google.android.material.progressindicator.CircularProgressIndicator(this);
+        spinner.setIndeterminate(true);
+        spinner.setIndicatorSize((int) (36 * density));
+        row.addView(spinner);
+
+        TextView msgView = new TextView(this);
+        msgView.setText(message);
+        msgView.setTextSize(15f);
+        msgView.setPadding((int) (18 * density), 0, 0, 0);
+        row.addView(msgView);
+
+        return new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setView(row)
+                .setCancelable(false)
+                .create();
+    }
+
     private void showUpdateDialog(boolean isManual) {
-        android.app.ProgressDialog checkingDialog = null;
+        androidx.appcompat.app.AlertDialog checkingDialog = null;
         if (isManual) {
-            checkingDialog = new android.app.ProgressDialog(this);
-            checkingDialog.setMessage("Checking for updates...");
-            checkingDialog.setCancelable(false);
+            checkingDialog = createIndeterminateMaterialProgress("Checking for updates...");
             checkingDialog.show();
         }
 
-        final android.app.ProgressDialog finalCheckingDialog = checkingDialog;
+        final androidx.appcompat.app.AlertDialog finalCheckingDialog = checkingDialog;
         com.zez.app.util.AppUpdateHelper.checkForUpdate(this, new com.zez.app.util.AppUpdateHelper.UpdateCheckCallback() {
             @Override
             public void onResult(com.zez.app.util.AppUpdateHelper.ReleaseInfo info) {
@@ -5396,21 +5603,42 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void startApkDownload(com.zez.app.util.AppUpdateHelper.ReleaseInfo info, String dialogTitle, String fileName, String expectedPackageName) {
-        android.app.ProgressDialog downloadProgress = new android.app.ProgressDialog(this);
-        downloadProgress.setTitle(dialogTitle);
-        downloadProgress.setMessage("Downloading v" + info.latestVersionName + "...");
-        downloadProgress.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);
-        downloadProgress.setMax(100);
-        downloadProgress.setProgress(0);
-        downloadProgress.setCancelable(false);
-        downloadProgress.show();
+        float density = getResources().getDisplayMetrics().density;
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        int padH = (int) (24 * density);
+        int padV = (int) (16 * density);
+        container.setPadding(padH, padV, padH, padV);
+
+        TextView tvStatus = new TextView(this);
+        tvStatus.setText("Downloading v" + info.latestVersionName + "... 0%");
+        tvStatus.setTextSize(14f);
+        container.addView(tvStatus);
+
+        com.google.android.material.progressindicator.LinearProgressIndicator progressBar =
+                new com.google.android.material.progressindicator.LinearProgressIndicator(this);
+        progressBar.setIndeterminate(false);
+        progressBar.setMax(100);
+        progressBar.setProgress(0);
+        LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        pbLp.topMargin = (int) (14 * density);
+        progressBar.setLayoutParams(pbLp);
+        container.addView(progressBar);
+
+        androidx.appcompat.app.AlertDialog downloadDialog = new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle(dialogTitle)
+                .setView(container)
+                .setCancelable(false)
+                .show();
 
         com.zez.app.util.AppUpdateHelper.downloadAndInstall(this, fileName, expectedPackageName, info, new com.zez.app.util.AppUpdateHelper.DownloadProgressCallback() {
             @Override
             public void onProgress(int percent) {
                 runOnUiThread(() -> {
-                    if (!isFinishing() && !isDestroyed() && downloadProgress.isShowing()) {
-                        downloadProgress.setProgress(percent);
+                    if (!isFinishing() && !isDestroyed() && downloadDialog.isShowing()) {
+                        progressBar.setProgressCompat(percent, true);
+                        tvStatus.setText("Downloading v" + info.latestVersionName + "... " + percent + "%");
                     }
                 });
             }
@@ -5418,8 +5646,8 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onComplete(java.io.File file) {
                 runOnUiThread(() -> {
-                    if (!isFinishing() && !isDestroyed() && downloadProgress.isShowing()) {
-                        downloadProgress.dismiss();
+                    if (!isFinishing() && !isDestroyed() && downloadDialog.isShowing()) {
+                        downloadDialog.dismiss();
                     }
                     Toast.makeText(MainActivity.this, "Download complete! Opening installer...", Toast.LENGTH_SHORT).show();
                 });
@@ -5428,8 +5656,8 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onError(String error) {
                 runOnUiThread(() -> {
-                    if (!isFinishing() && !isDestroyed() && downloadProgress.isShowing()) {
-                        downloadProgress.dismiss();
+                    if (!isFinishing() && !isDestroyed() && downloadDialog.isShowing()) {
+                        downloadDialog.dismiss();
                     }
                     Toast.makeText(MainActivity.this, "Download failed: " + error, Toast.LENGTH_LONG).show();
                 });

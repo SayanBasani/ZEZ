@@ -1,6 +1,6 @@
 package com.zez.app;
 
-import android.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import android.app.WallpaperManager;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -407,7 +407,7 @@ public class ImageViewerActivity extends AppCompatActivity {
         }
 
         String[] options = {"Home screen", "Lock screen", "Both"};
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Set wallpaper as")
                 .setItems(options, (dialog, which) -> {
                     new Thread(() -> {
@@ -483,7 +483,7 @@ public class ImageViewerActivity extends AppCompatActivity {
 
     private void showMoveCopyDialog(MediaItem item, int pos) {
         String[] options = {"Copy to Album", "Move to Album", "Create New Album"};
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Move/Copy")
                 .setItems(options, (dialog, which) -> {
                     if (which == 0) {
@@ -500,7 +500,7 @@ public class ImageViewerActivity extends AppCompatActivity {
     }
 
     private void hideItem(MediaItem item, int pos) {
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Hide this photo?")
                 .setMessage("\"" + item.getName() + "\" will be hidden from the main gallery. You can access it anytime in Gallery Settings.")
                 .setPositiveButton("Hide", (dialog, which) -> {
@@ -522,7 +522,7 @@ public class ImageViewerActivity extends AppCompatActivity {
     }
 
     private void moveToPrivateSpace(MediaItem item, int pos) {
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Move to Private space?")
                 .setMessage("\"" + item.getName() + "\" will be moved to your secure private space and requires authentication to view.")
                 .setPositiveButton("Move to Private space", (dialog, which) -> {
@@ -564,7 +564,7 @@ public class ImageViewerActivity extends AppCompatActivity {
 
         sb.append("Storage path: ").append(item.getUri().toString());
 
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Media Details")
                 .setMessage(sb.toString().trim())
                 .setPositiveButton("Close", null)

@@ -118,13 +118,31 @@
                 android:textColor="?attr/colorThemeTextSecondary" />
 
             <ImageView
+                android:id="@+id/iv_conv_mute"
+                android:layout_width="15dp"
+                android:layout_height="15dp"
+                android:src="@drawable/ic_volume_off"
+                app:tint="?attr/colorThemeTextMuted"
+                android:visibility="gone"
+                android:layout_marginStart="6dp" />
+
+            <ImageView
+                android:id="@+id/iv_conv_favorite"
+                android:layout_width="15dp"
+                android:layout_height="15dp"
+                android:src="@drawable/ic_star_filled"
+                app:tint="?attr/colorThemePrimary"
+                android:visibility="gone"
+                android:layout_marginStart="5dp" />
+
+            <ImageView
                 android:id="@+id/iv_conv_pin"
                 android:layout_width="15dp"
                 android:layout_height="15dp"
                 android:src="@drawable/ic_pin"
                 app:tint="?attr/colorThemeTextMuted"
                 android:visibility="gone"
-                android:layout_marginStart="6dp" />
+                android:layout_marginStart="5dp" />
 
             <TextView
                 android:id="@+id/tv_conv_unread_badge"

@@ -13,6 +13,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.button.MaterialButton;
@@ -259,7 +260,7 @@ public class TriangleChainActivity extends AppCompatActivity {
                 TriangleChainAudioManager.isMusicEnabled(this),
                 GameAudioManager.isHapticsEnabled(this)
         };
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Audio & Haptics")
                 .setMultiChoiceItems(labels, checked, (dialog, which, isChecked) -> {
                     if (which == 0) {
@@ -836,7 +837,7 @@ public class TriangleChainActivity extends AppCompatActivity {
     }
 
     private void showHowToPlayDialog() {
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("How to Play Triangle Chain")
                 .setMessage("• Take turns placing a 4-peg straight band (3 unit steps) across the hex board.\n\n"
                         + "• Every band must cover at least one uncovered unit segment.\n\n"
@@ -1002,7 +1003,7 @@ public class TriangleChainActivity extends AppCompatActivity {
             return;
         }
         if (gameMode == TriangleChainLocalEngine.GameMode.BOT) {
-            new AlertDialog.Builder(this)
+            new MaterialAlertDialogBuilder(this)
                     .setTitle("Exit AI Bot Match?")
                     .setMessage("Leaving now ends your current AI Bot match and returns to chat.")
                     .setPositiveButton("Exit Match", (d, w) -> {
@@ -1013,7 +1014,7 @@ public class TriangleChainActivity extends AppCompatActivity {
                     .show();
             return;
         }
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("End Triangle Chain Match?")
                 .setMessage("Leaving an active match forfeits the game to your opponent.")
                 .setPositiveButton("Resign & Exit", (d, w) -> {

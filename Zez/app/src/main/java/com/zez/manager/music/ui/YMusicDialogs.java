@@ -1,6 +1,6 @@
 package com.zez.manager.music.ui;
 
-import android.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -445,7 +445,7 @@ public final class YMusicDialogs {
         String titleStr = remMs == -1L
                 ? "Sleep Timer (Ends after track)"
                 : (remMs > 0L ? String.format(Locale.US, "Sleep Timer (%d min left)", (remMs + 59999) / 60000) : "Sleep Timer");
-        new AlertDialog.Builder(context)
+        new MaterialAlertDialogBuilder(context)
                 .setTitle(titleStr)
                 .setItems(labels, (d, which) -> {
                     if (which == 0) MusicPlayerManager.getInstance().setSleepTimerMinutes(15);
@@ -574,7 +574,7 @@ public final class YMusicDialogs {
             int count = p.tracks != null ? p.tracks.size() : 0;
             labels[i + 1] = p.name + " (" + count + " songs)";
         }
-        new AlertDialog.Builder(context)
+        new MaterialAlertDialogBuilder(context)
                 .setTitle("Add to Playlist")
                 .setItems(labels, (d, which) -> {
                     if (which == 0) {
@@ -586,7 +586,7 @@ public final class YMusicDialogs {
                         box.setPadding(pad, dp(context, 8), pad, 0);
                         box.addView(input, new LinearLayout.LayoutParams(
                                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-                        new AlertDialog.Builder(context)
+                        new MaterialAlertDialogBuilder(context)
                                 .setTitle("New Playlist")
                                 .setView(box)
                                 .setPositiveButton("Create & Add", (d2, w2) -> {
@@ -717,8 +717,10 @@ public final class YMusicDialogs {
         public void onBindViewHolder(@NonNull VH h, int position) {
             MusicTrack t = items.get(position);
             boolean isCurrent = position == activeIndex;
-            h.tvIdx.setText(isCurrent ? "▶" : String.valueOf(position + 1));
-            h.tvIdx.setTextColor(ContextCompat.getColor(context, isCurrent ? R.color.primary : R.color.theme_text_muted));
+            h.ivPlay.setVisibility(isCurrent ? View.VISIBLE : View.GONE);
+            h.tvIdx.setVisibility(isCurrent ? View.GONE : View.VISIBLE);
+            h.tvIdx.setText(String.valueOf(position + 1));
+            h.tvIdx.setTextColor(ContextCompat.getColor(context, R.color.theme_text_muted));
             h.tvTitle.setText(t.getTitle());
             h.tvTitle.setTextColor(ContextCompat.getColor(context, isCurrent ? R.color.primary : R.color.theme_text_primary));
             h.tvSub.setText(t.getArtist() + " · " + t.getDuration());
@@ -734,11 +736,20 @@ public final class YMusicDialogs {
         public int getItemCount() { return items.size(); }
 
         static class VH extends RecyclerView.ViewHolder {
+            final android.widget.ImageView ivPlay;
             final TextView tvIdx, tvTitle, tvSub;
             final ImageButton btnUp, btnDel;
 
             VH(LinearLayout row, Context ctx) {
                 super(row);
+                ivPlay = new android.widget.ImageView(ctx);
+                ivPlay.setImageResource(R.drawable.ic_play_arrow);
+                ivPlay.setColorFilter(ContextCompat.getColor(ctx, R.color.primary));
+                ivPlay.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
+                ivPlay.setLayoutParams(new LinearLayout.LayoutParams(dp(ctx, 28), dp(ctx, 20)));
+                ivPlay.setVisibility(View.GONE);
+                row.addView(ivPlay);
+
                 tvIdx = new TextView(ctx);
                 tvIdx.setTextSize(13f);
                 tvIdx.setTypeface(null, android.graphics.Typeface.BOLD);

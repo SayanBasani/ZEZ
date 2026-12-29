@@ -467,7 +467,7 @@ public class AppUpdateHelper {
                 ? "Saved to Downloads/" + publicName
                 : "Saved at " + privateApkFile.getAbsolutePath();
 
-        new android.app.AlertDialog.Builder(activity)
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
                 .setTitle("Uninstall Required for Rollback")
                 .setMessage("Android does not allow installing an older version (v" + info.latestVersionName
                         + ") directly over a newer version (v" + getCurrentVersionName(activity) + ").\n\n"

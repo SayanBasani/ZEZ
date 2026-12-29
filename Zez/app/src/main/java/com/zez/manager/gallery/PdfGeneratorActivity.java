@@ -17,6 +17,7 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.PopupMenu;
 import androidx.core.content.FileProvider;
@@ -481,7 +482,7 @@ public class PdfGeneratorActivity extends AppCompatActivity {
             });
 
             holder.btnDelete.setOnClickListener(v -> {
-                new AlertDialog.Builder(PdfGeneratorActivity.this)
+                new MaterialAlertDialogBuilder(PdfGeneratorActivity.this)
                         .setTitle("Delete Document")
                         .setMessage("Delete " + file.getName() + "?")
                         .setPositiveButton("Delete", (d, w) -> {

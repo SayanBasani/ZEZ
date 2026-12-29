@@ -1,8 +1,6 @@
 package com.zez.manager.controller;
 
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.app.ProgressDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
@@ -16,7 +14,6 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
@@ -25,13 +22,12 @@ import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
-import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.SeekBar;
-import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.SwitchCompat;
 import androidx.core.content.ContextCompat;
 
@@ -130,18 +126,31 @@ public class SettingsViewController {
 
     // Font Sub-Page Views
     private ImageButton btnBackFont;
-    private EditText etCustomFontSize;
+    private TextView tvFontPreviewBadge;
+    private SeekBar seekCustomFontSize;
+    private com.google.android.material.textfield.TextInputLayout tilCustomFontSize;
+    private com.google.android.material.textfield.TextInputEditText etCustomFontSize;
+    private TextView tvCustomFontHint;
     private Button btnResetFontDefault;
-    private RadioGroup rgFontScaleOptions;
-    private RadioButton rbFontSmall, rbFontDefault, rbFontLarge, rbFontHuge;
-    private RadioGroup rgFontFamilyOptions;
-    private RadioButton rbFamilySans, rbFamilyLight, rbFamilyCondensed, rbFamilyMedium, rbFamilyBlack;
-    private RadioButton rbFamilySerif, rbFamilyMonospace, rbFamilyCasual, rbFamilyCursive;
-    private TextView tvFontPreviewHeading, tvFontPreviewBody;
+    private Button btnResetFontAll;
+    private View cardScaleSmall, cardScaleDefault, cardScaleLarge, cardScaleHuge;
+    private ImageView checkScaleSmall, checkScaleDefault, checkScaleLarge, checkScaleHuge;
+    private View cardFontSans, cardFontLight, cardFontCondensed, cardFontMedium, cardFontBlack;
+    private View cardFontSerif, cardFontMonospace, cardFontCasual, cardFontCursive;
+    private ImageView checkFontSans, checkFontLight, checkFontCondensed, checkFontMedium, checkFontBlack;
+    private ImageView checkFontSerif, checkFontMonospace, checkFontCasual, checkFontCursive;
+    private TextView tvFontPreviewHeading, tvFontPreviewBody, tvFontPreviewCaption, tvFontPreviewNumbers;
+    private TextView tvFontPreviewContact, tvFontPreviewChatMsg, tvFontPreviewChatTime;
+    private View layoutFontPreviewOutgoing;
+    private TextView tvFontPreviewOutgoingMsg, tvFontPreviewOutgoingTime;
+    private EditText etFontPreviewSample;
+    private Button btnFontPreviewSample;
     private Button btnApplyFont;
 
     private String stagedFontFamily;
     private float stagedFontScale;
+    private boolean isSyncingFontControls = false;
+    private boolean isApplyingFont = false;
 
     // Hardware Sub-Page Views
     private ImageButton btnBackHardware;
@@ -157,7 +166,7 @@ public class SettingsViewController {
     private TextView tvPageCpuCores, tvPageCpuSpeed, tvPageCpuAbi, tvPageCpuHardware;
     private TextView tvHardwareDiagnosticHint;
     private View cardHardwareServerConfig;
-    private Spinner spinnerSettingBackendUrl;
+    private com.google.android.material.textfield.MaterialAutoCompleteTextView spinnerSettingBackendUrl;
     private EditText etSettingBackendUrl;
     private Button btnSettingSaveUrl, btnSettingResetUrl, btnSettingAddUrl;
     private boolean isUpdatingBackendSpinner = false;
@@ -313,13 +322,11 @@ public class SettingsViewController {
 
         // Font description
         float scale = PreferencesHelper.getFontScale(activity);
-        String famName = capitalize(PreferencesHelper.getFontFamily(activity));
-        String sizeStr = (Math.abs(scale - PreferencesHelper.FONT_SCALE_SMALL) < 0.05f) ? "Small (85% · ~12px)"
-                : (Math.abs(scale - PreferencesHelper.FONT_SCALE_LARGE) < 0.05f) ? "Large (115% · ~16px)"
-                : (Math.abs(scale - PreferencesHelper.FONT_SCALE_HUGE) < 0.05f) ? "Extra Large (130% · ~18px)"
-                : "Default (100% · ~14px)";
+        String famName = getFontFamilyDisplayName(PreferencesHelper.getFontFamily(activity));
+        int baseSp = PreferencesHelper.scaleToBaseSp(scale);
+        int pct = Math.round(scale * 100f);
         if (tvSettingFontCurrent != null) {
-            tvSettingFontCurrent.setText(famName + " · " + sizeStr);
+            tvSettingFontCurrent.setText(famName + " · " + baseSp + "sp (" + pct + "%)");
         }
 
         // Hardware summary
@@ -694,63 +701,147 @@ public class SettingsViewController {
         if (viewFontPage == null) return;
 
         btnBackFont = root.findViewById(R.id.btn_back_font);
+        tvFontPreviewBadge = root.findViewById(R.id.tv_font_preview_badge);
+        seekCustomFontSize = root.findViewById(R.id.seek_custom_font_size);
+        tilCustomFontSize = root.findViewById(R.id.til_custom_font_size);
         etCustomFontSize = root.findViewById(R.id.et_custom_font_size);
+        tvCustomFontHint = root.findViewById(R.id.tv_custom_font_hint);
         btnResetFontDefault = root.findViewById(R.id.btn_reset_font_default);
-        rgFontScaleOptions = root.findViewById(R.id.rg_font_scale_options);
-        rbFontSmall = root.findViewById(R.id.rb_font_small);
-        rbFontDefault = root.findViewById(R.id.rb_font_default);
-        rbFontLarge = root.findViewById(R.id.rb_font_large);
-        rbFontHuge = root.findViewById(R.id.rb_font_huge);
+        btnResetFontAll = root.findViewById(R.id.btn_reset_font_all);
 
-        rgFontFamilyOptions = root.findViewById(R.id.rg_font_family_options);
-        rbFamilySans = root.findViewById(R.id.rb_family_sans);
-        rbFamilyLight = root.findViewById(R.id.rb_family_light);
-        rbFamilyCondensed = root.findViewById(R.id.rb_family_condensed);
-        rbFamilyMedium = root.findViewById(R.id.rb_family_medium);
-        rbFamilyBlack = root.findViewById(R.id.rb_family_black);
-        rbFamilySerif = root.findViewById(R.id.rb_family_serif);
-        rbFamilyMonospace = root.findViewById(R.id.rb_family_monospace);
-        rbFamilyCasual = root.findViewById(R.id.rb_family_casual);
-        rbFamilyCursive = root.findViewById(R.id.rb_family_cursive);
+        cardScaleSmall = root.findViewById(R.id.card_scale_small);
+        cardScaleDefault = root.findViewById(R.id.card_scale_default);
+        cardScaleLarge = root.findViewById(R.id.card_scale_large);
+        cardScaleHuge = root.findViewById(R.id.card_scale_huge);
+        checkScaleSmall = root.findViewById(R.id.check_scale_small);
+        checkScaleDefault = root.findViewById(R.id.check_scale_default);
+        checkScaleLarge = root.findViewById(R.id.check_scale_large);
+        checkScaleHuge = root.findViewById(R.id.check_scale_huge);
+
+        cardFontSans = root.findViewById(R.id.card_font_sans);
+        cardFontLight = root.findViewById(R.id.card_font_light);
+        cardFontCondensed = root.findViewById(R.id.card_font_condensed);
+        cardFontMedium = root.findViewById(R.id.card_font_medium);
+        cardFontBlack = root.findViewById(R.id.card_font_black);
+        cardFontSerif = root.findViewById(R.id.card_font_serif);
+        cardFontMonospace = root.findViewById(R.id.card_font_monospace);
+        cardFontCasual = root.findViewById(R.id.card_font_casual);
+        cardFontCursive = root.findViewById(R.id.card_font_cursive);
+        checkFontSans = root.findViewById(R.id.check_font_sans);
+        checkFontLight = root.findViewById(R.id.check_font_light);
+        checkFontCondensed = root.findViewById(R.id.check_font_condensed);
+        checkFontMedium = root.findViewById(R.id.check_font_medium);
+        checkFontBlack = root.findViewById(R.id.check_font_black);
+        checkFontSerif = root.findViewById(R.id.check_font_serif);
+        checkFontMonospace = root.findViewById(R.id.check_font_monospace);
+        checkFontCasual = root.findViewById(R.id.check_font_casual);
+        checkFontCursive = root.findViewById(R.id.check_font_cursive);
 
         tvFontPreviewHeading = root.findViewById(R.id.tv_font_preview_heading);
         tvFontPreviewBody = root.findViewById(R.id.tv_font_preview_body);
+        tvFontPreviewCaption = root.findViewById(R.id.tv_font_preview_caption);
+        tvFontPreviewNumbers = root.findViewById(R.id.tv_font_preview_numbers);
+        tvFontPreviewContact = root.findViewById(R.id.tv_font_preview_contact);
+        tvFontPreviewChatMsg = root.findViewById(R.id.tv_font_preview_chat_msg);
+        tvFontPreviewChatTime = root.findViewById(R.id.tv_font_preview_chat_time);
+        layoutFontPreviewOutgoing = root.findViewById(R.id.layout_font_preview_outgoing);
+        tvFontPreviewOutgoingMsg = root.findViewById(R.id.tv_font_preview_outgoing_msg);
+        tvFontPreviewOutgoingTime = root.findViewById(R.id.tv_font_preview_outgoing_time);
+        etFontPreviewSample = root.findViewById(R.id.et_font_preview_sample);
+        btnFontPreviewSample = root.findViewById(R.id.btn_font_preview_sample);
         btnApplyFont = root.findViewById(R.id.btn_apply_font);
 
         if (btnBackFont != null) btnBackFont.setOnClickListener(v -> closeSubPages());
         if (btnApplyFont != null) btnApplyFont.setOnClickListener(v -> applySelectedFont());
 
+        if (cardFontSans != null) cardFontSans.setOnClickListener(v -> selectStagedFontFamily(PreferencesHelper.FONT_FAMILY_SANS));
+        if (cardFontLight != null) cardFontLight.setOnClickListener(v -> selectStagedFontFamily(PreferencesHelper.FONT_FAMILY_LIGHT));
+        if (cardFontCondensed != null) cardFontCondensed.setOnClickListener(v -> selectStagedFontFamily(PreferencesHelper.FONT_FAMILY_CONDENSED));
+        if (cardFontMedium != null) cardFontMedium.setOnClickListener(v -> selectStagedFontFamily(PreferencesHelper.FONT_FAMILY_MEDIUM));
+        if (cardFontBlack != null) cardFontBlack.setOnClickListener(v -> selectStagedFontFamily(PreferencesHelper.FONT_FAMILY_BLACK));
+        if (cardFontSerif != null) cardFontSerif.setOnClickListener(v -> selectStagedFontFamily(PreferencesHelper.FONT_FAMILY_SERIF));
+        if (cardFontMonospace != null) cardFontMonospace.setOnClickListener(v -> selectStagedFontFamily(PreferencesHelper.FONT_FAMILY_MONOSPACE));
+        if (cardFontCasual != null) cardFontCasual.setOnClickListener(v -> selectStagedFontFamily(PreferencesHelper.FONT_FAMILY_CASUAL));
+        if (cardFontCursive != null) cardFontCursive.setOnClickListener(v -> selectStagedFontFamily(PreferencesHelper.FONT_FAMILY_CURSIVE));
+
+        if (cardScaleSmall != null) cardScaleSmall.setOnClickListener(v -> selectStagedScalePreset(PreferencesHelper.FONT_SCALE_SMALL));
+        if (cardScaleDefault != null) cardScaleDefault.setOnClickListener(v -> selectStagedScalePreset(PreferencesHelper.FONT_SCALE_DEFAULT));
+        if (cardScaleLarge != null) cardScaleLarge.setOnClickListener(v -> selectStagedScalePreset(PreferencesHelper.FONT_SCALE_LARGE));
+        if (cardScaleHuge != null) cardScaleHuge.setOnClickListener(v -> selectStagedScalePreset(PreferencesHelper.FONT_SCALE_HUGE));
+
         if (btnResetFontDefault != null) {
             btnResetFontDefault.setOnClickListener(v -> {
-                PreferencesHelper.setFontFamily(activity, PreferencesHelper.FONT_FAMILY_SANS);
-                PreferencesHelper.setFontScale(activity, PreferencesHelper.FONT_SCALE_DEFAULT);
-                Toast.makeText(activity, "Typography reset to default", Toast.LENGTH_SHORT).show();
-                activity.recreate();
+                selectStagedScalePreset(PreferencesHelper.FONT_SCALE_DEFAULT);
+                if (tvCustomFontHint != null) {
+                    tvCustomFontHint.setText("Reset base size to 14sp (100% scale). Tap Apply to save.");
+                }
             });
         }
 
-        if (rgFontScaleOptions != null) {
-            rgFontScaleOptions.setOnCheckedChangeListener((group, checkedId) -> {
-                if (checkedId == R.id.rb_font_small) stagedFontScale = PreferencesHelper.FONT_SCALE_SMALL;
-                else if (checkedId == R.id.rb_font_large) stagedFontScale = PreferencesHelper.FONT_SCALE_LARGE;
-                else if (checkedId == R.id.rb_font_huge) stagedFontScale = PreferencesHelper.FONT_SCALE_HUGE;
-                else stagedFontScale = PreferencesHelper.FONT_SCALE_DEFAULT;
-                updateFontPreview();
+        if (btnResetFontAll != null) {
+            btnResetFontAll.setOnClickListener(v -> confirmResetTypographyDefaults());
+        }
+
+        if (seekCustomFontSize != null) {
+            seekCustomFontSize.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                    if (isSyncingFontControls || !fromUser) return;
+                    int sp = 10 + progress;
+                    stagedFontScale = PreferencesHelper.baseSpToScale(sp);
+                    isSyncingFontControls = true;
+                    if (tilCustomFontSize != null) tilCustomFontSize.setError(null);
+                    if (etCustomFontSize != null) etCustomFontSize.setText(String.valueOf(sp));
+                    isSyncingFontControls = false;
+                    updateScalePresetCardsUi(stagedFontScale);
+                    if (tvCustomFontHint != null) {
+                        tvCustomFontHint.setText(String.format(Locale.US,
+                                "Effective scale: %d%% (%dsp base · range 10–28sp)",
+                                Math.round(stagedFontScale * 100f), sp));
+                    }
+                    updateFontPreview();
+                }
+                @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+                @Override public void onStopTrackingTouch(SeekBar seekBar) {}
             });
         }
 
-        if (rgFontFamilyOptions != null) {
-            rgFontFamilyOptions.setOnCheckedChangeListener((group, checkedId) -> {
-                if (checkedId == R.id.rb_family_light) stagedFontFamily = PreferencesHelper.FONT_FAMILY_LIGHT;
-                else if (checkedId == R.id.rb_family_condensed) stagedFontFamily = PreferencesHelper.FONT_FAMILY_CONDENSED;
-                else if (checkedId == R.id.rb_family_medium) stagedFontFamily = PreferencesHelper.FONT_FAMILY_MEDIUM;
-                else if (checkedId == R.id.rb_family_black) stagedFontFamily = PreferencesHelper.FONT_FAMILY_BLACK;
-                else if (checkedId == R.id.rb_family_serif) stagedFontFamily = PreferencesHelper.FONT_FAMILY_SERIF;
-                else if (checkedId == R.id.rb_family_monospace) stagedFontFamily = PreferencesHelper.FONT_FAMILY_MONOSPACE;
-                else if (checkedId == R.id.rb_family_casual) stagedFontFamily = PreferencesHelper.FONT_FAMILY_CASUAL;
-                else if (checkedId == R.id.rb_family_cursive) stagedFontFamily = PreferencesHelper.FONT_FAMILY_CURSIVE;
-                else stagedFontFamily = PreferencesHelper.FONT_FAMILY_SANS;
-                updateFontPreview();
+        if (etCustomFontSize != null) {
+            etCustomFontSize.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+                @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+                @Override
+                public void afterTextChanged(Editable s) {
+                    if (isSyncingFontControls) return;
+                    String raw = s != null ? s.toString().trim() : "";
+                    if (raw.isEmpty()) {
+                        if (tilCustomFontSize != null) tilCustomFontSize.setError("Enter 10–28 sp");
+                        return;
+                    }
+                    try {
+                        float sp = Float.parseFloat(raw);
+                        if (sp < 10f || sp > 28f) {
+                            if (tilCustomFontSize != null) tilCustomFontSize.setError("Allowed range: 10–28 sp");
+                            return;
+                        }
+                        if (tilCustomFontSize != null) tilCustomFontSize.setError(null);
+                        stagedFontScale = PreferencesHelper.baseSpToScale(sp);
+                        isSyncingFontControls = true;
+                        if (seekCustomFontSize != null) {
+                            seekCustomFontSize.setProgress(Math.max(0, Math.min(18, Math.round(sp - 10f))));
+                        }
+                        isSyncingFontControls = false;
+                        updateScalePresetCardsUi(stagedFontScale);
+                        if (tvCustomFontHint != null) {
+                            tvCustomFontHint.setText(String.format(Locale.US,
+                                    "Effective scale: %d%% (%.1fsp base)",
+                                    Math.round(stagedFontScale * 100f), sp));
+                        }
+                        updateFontPreview();
+                    } catch (NumberFormatException e) {
+                        if (tilCustomFontSize != null) tilCustomFontSize.setError("Invalid number");
+                    }
+                }
             });
         }
     }
@@ -762,60 +853,270 @@ public class SettingsViewController {
         if (scrollSettings != null) scrollSettings.setVisibility(View.GONE);
         if (viewAppearancePage != null) viewAppearancePage.setVisibility(View.GONE);
         if (viewHardwarePage != null) viewHardwarePage.setVisibility(View.GONE);
-        if (viewFontPage != null) viewFontPage.setVisibility(View.VISIBLE);
+        if (viewFontPage != null) {
+            viewFontPage.setVisibility(View.VISIBLE);
+            viewFontPage.setBackgroundColor(ThemeManager.resolveThemeColor(activity, R.attr.colorThemeBackground));
+        }
 
         stagedFontFamily = PreferencesHelper.getFontFamily(activity);
         stagedFontScale = PreferencesHelper.getFontScale(activity);
+        isApplyingFont = false;
+        if (btnApplyFont != null) btnApplyFont.setEnabled(true);
 
-        // Select scale radio button
-        if (Math.abs(stagedFontScale - PreferencesHelper.FONT_SCALE_SMALL) < 0.05f) {
-            if (rbFontSmall != null) rbFontSmall.setChecked(true);
-        } else if (Math.abs(stagedFontScale - PreferencesHelper.FONT_SCALE_LARGE) < 0.05f) {
-            if (rbFontLarge != null) rbFontLarge.setChecked(true);
-        } else if (Math.abs(stagedFontScale - PreferencesHelper.FONT_SCALE_HUGE) < 0.05f) {
-            if (rbFontHuge != null) rbFontHuge.setChecked(true);
-        } else {
-            if (rbFontDefault != null) rbFontDefault.setChecked(true);
+        int baseSp = PreferencesHelper.scaleToBaseSp(stagedFontScale);
+        isSyncingFontControls = true;
+        if (tilCustomFontSize != null) tilCustomFontSize.setError(null);
+        if (etCustomFontSize != null) etCustomFontSize.setText(String.valueOf(baseSp));
+        if (seekCustomFontSize != null) seekCustomFontSize.setProgress(Math.max(0, Math.min(18, baseSp - 10)));
+        isSyncingFontControls = false;
+
+        if (tvCustomFontHint != null) {
+            tvCustomFontHint.setText(String.format(Locale.US,
+                    "Effective scale: %d%% (%dsp base · range 10–28sp)",
+                    Math.round(stagedFontScale * 100f), baseSp));
         }
 
-        // Select family radio button
-        if (PreferencesHelper.FONT_FAMILY_LIGHT.equals(stagedFontFamily)) {
-            if (rbFamilyLight != null) rbFamilyLight.setChecked(true);
-        } else if (PreferencesHelper.FONT_FAMILY_CONDENSED.equals(stagedFontFamily)) {
-            if (rbFamilyCondensed != null) rbFamilyCondensed.setChecked(true);
-        } else if (PreferencesHelper.FONT_FAMILY_MEDIUM.equals(stagedFontFamily)) {
-            if (rbFamilyMedium != null) rbFamilyMedium.setChecked(true);
-        } else if (PreferencesHelper.FONT_FAMILY_BLACK.equals(stagedFontFamily)) {
-            if (rbFamilyBlack != null) rbFamilyBlack.setChecked(true);
-        } else if (PreferencesHelper.FONT_FAMILY_SERIF.equals(stagedFontFamily)) {
-            if (rbFamilySerif != null) rbFamilySerif.setChecked(true);
-        } else if (PreferencesHelper.FONT_FAMILY_MONOSPACE.equals(stagedFontFamily)) {
-            if (rbFamilyMonospace != null) rbFamilyMonospace.setChecked(true);
-        } else if (PreferencesHelper.FONT_FAMILY_CASUAL.equals(stagedFontFamily)) {
-            if (rbFamilyCasual != null) rbFamilyCasual.setChecked(true);
-        } else if (PreferencesHelper.FONT_FAMILY_CURSIVE.equals(stagedFontFamily)) {
-            if (rbFamilyCursive != null) rbFamilyCursive.setChecked(true);
-        } else {
-            if (rbFamilySans != null) rbFamilySans.setChecked(true);
-        }
-
+        setupFontSampleTypefaces();
+        updateScalePresetCardsUi(stagedFontScale);
+        updateFontFamilyCardsUi(stagedFontFamily);
         updateFontPreview();
     }
 
-    private void updateFontPreview() {
-        if (tvFontPreviewHeading == null || tvFontPreviewBody == null) return;
+    private void selectStagedFontFamily(String family) {
+        stagedFontFamily = family;
+        updateFontFamilyCardsUi(family);
+        updateFontPreview();
+    }
 
-        float baseHeadingSp = 18f * stagedFontScale;
-        float baseBodySp = 14f * stagedFontScale;
-        tvFontPreviewHeading.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, baseHeadingSp);
-        tvFontPreviewBody.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, baseBodySp);
+    private void selectStagedScalePreset(float scale) {
+        stagedFontScale = PreferencesHelper.clampFontScale(scale);
+        int sp = PreferencesHelper.scaleToBaseSp(stagedFontScale);
+        isSyncingFontControls = true;
+        if (tilCustomFontSize != null) tilCustomFontSize.setError(null);
+        if (etCustomFontSize != null) etCustomFontSize.setText(String.valueOf(sp));
+        if (seekCustomFontSize != null) seekCustomFontSize.setProgress(Math.max(0, Math.min(18, sp - 10)));
+        isSyncingFontControls = false;
+        updateScalePresetCardsUi(stagedFontScale);
+        if (tvCustomFontHint != null) {
+            tvCustomFontHint.setText(String.format(Locale.US,
+                    "Effective scale: %d%% (%dsp base · range 10–28sp)",
+                    Math.round(stagedFontScale * 100f), sp));
+        }
+        updateFontPreview();
+    }
+
+    private void setupFontSampleTypefaces() {
+        applySampleTypeface(R.id.tv_font_sample_sans, PreferencesHelper.FONT_FAMILY_SANS);
+        applySampleTypeface(R.id.tv_font_sample_light, PreferencesHelper.FONT_FAMILY_LIGHT);
+        applySampleTypeface(R.id.tv_font_sample_condensed, PreferencesHelper.FONT_FAMILY_CONDENSED);
+        applySampleTypeface(R.id.tv_font_sample_medium, PreferencesHelper.FONT_FAMILY_MEDIUM);
+        applySampleTypeface(R.id.tv_font_sample_black, PreferencesHelper.FONT_FAMILY_BLACK);
+        applySampleTypeface(R.id.tv_font_sample_serif, PreferencesHelper.FONT_FAMILY_SERIF);
+        applySampleTypeface(R.id.tv_font_sample_monospace, PreferencesHelper.FONT_FAMILY_MONOSPACE);
+        applySampleTypeface(R.id.tv_font_sample_casual, PreferencesHelper.FONT_FAMILY_CASUAL);
+        applySampleTypeface(R.id.tv_font_sample_cursive, PreferencesHelper.FONT_FAMILY_CURSIVE);
+    }
+
+    private void applySampleTypeface(int viewId, String family) {
+        if (viewFontPage == null) return;
+        TextView tv = viewFontPage.findViewById(viewId);
+        if (tv != null) {
+            tv.setTypeface(ThemeManager.getTypefaceForFamily(family));
+        }
+    }
+
+    private void applySelectionCardStyle(View card, boolean isSelected, int activeAccent) {
+        if (card == null) return;
+        float density = activity.getResources().getDisplayMetrics().density;
+        int surface = ThemeManager.resolveThemeColor(activity, R.attr.colorThemeSurface);
+        int border = ThemeManager.resolveThemeColor(activity, R.attr.colorThemeBorder);
+        int fill = isSelected
+                ? androidx.core.graphics.ColorUtils.compositeColors(
+                        androidx.core.graphics.ColorUtils.setAlphaComponent(activeAccent, 18), surface)
+                : surface;
+        android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+        gd.setColor(fill);
+        gd.setCornerRadius(14f * density);
+        gd.setStroke(Math.round((isSelected ? 2f : 1f) * density), isSelected ? activeAccent : border);
+        card.setBackground(gd);
+    }
+
+    private void setOptionCardState(View card, ImageView check, boolean isSelected, int activeAccent) {
+        applySelectionCardStyle(card, isSelected, activeAccent);
+        if (check != null) {
+            check.setVisibility(isSelected ? View.VISIBLE : View.GONE);
+            check.setImageTintList(ColorStateList.valueOf(activeAccent));
+        }
+    }
+
+    private void updateScalePresetCardsUi(float scale) {
+        int activeAccent = PreferencesHelper.getAccentColorInt(activity);
+        setOptionCardState(cardScaleSmall, checkScaleSmall, Math.abs(scale - PreferencesHelper.FONT_SCALE_SMALL) < 0.04f, activeAccent);
+        setOptionCardState(cardScaleDefault, checkScaleDefault, Math.abs(scale - PreferencesHelper.FONT_SCALE_DEFAULT) < 0.04f, activeAccent);
+        setOptionCardState(cardScaleLarge, checkScaleLarge, Math.abs(scale - PreferencesHelper.FONT_SCALE_LARGE) < 0.04f, activeAccent);
+        setOptionCardState(cardScaleHuge, checkScaleHuge, Math.abs(scale - PreferencesHelper.FONT_SCALE_HUGE) < 0.04f, activeAccent);
+    }
+
+    private void updateFontFamilyCardsUi(String family) {
+        int activeAccent = PreferencesHelper.getAccentColorInt(activity);
+        setOptionCardState(cardFontSans, checkFontSans, PreferencesHelper.FONT_FAMILY_SANS.equals(family), activeAccent);
+        setOptionCardState(cardFontLight, checkFontLight, PreferencesHelper.FONT_FAMILY_LIGHT.equals(family), activeAccent);
+        setOptionCardState(cardFontCondensed, checkFontCondensed, PreferencesHelper.FONT_FAMILY_CONDENSED.equals(family), activeAccent);
+        setOptionCardState(cardFontMedium, checkFontMedium, PreferencesHelper.FONT_FAMILY_MEDIUM.equals(family), activeAccent);
+        setOptionCardState(cardFontBlack, checkFontBlack, PreferencesHelper.FONT_FAMILY_BLACK.equals(family), activeAccent);
+        setOptionCardState(cardFontSerif, checkFontSerif, PreferencesHelper.FONT_FAMILY_SERIF.equals(family), activeAccent);
+        setOptionCardState(cardFontMonospace, checkFontMonospace, PreferencesHelper.FONT_FAMILY_MONOSPACE.equals(family), activeAccent);
+        setOptionCardState(cardFontCasual, checkFontCasual, PreferencesHelper.FONT_FAMILY_CASUAL.equals(family), activeAccent);
+        setOptionCardState(cardFontCursive, checkFontCursive, PreferencesHelper.FONT_FAMILY_CURSIVE.equals(family), activeAccent);
+    }
+
+    private void applyPreviewTextSpec(TextView tv, float baseSp, float scale, android.graphics.Typeface tf, int style) {
+        if (tv == null) return;
+        float px = android.util.TypedValue.applyDimension(
+                android.util.TypedValue.COMPLEX_UNIT_DIP,
+                baseSp * scale,
+                activity.getResources().getDisplayMetrics()
+        );
+        tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px);
+        tv.setTypeface(tf, style);
+    }
+
+    private String getFontFamilyDisplayName(String family) {
+        if (PreferencesHelper.FONT_FAMILY_LIGHT.equals(family)) return "Light Sans";
+        if (PreferencesHelper.FONT_FAMILY_CONDENSED.equals(family)) return "Condensed";
+        if (PreferencesHelper.FONT_FAMILY_MEDIUM.equals(family)) return "Medium Sans";
+        if (PreferencesHelper.FONT_FAMILY_BLACK.equals(family)) return "Black Headline";
+        if (PreferencesHelper.FONT_FAMILY_SERIF.equals(family)) return "Editorial Serif";
+        if (PreferencesHelper.FONT_FAMILY_MONOSPACE.equals(family)) return "Monospace";
+        if (PreferencesHelper.FONT_FAMILY_CASUAL.equals(family)) return "Casual";
+        if (PreferencesHelper.FONT_FAMILY_CURSIVE.equals(family)) return "Cursive";
+        return "Roboto Sans";
+    }
+
+    private void updateFontPreview() {
+        float scale = stagedFontScale;
+        String family = stagedFontFamily != null ? stagedFontFamily : PreferencesHelper.FONT_FAMILY_SANS;
+        android.graphics.Typeface tf = ThemeManager.getTypefaceForFamily(family);
+        int activeAccent = PreferencesHelper.getAccentColorInt(activity);
+        int onAccent = ThemeManager.getContrastTextColor(activeAccent);
+
+        applyPreviewTextSpec(tvFontPreviewHeading, 18f, scale, tf, android.graphics.Typeface.BOLD);
+        applyPreviewTextSpec(tvFontPreviewBody, 14f, scale, tf, android.graphics.Typeface.NORMAL);
+        applyPreviewTextSpec(tvFontPreviewCaption, 12f, scale, tf, android.graphics.Typeface.NORMAL);
+        applyPreviewTextSpec(tvFontPreviewNumbers, 13f, scale, tf, android.graphics.Typeface.NORMAL);
+        applyPreviewTextSpec(tvFontPreviewContact, 13f, scale, tf, android.graphics.Typeface.BOLD);
+        applyPreviewTextSpec(tvFontPreviewChatMsg, 14f, scale, tf, android.graphics.Typeface.NORMAL);
+        applyPreviewTextSpec(tvFontPreviewChatTime, 11f, scale, tf, android.graphics.Typeface.NORMAL);
+        applyPreviewTextSpec(tvFontPreviewOutgoingMsg, 14f, scale, tf, android.graphics.Typeface.NORMAL);
+        applyPreviewTextSpec(tvFontPreviewOutgoingTime, 10.5f, scale, tf, android.graphics.Typeface.NORMAL);
+
+        if (tvFontPreviewContact != null) tvFontPreviewContact.setTextColor(activeAccent);
+        if (layoutFontPreviewOutgoing != null) {
+            layoutFontPreviewOutgoing.setBackgroundTintList(ColorStateList.valueOf(activeAccent));
+        }
+        if (tvFontPreviewOutgoingMsg != null) tvFontPreviewOutgoingMsg.setTextColor(onAccent);
+        if (tvFontPreviewOutgoingTime != null) {
+            tvFontPreviewOutgoingTime.setTextColor(androidx.core.graphics.ColorUtils.setAlphaComponent(onAccent, 200));
+        }
+        if (etFontPreviewSample != null) {
+            applyPreviewTextSpec(etFontPreviewSample, 13f, scale, tf, android.graphics.Typeface.NORMAL);
+        }
+        if (btnFontPreviewSample != null) {
+            btnFontPreviewSample.setTypeface(tf, android.graphics.Typeface.BOLD);
+            btnFontPreviewSample.setBackgroundTintList(ColorStateList.valueOf(activeAccent));
+            btnFontPreviewSample.setTextColor(onAccent);
+        }
+        if (seekCustomFontSize != null) {
+            seekCustomFontSize.setThumbTintList(ColorStateList.valueOf(activeAccent));
+            seekCustomFontSize.setProgressTintList(ColorStateList.valueOf(activeAccent));
+        }
+        if (btnApplyFont != null) {
+            btnApplyFont.setBackgroundTintList(ColorStateList.valueOf(activeAccent));
+            btnApplyFont.setTextColor(onAccent);
+        }
+        if (tvFontPreviewBadge != null) {
+            int sp = PreferencesHelper.scaleToBaseSp(scale);
+            int pct = Math.round(scale * 100f);
+            tvFontPreviewBadge.setText(getFontFamilyDisplayName(family) + " · " + sp + "sp (" + pct + "%)");
+            tvFontPreviewBadge.setTextColor(activeAccent);
+            tvFontPreviewBadge.setTypeface(tf, android.graphics.Typeface.BOLD);
+        }
+    }
+
+    private void confirmResetTypographyDefaults() {
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
+                .setTitle("Reset Typography to Defaults?")
+                .setMessage("This will restore Roboto Sans and 14sp (100%) text size without changing your theme or accent color.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Reset", (dialog, which) -> {
+                    float currentScale = PreferencesHelper.getFontScale(activity);
+                    String currentFamily = PreferencesHelper.getFontFamily(activity);
+                    boolean needsRestart = Math.abs(currentScale - PreferencesHelper.FONT_SCALE_DEFAULT) >= 0.005f
+                            || !PreferencesHelper.FONT_FAMILY_SANS.equals(currentFamily);
+
+                    PreferencesHelper.resetTypography(activity);
+                    stagedFontScale = PreferencesHelper.FONT_SCALE_DEFAULT;
+                    stagedFontFamily = PreferencesHelper.FONT_FAMILY_SANS;
+
+                    isSyncingFontControls = true;
+                    if (tilCustomFontSize != null) tilCustomFontSize.setError(null);
+                    if (etCustomFontSize != null) etCustomFontSize.setText("14");
+                    if (seekCustomFontSize != null) seekCustomFontSize.setProgress(4);
+                    isSyncingFontControls = false;
+
+                    updateScalePresetCardsUi(stagedFontScale);
+                    updateFontFamilyCardsUi(stagedFontFamily);
+                    updateFontPreview();
+                    Toast.makeText(activity, "Typography reset to system defaults", Toast.LENGTH_SHORT).show();
+                    if (needsRestart) {
+                        activity.recreate();
+                    }
+                })
+                .show();
     }
 
     private void applySelectedFont() {
-        PreferencesHelper.setFontFamily(activity, stagedFontFamily);
-        PreferencesHelper.setFontScale(activity, stagedFontScale);
+        if (isApplyingFont) return;
+        float selectedScale = stagedFontScale;
+        if (etCustomFontSize != null && etCustomFontSize.getText() != null) {
+            String valStr = etCustomFontSize.getText().toString().trim();
+            if (valStr.isEmpty()) {
+                if (tilCustomFontSize != null) tilCustomFontSize.setError("Enter 10–28 sp");
+                etCustomFontSize.requestFocus();
+                return;
+            }
+            try {
+                float sp = Float.parseFloat(valStr);
+                if (sp < 10f || sp > 28f) {
+                    if (tilCustomFontSize != null) tilCustomFontSize.setError("Allowed range: 10–28 sp");
+                    etCustomFontSize.requestFocus();
+                    return;
+                }
+                if (tilCustomFontSize != null) tilCustomFontSize.setError(null);
+                selectedScale = PreferencesHelper.baseSpToScale(sp);
+            } catch (NumberFormatException e) {
+                if (tilCustomFontSize != null) tilCustomFontSize.setError("Invalid number");
+                etCustomFontSize.requestFocus();
+                return;
+            }
+        }
 
-        Toast.makeText(activity, "Typography applied: " + capitalize(stagedFontFamily), Toast.LENGTH_SHORT).show();
+        String selectedFamily = stagedFontFamily != null ? stagedFontFamily : PreferencesHelper.FONT_FAMILY_SANS;
+        float currentScale = PreferencesHelper.getFontScale(activity);
+        String currentFamily = PreferencesHelper.getFontFamily(activity);
+
+        if (Math.abs(selectedScale - currentScale) < 0.005f && selectedFamily.equals(currentFamily)) {
+            Toast.makeText(activity, "No typography changes to apply", Toast.LENGTH_SHORT).show();
+            closeSubPages();
+            return;
+        }
+
+        isApplyingFont = true;
+        if (btnApplyFont != null) btnApplyFont.setEnabled(false);
+
+        PreferencesHelper.setFontFamily(activity, selectedFamily);
+        PreferencesHelper.setFontScale(activity, selectedScale);
+        Toast.makeText(activity, "Typography applied: " + getFontFamilyDisplayName(selectedFamily), Toast.LENGTH_SHORT).show();
         activity.recreate();
     }
 
@@ -1284,11 +1585,12 @@ public class SettingsViewController {
 
     private void handleNotificationSettingClick() {
         if (!NotificationCaptureService.isPermissionGranted(activity)) {
-            new AlertDialog.Builder(activity)
+            new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
                     .setTitle("Enable Notification Backup")
                     .setMessage("Android requires unlocking 'Restricted Settings' first:\n\n" +
                             "Step 1: Tap '1. App Info' → Tap ⋮ (top-right menu) → 'Allow restricted settings'\n\n" +
                             "Step 2: Tap '2. Enable Access' → Turn Zez switch ON")
+                    .setIcon(R.drawable.ic_notifications)
                     .setPositiveButton("1. App Info", (dialog, which) -> {
                         try {
                             Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
@@ -1309,9 +1611,10 @@ public class SettingsViewController {
                     .setNegativeButton("Cancel", null)
                     .show();
         } else {
-            new AlertDialog.Builder(activity)
+            new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
                     .setTitle("Notification Backup Active")
                     .setMessage("Zez is actively capturing and backing up incoming notifications to your secure cloud database.\n\nStatus: Online & Permitted")
+                    .setIcon(R.drawable.ic_notifications)
                     .setPositiveButton("Manage in Settings", (dialog, which) -> {
                         try {
                             Intent intent = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
@@ -1345,11 +1648,13 @@ public class SettingsViewController {
     }
 
     private void promptAdminPinForServerConfig() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(activity);
+        com.google.android.material.dialog.MaterialAlertDialogBuilder builder =
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity);
         builder.setTitle("Developer Options");
         builder.setMessage("Enter Admin PIN to unlock Backend Server Configuration:");
 
-        final EditText input = new EditText(activity);
+        final com.google.android.material.textfield.TextInputEditText input =
+                new com.google.android.material.textfield.TextInputEditText(activity);
         input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         input.setHint("Enter PIN");
 
@@ -1385,25 +1690,19 @@ public class SettingsViewController {
     private void initBackendUrlSpinner() {
         if (spinnerSettingBackendUrl == null) return;
         refreshBackendUrlSpinnerSelection(PreferencesHelper.getApiUrl(activity));
-        spinnerSettingBackendUrl.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                if (isUpdatingBackendSpinner) return;
-                if (position >= 0 && position < currentEndpointOptions.size()) {
-                    BackendFailoverManager.EndpointOption opt = currentEndpointOptions.get(position);
-                    if (opt.url == null) {
-                        if (etSettingBackendUrl != null) {
-                            etSettingBackendUrl.setText("");
-                            etSettingBackendUrl.requestFocus();
-                        }
-                    } else if (etSettingBackendUrl != null) {
-                        etSettingBackendUrl.setText(opt.url);
+        spinnerSettingBackendUrl.setOnItemClickListener((parent, view, position, id) -> {
+            if (isUpdatingBackendSpinner) return;
+            if (position >= 0 && position < currentEndpointOptions.size()) {
+                BackendFailoverManager.EndpointOption opt = currentEndpointOptions.get(position);
+                if (opt.url == null) {
+                    if (etSettingBackendUrl != null) {
+                        etSettingBackendUrl.setText("");
+                        etSettingBackendUrl.requestFocus();
                     }
+                } else if (etSettingBackendUrl != null) {
+                    etSettingBackendUrl.setText(opt.url);
                 }
             }
-
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {}
         });
     }
 
@@ -1425,37 +1724,11 @@ public class SettingsViewController {
                 }
             }
 
-            int surfaceBg = ThemeManager.isDarkMode(activity) ? 0xFF1E2430 : 0xFFFFFFFF;
-            int borderColor = ThemeManager.isDarkMode(activity) ? 0xFF334155 : 0xFFCBD5E1;
-            int textColor = ThemeManager.isDarkMode(activity) ? 0xFFF1F5F9 : 0xFF0F172A;
-
-            android.graphics.drawable.GradientDrawable popupBg = new android.graphics.drawable.GradientDrawable();
-            popupBg.setColor(surfaceBg);
-            popupBg.setCornerRadius(12f * activity.getResources().getDisplayMetrics().density);
-            popupBg.setStroke(Math.max(1, (int) activity.getResources().getDisplayMetrics().density), borderColor);
-            spinnerSettingBackendUrl.setPopupBackgroundDrawable(popupBg);
-
-            final int padH = (int) (16 * activity.getResources().getDisplayMetrics().density);
-            final int padV = (int) (12 * activity.getResources().getDisplayMetrics().density);
-            ArrayAdapter<String> adapter = new ArrayAdapter<String>(activity, android.R.layout.simple_spinner_item, displayLabels) {
-                @Override
-                public View getDropDownView(int position, View convertView, android.view.ViewGroup parent) {
-                    View v = super.getDropDownView(position, convertView, parent);
-                    if (v instanceof TextView) {
-                        TextView tv = (TextView) v;
-                        tv.setBackgroundColor(surfaceBg);
-                        tv.setTextColor(textColor);
-                        tv.setSingleLine(false);
-                        tv.setMaxLines(2);
-                        tv.setPadding(padH, padV, padH, padV);
-                        tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14);
-                    }
-                    return v;
-                }
-            };
-            adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+            ArrayAdapter<String> adapter = new ArrayAdapter<>(activity, android.R.layout.simple_list_item_1, displayLabels);
             spinnerSettingBackendUrl.setAdapter(adapter);
-            spinnerSettingBackendUrl.setSelection(selectedIdx, false);
+            if (!displayLabels.isEmpty() && selectedIdx < displayLabels.size()) {
+                spinnerSettingBackendUrl.setText(displayLabels.get(selectedIdx), false);
+            }
         } finally {
             isUpdatingBackendSpinner = false;
         }
@@ -1479,11 +1752,13 @@ public class SettingsViewController {
             return;
         }
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(activity);
+        com.google.android.material.dialog.MaterialAlertDialogBuilder builder =
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity);
         builder.setTitle("Add Custom Backend URL");
         builder.setMessage("Enter a new server base URL (e.g. https://my-backend.onrender.com):");
 
-        final EditText input = new EditText(activity);
+        final com.google.android.material.textfield.TextInputEditText input =
+                new com.google.android.material.textfield.TextInputEditText(activity);
         input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
         input.setHint("https://...");
         FrameLayout container = new FrameLayout(activity);
@@ -1515,16 +1790,17 @@ public class SettingsViewController {
     }
 
     private void showServerConfigDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(activity);
+        com.google.android.material.dialog.MaterialAlertDialogBuilder builder =
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity);
         builder.setTitle("Backend Server URL (Developer Mode)");
         builder.setMessage("Switch between backend nodes or enter a custom URL (auto-failover enabled):");
 
+        float density = activity.getResources().getDisplayMetrics().density;
         LinearLayout container = new LinearLayout(activity);
         container.setOrientation(LinearLayout.VERTICAL);
-        int marginPx = (int) (20 * activity.getResources().getDisplayMetrics().density);
-        container.setPadding(marginPx, (int) (8 * activity.getResources().getDisplayMetrics().density), marginPx, (int) (8 * activity.getResources().getDisplayMetrics().density));
+        int marginPx = (int) (20 * density);
+        container.setPadding(marginPx, (int) (8 * density), marginPx, (int) (8 * density));
 
-        final Spinner dialogSpinner = new Spinner(activity);
         final List<BackendFailoverManager.EndpointOption> opts = new ArrayList<>(BackendFailoverManager.getEndpointOptions(activity));
         opts.add(new BackendFailoverManager.EndpointOption("+ Add Custom URL...", null, true));
         List<String> labels = new ArrayList<>();
@@ -1535,38 +1811,41 @@ public class SettingsViewController {
             labels.add(o.url != null ? o.toString() : o.label);
             if (o.url != null && o.url.equalsIgnoreCase(currentUrl)) selIdx = i;
         }
-        ArrayAdapter<String> spinnerAdapter = new ArrayAdapter<>(activity, android.R.layout.simple_spinner_item, labels);
-        spinnerAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        dialogSpinner.setAdapter(spinnerAdapter);
-        dialogSpinner.setSelection(selIdx, false);
-        container.addView(dialogSpinner);
 
-        final EditText input = new EditText(activity);
+        final com.google.android.material.textfield.TextInputLayout tilDropdown =
+                new com.google.android.material.textfield.TextInputLayout(
+                        activity, null, com.google.android.material.R.attr.textInputOutlinedExposedDropdownMenuStyle);
+        tilDropdown.setHint("Preset Node");
+        final com.google.android.material.textfield.MaterialAutoCompleteTextView dropdown =
+                new com.google.android.material.textfield.MaterialAutoCompleteTextView(tilDropdown.getContext());
+        dropdown.setInputType(android.text.InputType.TYPE_NULL);
+        ArrayAdapter<String> spinnerAdapter = new ArrayAdapter<>(activity, android.R.layout.simple_list_item_1, labels);
+        dropdown.setAdapter(spinnerAdapter);
+        if (selIdx >= 0 && selIdx < labels.size()) dropdown.setText(labels.get(selIdx), false);
+        tilDropdown.addView(dropdown);
+        container.addView(tilDropdown);
+
+        final com.google.android.material.textfield.TextInputEditText input =
+                new com.google.android.material.textfield.TextInputEditText(activity);
         input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
         input.setText(currentUrl);
         input.setSelectAllOnFocus(true);
+        LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        inputLp.topMargin = (int) (10 * density);
+        input.setLayoutParams(inputLp);
         container.addView(input);
 
-        final boolean[] ignoreFirst = {true};
-        dialogSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
-                if (ignoreFirst[0]) {
-                    ignoreFirst[0] = false;
-                    return;
-                }
-                if (pos >= 0 && pos < opts.size()) {
-                    BackendFailoverManager.EndpointOption chosen = opts.get(pos);
-                    if (chosen.url == null) {
-                        input.setText("");
-                        input.requestFocus();
-                    } else {
-                        input.setText(chosen.url);
-                    }
+        dropdown.setOnItemClickListener((parent, view, pos, id) -> {
+            if (pos >= 0 && pos < opts.size()) {
+                BackendFailoverManager.EndpointOption chosen = opts.get(pos);
+                if (chosen.url == null) {
+                    input.setText("");
+                    input.requestFocus();
+                } else {
+                    input.setText(chosen.url);
                 }
             }
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {}
         });
 
         builder.setView(container);
@@ -1607,20 +1886,47 @@ public class SettingsViewController {
     // OTA SOFTWARE UPDATES
     // ==========================================
 
+    private AlertDialog createIndeterminateMaterialProgress(String message) {
+        float density = activity.getResources().getDisplayMetrics().density;
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        int pad = (int) (24 * density);
+        row.setPadding(pad, pad, pad, pad);
+
+        com.google.android.material.progressindicator.CircularProgressIndicator spinner =
+                new com.google.android.material.progressindicator.CircularProgressIndicator(activity);
+        spinner.setIndeterminate(true);
+        spinner.setIndicatorSize((int) (36 * density));
+        row.addView(spinner);
+
+        TextView msgView = new TextView(activity);
+        msgView.setText(message);
+        msgView.setTextSize(15f);
+        msgView.setPadding((int) (18 * density), 0, 0, 0);
+        row.addView(msgView);
+
+        return new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
+                .setView(row)
+                .setCancelable(false)
+                .create();
+    }
+
     private void checkForUpdatesManual() {
-        ProgressDialog checkProgress = new ProgressDialog(activity);
-        checkProgress.setMessage("Checking for Zez updates...");
-        checkProgress.setCancelable(false);
+        AlertDialog checkProgress = createIndeterminateMaterialProgress("Checking for Zez updates...");
         checkProgress.show();
 
         AppUpdateHelper.checkForUpdate(activity, new AppUpdateHelper.UpdateCheckCallback() {
             @Override
             public void onResult(AppUpdateHelper.ReleaseInfo info) {
-                checkProgress.dismiss();
+                if (!activity.isFinishing() && !activity.isDestroyed() && checkProgress.isShowing()) {
+                    checkProgress.dismiss();
+                }
                 if (!info.isUpdateAvailable) {
-                    new AlertDialog.Builder(activity)
+                    new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
                             .setTitle("Zez is Up to Date")
                             .setMessage("You are running the latest version:\nv" + info.currentVersionName + " (Build " + info.currentVersionCode + ")")
+                            .setIcon(R.drawable.ic_system_update)
                             .setPositiveButton("OK", null)
                             .show();
                 } else {
@@ -1630,7 +1936,9 @@ public class SettingsViewController {
 
             @Override
             public void onError(String error) {
-                checkProgress.dismiss();
+                if (!activity.isFinishing() && !activity.isDestroyed() && checkProgress.isShowing()) {
+                    checkProgress.dismiss();
+                }
                 Toast.makeText(activity, "Update check failed: " + error, Toast.LENGTH_LONG).show();
             }
         });
@@ -1642,10 +1950,12 @@ public class SettingsViewController {
                 + "• Installed: v" + info.currentVersionName + " (Build " + info.currentVersionCode + ")\n"
                 + (info.releaseNotes != null && !info.releaseNotes.isEmpty() ? "\nRelease Notes:\n" + info.releaseNotes : "");
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(activity)
-                .setTitle("Update Available")
-                .setMessage(msg)
-                .setPositiveButton("Download & Install", (dialog, which) -> startApkDownload(info));
+        com.google.android.material.dialog.MaterialAlertDialogBuilder builder =
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
+                        .setTitle("Update Available")
+                        .setMessage(msg)
+                        .setIcon(R.drawable.ic_system_update)
+                        .setPositiveButton("Download & Install", (dialog, which) -> startApkDownload(info));
 
         if (!info.forceUpdate) {
             builder.setNegativeButton("Later", null);
@@ -1691,7 +2001,7 @@ public class SettingsViewController {
     }
 
     private void confirmRollback(AppUpdateHelper.ReleaseInfo info) {
-        new AlertDialog.Builder(activity)
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
                 .setTitle("Rollback ZEZ Update")
                 .setMessage("Are you sure you want to roll back to previous version v" + info.latestVersionName + " (Build " + info.latestVersionCode + ")?\n\nThis will download and install the previous official release.")
                 .setIcon(R.drawable.ic_system_update)
@@ -1781,35 +2091,57 @@ public class SettingsViewController {
     }
 
     private void startApkDownload(AppUpdateHelper.ReleaseInfo info, String title, String tag, String expectedPackage) {
-        ProgressDialog dlProgress = new ProgressDialog(activity);
-        dlProgress.setTitle(title != null ? title : "Downloading Update");
-        dlProgress.setMessage("Downloading APK...");
-        dlProgress.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
-        dlProgress.setMax(100);
-        dlProgress.setProgress(0);
-        dlProgress.setCancelable(false);
-        dlProgress.setButton(AlertDialog.BUTTON_NEGATIVE, "Cancel", (d, w) -> {
-            AppUpdateHelper.cancelDownload();
-            dlProgress.dismiss();
-        });
-        dlProgress.show();
+        float density = activity.getResources().getDisplayMetrics().density;
+        LinearLayout container = new LinearLayout(activity);
+        container.setOrientation(LinearLayout.VERTICAL);
+        int padH = (int) (24 * density);
+        int padV = (int) (16 * density);
+        container.setPadding(padH, padV, padH, padV);
+
+        TextView tvStatus = new TextView(activity);
+        tvStatus.setText("Downloading APK... 0%");
+        tvStatus.setTextSize(14f);
+        container.addView(tvStatus);
+
+        com.google.android.material.progressindicator.LinearProgressIndicator progressBar =
+                new com.google.android.material.progressindicator.LinearProgressIndicator(activity);
+        progressBar.setIndeterminate(false);
+        progressBar.setMax(100);
+        progressBar.setProgress(0);
+        LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        pbLp.topMargin = (int) (14 * density);
+        progressBar.setLayoutParams(pbLp);
+        container.addView(progressBar);
+
+        AlertDialog dlDialog = new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
+                .setTitle(title != null ? title : "Downloading Update")
+                .setView(container)
+                .setCancelable(false)
+                .setNegativeButton("Cancel", (d, w) -> AppUpdateHelper.cancelDownload())
+                .show();
 
         AppUpdateHelper.downloadAndVerifyApk(activity, tag, expectedPackage, info, new AppUpdateHelper.DownloadProgressCallback() {
             @Override
             public void onProgress(int percent) {
-                dlProgress.setProgress(percent);
+                if (!activity.isFinishing() && !activity.isDestroyed() && dlDialog.isShowing()) {
+                    progressBar.setProgressCompat(percent, true);
+                    tvStatus.setText("Downloading APK... " + percent + "%");
+                }
             }
 
             @Override
             public void onComplete(File file) {
-                dlProgress.dismiss();
+                if (!activity.isFinishing() && !activity.isDestroyed() && dlDialog.isShowing()) {
+                    dlDialog.dismiss();
+                }
                 boolean isRollbackDowngrade = activity.getPackageName().equals(expectedPackage)
                         && info.latestVersionCode > 0
                         && info.latestVersionCode < AppUpdateHelper.getCurrentVersionCode(activity);
                 if (isRollbackDowngrade) {
                     AppUpdateHelper.handleDowngradeRollback(activity, file, info);
                 } else if (!AppUpdateHelper.canInstallPackages(activity)) {
-                    new AlertDialog.Builder(activity)
+                    new com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
                             .setTitle("Install Permission Required")
                             .setMessage("Please allow Zez to install updates from unknown sources.")
                             .setPositiveButton("Settings", (d, w) -> AppUpdateHelper.openUnknownSourcesSettings(activity))
@@ -1822,7 +2154,9 @@ public class SettingsViewController {
 
             @Override
             public void onError(String error) {
-                dlProgress.dismiss();
+                if (!activity.isFinishing() && !activity.isDestroyed() && dlDialog.isShowing()) {
+                    dlDialog.dismiss();
+                }
                 Toast.makeText(activity, "Download failed: " + error, Toast.LENGTH_LONG).show();
             }
         });

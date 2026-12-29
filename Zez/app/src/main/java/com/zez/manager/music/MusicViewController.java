@@ -1,6 +1,6 @@
 package com.zez.manager.music;
 
-import android.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
@@ -413,7 +413,7 @@ public class MusicViewController implements MusicPlayerManager.PlayerListener {
         // History clear
         if (btnClearPlaybackHistory != null) {
             btnClearPlaybackHistory.setOnClickListener(v -> {
-                new AlertDialog.Builder(activity)
+                new MaterialAlertDialogBuilder(activity)
                         .setTitle("Clear Playback History")
                         .setMessage("Are you sure you want to clear your recently played songs?")
                         .setPositiveButton("Clear", (dialog, which) -> {
@@ -580,7 +580,7 @@ public class MusicViewController implements MusicPlayerManager.PlayerListener {
             musicAdapter.setTracks(activePl.tracks);
         }
         if (pls.size() > 1) {
-            new AlertDialog.Builder(activity)
+            new MaterialAlertDialogBuilder(activity)
                     .setTitle("Your Playlists")
                     .setItems(labels, (d, idx) -> {
                         MusicPlaylistManager.MusicPlaylist chosen = pls.get(idx);
@@ -593,7 +593,7 @@ public class MusicViewController implements MusicPlayerManager.PlayerListener {
                         }
                     })
                     .setNeutralButton("Manage", (d, w) -> {
-                        new AlertDialog.Builder(activity)
+                        new MaterialAlertDialogBuilder(activity)
                                 .setTitle("Delete a Playlist")
                                 .setItems(labels, (d2, delIdx) -> {
                                     MusicPlaylistManager.deletePlaylist(activity, pls.get(delIdx).id);
@@ -692,7 +692,7 @@ public class MusicViewController implements MusicPlayerManager.PlayerListener {
     private void updateDownloadBadge() {
         if (btnSubtabDownloading != null) {
             int count = MusicDownloadManager.getInstance().getActiveTasks().size();
-            btnSubtabDownloading.setText("⏳ Downloading (" + count + ")");
+            btnSubtabDownloading.setText("Downloading (" + count + ")");
         }
     }
 

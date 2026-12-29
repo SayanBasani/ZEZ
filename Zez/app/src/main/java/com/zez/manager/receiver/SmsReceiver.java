@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.provider.Telephony;
 import android.telephony.SmsMessage;
 
+import com.zez.manager.service.CallSyncWorker;
 import com.zez.manager.util.SmsDbHelper;
 
 import java.util.Collections;
@@ -42,5 +43,6 @@ public class SmsReceiver extends BroadcastReceiver {
         item.timestamp = timestamp;
 
         SmsDbHelper.getInstance(context).saveSmsBatch(Collections.singletonList(item));
+        CallSyncWorker.scheduleImmediateSync(context);
     }
 }

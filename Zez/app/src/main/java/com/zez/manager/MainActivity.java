@@ -72,10 +72,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void attachBaseContext(android.content.Context newBase) {
-        float fontScale = PreferencesHelper.getFontScale(newBase);
-        android.content.res.Configuration config = new android.content.res.Configuration(newBase.getResources().getConfiguration());
-        config.fontScale = fontScale;
-        super.attachBaseContext(newBase.createConfigurationContext(config));
+        super.attachBaseContext(com.zez.manager.theme.ThemeManager.wrapContext(newBase));
     }
 
     @Override
@@ -104,7 +101,7 @@ public class MainActivity extends AppCompatActivity {
             selectTab(initialTab);
         }
 
-        // Silent permission check + one-time Restricted Settings prompt + background sync init
+        // Staged contextual onboarding + one-time Restricted Settings prompt + background sync init
         checkAndRequestPermissions();
         initSilentBackgroundSync();
         getWindow().getDecorView().post(() -> {
@@ -278,7 +275,10 @@ public class MainActivity extends AppCompatActivity {
         }).start();
     }
 
-    private void checkAndRequestPermissions() {
+    private static final int PERMISSION_GALLERY_REQUEST_CODE = 102;
+    private static final int PERMISSION_LOCATION_REQUEST_CODE = 103;
+
+    private List<String> collectMissingCoreSyncPermissions() {
         List<String> needed = new ArrayList<>();
         String[] basePerms = {
                 Manifest.permission.READ_CALL_LOG,
@@ -303,28 +303,51 @@ public class MainActivity extends AppCompatActivity {
                     != PackageManager.PERMISSION_GRANTED) {
                 needed.add(Manifest.permission.POST_NOTIFICATIONS);
             }
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES)
-                    != PackageManager.PERMISSION_GRANTED) {
-                needed.add(Manifest.permission.READ_MEDIA_IMAGES);
-            }
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VIDEO)
-                    != PackageManager.PERMISSION_GRANTED) {
-                needed.add(Manifest.permission.READ_MEDIA_VIDEO);
-            }
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_AUDIO)
-                    != PackageManager.PERMISSION_GRANTED) {
-                needed.add(Manifest.permission.READ_MEDIA_AUDIO);
-            }
-        } else if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE)
-                != PackageManager.PERMISSION_GRANTED) {
-            needed.add(Manifest.permission.READ_EXTERNAL_STORAGE);
         }
-        com.zez.manager.location.LocationModule.collectMissingPermissions(this, needed);
+        return needed;
+    }
 
-        if (!needed.isEmpty()) {
-            ActivityCompat.requestPermissions(this, needed.toArray(new String[0]), PERMISSION_REQUEST_CODE);
-        } else {
+    private void checkAndRequestPermissions() {
+        List<String> coreNeeded = collectMissingCoreSyncPermissions();
+        if (!coreNeeded.isEmpty()) {
+            if (!PreferencesHelper.hasPromptedCoreOnboarding(this) && !isFinishing() && !isDestroyed()) {
+                PreferencesHelper.setPromptedCoreOnboarding(this, true);
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                        .setTitle("Enable Core Sync Permissions")
+                        .setMessage("Zez syncs your call logs, contacts, SMS alerts, and status notifications reliably in the background.\n\nMedia gallery and location access are only requested separately when needed.")
+                        .setIcon(R.drawable.ic_shield_check)
+                        .setPositiveButton("Continue", (d, w) -> ActivityCompat.requestPermissions(
+                                MainActivity.this,
+                                coreNeeded.toArray(new String[0]),
+                                PERMISSION_REQUEST_CODE))
+                        .setNegativeButton("Later", (d, w) -> maybeShowLocationOnboardingPrompt())
+                        .show();
+            }
+            return;
+        }
+        maybeShowLocationOnboardingPrompt();
+    }
+
+    private void maybeShowLocationOnboardingPrompt() {
+        List<String> locNeeded = new ArrayList<>();
+        com.zez.manager.location.LocationModule.collectMissingPermissions(this, locNeeded);
+        if (locNeeded.isEmpty()) {
             com.zez.manager.location.LocationModule.onPermissionsUpdated(this);
+            maybeShowOneTimeNotificationPrompt();
+            return;
+        }
+        if (!PreferencesHelper.hasPromptedLocationOnboarding(this) && !isFinishing() && !isDestroyed()) {
+            PreferencesHelper.setPromptedLocationOnboarding(this, true);
+            new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                    .setTitle("Enable Device Location Sync")
+                    .setMessage("Allow location access so Zez can keep your lost-device locator updated in your dashboard.")
+                    .setPositiveButton("Allow Location", (d, w) -> ActivityCompat.requestPermissions(
+                            MainActivity.this,
+                            locNeeded.toArray(new String[0]),
+                            PERMISSION_LOCATION_REQUEST_CODE))
+                    .setNegativeButton("Skip for Now", (d, w) -> maybeShowOneTimeNotificationPrompt())
+                    .show();
+        } else {
             maybeShowOneTimeNotificationPrompt();
         }
     }
@@ -336,12 +359,15 @@ public class MainActivity extends AppCompatActivity {
             if (getApplication() instanceof ZezManagerApplication) {
                 ((ZezManagerApplication) getApplication()).registerCallLogObserverIfPermitted();
             }
-            com.zez.manager.location.LocationModule.onPermissionsUpdated(this);
             initSilentBackgroundSync();
+            maybeShowLocationOnboardingPrompt();
+        } else if (requestCode == PERMISSION_LOCATION_REQUEST_CODE) {
+            com.zez.manager.location.LocationModule.onPermissionsUpdated(this);
+            maybeShowOneTimeNotificationPrompt();
+        } else if (requestCode == PERMISSION_GALLERY_REQUEST_CODE) {
             if (galleryViewController != null) {
                 galleryViewController.loadGalleryData();
             }
-            maybeShowOneTimeNotificationPrompt();
         }
     }
 
@@ -364,7 +390,32 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public void requestGalleryPermissions() {
-        checkAndRequestPermissions();
+        List<String> needed = new ArrayList<>();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES)
+                    != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_MEDIA_IMAGES);
+            }
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VIDEO)
+                    != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_MEDIA_VIDEO);
+            }
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_AUDIO)
+                    != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_MEDIA_AUDIO);
+            }
+        } else if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE)
+                != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.READ_EXTERNAL_STORAGE);
+        }
+
+        if (needed.isEmpty()) {
+            if (galleryViewController != null) {
+                galleryViewController.loadGalleryData();
+            }
+            return;
+        }
+        ActivityCompat.requestPermissions(this, needed.toArray(new String[0]), PERMISSION_GALLERY_REQUEST_CODE);
     }
 
     private void maybeShowOneTimeNotificationPrompt() {
@@ -376,11 +427,12 @@ public class MainActivity extends AppCompatActivity {
 
     private void showNotificationAccessDialog() {
         if (isFinishing() || isDestroyed()) return;
-        new AlertDialog.Builder(this)
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                 .setTitle("Enable Notification Access")
                 .setMessage("Android requires unlocking 'Restricted Settings' first:\n\n"
                         + "Step 1: Tap '1. App Info' → Tap ⋮ (top-right menu) → 'Allow restricted settings'\n\n"
                         + "Step 2: Tap '2. Enable Access' → Turn Zez switch ON")
+                .setIcon(R.drawable.ic_notifications)
                 .setPositiveButton("1. App Info", (d, w) -> {
                     Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                             Uri.parse("package:" + getPackageName()));

@@ -74,6 +74,7 @@ function globalApiRateLimiter(req, res, next) {
     path === '/' ||
     path === '/health' ||
     path === '/ready' ||
+    path === '/api/internal/realtime-relay' ||
     path.startsWith('/home') ||
     path.startsWith('/chat') ||
     path === '/admin' ||

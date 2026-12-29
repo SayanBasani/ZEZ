@@ -1,24 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/view_font_page"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
     android:background="?attr/colorThemeBackground"
     android:clickable="true"
     android:focusable="true"
+    android:orientation="vertical"
     android:visibility="gone">
 
-    <!-- Top Sub-Page Bar -->
+    <!-- Header -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="60dp"
-        android:orientation="horizontal"
+        android:layout_height="wrap_content"
+        android:background="?attr/colorThemeSurface"
         android:gravity="center_vertical"
+        android:minHeight="60dp"
+        android:orientation="horizontal"
         android:paddingHorizontal="16dp"
-        android:background="?attr/colorThemeSurface">
+        android:paddingVertical="8dp">
 
         <ImageButton
             android:id="@+id/btn_back_font"
@@ -26,19 +27,33 @@
             android:layout_height="40dp"
             android:padding="8dp"
             android:background="@drawable/bg_circle_subtle"
+            android:contentDescription="Back"
             android:src="@drawable/ic_arrow_back"
-            app:tint="?attr/colorThemeTextPrimary"
-            android:contentDescription="Back" />
+            app:tint="?attr/colorThemeTextPrimary" />
 
-        <TextView
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
             android:layout_marginStart="12dp"
-            android:text="Font &amp; Typography"
-            android:textSize="18sp"
-            android:textStyle="bold"
-            android:textColor="?attr/colorThemeTextPrimary" />
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Typography &amp; Font"
+                android:textColor="?attr/colorThemeTextPrimary"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="Typeface, base size, and global scale"
+                android:textColor="?attr/colorThemeTextSecondary"
+                android:textSize="12sp" />
+        </LinearLayout>
     </LinearLayout>
 
     <View
@@ -50,34 +65,57 @@
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:fillViewport="true">
+        android:clipToPadding="false"
+        android:padding="16dp">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="16dp">
+            android:paddingBottom="24dp">
 
-            <!-- Live Typography Preview Card -->
-            <TextView
-                android:layout_width="wrap_content"
+            <!-- Section 1: Live Typography Preview -->
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="LIVE PREVIEW"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                android:letterSpacing="0.08"
-                android:textColor="?attr/colorThemeTextMuted"
-                android:layout_marginBottom="8dp" />
+                android:layout_marginBottom="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="2dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:letterSpacing="0.06"
+                    android:text="LIVE TYPOGRAPHY PREVIEW"
+                    android:textColor="?attr/colorThemeTextMuted"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tv_font_preview_badge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_pill_badge"
+                    android:backgroundTint="?attr/colorThemeSurfaceVariant"
+                    android:paddingHorizontal="10dp"
+                    android:paddingVertical="4dp"
+                    android:text="Roboto Sans · 14sp (100%)"
+                    android:textColor="?attr/colorThemePrimary"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
 
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="20dp"
-                app:cardCornerRadius="14dp"
+                android:layout_marginBottom="22dp"
+                app:cardBackgroundColor="?attr/colorThemeSurface"
+                app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
-                app:strokeWidth="1dp"
                 app:strokeColor="?attr/colorThemeBorder"
-                app:cardBackgroundColor="?attr/colorThemeSurface">
+                app:strokeWidth="1dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -87,247 +125,180 @@
 
                     <TextView
                         android:id="@+id/tv_font_preview_heading"
-                        android:layout_width="wrap_content"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Zez Utility &amp; Music"
-                        android:textSize="18sp"
-                        android:textStyle="bold"
+                        android:layout_marginBottom="6dp"
+                        android:text="Clean, expressive reading"
                         android:textColor="?attr/colorThemeTextPrimary"
-                        android:layout_marginBottom="6dp" />
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/tv_font_preview_body"
-                        android:layout_width="wrap_content"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="The quick brown fox jumps over the lazy dog. 1234567890."
-                        android:textSize="14sp"
+                        android:layout_marginBottom="6dp"
+                        android:lineSpacingExtra="2dp"
+                        android:text="Preview how messages, menus, and dialogs appear across Zez with your chosen typeface and scale."
                         android:textColor="?attr/colorThemeTextSecondary"
-                        android:layout_marginBottom="4dp" />
+                        android:textSize="14sp" />
 
                     <TextView
                         android:id="@+id/tv_font_preview_caption"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="6dp"
+                        android:text="Secondary label · Last seen today at 10:42 AM"
+                        android:textColor="?attr/colorThemeTextMuted"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/tv_font_preview_numbers"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="12dp"
+                        android:text="0123456789 · ₹$%@# &amp;*()+=!"
+                        android:textColor="?attr/colorThemeTextPrimary"
+                        android:textSize="13sp" />
+
+                    <!-- Incoming Chat Bubble -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="36dp"
+                        android:layout_marginBottom="8dp"
+                        android:background="@drawable/bg_rounded_16"
+                        android:backgroundTint="?attr/colorThemeSurfaceVariant"
+                        android:orientation="vertical"
+                        android:padding="12dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/tv_font_preview_contact"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="Aarav Sharma"
+                                android:textColor="?attr/colorThemePrimary"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tv_font_preview_chat_time"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="10:41 AM"
+                                android:textColor="?attr/colorThemeTextMuted"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/tv_font_preview_chat_msg"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="Hey! That typography update looks super crisp on every screen."
+                            android:textColor="?attr/colorThemeTextPrimary"
+                            android:textSize="14sp" />
+                    </LinearLayout>
+
+                    <!-- Outgoing Chat Bubble -->
+                    <LinearLayout
+                        android:id="@+id/layout_font_preview_outgoing"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Selected typeface and scale are previewed here."
-                        android:textSize="11sp"
-                        android:textColor="?attr/colorThemeTextMuted" />
+                        android:layout_gravity="end"
+                        android:layout_marginStart="44dp"
+                        android:layout_marginBottom="12dp"
+                        android:background="@drawable/bg_rounded_16"
+                        android:backgroundTint="?attr/colorThemePrimary"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="9dp">
+
+                        <TextView
+                            android:id="@+id/tv_font_preview_outgoing_msg"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Looks balanced &amp; effortless to read!"
+                            android:textColor="@android:color/white"
+                            android:textSize="14sp" />
+
+                        <TextView
+                            android:id="@+id/tv_font_preview_outgoing_time"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="end"
+                            android:layout_marginTop="2dp"
+                            android:text="10:42 AM ✓✓"
+                            android:textColor="#E2E8F0"
+                            android:textSize="10.5sp" />
+                    </LinearLayout>
+
+                    <!-- Input + Button Sample -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <EditText
+                            android:id="@+id/et_font_preview_sample"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_weight="1"
+                            android:layout_marginEnd="8dp"
+                            android:background="@drawable/bg_search_input"
+                            android:hint="Preview input field..."
+                            android:inputType="text"
+                            android:paddingHorizontal="12dp"
+                            android:textColor="?attr/colorThemeTextPrimary"
+                            android:textColorHint="?attr/colorThemeTextMuted"
+                            android:textSize="13sp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_font_preview_sample"
+                            android:layout_width="wrap_content"
+                            android:layout_height="40dp"
+                            android:backgroundTint="?attr/colorThemePrimary"
+                            android:minWidth="0dp"
+                            android:paddingHorizontal="14dp"
+                            android:text="Send"
+                            android:textAllCaps="false"
+                            android:textColor="@android:color/white"
+                            android:textSize="13sp"
+                            android:textStyle="bold"
+                            app:cornerRadius="10dp" />
+                    </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Font Style / Typeface Selection Card -->
+            <!-- Section 2: Custom Base Font Size -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="FONT STYLE &amp; TYPEFACE"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                android:letterSpacing="0.08"
+                android:layout_marginStart="2dp"
+                android:layout_marginBottom="8dp"
+                android:letterSpacing="0.06"
+                android:text="CUSTOM BASE FONT SIZE"
                 android:textColor="?attr/colorThemeTextMuted"
-                android:layout_marginBottom="8dp" />
+                android:textSize="11.5sp"
+                android:textStyle="bold" />
 
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="20dp"
-                app:cardCornerRadius="14dp"
+                app:cardBackgroundColor="?attr/colorThemeSurface"
+                app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
-                app:strokeWidth="1dp"
                 app:strokeColor="?attr/colorThemeBorder"
-                app:cardBackgroundColor="?attr/colorThemeSurface">
-
-                <RadioGroup
-                    android:id="@+id/rg_font_family_options"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:padding="12dp">
-
-                    <!-- Roboto / Sans-Serif Default -->
-                    <RadioButton
-                        android:id="@+id/rb_family_sans"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:minHeight="58dp"
-                        android:paddingVertical="8dp"
-                        android:text="Roboto (System Sans - Default)"
-                        android:fontFamily="sans-serif"
-                        android:textSize="15sp"
-                        android:textColor="?attr/colorThemeTextPrimary"
-                        android:buttonTint="@color/primary" />
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:background="?attr/colorThemeBorder"
-                        android:layout_marginHorizontal="8dp" />
-
-                    <!-- Light Minimalist -->
-                    <RadioButton
-                        android:id="@+id/rb_family_light"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:minHeight="58dp"
-                        android:paddingVertical="8dp"
-                        android:text="Light Sans (Clean &amp; Minimal)"
-                        android:fontFamily="sans-serif-light"
-                        android:textSize="15sp"
-                        android:textColor="?attr/colorThemeTextPrimary"
-                        android:buttonTint="@color/primary" />
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:background="?attr/colorThemeBorder"
-                        android:layout_marginHorizontal="8dp" />
-
-                    <!-- Condensed -->
-                    <RadioButton
-                        android:id="@+id/rb_family_condensed"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:minHeight="58dp"
-                        android:paddingVertical="8dp"
-                        android:text="Modern Condensed (Compact)"
-                        android:fontFamily="sans-serif-condensed"
-                        android:textSize="15sp"
-                        android:textColor="?attr/colorThemeTextPrimary"
-                        android:buttonTint="@color/primary" />
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:background="?attr/colorThemeBorder"
-                        android:layout_marginHorizontal="8dp" />
-
-                    <!-- Medium Bold -->
-                    <RadioButton
-                        android:id="@+id/rb_family_medium"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:minHeight="58dp"
-                        android:paddingVertical="8dp"
-                        android:text="Medium Sans (Prominent)"
-                        android:fontFamily="sans-serif-medium"
-                        android:textSize="15sp"
-                        android:textColor="?attr/colorThemeTextPrimary"
-                        android:buttonTint="@color/primary" />
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:background="?attr/colorThemeBorder"
-                        android:layout_marginHorizontal="8dp" />
-
-                    <!-- Ultra-Bold Black -->
-                    <RadioButton
-                        android:id="@+id/rb_family_black"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:minHeight="58dp"
-                        android:paddingVertical="8dp"
-                        android:text="Black Headline (Ultra-Bold)"
-                        android:fontFamily="sans-serif-black"
-                        android:textSize="15sp"
-                        android:textColor="?attr/colorThemeTextPrimary"
-                        android:buttonTint="@color/primary" />
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:background="?attr/colorThemeBorder"
-                        android:layout_marginHorizontal="8dp" />
-
-                    <!-- Serif -->
-                    <RadioButton
-                        android:id="@+id/rb_family_serif"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:minHeight="58dp"
-                        android:paddingVertical="8dp"
-                        android:text="Editorial Serif (Book &amp; Elegant)"
-                        android:fontFamily="serif"
-                        android:textSize="15sp"
-                        android:textColor="?attr/colorThemeTextPrimary"
-                        android:buttonTint="@color/primary" />
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:background="?attr/colorThemeBorder"
-                        android:layout_marginHorizontal="8dp" />
-
-                    <!-- Monospace -->
-                    <RadioButton
-                        android:id="@+id/rb_family_monospace"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:minHeight="58dp"
-                        android:paddingVertical="8dp"
-                        android:text="Developer Monospace (Code &amp; Terminal)"
-                        android:fontFamily="monospace"
-                        android:textSize="14sp"
-                        android:textColor="?attr/colorThemeTextPrimary"
-                        android:buttonTint="@color/primary" />
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:background="?attr/colorThemeBorder"
-                        android:layout_marginHorizontal="8dp" />
-
-                    <!-- Casual / Handwritten -->
-                    <RadioButton
-                        android:id="@+id/rb_family_casual"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:minHeight="58dp"
-                        android:paddingVertical="8dp"
-                        android:text="Casual Handwritten (Friendly &amp; Playful)"
-                        android:fontFamily="casual"
-                        android:textSize="15sp"
-                        android:textColor="?attr/colorThemeTextPrimary"
-                        android:buttonTint="@color/primary" />
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:background="?attr/colorThemeBorder"
-                        android:layout_marginHorizontal="8dp" />
-
-                    <!-- Cursive Script -->
-                    <RadioButton
-                        android:id="@+id/rb_family_cursive"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:minHeight="58dp"
-                        android:paddingVertical="8dp"
-                        android:text="Cursive Script (Stylized)"
-                        android:fontFamily="cursive"
-                        android:textSize="15sp"
-                        android:textColor="?attr/colorThemeTextPrimary"
-                        android:buttonTint="@color/primary" />
-                </RadioGroup>
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- Custom Font Size Input Card -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="CUSTOM FONT SIZE"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                android:letterSpacing="0.08"
-                android:textColor="?attr/colorThemeTextMuted"
-                android:layout_marginBottom="8dp" />
-
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="20dp"
-                app:cardCornerRadius="14dp"
-                app:cardElevation="0dp"
-                app:strokeWidth="1dp"
-                app:strokeColor="?attr/colorThemeBorder"
-                app:cardBackgroundColor="?attr/colorThemeSurface">
+                app:strokeWidth="1dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -335,166 +306,588 @@
                     android:orientation="vertical"
                     android:padding="16dp">
 
-                    <TextView
-                        android:layout_width="wrap_content"
+                    <SeekBar
+                        android:id="@+id/seek_custom_font_size"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Base Font Size (px / sp)"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        android:textColor="?attr/colorThemeTextPrimary"
-                        android:layout_marginBottom="4dp" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Standard default size is 14sp. You can specify any exact size between 10sp and 26sp."
-                        android:textSize="12sp"
-                        android:textColor="?attr/colorThemeTextSecondary"
-                        android:layout_marginBottom="12dp" />
+                        android:layout_marginBottom="10dp"
+                        android:max="18"
+                        android:progress="4" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical">
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
 
                         <com.google.android.material.textfield.TextInputLayout
+                            android:id="@+id/til_custom_font_size"
+                            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            app:boxBackgroundMode="outline"
-                            app:boxCornerRadiusTopStart="10dp"
-                            app:boxCornerRadiusTopEnd="10dp"
-                            app:boxCornerRadiusBottomStart="10dp"
-                            app:boxCornerRadiusBottomEnd="10dp"
-                            app:boxStrokeColor="@color/primary"
-                            android:hint="Size (e.g. 14)"
-                            android:layout_marginEnd="12dp">
+                            android:hint="Size (10–28 sp)"
+                            app:boxCornerRadiusBottomEnd="12dp"
+                            app:boxCornerRadiusBottomStart="12dp"
+                            app:boxCornerRadiusTopEnd="12dp"
+                            app:boxCornerRadiusTopStart="12dp"
+                            app:boxStrokeColor="?attr/colorThemePrimary"
+                            app:hintTextColor="?attr/colorThemePrimary"
+                            app:suffixText="sp">
 
                             <com.google.android.material.textfield.TextInputEditText
                                 android:id="@+id/et_custom_font_size"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:inputType="numberDecimal"
+                                android:maxLength="4"
                                 android:text="14"
-                                android:textSize="14sp"
-                                android:textColor="?attr/colorThemeTextPrimary" />
+                                android:textColor="?attr/colorThemeTextPrimary"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
                         </com.google.android.material.textfield.TextInputLayout>
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_reset_font_default"
                             style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                             android:layout_width="wrap_content"
-                            android:layout_height="48dp"
-                            android:text="Reset Default (14px)"
-                            android:textSize="12sp"
+                            android:layout_height="52dp"
+                            android:layout_marginStart="12dp"
+                            android:text="Reset (14sp)"
                             android:textAllCaps="false"
-                            app:cornerRadius="24dp"
-                            app:strokeColor="?attr/colorThemeBorder"
-                            android:textColor="?attr/colorThemeTextSecondary" />
+                            android:textColor="?attr/colorThemePrimary"
+                            app:cornerRadius="12dp"
+                            app:strokeColor="?attr/colorThemePrimary" />
                     </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tv_custom_font_hint"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="Effective scale: 100% (14sp base · range 10–28sp)"
+                        android:textColor="?attr/colorThemeTextSecondary"
+                        android:textSize="12sp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Scaling Options -->
+            <!-- Section 3: Quick Scale Presets (2x2 Grid) -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="SCALE SELECTION (% OR PX EQUIVALENT)"
-                android:textSize="11sp"
-                android:textStyle="bold"
-                android:letterSpacing="0.09"
+                android:layout_marginStart="2dp"
+                android:layout_marginBottom="8dp"
+                android:letterSpacing="0.06"
+                android:text="QUICK SCALE PRESETS"
                 android:textColor="?attr/colorThemeTextMuted"
-                android:layout_marginStart="4dp"
-                android:layout_marginBottom="10dp" />
+                android:textSize="11.5sp"
+                android:textStyle="bold" />
 
-            <com.google.android.material.card.MaterialCardView
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="24dp"
-                app:cardCornerRadius="20dp"
-                app:cardElevation="0dp"
-                app:strokeWidth="1dp"
-                app:strokeColor="?attr/colorThemeBorder"
-                app:cardBackgroundColor="?attr/colorThemeSurface">
+                android:layout_marginBottom="8dp"
+                android:orientation="horizontal">
 
-                <RadioGroup
-                    android:id="@+id/rg_font_scale_options"
-                    android:layout_width="match_parent"
+                <LinearLayout
+                    android:id="@+id/card_scale_small"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_theme_card_unselected"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:gravity="center_vertical"
+                    android:minHeight="64dp"
+                    android:orientation="horizontal"
                     android:padding="12dp">
 
-                    <!-- Small (85% / -2px) -->
-                    <RadioButton
-                        android:id="@+id/rb_font_small"
-                        android:layout_width="match_parent"
-                        android:layout_height="52dp"
-                        android:text="Small (85% · ~12px base)"
-                        android:textSize="14sp"
-                        android:textColor="?attr/colorThemeTextPrimary"
-                        android:buttonTint="@color/primary" />
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
 
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:background="?attr/colorThemeBorder"
-                        android:layout_marginHorizontal="8dp" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Small"
+                            android:textColor="?attr/colorThemeTextPrimary"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
 
-                    <!-- Default (100% / Standard 14px) -->
-                    <RadioButton
-                        android:id="@+id/rb_font_default"
-                        android:layout_width="match_parent"
-                        android:layout_height="52dp"
-                        android:text="Default (100% · ~14px base - Recommended)"
-                        android:textSize="15sp"
-                        android:textColor="?attr/colorThemeTextPrimary"
-                        android:buttonTint="@color/primary" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="85% · ~12sp"
+                            android:textColor="?attr/colorThemeTextSecondary"
+                            android:textSize="11.5sp" />
+                    </LinearLayout>
 
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:background="?attr/colorThemeBorder"
-                        android:layout_marginHorizontal="8dp" />
+                    <ImageView
+                        android:id="@+id/check_scale_small"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:src="@drawable/ic_check_circle"
+                        android:visibility="gone"
+                        app:tint="?attr/colorThemePrimary" />
+                </LinearLayout>
 
-                    <!-- Large (115% / +2px) -->
-                    <RadioButton
-                        android:id="@+id/rb_font_large"
-                        android:layout_width="match_parent"
-                        android:layout_height="52dp"
-                        android:text="Large (115% · ~16px base)"
-                        android:textSize="16sp"
-                        android:textColor="?attr/colorThemeTextPrimary"
-                        android:buttonTint="@color/primary" />
+                <LinearLayout
+                    android:id="@+id/card_scale_default"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/bg_theme_card_selected"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:gravity="center_vertical"
+                    android:minHeight="64dp"
+                    android:orientation="horizontal"
+                    android:padding="12dp">
 
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:background="?attr/colorThemeBorder"
-                        android:layout_marginHorizontal="8dp" />
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
 
-                    <!-- Huge (130% / +4px) -->
-                    <RadioButton
-                        android:id="@+id/rb_font_huge"
-                        android:layout_width="match_parent"
-                        android:layout_height="52dp"
-                        android:text="Extra Large (130% · ~18px base)"
-                        android:textSize="17sp"
-                        android:textColor="?attr/colorThemeTextPrimary"
-                        android:buttonTint="@color/primary" />
-                </RadioGroup>
-            </com.google.android.material.card.MaterialCardView>
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Default"
+                            android:textColor="?attr/colorThemeTextPrimary"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
 
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="100% · 14sp"
+                            android:textColor="?attr/colorThemeTextSecondary"
+                            android:textSize="11.5sp" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/check_scale_default"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:src="@drawable/ic_check_circle"
+                        android:visibility="visible"
+                        app:tint="?attr/colorThemePrimary" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="22dp"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/card_scale_large"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_theme_card_unselected"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:gravity="center_vertical"
+                    android:minHeight="64dp"
+                    android:orientation="horizontal"
+                    android:padding="12dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Large"
+                            android:textColor="?attr/colorThemeTextPrimary"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="115% · ~16sp"
+                            android:textColor="?attr/colorThemeTextSecondary"
+                            android:textSize="11.5sp" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/check_scale_large"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:src="@drawable/ic_check_circle"
+                        android:visibility="gone"
+                        app:tint="?attr/colorThemePrimary" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/card_scale_huge"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/bg_theme_card_unselected"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:gravity="center_vertical"
+                    android:minHeight="64dp"
+                    android:orientation="horizontal"
+                    android:padding="12dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Extra Large"
+                            android:textColor="?attr/colorThemeTextPrimary"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="130% · ~18sp"
+                            android:textColor="?attr/colorThemeTextSecondary"
+                            android:textSize="11.5sp" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/check_scale_huge"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:src="@drawable/ic_check_circle"
+                        android:visibility="gone"
+                        app:tint="?attr/colorThemePrimary" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Section 4: Font Typeface Selection (9 Cards) -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="2dp"
+                android:layout_marginBottom="4dp"
+                android:letterSpacing="0.06"
+                android:text="FONT TYPEFACE (9 SYSTEM STYLES)"
+                android:textColor="?attr/colorThemeTextMuted"
+                android:textSize="11.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="2dp"
+                android:layout_marginBottom="10dp"
+                android:text="Each card previews the actual Android system font family."
+                android:textColor="?attr/colorThemeTextSecondary"
+                android:textSize="12sp" />
+
+            <!-- 1. Roboto Sans -->
+            <LinearLayout
+                android:id="@+id/card_font_sans"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/bg_theme_card_selected"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:minHeight="64dp"
+                android:orientation="horizontal"
+                android:padding="14dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Roboto Sans — System Default" android:textColor="?attr/colorThemeTextPrimary" android:textSize="14.5sp" android:textStyle="bold" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Clean &amp; balanced everyday legibility" android:textColor="?attr/colorThemeTextSecondary" android:textSize="11.5sp" />
+                    <TextView android:id="@+id/tv_font_sample_sans" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Aa Bb Cc Dd · 0123456789" android:textColor="?attr/colorThemeTextPrimary" android:textSize="13.5sp" />
+                </LinearLayout>
+
+                <ImageView android:id="@+id/check_font_sans" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_check_circle" app:tint="?attr/colorThemePrimary" />
+            </LinearLayout>
+
+            <!-- 2. Light Sans -->
+            <LinearLayout
+                android:id="@+id/card_font_light"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/bg_theme_card_unselected"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:minHeight="64dp"
+                android:orientation="horizontal"
+                android:padding="14dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Light Sans" android:textColor="?attr/colorThemeTextPrimary" android:textSize="14.5sp" android:textStyle="bold" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Airy, thin &amp; minimalist strokes" android:textColor="?attr/colorThemeTextSecondary" android:textSize="11.5sp" />
+                    <TextView android:id="@+id/tv_font_sample_light" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Aa Bb Cc Dd · 0123456789" android:textColor="?attr/colorThemeTextPrimary" android:textSize="13.5sp" />
+                </LinearLayout>
+
+                <ImageView android:id="@+id/check_font_light" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_check_circle" android:visibility="gone" app:tint="?attr/colorThemePrimary" />
+            </LinearLayout>
+
+            <!-- 3. Modern Condensed -->
+            <LinearLayout
+                android:id="@+id/card_font_condensed"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/bg_theme_card_unselected"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:minHeight="64dp"
+                android:orientation="horizontal"
+                android:padding="14dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Modern Condensed" android:textColor="?attr/colorThemeTextPrimary" android:textSize="14.5sp" android:textStyle="bold" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Compact width for dense conversations" android:textColor="?attr/colorThemeTextSecondary" android:textSize="11.5sp" />
+                    <TextView android:id="@+id/tv_font_sample_condensed" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Aa Bb Cc Dd · 0123456789" android:textColor="?attr/colorThemeTextPrimary" android:textSize="13.5sp" />
+                </LinearLayout>
+
+                <ImageView android:id="@+id/check_font_condensed" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_check_circle" android:visibility="gone" app:tint="?attr/colorThemePrimary" />
+            </LinearLayout>
+
+            <!-- 4. Medium Sans -->
+            <LinearLayout
+                android:id="@+id/card_font_medium"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/bg_theme_card_unselected"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:minHeight="64dp"
+                android:orientation="horizontal"
+                android:padding="14dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Medium Sans" android:textColor="?attr/colorThemeTextPrimary" android:textSize="14.5sp" android:textStyle="bold" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Slightly heavier weight for high legibility" android:textColor="?attr/colorThemeTextSecondary" android:textSize="11.5sp" />
+                    <TextView android:id="@+id/tv_font_sample_medium" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Aa Bb Cc Dd · 0123456789" android:textColor="?attr/colorThemeTextPrimary" android:textSize="13.5sp" />
+                </LinearLayout>
+
+                <ImageView android:id="@+id/check_font_medium" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_check_circle" android:visibility="gone" app:tint="?attr/colorThemePrimary" />
+            </LinearLayout>
+
+            <!-- 5. Black Headline -->
+            <LinearLayout
+                android:id="@+id/card_font_black"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/bg_theme_card_unselected"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:minHeight="64dp"
+                android:orientation="horizontal"
+                android:padding="14dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Black Headline" android:textColor="?attr/colorThemeTextPrimary" android:textSize="14.5sp" android:textStyle="bold" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Ultra-bold impact for strong contrast" android:textColor="?attr/colorThemeTextSecondary" android:textSize="11.5sp" />
+                    <TextView android:id="@+id/tv_font_sample_black" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Aa Bb Cc Dd · 0123456789" android:textColor="?attr/colorThemeTextPrimary" android:textSize="13.5sp" />
+                </LinearLayout>
+
+                <ImageView android:id="@+id/check_font_black" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_check_circle" android:visibility="gone" app:tint="?attr/colorThemePrimary" />
+            </LinearLayout>
+
+            <!-- 6. Editorial Serif -->
+            <LinearLayout
+                android:id="@+id/card_font_serif"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/bg_theme_card_unselected"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:minHeight="64dp"
+                android:orientation="horizontal"
+                android:padding="14dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Editorial Serif" android:textColor="?attr/colorThemeTextPrimary" android:textSize="14.5sp" android:textStyle="bold" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Classic &amp; literary reading aesthetic" android:textColor="?attr/colorThemeTextSecondary" android:textSize="11.5sp" />
+                    <TextView android:id="@+id/tv_font_sample_serif" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Aa Bb Cc Dd · 0123456789" android:textColor="?attr/colorThemeTextPrimary" android:textSize="13.5sp" />
+                </LinearLayout>
+
+                <ImageView android:id="@+id/check_font_serif" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_check_circle" android:visibility="gone" app:tint="?attr/colorThemePrimary" />
+            </LinearLayout>
+
+            <!-- 7. Developer Monospace -->
+            <LinearLayout
+                android:id="@+id/card_font_monospace"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/bg_theme_card_unselected"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:minHeight="64dp"
+                android:orientation="horizontal"
+                android:padding="14dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Developer Monospace" android:textColor="?attr/colorThemeTextPrimary" android:textSize="14.5sp" android:textStyle="bold" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Fixed-width code &amp; terminal clarity" android:textColor="?attr/colorThemeTextSecondary" android:textSize="11.5sp" />
+                    <TextView android:id="@+id/tv_font_sample_monospace" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Aa Bb Cc Dd · 0123456789" android:textColor="?attr/colorThemeTextPrimary" android:textSize="13.5sp" />
+                </LinearLayout>
+
+                <ImageView android:id="@+id/check_font_monospace" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_check_circle" android:visibility="gone" app:tint="?attr/colorThemePrimary" />
+            </LinearLayout>
+
+            <!-- 8. Casual Handwritten -->
+            <LinearLayout
+                android:id="@+id/card_font_casual"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/bg_theme_card_unselected"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:minHeight="64dp"
+                android:orientation="horizontal"
+                android:padding="14dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Casual Handwritten" android:textColor="?attr/colorThemeTextPrimary" android:textSize="14.5sp" android:textStyle="bold" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Friendly, relaxed &amp; conversational" android:textColor="?attr/colorThemeTextSecondary" android:textSize="11.5sp" />
+                    <TextView android:id="@+id/tv_font_sample_casual" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Aa Bb Cc Dd · 0123456789" android:textColor="?attr/colorThemeTextPrimary" android:textSize="13.5sp" />
+                </LinearLayout>
+
+                <ImageView android:id="@+id/check_font_casual" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_check_circle" android:visibility="gone" app:tint="?attr/colorThemePrimary" />
+            </LinearLayout>
+
+            <!-- 9. Cursive Script -->
+            <LinearLayout
+                android:id="@+id/card_font_cursive"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                android:background="@drawable/bg_theme_card_unselected"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:minHeight="64dp"
+                android:orientation="horizontal"
+                android:padding="14dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Cursive Script" android:textColor="?attr/colorThemeTextPrimary" android:textSize="14.5sp" android:textStyle="bold" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Expressive flowing handwriting" android:textColor="?attr/colorThemeTextSecondary" android:textSize="11.5sp" />
+                    <TextView android:id="@+id/tv_font_sample_cursive" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Aa Bb Cc Dd · 0123456789" android:textColor="?attr/colorThemeTextPrimary" android:textSize="13.5sp" />
+                </LinearLayout>
+
+                <ImageView android:id="@+id/check_font_cursive" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_check_circle" android:visibility="gone" app:tint="?attr/colorThemePrimary" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:gravity="center"
+                android:text="Applying typography restarts the screen so every menu, dialog, and list updates cleanly."
+                android:textColor="?attr/colorThemeTextSecondary"
+                android:textSize="11.5sp" />
+
+            <!-- Apply & Reset Actions -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_apply_font"
                 android:layout_width="match_parent"
                 android:layout_height="52dp"
-                android:text="Apply Typography &amp; Font Settings"
-                android:textSize="15sp"
-                android:textStyle="bold"
+                android:layout_marginBottom="12dp"
+                android:backgroundTint="?attr/colorThemePrimary"
+                android:text="Apply Typography &amp; Restart"
                 android:textAllCaps="false"
                 android:textColor="@android:color/white"
-                app:cornerRadius="26dp"
-                app:backgroundTint="?attr/colorThemePrimary" />
+                android:textSize="15sp"
+                android:textStyle="bold"
+                app:cornerRadius="26dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_reset_font_all"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:text="Reset to System Defaults"
+                android:textAllCaps="false"
+                android:textColor="?attr/colorThemeTextPrimary"
+                android:textSize="14sp"
+                app:cornerRadius="25dp"
+                app:strokeColor="?attr/colorThemeBorder" />
 
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>

@@ -177,6 +177,9 @@ public class ApiClient {
                                 deletedIds.add(dArr.get(i).getAsLong());
                             }
                         }
+                        if (json.has("routing") && json.get("routing").isJsonObject()) {
+                            BackendFailoverManager.applyServerRoutingJson(context, json.getAsJsonObject("routing"));
+                        }
                         if (callback != null) callback.onSyncComplete(activeList, deletedIds);
                         return;
                     }

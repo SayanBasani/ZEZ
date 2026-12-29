@@ -1,6 +1,6 @@
 package com.zez.manager.music.download;
 
-import android.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import android.app.Dialog;
 import android.app.DownloadManager;
 import android.content.Context;
@@ -53,7 +53,7 @@ public class MusicDownloadHelper {
         final String finalCleanTitle = cleanTitle;
 
         String[] options = new String[]{"Audio (M4A)", "Video (MP4 · Select Quality)"};
-        new AlertDialog.Builder(context)
+        new MaterialAlertDialogBuilder(context)
                 .setTitle("Download " + track.getTitle())
                 .setItems(options, (dialog, which) -> {
                     if (which == 0) {
@@ -75,7 +75,7 @@ public class MusicDownloadHelper {
                                             com.zez.manager.music.util.YouTubeApiHelper.VideoStreamOption q = qualities.get(i);
                                             labels[i] = q.qualityLabel + (q.hasAudio ? " (MP4 · Audio+Video)" : " (MP4 Video)");
                                         }
-                                        new AlertDialog.Builder(context)
+                                        new MaterialAlertDialogBuilder(context)
                                                 .setTitle("Select Video Quality")
                                                 .setItems(labels, (d2, qIdx) -> {
                                                     com.zez.manager.music.util.YouTubeApiHelper.VideoStreamOption chosen = qualities.get(qIdx);

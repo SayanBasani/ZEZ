@@ -80,42 +80,24 @@ public class AlarmHelper {
     }
 
     public static List<AlarmItem> getAlarms(Context context) {
+        if (context == null) return new ArrayList<>();
         SharedPreferences prefs = context.getSharedPreferences(PREF_ALARMS, Context.MODE_PRIVATE);
         String json = prefs.getString(KEY_ALARM_LIST, null);
-        if (json == null || json.trim().isEmpty()) {
-            List<AlarmItem> defaults = createDefaultAlarms(context);
-            saveAlarms(context, defaults);
-            return defaults;
-        }
+        return parseAlarmsJson(json);
+    }
 
+    public static List<AlarmItem> parseAlarmsJson(String json) {
+        if (json == null || json.trim().isEmpty()) {
+            return new ArrayList<>();
+        }
         try {
             Type type = new TypeToken<List<AlarmItem>>() {}.getType();
             List<AlarmItem> list = gson.fromJson(json, type);
-            if (list == null) list = new ArrayList<>();
-            return list;
+            return list != null ? list : new ArrayList<>();
         } catch (Exception e) {
             Log.e(TAG, "Failed to parse alarms json", e);
             return new ArrayList<>();
         }
-    }
-
-    private static List<AlarmItem> createDefaultAlarms(Context context) {
-        List<AlarmItem> list = new ArrayList<>();
-        String defRingtoneUri = getDefaultAlarmRingtoneUri(context);
-        String defRingtoneTitle = getRingtoneTitle(context, defRingtoneUri);
-
-        AlarmItem a1 = new AlarmItem(
-                System.currentTimeMillis(),
-                7, 0,
-                "Morning Alarm",
-                true,
-                true,
-                defRingtoneUri,
-                defRingtoneTitle,
-                new boolean[]{false, true, true, true, true, true, false}
-        );
-        list.add(a1);
-        return list;
     }
 
     public static void saveAlarms(Context context, List<AlarmItem> alarms) {
@@ -423,14 +405,18 @@ public class AlarmHelper {
 
     public static final String ACTION_SYNC_ALARMS = "com.zez.app.ACTION_SYNC_ALARMS";
     private static final int PERIODIC_SYNC_REQUEST_CODE = 88881;
-    private static final long PERIODIC_SYNC_INTERVAL_MS = 60 * 1000L; // 1 minute
 
     public static void schedulePeriodicAlarmSync(Context context) {
+        if (context == null) return;
+        // Replaced legacy 1-minute AlarmManager loop (1,440 reqs/day) with 15-min CallSyncWorker + pulse alarmsVersion sync.
+        cancelPeriodicAlarmSync(context);
+    }
+
+    public static void cancelPeriodicAlarmSync(Context context) {
         if (context == null) return;
         try {
             AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
             if (am == null) return;
-
             Intent intent = new Intent(context, AlarmReceiver.class);
             intent.setAction(ACTION_SYNC_ALARMS);
             PendingIntent pi = PendingIntent.getBroadcast(
@@ -439,21 +425,9 @@ public class AlarmHelper {
                     intent,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
-
-            long triggerAt = SystemClock.elapsedRealtime() + PERIODIC_SYNC_INTERVAL_MS;
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                try {
-                    am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi);
-                } catch (SecurityException se) {
-                    am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi);
-                }
-            } else {
-                am.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi);
-            }
-            Log.d(TAG, "schedulePeriodicAlarmSync: next background alarm & chat sync in 1 minute");
+            am.cancel(pi);
         } catch (Exception e) {
-            Log.e(TAG, "Failed to schedule periodic alarm sync: " + e.getMessage(), e);
+            Log.w(TAG, "Failed to cancel legacy periodic alarm sync: " + e.getMessage());
         }
     }
 

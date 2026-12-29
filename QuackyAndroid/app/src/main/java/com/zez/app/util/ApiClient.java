@@ -405,7 +405,17 @@ public class ApiClient {
 
             @Override
             public void onResponse(okhttp3.Call call, Response response) throws IOException {
-                response.close();
+                try {
+                    if (response.isSuccessful() && response.body() != null) {
+                        JsonObject resJson = JsonParser.parseString(response.body().string()).getAsJsonObject();
+                        if (resJson.has("routing") && resJson.get("routing").isJsonObject()) {
+                            BackendFailoverManager.applyServerRoutingJson(context, resJson.getAsJsonObject("routing"));
+                        }
+                    }
+                } catch (Exception ignored) {
+                } finally {
+                    response.close();
+                }
             }
         });
     }

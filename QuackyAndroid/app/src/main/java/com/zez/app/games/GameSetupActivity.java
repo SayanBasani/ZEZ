@@ -18,6 +18,7 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.transition.AutoTransition;
 import androidx.transition.TransitionManager;
@@ -471,7 +472,7 @@ public class GameSetupActivity extends AppCompatActivity {
         }
 
         if (outcome == GameSetupStateMachine.FriendLaunchOutcome.PROMPT_CONFIRMED_OFFLINE) {
-            AlertDialog.Builder builder = new AlertDialog.Builder(this)
+            MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this)
                     .setTitle("Opponent is currently offline")
                     .setMessage(stateMachine.isBotSupported(game)
                             ? displayPeer + " is offline right now. Would you like to play locally against the AI Bot instead?"
@@ -488,7 +489,7 @@ public class GameSetupActivity extends AppCompatActivity {
         }
 
         // UNAVAILABLE
-        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this)
                 .setTitle("Unable to Check Opponent Status")
                 .setMessage("Could not confirm whether " + displayPeer + " is currently online.")
                 .setNeutralButton("Retry", (d, w) -> {

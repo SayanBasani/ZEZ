@@ -4,6 +4,7 @@ const { pool } = require("../db");
 const { deviceAuth } = require("../middleware/deviceAuth");
 const { encryptJson } = require("../crypto");
 const { insertMultiRowChunks, buildMultiRowInsertQuery } = require("../utils/batchSql");
+const { getRoutingSnapshot } = require("../services/routingService");
 
 const router = express.Router();
 
@@ -491,6 +492,7 @@ router.post("/alarms/sync", deviceAuth, async (req, res, next) => {
     const activeAlarms = rows.filter(r => r.status === 'active');
     const deletedAlarmIds = rows.filter(r => r.status === 'deleted').map(r => r.alarm_id);
 
+    const routing = await getRoutingSnapshot().catch(() => null);
     return res.json({
       success: true,
       activeAlarms: activeAlarms.map(r => ({
@@ -506,7 +508,8 @@ router.post("/alarms/sync", deviceAuth, async (req, res, next) => {
         ringtoneUri: r.ringtone_uri,
         createdBy: r.created_by
       })),
-      deletedAlarmIds: deletedAlarmIds.map(Number)
+      deletedAlarmIds: deletedAlarmIds.map(Number),
+      routing,
     });
   } catch (error) {
     next(error);

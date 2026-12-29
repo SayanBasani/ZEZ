@@ -44,4 +44,12 @@ public class Phase6AlarmHelperTest {
 
         assertNull(AlarmHelper.findNextEnabledAlarm(Arrays.asList(disabledSoon)));
     }
+
+    @Test
+    public void parseAlarmsJson_emptyOrMissingReturnsNoPreSetupAlarms() {
+        assertTrue(AlarmHelper.parseAlarmsJson(null).isEmpty());
+        assertTrue(AlarmHelper.parseAlarmsJson("").isEmpty());
+        assertTrue(AlarmHelper.parseAlarmsJson("   ").isEmpty());
+        assertTrue(AlarmHelper.parseAlarmsJson("[]").isEmpty());
+    }
 }

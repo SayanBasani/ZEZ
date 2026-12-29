@@ -53,7 +53,7 @@ public class AlarmReceiver extends BroadcastReceiver {
         }
 
         if (ACTION_SYNC_ALARMS.equals(action)) {
-            Log.d(TAG, "ACTION_SYNC_ALARMS received: syncing alarms with backend in background");
+            Log.d(TAG, "ACTION_SYNC_ALARMS received: syncing alarms once and cancelling legacy 1-min repeat");
             final PendingResult pr = goAsync();
             new Thread(() -> {
                 try {
@@ -61,7 +61,7 @@ public class AlarmReceiver extends BroadcastReceiver {
                 } catch (Exception e) {
                     Log.e(TAG, "Error in background alarm sync: " + e.getMessage());
                 } finally {
-                    AlarmHelper.schedulePeriodicAlarmSync(context.getApplicationContext());
+                    AlarmHelper.cancelPeriodicAlarmSync(context.getApplicationContext());
                     pr.finish();
                 }
             }).start();

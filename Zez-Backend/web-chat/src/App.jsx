@@ -10,11 +10,17 @@ import TicTacToeModal from "./components/TicTacToeModal.jsx";
 import { ActiveCallOverlay, IncomingCallModal } from "./components/CallOverlay.jsx";
 import {
   apiFetch,
+  applyTheme,
   compressImageToWebp,
+  getStoredMute,
+  getStoredTheme,
   playChime,
+  saveMute,
   setUnauthorizedHandler,
   summarizeMessageText,
 } from "./lib/api.js";
+
+const INITIAL_PAGE_SIZE = 50;
 
 export default function App() {
   const [booting, setBooting] = useState(true);
@@ -25,9 +31,19 @@ export default function App() {
   const [activeConv, setActiveConv] = useState(null);
   const [messages, setMessages] = useState([]);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
+  const [hasMoreMessages, setHasMoreMessages] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [unreadDivider, setUnreadDivider] = useState({ firstId: null, count: 0 });
   const [peerStatus, setPeerStatus] = useState(null);
   const [replyTo, setReplyTo] = useState(null);
+
+  const [theme, setTheme] = useState(() => getStoredTheme());
+  const [muted, setMuted] = useState(() => getStoredMute());
   const [connected, setConnected] = useState(false);
+  const [browserOnline, setBrowserOnline] = useState(() =>
+    typeof navigator !== "undefined" ? navigator.onLine : true
+  );
+  const [wsEpoch, setWsEpoch] = useState(0);
 
   const [showProfile, setShowProfile] = useState(false);
   const [showNewChat, setShowNewChat] = useState(false);
@@ -59,6 +75,24 @@ export default function App() {
   activeCallRef.current = activeCall;
   incomingCallRef.current = incomingCall;
 
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    const onOnline = () => setBrowserOnline(true);
+    const onOffline = () => {
+      setBrowserOnline(false);
+      setConnected(false);
+    };
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
+
   const showToast = useCallback((msg) => {
     if (!msg) return;
     setToast(msg);
@@ -66,13 +100,25 @@ export default function App() {
     toastTimerRef.current = setTimeout(() => setToast(""), 2800);
   }, []);
 
+  const toggleTheme = useCallback(() => {
+    setTheme((t) => (t === "dark" ? "light" : "dark"));
+  }, []);
+
+  const toggleMute = useCallback(() => {
+    setMuted((prev) => {
+      const next = saveMute(!prev);
+      showToast(next ? "Notification sounds muted" : "Notification sounds unmuted");
+      return next;
+    });
+  }, [showToast]);
+
   const notifyEvent = useCallback(
     (title, body, kind = "msg") => {
       playChime(kind);
       if (document.hidden) showToast(`${title}: ${body}`);
       if ("Notification" in window && Notification.permission === "granted") {
         try {
-          new Notification(title, { body, icon: "/home/images/quacky-logo.png" });
+          new Notification(title, { body, icon: "/chat/icon-192.png" });
         } catch {
           // ignore
         }
@@ -104,6 +150,8 @@ export default function App() {
       setConversations([]);
       setActiveConv(null);
       setMessages([]);
+      setHasMoreMessages(false);
+      setUnreadDivider({ firstId: null, count: 0 });
       setPeerStatus(null);
       setReplyTo(null);
       setConnected(false);
@@ -122,6 +170,24 @@ export default function App() {
       setShowAlertsBtn(true);
     }
   }, []);
+
+  // Global Esc shortcut for top-level modals
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key !== "Escape") return;
+      if (showProfile) {
+        setShowProfile(false);
+      } else if (showNewChat) {
+        setShowNewChat(false);
+      } else if (showDevices) {
+        setShowDevices(false);
+      } else if (activeGame) {
+        setActiveGame(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showProfile, showNewChat, showDevices, activeGame]);
 
   useEffect(() => {
     let alive = true;
@@ -189,6 +255,8 @@ export default function App() {
       if (!conv || !uid) return;
       setActiveConv({ ...conv, unread_count: 0 });
       setReplyTo(null);
+      setHasMoreMessages(false);
+      setUnreadDivider({ firstId: null, count: 0 });
       setLoadingMsgs(true);
       try {
         const modeParam =
@@ -197,10 +265,23 @@ export default function App() {
             : "&mode=normal";
         const url = `/api/chat/messages?conversationId=${encodeURIComponent(
           conv.conversation_id
-        )}&userId=${encodeURIComponent(uid)}&limit=80${modeParam}`;
+        )}&userId=${encodeURIComponent(uid)}&limit=${INITIAL_PAGE_SIZE}${modeParam}`;
         const { res, data } = await apiFetch(url);
         if (res.ok && Array.isArray(data?.messages)) {
+          const unreadMsgs = data.messages.filter(
+            (m) => String(m.receiver_id) === String(uid) && m.status !== "read"
+          );
+          setUnreadDivider(
+            unreadMsgs.length > 0
+              ? { firstId: unreadMsgs[0].id, count: unreadMsgs.length }
+              : { firstId: null, count: 0 }
+          );
           setMessages(data.messages);
+          setHasMoreMessages(
+            data.has_more !== undefined
+              ? Boolean(data.has_more)
+              : data.messages.length >= INITIAL_PAGE_SIZE
+          );
           lastPollIsoRef.current = data.timestamp || new Date().toISOString();
           setPeerStatus(data.peer_status || null);
           markThreadRead(conv.conversation_id, data.messages);
@@ -211,6 +292,40 @@ export default function App() {
     },
     [markThreadRead]
   );
+
+  const loadOlderMessages = useCallback(async () => {
+    const cur = activeConvRef.current;
+    const uid = userRef.current?.id;
+    const oldest = messages[0];
+    if (!cur || !uid || !oldest?.created_at || loadingOlder) return;
+    setLoadingOlder(true);
+    try {
+      const modeParam =
+        cur.is_secret_mode && cur.secret_session_id
+          ? `&mode=secret&secretSessionId=${encodeURIComponent(cur.secret_session_id)}`
+          : "&mode=normal";
+      const url = `/api/chat/messages?conversationId=${encodeURIComponent(
+        cur.conversation_id
+      )}&userId=${encodeURIComponent(uid)}&limit=${INITIAL_PAGE_SIZE}&before=${encodeURIComponent(
+        oldest.created_at
+      )}${modeParam}`;
+      const { res, data } = await apiFetch(url);
+      if (res.ok && Array.isArray(data?.messages)) {
+        setMessages((prev) => {
+          const seen = new Set(prev.map((m) => String(m.id)));
+          const older = data.messages.filter((m) => !seen.has(String(m.id)));
+          return [...older, ...prev];
+        });
+        setHasMoreMessages(
+          data.has_more !== undefined
+            ? Boolean(data.has_more)
+            : data.messages.length >= INITIAL_PAGE_SIZE
+        );
+      }
+    } finally {
+      setLoadingOlder(false);
+    }
+  }, [loadingOlder, messages]);
 
   const handleIncomingMessage = useCallback(
     (msg, fromRealtime) => {
@@ -349,7 +464,7 @@ export default function App() {
                 handleCallSignalUpdate({ id: cid, status: pkt.status || pkt.reason || "ended" });
               }
             } else if (pkt.type === "web_session_revoked") {
-              if (!pkt.sessionId || (sessionRef.current && String(pkt.sessionId) === String(sessionRef.current.id))) {
+              if (!pkt.sessionId || (sessionRef.current && String(sessionRef.current.id) === String(pkt.sessionId))) {
                 handleSessionEnded("Logged out from phone Linked Devices.");
               }
             }
@@ -412,6 +527,7 @@ export default function App() {
     };
   }, [
     user?.id,
+    wsEpoch,
     loadConversations,
     handleIncomingMessage,
     handleIncomingCall,
@@ -447,6 +563,7 @@ export default function App() {
         finalBody = `[reply:${cleanSender}|${cleanSnippet}${mediaPart}]\n${finalBody}`;
       }
       const tempId = `temp-${Date.now()}`;
+      setUnreadDivider({ firstId: null, count: 0 });
       setMessages((prev) => [
         ...prev,
         {
@@ -503,7 +620,7 @@ export default function App() {
     }).catch(() => {});
   }, []);
 
-  const handleUploadFile = async (file) => {
+  const handleUploadFile = async (file, caption = "") => {
     const cur = activeConvRef.current;
     const u = userRef.current;
     if (!cur || !u) return;
@@ -516,12 +633,13 @@ export default function App() {
       showToast(data?.error || "Upload failed");
       return;
     }
+    setUnreadDivider({ firstId: null, count: 0 });
     const sendRes = await apiFetch("/api/chat/messages/send", {
       method: "POST",
       body: JSON.stringify({
         sender_id: u.id,
         receiver_id: cur.other_user_id,
-        message_text: "",
+        message_text: caption || "",
         media_url: data.url,
         media_type: data.mediaType,
         file_name: data.fileName,
@@ -533,6 +651,41 @@ export default function App() {
     if (sendRes.res.ok && sendRes.data?.message) {
       upsertMessage(sendRes.data.message);
       loadConversations();
+    } else {
+      showToast(sendRes.data?.error || "Failed to send attachment");
+    }
+  };
+
+  const handleForwardMessage = async (msg, targetConv) => {
+    const u = userRef.current;
+    if (!u || !msg || !targetConv?.other_user_id) return;
+    const bodyText = summarizeMessageText(msg.message_text);
+    const isMedia = Boolean(msg.media_url);
+    const { res, data } = await apiFetch("/api/chat/messages/send", {
+      method: "POST",
+      body: JSON.stringify({
+        sender_id: u.id,
+        receiver_id: targetConv.other_user_id,
+        message_text: isMedia ? (msg.message_text || "") : bodyText,
+        media_url: msg.media_url || null,
+        media_type: msg.media_type || null,
+        file_name: msg.file_name || null,
+        file_size: msg.file_size || null,
+        mode: targetConv.is_secret_mode ? "secret" : "normal",
+        secret_session_id: targetConv.secret_session_id || null,
+      }),
+    });
+    if (res.ok && data?.message) {
+      if (
+        activeConvRef.current &&
+        String(targetConv.conversation_id) === String(activeConvRef.current.conversation_id)
+      ) {
+        upsertMessage(data.message);
+      }
+      loadConversations();
+      showToast(`Forwarded to ${targetConv.other_user_name || targetConv.other_user_phone || "chat"}`);
+    } else {
+      showToast(data?.error || "Forward failed");
     }
   };
 
@@ -595,6 +748,7 @@ export default function App() {
     );
     if (res.ok) {
       setMessages([]);
+      setHasMoreMessages(false);
       showToast("Chat cleared");
     }
   };
@@ -608,6 +762,7 @@ export default function App() {
     if (res.ok) {
       setActiveConv(null);
       setMessages([]);
+      setHasMoreMessages(false);
       loadConversations();
       showToast("Conversation deleted");
     }
@@ -764,8 +919,8 @@ export default function App() {
 
   if (booting) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
-        <Loader2 className="w-7 h-7 text-emerald-400 animate-spin" />
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center">
+        <Loader2 className="w-7 h-7 text-emerald-500 dark:text-emerald-400 animate-spin" />
       </div>
     );
   }
@@ -779,6 +934,8 @@ export default function App() {
             setSession(s || null);
           }}
           onToast={showToast}
+          theme={theme}
+          onToggleTheme={toggleTheme}
         />
         {toast && (
           <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 rounded-full bg-slate-800 border border-slate-700 px-4 py-2 text-xs text-white shadow-xl">
@@ -789,8 +946,10 @@ export default function App() {
     );
   }
 
+  const topModalOpen = Boolean(showProfile || showNewChat || showDevices || activeGame);
+
   return (
-    <div className="h-screen w-screen overflow-hidden flex bg-slate-950 text-slate-100">
+    <div className="h-screen w-screen overflow-hidden flex bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       <div className={`${activeConv ? "hidden md:flex" : "flex"} h-full w-full md:w-auto`}>
         <Sidebar
           user={user}
@@ -802,8 +961,13 @@ export default function App() {
           onOpenProfile={() => setShowProfile(true)}
           onEnableAlerts={handleEnableAlerts}
           showAlertsBtn={showAlertsBtn}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          muted={muted}
+          onToggleMute={toggleMute}
           onLogout={handleLogout}
           connected={connected}
+          browserOnline={browserOnline}
           loading={loadingConvs}
         />
       </div>
@@ -812,8 +976,13 @@ export default function App() {
         <ChatThread
           user={user}
           conversation={activeConv}
+          conversations={conversations}
           messages={messages}
           loading={loadingMsgs}
+          hasMore={hasMoreMessages}
+          loadingOlder={loadingOlder}
+          onLoadOlder={loadOlderMessages}
+          unreadDivider={unreadDivider}
           peerStatus={peerStatus}
           replyTo={replyTo}
           onSetReply={setReplyTo}
@@ -821,6 +990,7 @@ export default function App() {
           onSend={handleSend}
           onTyping={handleTyping}
           onUploadFile={handleUploadFile}
+          onForwardMessage={handleForwardMessage}
           onReact={handleReact}
           onDeleteMessage={handleDeleteMessage}
           onAudioCall={() => initiateCall("audio")}
@@ -830,18 +1000,23 @@ export default function App() {
           onToggleSecretMode={handleToggleSecretMode}
           onClearChat={handleClearChat}
           onDeleteConversation={handleDeleteConversation}
+          browserOnline={browserOnline}
+          connected={connected}
+          onReconnectWs={() => setWsEpoch((n) => n + 1)}
+          onToast={showToast}
+          modalSuppressed={topModalOpen}
         />
       ) : (
-        <main className="hidden md:flex flex-1 flex-col items-center justify-center bg-slate-950/90 text-center p-8">
-          <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mb-5">
+        <main className="hidden md:flex flex-1 flex-col items-center justify-center bg-slate-100/80 dark:bg-slate-950/90 text-center p-8">
+          <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400 mb-5">
             <MessageSquare className="w-8 h-8" />
           </div>
-          <h2 className="text-xl font-semibold text-white">Quacky Web Chat</h2>
-          <p className="mt-2 max-w-sm text-sm text-slate-400">
+          <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Quacky Web Chat</h2>
+          <p className="mt-2 max-w-sm text-sm text-slate-500 dark:text-slate-400">
             Select a conversation to message, make voice/video calls, or play live Tic-Tac-Toe.
           </p>
           <div className="mt-6 inline-flex items-center gap-1.5 text-xs text-slate-500">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-500/80" />
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-500/80" />
             Protected by HttpOnly cookie session & React XSS escaping
           </div>
         </main>
@@ -899,7 +1074,7 @@ export default function App() {
         }}
       />
       {toast && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] rounded-full bg-slate-800 border border-slate-700 px-4 py-2 text-xs text-white shadow-xl">
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[80] rounded-full bg-slate-900 dark:bg-slate-800 border border-slate-700 px-4 py-2 text-xs text-white shadow-xl">
           {toast}
         </div>
       )}

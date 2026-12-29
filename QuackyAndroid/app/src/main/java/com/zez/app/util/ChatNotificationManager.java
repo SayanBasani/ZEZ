@@ -19,7 +19,6 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -28,12 +27,11 @@ public class ChatNotificationManager {
     private static volatile ChatNotificationManager instance;
 
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
-    private ScheduledFuture<?> pollingTask;
-    private ScheduledFuture<?> callWatchdogTask;
     private Thread realtimeWorkerThread;
     private volatile boolean isRunning = false;
     private volatile okhttp3.WebSocket notifyWebSocket;
     private volatile boolean notifyWebSocketConnected = false;
+    private volatile String currentNotifyWsBaseUrl = null;
     private volatile okhttp3.OkHttpClient sharedWsClient;
     private final com.google.gson.Gson wsGson = new com.google.gson.GsonBuilder()
             .setFieldNamingPolicy(com.google.gson.FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
@@ -43,10 +41,11 @@ public class ChatNotificationManager {
     private final Map<String, String> lastNotifiedMsgTimeMap = new ConcurrentHashMap<>();
     private final Set<String> seenLiveMessageIds = Collections.synchronizedSet(new LinkedHashSet<>());
     private volatile String lastLiveSince = null;
+    private volatile String lastAlarmsVersion = null;
     private volatile long lastPollSyncMs = 0L;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private Context appContext;
-    private int alarmSyncCounter = 0;
+    private volatile boolean failoverListenerRegistered = false;
 
     public interface OnChatsUpdateListener {
         void onChatsUpdated(List<ChatConversation> conversations);
@@ -79,38 +78,40 @@ public class ChatNotificationManager {
     }
 
     private final AtomicInteger wsCandidateOffset = new AtomicInteger(0);
+    private final AtomicInteger wsConsecutiveFailures = new AtomicInteger(0);
+    private volatile long pulseUnsupportedCooldownUntilMs = 0L;
 
     public synchronized void start(Context context) {
         if (context != null) {
             this.appContext = context.getApplicationContext();
         }
+        boolean alreadyActive = isRunning && realtimeWorkerThread != null && realtimeWorkerThread.isAlive();
         isRunning = true;
-        ChatNotificationHelper.createNotificationChannel(appContext);
-        ChatNotificationHelper.createCallNotificationChannel(appContext);
-        BackendFailoverManager.addListener(newUrl -> {
-            scheduler.execute(() -> {
-                if (notifyWebSocket != null) {
-                    try { notifyWebSocket.close(1000, "failover"); } catch (Exception ignored) {}
-                    notifyWebSocket = null;
+        if (!alreadyActive) {
+            ChatNotificationHelper.createNotificationChannel(appContext);
+            ChatNotificationHelper.createCallNotificationChannel(appContext);
+        }
+        if (!failoverListenerRegistered) {
+            failoverListenerRegistered = true;
+            BackendFailoverManager.addListener(newUrl -> scheduler.execute(() -> {
+                if (!isRunning || appContext == null) return;
+                String desiredWs = BackendFailoverManager.getActiveWsUrl(appContext);
+                if (notifyWebSocket == null || currentNotifyWsBaseUrl == null
+                        || !desiredWs.equalsIgnoreCase(currentNotifyWsBaseUrl)) {
+                    if (notifyWebSocket != null) {
+                        try { notifyWebSocket.close(1000, "failover"); } catch (Exception ignored) {}
+                        notifyWebSocket = null;
+                        notifyWebSocketConnected = false;
+                    }
+                    connectNotifyWebSocket();
                 }
-                connectNotifyWebSocket();
-            });
-        });
+            }));
+        }
         connectNotifyWebSocket();
         startRealtimeListener();
-
-        if (callWatchdogTask == null || callWatchdogTask.isCancelled() || callWatchdogTask.isDone()) {
-            callWatchdogTask = scheduler.scheduleWithFixedDelay(() -> {
-                if (appContext != null) checkIncomingCallsNow(appContext);
-            }, 1500, 1500, TimeUnit.MILLISECONDS);
+        if (!alreadyActive) {
+            Log.d(TAG, "Push-first notification manager started (idle polling disabled while WS connected)");
         }
-
-        if (pollingTask != null && !pollingTask.isCancelled() && !pollingTask.isDone()) {
-            return;
-        }
-
-        pollingTask = scheduler.scheduleWithFixedDelay(this::pollConversationsForNotifications, 1500, 3000, TimeUnit.MILLISECONDS);
-        Log.d(TAG, "Chat & call notification background poller started");
     }
 
     private synchronized void connectNotifyWebSocket() {
@@ -122,12 +123,14 @@ public class ChatNotificationManager {
         if (notifyWebSocket != null) {
             try { notifyWebSocket.close(1000, "switch"); } catch (Exception ignored) {}
             notifyWebSocket = null;
+            notifyWebSocketConnected = false;
         }
         notifyWsUserId = userId;
         List<String> wsCandidates = BackendFailoverManager.getWebSocketCandidateUrls(appContext);
         String baseUrl = wsCandidates.isEmpty()
                 ? ChatApiClient.getBaseUrl(appContext)
                 : wsCandidates.get(Math.abs(wsCandidateOffset.get()) % wsCandidates.size());
+        currentNotifyWsBaseUrl = BackendFailoverManager.cleanUrl(baseUrl);
         String wsBase = baseUrl.startsWith("https://")
                 ? "wss://" + baseUrl.substring(8)
                 : (baseUrl.startsWith("http://") ? "ws://" + baseUrl.substring(7) : "ws://" + baseUrl);
@@ -141,8 +144,12 @@ public class ChatNotificationManager {
             public void onOpen(okhttp3.WebSocket webSocket, okhttp3.Response response) {
                 if (notifyWebSocket == webSocket) {
                     notifyWebSocketConnected = true;
+                    wsConsecutiveFailures.set(0);
                     if (appContext != null) {
-                        scheduler.execute(() -> checkIncomingCallsNow(appContext));
+                        scheduler.execute(() -> {
+                            checkIncomingCallsNow(appContext);
+                            pollSync(appContext);
+                        });
                     }
                 }
             }
@@ -197,6 +204,8 @@ public class ChatNotificationManager {
                         }
                         activeBgCallId = null;
                         ChatNotificationHelper.cancelIncomingCallNotification(appContext, endedCallId);
+                    } else if ("routing_sync".equals(type) && obj.has("routing") && obj.get("routing").isJsonObject()) {
+                        BackendFailoverManager.applyServerRoutingJson(appContext, obj.getAsJsonObject("routing"));
                     }
                 } catch (Exception e) {
                     Log.w(TAG, "WS notify parse error: " + e.getMessage());
@@ -210,7 +219,9 @@ public class ChatNotificationManager {
                     notifyWebSocketConnected = false;
                 }
                 if (isRunning) {
-                    scheduler.schedule(ChatNotificationManager.this::connectNotifyWebSocket, 2, TimeUnit.SECONDS);
+                    int fails = wsConsecutiveFailures.incrementAndGet();
+                    long delaySec = Math.min(15, 2L * fails);
+                    scheduler.schedule(ChatNotificationManager.this::connectNotifyWebSocket, delaySec, TimeUnit.SECONDS);
                 }
             }
 
@@ -220,9 +231,13 @@ public class ChatNotificationManager {
                     notifyWebSocket = null;
                     notifyWebSocketConnected = false;
                 }
-                wsCandidateOffset.incrementAndGet();
+                int fails = wsConsecutiveFailures.incrementAndGet();
+                if (fails >= 2) {
+                    wsCandidateOffset.incrementAndGet();
+                }
                 if (isRunning) {
-                    scheduler.schedule(ChatNotificationManager.this::connectNotifyWebSocket, 2, TimeUnit.SECONDS);
+                    long delaySec = Math.min(15, 2L * fails);
+                    scheduler.schedule(ChatNotificationManager.this::connectNotifyWebSocket, delaySec, TimeUnit.SECONDS);
                 }
             }
         });
@@ -385,7 +400,21 @@ public class ChatNotificationManager {
                     }
                     connectNotifyWebSocket();
 
+                    // Push-First Gate: when /ws/notify is healthy, do ZERO idle HTTP polling.
+                    if (isNotifyWebSocketConnected()) {
+                        Thread.sleep(4000);
+                        continue;
+                    }
+
+                    // Fallback Step 1: 25s long-poll on WS-capable Node host (not Cloudflare Workers).
+                    long startedAt = System.currentTimeMillis();
                     ChatApiClient.LiveUpdateResult result = ChatApiClient.listenForLiveUpdatesSync(appContext, userId, lastLiveSince);
+                    long elapsedMs = System.currentTimeMillis() - startedAt;
+
+                    if (isNotifyWebSocketConnected()) {
+                        continue;
+                    }
+
                     if (result != null && result.hasIncomingCall && result.incomingCall != null) {
                         activeBgCallId = result.incomingCall.id;
                         ChatNotificationHelper.showIncomingCallNotification(appContext, result.incomingCall);
@@ -400,11 +429,38 @@ public class ChatNotificationManager {
                         if (seenLiveMessageIds.size() == prevSize && (result.incomingCall == null)) {
                             Thread.sleep(2500);
                         }
-                    } else if (result != null && result.timeout) {
-                        // Throttle slightly on stateless edge backends (e.g. Cloudflare)
-                        Thread.sleep(450);
+                    } else if (result != null && result.timeout && elapsedMs >= 8000L) {
+                        // True Node long-poll held ~25s cleanly; pause briefly before next hold
+                        Thread.sleep(1000);
                     } else {
-                        Thread.sleep(1500);
+                        // Fallback Step 2: 3-in-1 lightweight pulse check (calls + messages + alarms + backend route)
+                        long nowMs = System.currentTimeMillis();
+                        if (nowMs >= pulseUnsupportedCooldownUntilMs) {
+                            ChatApiClient.PulseResult pulse = ChatApiClient.fetchPulseSync(appContext, userId, lastLiveSince);
+                            if (pulse != null && pulse.endpointUnsupported) {
+                                // Backend host not yet updated to #29; pause /pulse retries for 5 min and run calm fallback
+                                pulseUnsupportedCooldownUntilMs = nowMs + 300_000L;
+                                checkIncomingCallsNow(appContext);
+                                pollSync(appContext);
+                            } else if (pulse != null) {
+                                if (pulse.hasIncomingCall) {
+                                    checkIncomingCallsNow(appContext);
+                                }
+                                if (pulse.hasNewMessages) {
+                                    pollSync(appContext);
+                                }
+                                if (pulse.alarmsVersion != null && !pulse.alarmsVersion.equals(lastAlarmsVersion)) {
+                                    lastAlarmsVersion = pulse.alarmsVersion;
+                                    try {
+                                        AlarmHelper.syncWithBackend(appContext, null);
+                                    } catch (Exception ignored) {}
+                                }
+                            }
+                        } else {
+                            checkIncomingCallsNow(appContext);
+                            pollSync(appContext);
+                        }
+                        Thread.sleep(10_000L);
                     }
                 } catch (InterruptedException ie) {
                     break;
@@ -445,14 +501,6 @@ public class ChatNotificationManager {
         if (realtimeWorkerThread != null) {
             realtimeWorkerThread.interrupt();
             realtimeWorkerThread = null;
-        }
-        if (pollingTask != null) {
-            pollingTask.cancel(true);
-            pollingTask = null;
-        }
-        if (callWatchdogTask != null) {
-            callWatchdogTask.cancel(true);
-            callWatchdogTask = null;
         }
         Log.d(TAG, "Chat & call notification background poller stopped");
     }
@@ -533,15 +581,6 @@ public class ChatNotificationManager {
 
     private void pollConversationsForNotifications() {
         if (appContext == null) return;
-
-        // Periodic background alarm sync (every ~32 seconds, 4 ticks x 8s)
-        alarmSyncCounter++;
-        if (alarmSyncCounter >= 4) {
-            alarmSyncCounter = 0;
-            try {
-                AlarmHelper.syncWithBackend(appContext, null);
-            } catch (Exception ignored) {}
-        }
 
         if (!ChatPreferencesHelper.isChatRegistered(appContext)) return;
         String userId = ChatPreferencesHelper.getUserId(appContext);

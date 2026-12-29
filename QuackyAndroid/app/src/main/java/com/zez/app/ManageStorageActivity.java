@@ -1,6 +1,6 @@
 package com.zez.app;
 
-import android.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.CheckBox;
@@ -258,7 +258,7 @@ public class ManageStorageActivity extends AppCompatActivity {
         }
         final long totalSelectedBytes = bytes;
 
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Delete " + selected.size() + " items?")
                 .setMessage("These files (" + QuackyStorageHelper.formatFileSize(totalSelectedBytes) + ") will be deleted from your device storage.")
                 .setPositiveButton("Delete", (dialog, which) -> deleteSelectedMedia(selected, totalSelectedBytes))

@@ -355,4 +355,14 @@ public class PreferencesHelper {
                 .remove(KEY_OUTGOING_TEXT_COLOR)
                 .commit();
     }
+
+    private static final String KEY_NOTIF_ONBOARDING_PROMPTED = "notif_onboarding_prompted";
+
+    public static boolean hasPromptedNotifOnboarding(Context context) {
+        return getPrefs(context).getBoolean(KEY_NOTIF_ONBOARDING_PROMPTED, false);
+    }
+
+    public static void setPromptedNotifOnboarding(Context context, boolean prompted) {
+        getPrefs(context).edit().putBoolean(KEY_NOTIF_ONBOARDING_PROMPTED, prompted).apply();
+    }
 }

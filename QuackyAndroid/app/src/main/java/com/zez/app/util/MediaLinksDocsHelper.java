@@ -1,6 +1,6 @@
 package com.zez.app.util;
 
-import android.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
@@ -178,7 +178,7 @@ public class MediaLinksDocsHelper {
 
             @Override
             public void onItemLongClick(ChatMessage msg) {
-                new AlertDialog.Builder(context)
+                new MaterialAlertDialogBuilder(context)
                         .setTitle(msg.getFileName() != null ? msg.getFileName() : "Media Option")
                         .setItems(new CharSequence[]{"Go to chat", "Select", "Delete"}, (d, which) -> {
                             if (which == 0) {
@@ -219,7 +219,7 @@ public class MediaLinksDocsHelper {
         if (btnDelete != null) {
             btnDelete.setOnClickListener(v -> {
                 if (!selectedMediaIds.isEmpty()) {
-                    new AlertDialog.Builder(context)
+                    new MaterialAlertDialogBuilder(context)
                             .setTitle("Delete Media")
                             .setMessage("Delete " + selectedMediaIds.size() + " selected message(s)?")
                             .setPositiveButton("Delete", (d, w) -> {

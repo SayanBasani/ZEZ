@@ -16,6 +16,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.zez.app.games.ConfettiOverlayView;
@@ -630,7 +631,7 @@ public class TicTacToeActivity extends AppCompatActivity {
             finish();
             return;
         }
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("End Game?")
                 .setMessage("This will close the live match for both players and post the final score in chat.")
                 .setPositiveButton("End Match", (d, w) -> performEndGame())
@@ -764,7 +765,7 @@ public class TicTacToeActivity extends AppCompatActivity {
                 GameAudioManager.isSoundEnabled(this),
                 GameAudioManager.isHapticsEnabled(this)
         };
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Audio & Haptics")
                 .setMultiChoiceItems(labels, checked, (dialog, which, isChecked) -> {
                     if (which == 0) {

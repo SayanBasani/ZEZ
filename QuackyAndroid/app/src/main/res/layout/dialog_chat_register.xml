@@ -40,11 +40,15 @@
 
     <com.google.android.material.textfield.TextInputLayout
         android:id="@+id/til_chat_phone"
-        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+        style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="12dp"
         android:hint="Mobile Number (e.g. +91 9876543210)"
+        app:boxCornerRadiusTopStart="12dp"
+        app:boxCornerRadiusTopEnd="12dp"
+        app:boxCornerRadiusBottomStart="12dp"
+        app:boxCornerRadiusBottomEnd="12dp"
         app:boxStrokeColor="@color/primary"
         app:hintTextColor="@color/primary">
 
@@ -59,11 +63,15 @@
 
     <com.google.android.material.textfield.TextInputLayout
         android:id="@+id/til_chat_name"
-        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+        style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="24dp"
-        android:hint="Your Name"
+        android:layout_marginBottom="20dp"
+        android:hint="Display Name"
+        app:boxCornerRadiusTopStart="12dp"
+        app:boxCornerRadiusTopEnd="12dp"
+        app:boxCornerRadiusBottomStart="12dp"
+        app:boxCornerRadiusBottomEnd="12dp"
         app:boxStrokeColor="@color/primary"
         app:hintTextColor="@color/primary">
 
@@ -78,32 +86,34 @@
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btn_chat_register"
+        style="@style/Widget.Material3.Button"
         android:layout_width="match_parent"
         android:layout_height="52dp"
         android:text="Agree &amp; Continue"
         android:textAllCaps="false"
         android:textSize="15sp"
         android:textStyle="bold"
-        app:cornerRadius="12dp"
+        app:cornerRadius="14dp"
         app:backgroundTint="@color/primary" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btn_chat_cancel"
-        style="@style/Widget.MaterialComponents.Button.TextButton"
+        style="@style/Widget.Material3.Button.TextButton"
         android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:layout_marginTop="8dp"
+        android:layout_height="46dp"
+        android:layout_marginTop="6dp"
         android:text="Not Now"
         android:textAllCaps="false"
         android:textSize="14sp"
         android:textColor="?attr/colorThemeTextSecondary" />
 
-    <ProgressBar
+    <com.google.android.material.progressindicator.LinearProgressIndicator
         android:id="@+id/pb_chat_register"
-        android:layout_width="32dp"
-        android:layout_height="32dp"
-        android:layout_gravity="center_horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:indeterminate="true"
         android:visibility="gone"
-        android:layout_marginTop="12dp" />
+        android:layout_marginTop="12dp"
+        app:indicatorColor="@color/primary" />
 
 </LinearLayout>

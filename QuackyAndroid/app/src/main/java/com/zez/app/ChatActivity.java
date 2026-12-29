@@ -36,6 +36,7 @@ import androidx.annotation.NonNull;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.PopupMenu;
 import androidx.core.content.ContextCompat;
@@ -645,7 +646,7 @@ public class ChatActivity extends AppCompatActivity {
                                 ChatMessage m = selected.get(0);
                                 String info = "Status: " + (m.getStatus() != null ? m.getStatus() : "sent") +
                                         "\nTime: " + (m.getCreatedAt() != null ? m.getCreatedAt() : "now");
-                                new AlertDialog.Builder(this)
+                                new MaterialAlertDialogBuilder(this)
                                         .setTitle("Message Info")
                                         .setMessage(info)
                                         .setPositiveButton("OK", null)
@@ -1245,7 +1246,7 @@ public class ChatActivity extends AppCompatActivity {
         } else {
             options = new String[]{"8 hours", "1 week", "Always"};
         }
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Mute notifications")
                 .setItems(options, (d, which) -> {
                     String choice = options[which];
@@ -1274,7 +1275,7 @@ public class ChatActivity extends AppCompatActivity {
         if (convId == null) return;
         int current = ChatPreferencesHelper.getMediaVisibility(this, convId);
         String[] options = new String[]{"Default (Yes)", "Yes", "No"};
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Media visibility")
                 .setSingleChoiceItems(options, current, (d, which) -> {
                     ChatPreferencesHelper.setMediaVisibility(this, convId, which);
@@ -1424,7 +1425,7 @@ public class ChatActivity extends AppCompatActivity {
     }
 
     private void showSecurityCodeDialog() {
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Verify Security Code")
                 .setMessage("Messages and calls with this contact are protected with end-to-end encryption.\n\nSecurity Code:\n38920 18492 84921 04829\n58392 01849 20482 91840\n18492 84921 04829 38920\n\nIf you and this contact verify this code, you can be sure no third party can read your messages or listen to your calls.")
                 .setPositiveButton("OK", null)
@@ -1435,7 +1436,7 @@ public class ChatActivity extends AppCompatActivity {
         EditText input = new EditText(this);
         input.setText(otherUserName);
         if (input.getText() != null) input.setSelection(input.getText().length());
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Edit Contact Name")
                 .setView(input)
                 .setPositiveButton("Save", (d, w) -> {
@@ -1817,7 +1818,7 @@ public class ChatActivity extends AppCompatActivity {
         }
 
         View dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_delete_messages, null);
-        AlertDialog dialog = new AlertDialog.Builder(this)
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
                 .setView(dialogView)
                 .create();
         if (dialog.getWindow() != null) {
@@ -1987,7 +1988,7 @@ public class ChatActivity extends AppCompatActivity {
     }
 
     private void confirmClearChat() {
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Clear Chat")
                 .setMessage("Are you sure you want to clear messages from this chat?")
                 .setPositiveButton("Clear", (dialog, which) -> {
@@ -3537,7 +3538,7 @@ public class ChatActivity extends AppCompatActivity {
                         }
                     }
                     if (isPollingActive) {
-                        long nextDelay = ChatNotificationManager.getInstance().isNotifyWebSocketConnected() ? 1800L : 450L;
+                        long nextDelay = ChatNotificationManager.getInstance().isNotifyWebSocketConnected() ? 20_000L : 3_000L;
                         pollHandler.removeCallbacks(pollRunnable);
                         pollHandler.postDelayed(pollRunnable, nextDelay);
                     }

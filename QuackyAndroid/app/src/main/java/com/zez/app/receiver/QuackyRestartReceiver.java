@@ -20,7 +20,7 @@ import com.zez.app.util.ChatPreferencesHelper;
 public class QuackyRestartReceiver extends BroadcastReceiver {
     private static final String TAG = "QuackyRestartReceiver";
     public static final String ACTION_ALARM_POLL = "com.zez.app.ACTION_ALARM_POLL";
-    private static final long ALARM_INTERVAL_MS = 35_000L;
+    private static final long ALARM_INTERVAL_MS = 300_000L; // 5-minute coarse watchdog
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -32,8 +32,10 @@ public class QuackyRestartReceiver extends BroadcastReceiver {
         new Thread(() -> {
             try {
                 QuackyBackgroundService.ensureRunningFromReceiver(appCtx, false);
-                ChatNotificationManager.getInstance().checkIncomingCallsNow(appCtx);
-                ChatNotificationManager.getInstance().pollSync(appCtx);
+                if (!ChatNotificationManager.getInstance().isNotifyWebSocketConnected()) {
+                    ChatNotificationManager.getInstance().checkIncomingCallsNow(appCtx);
+                    ChatNotificationManager.getInstance().pollSync(appCtx);
+                }
             } catch (Throwable t) {
                 Log.w(TAG, "Background alarm poll error: " + t.getMessage());
             } finally {

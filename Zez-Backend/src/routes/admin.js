@@ -8,6 +8,13 @@ const { adminAuth, createAdminToken } = require("../middleware/adminAuth");
 const { adminLoginRateLimiter } = require("../middleware/security");
 const { decryptStoredPayload } = require("../crypto");
 const b2Storage = require("../services/b2StorageService");
+const {
+  validateHttpsRouteUrl,
+  mapRowToRoute,
+  invalidateRoutingCache,
+  getRoutingSnapshot,
+  dispatchRealtimeEvent,
+} = require("../services/routingService");
 
 const router = express.Router();
 
@@ -2848,5 +2855,327 @@ router.get("/games/monitor", adminAuth, async (_req, res, next) => {
     next(err);
   }
 });
+
+// ============================================================================
+// DYNAMIC BACKEND ROUTES REGISTRY & PROBE (Phase 31)
+// ============================================================================
+
+async function refreshAndBroadcastRouting(req) {
+  invalidateRoutingCache();
+  const routing = await getRoutingSnapshot({ forceRefresh: true });
+  dispatchRealtimeEvent("routing_sync:all", routing, req);
+  return routing;
+}
+
+function formatAdminRouteRow(row) {
+  return {
+    ...mapRowToRoute(row),
+    updatedAt: row.updated_at || null,
+  };
+}
+
+/**
+ * GET /api/admin/backend-routes
+ * Returns all configured backend routes (active + disabled) for Admin Portal control.
+ */
+router.get("/backend-routes", adminAuth, async (_req, res, next) => {
+  try {
+    const r = await pool.query(
+      `SELECT id, url, label, supports_ws, is_active, is_primary, priority, updated_at
+         FROM public.backend_routes
+        ORDER BY is_primary DESC, priority ASC, id ASC`
+    );
+    const routes = r.rows.map(formatAdminRouteRow);
+    const activeCount = routes.filter((x) => x.isActive).length;
+    const routing = await getRoutingSnapshot().catch(() => null);
+    return res.json({
+      success: true,
+      routes,
+      summary: {
+        total: routes.length,
+        activeCount,
+        activeBackendUrl: routing ? routing.activeBackendUrl : null,
+        activeWsUrl: routing ? routing.activeWsUrl : null,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /api/admin/backend-routes
+ * Adds a new HTTPS backend route and pushes updated routing to connected clients.
+ */
+router.post("/backend-routes", adminAuth, async (req, res, next) => {
+  try {
+    const { url, label = "", supportsWs = true, isActive = true, isPrimary = false, priority = 50 } = req.body || {};
+    const check = validateHttpsRouteUrl(url);
+    if (!check.valid) {
+      return res.status(400).json({ success: false, code: "INVALID_ROUTE_URL", error: check.error });
+    }
+
+    const cleanUrl = check.url;
+    const cleanLabel = String(label || "").trim().slice(0, 120) || cleanUrl.replace(/^https:\/\//i, "");
+    const cleanSupportsWs = supportsWs !== false;
+    const cleanPrimary = isPrimary === true;
+    const cleanActive = cleanPrimary ? true : (isActive !== false);
+    const cleanPriority = Number.isFinite(Number(priority)) ? Math.max(1, Math.min(9999, Math.round(Number(priority)))) : 50;
+
+    const dupCheck = await pool.query(
+      `SELECT id FROM public.backend_routes WHERE LOWER(url) = LOWER($1) LIMIT 1`,
+      [cleanUrl]
+    );
+    if (dupCheck.rowCount > 0) {
+      return res.status(409).json({ success: false, code: "DUPLICATE_ROUTE", error: "A backend route with this URL already exists." });
+    }
+
+    let insertedRow;
+    if (cleanPrimary) {
+      const txRes = await pool.runTransaction([
+        { text: `UPDATE public.backend_routes SET is_primary = FALSE, updated_at = NOW() WHERE is_primary = TRUE`, params: [] },
+        {
+          text: `INSERT INTO public.backend_routes (url, label, supports_ws, is_active, is_primary, priority, updated_at)
+                 VALUES ($1, $2, $3, $4, TRUE, $5, NOW())
+                 RETURNING id, url, label, supports_ws, is_active, is_primary, priority, updated_at`,
+          params: [cleanUrl, cleanLabel, cleanSupportsWs, cleanActive, cleanPriority],
+        },
+      ]);
+      insertedRow = txRes[txRes.length - 1]?.rows?.[0];
+    } else {
+      const insRes = await pool.query(
+        `INSERT INTO public.backend_routes (url, label, supports_ws, is_active, is_primary, priority, updated_at)
+         VALUES ($1, $2, $3, $4, FALSE, $5, NOW())
+         RETURNING id, url, label, supports_ws, is_active, is_primary, priority, updated_at`,
+        [cleanUrl, cleanLabel, cleanSupportsWs, cleanActive, cleanPriority]
+      );
+      insertedRow = insRes.rows[0];
+    }
+
+    const routing = await refreshAndBroadcastRouting(req);
+    return res.status(201).json({
+      success: true,
+      route: insertedRow ? formatAdminRouteRow(insertedRow) : null,
+      routing,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * PATCH /api/admin/backend-routes/:id
+ * Updates label, priority, WebSocket capability, active status, or promotes a route to primary.
+ */
+router.patch("/backend-routes/:id", adminAuth, async (req, res, next) => {
+  try {
+    const idNum = Number(req.params.id);
+    if (!Number.isInteger(idNum) || idNum <= 0) {
+      return res.status(400).json({ success: false, error: "Invalid route ID." });
+    }
+
+    const allRes = await pool.query(
+      `SELECT id, url, label, supports_ws, is_active, is_primary, priority, updated_at
+         FROM public.backend_routes
+        ORDER BY is_primary DESC, priority ASC, id ASC`
+    );
+    const allRows = allRes.rows || [];
+    const target = allRows.find((r) => Number(r.id) === idNum);
+    if (!target) {
+      return res.status(404).json({ success: false, error: "Backend route not found." });
+    }
+
+    const body = req.body || {};
+    let nextUrl = target.url;
+    if (body.url !== undefined) {
+      const check = validateHttpsRouteUrl(body.url);
+      if (!check.valid) {
+        return res.status(400).json({ success: false, code: "INVALID_ROUTE_URL", error: check.error });
+      }
+      const conflict = allRows.find((r) => Number(r.id) !== idNum && String(r.url).toLowerCase() === check.url.toLowerCase());
+      if (conflict) {
+        return res.status(409).json({ success: false, code: "DUPLICATE_ROUTE", error: "Another route already uses that URL." });
+      }
+      nextUrl = check.url;
+    }
+
+    const nextLabel = body.label !== undefined ? String(body.label || "").trim().slice(0, 120) : target.label;
+    const nextSupportsWs = body.supportsWs !== undefined ? Boolean(body.supportsWs) : (target.supports_ws !== false);
+    const nextPriority = body.priority !== undefined && Number.isFinite(Number(body.priority))
+      ? Math.max(1, Math.min(9999, Math.round(Number(body.priority))))
+      : target.priority;
+
+    const requestedPrimary = body.isPrimary !== undefined ? Boolean(body.isPrimary) : target.is_primary === true;
+    const requestedActive = body.isActive !== undefined ? Boolean(body.isActive) : target.is_active !== false;
+
+    if (body.isPrimary === true && body.isActive === false) {
+      return res.status(400).json({ success: false, code: "PRIMARY_MUST_BE_ACTIVE", error: "Primary route cannot be disabled." });
+    }
+
+    const nextActive = (body.isPrimary === true) ? true : requestedActive;
+    const otherActiveRows = allRows.filter((r) => Number(r.id) !== idNum && r.is_active !== false);
+
+    if (!nextActive && otherActiveRows.length === 0) {
+      return res.status(400).json({
+        success: false,
+        code: "LAST_ACTIVE_ROUTE",
+        error: "Cannot disable the last active backend route.",
+      });
+    }
+
+    const nextPrimary = nextActive ? requestedPrimary : false;
+    const txQueries = [];
+    if (nextPrimary) {
+      txQueries.push({
+        text: `UPDATE public.backend_routes SET is_primary = FALSE, updated_at = NOW() WHERE is_primary = TRUE AND id <> $1`,
+        params: [idNum],
+      });
+    } else if (target.is_primary === true && otherActiveRows.length > 0) {
+      txQueries.push({
+        text: `UPDATE public.backend_routes SET is_primary = TRUE, updated_at = NOW() WHERE id = $1`,
+        params: [Number(otherActiveRows[0].id)],
+      });
+    }
+
+    txQueries.push({
+      text: `UPDATE public.backend_routes
+                SET url = $2, label = $3, supports_ws = $4, is_active = $5, is_primary = $6, priority = $7, updated_at = NOW()
+              WHERE id = $1
+              RETURNING id, url, label, supports_ws, is_active, is_primary, priority, updated_at`,
+      params: [idNum, nextUrl, nextLabel || nextUrl.replace(/^https:\/\//i, ""), nextSupportsWs, nextActive, nextPrimary, nextPriority],
+    });
+
+    const txRes = await pool.runTransaction(txQueries);
+    const updatedRow = txRes[txRes.length - 1]?.rows?.[0];
+    const routing = await refreshAndBroadcastRouting(req);
+    return res.json({
+      success: true,
+      route: updatedRow ? formatAdminRouteRow(updatedRow) : null,
+      routing,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * DELETE /api/admin/backend-routes/:id
+ * Removes a backend route while guarding against removing the last active route.
+ */
+router.delete("/backend-routes/:id", adminAuth, async (req, res, next) => {
+  try {
+    const idNum = Number(req.params.id);
+    if (!Number.isInteger(idNum) || idNum <= 0) {
+      return res.status(400).json({ success: false, error: "Invalid route ID." });
+    }
+
+    const allRes = await pool.query(
+      `SELECT id, url, is_active, is_primary, priority
+         FROM public.backend_routes
+        ORDER BY is_primary DESC, priority ASC, id ASC`
+    );
+    const allRows = allRes.rows || [];
+    const target = allRows.find((r) => Number(r.id) === idNum);
+    if (!target) {
+      return res.status(404).json({ success: false, error: "Backend route not found." });
+    }
+
+    const remainingActive = allRows.filter((r) => Number(r.id) !== idNum && r.is_active !== false);
+    if (remainingActive.length === 0) {
+      return res.status(400).json({
+        success: false,
+        code: "LAST_ACTIVE_ROUTE",
+        error: "Cannot remove the last active backend route. Enable or add another route first.",
+      });
+    }
+
+    const txQueries = [
+      { text: `DELETE FROM public.backend_routes WHERE id = $1 RETURNING id`, params: [idNum] },
+    ];
+    if (target.is_primary === true && remainingActive.length > 0) {
+      txQueries.push({
+        text: `UPDATE public.backend_routes SET is_primary = TRUE, updated_at = NOW() WHERE id = $1`,
+        params: [Number(remainingActive[0].id)],
+      });
+    }
+
+    await pool.runTransaction(txQueries);
+    const routing = await refreshAndBroadcastRouting(req);
+    return res.json({
+      success: true,
+      deletedId: idNum,
+      routing,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /api/admin/backend-routes/:id/probe
+ * Probes <route>/health to verify live reachability and latency from the admin portal.
+ */
+router.post("/backend-routes/:id/probe", adminAuth, async (req, res, next) => {
+  try {
+    const idNum = Number(req.params.id);
+    if (!Number.isInteger(idNum) || idNum <= 0) {
+      return res.status(400).json({ success: false, error: "Invalid route ID." });
+    }
+
+    const r = await pool.query(
+      `SELECT id, url, label FROM public.backend_routes WHERE id = $1 LIMIT 1`,
+      [idNum]
+    );
+    if (r.rowCount === 0) {
+      return res.status(404).json({ success: false, error: "Backend route not found." });
+    }
+
+    const routeUrl = normalizeRowUrlSafe(r.rows[0].url);
+    const startedAt = Date.now();
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 5000) : null;
+    if (timer && typeof timer.unref === "function") timer.unref();
+
+    try {
+      const probeRes = await fetch(`${routeUrl}/health`, {
+        method: "GET",
+        signal: controller ? controller.signal : undefined,
+      });
+      const latencyMs = Math.max(1, Date.now() - startedAt);
+      let body = null;
+      try { body = await probeRes.json(); } catch (_) {}
+      return res.json({
+        success: true,
+        id: idNum,
+        url: routeUrl,
+        reachable: probeRes.ok,
+        httpStatus: probeRes.status,
+        latencyMs,
+        serviceStatus: body && body.status ? body.status : null,
+      });
+    } catch (probeErr) {
+      const latencyMs = Math.max(1, Date.now() - startedAt);
+      return res.json({
+        success: true,
+        id: idNum,
+        url: routeUrl,
+        reachable: false,
+        httpStatus: 0,
+        latencyMs,
+        error: probeErr && probeErr.name === "AbortError" ? "Timeout (>5000ms)" : (probeErr?.message || "Unreachable"),
+      });
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  } catch (err) {
+    next(err);
+  }
+});
+
+function normalizeRowUrlSafe(raw) {
+  let clean = String(raw || "").trim();
+  while (clean.endsWith("/")) clean = clean.slice(0, -1);
+  return clean;
+}
 
 module.exports = router;

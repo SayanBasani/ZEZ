@@ -1,6 +1,6 @@
 package com.zez.app.music.ui;
 
-import android.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -445,7 +445,7 @@ public final class YMusicDialogs {
         String titleStr = remMs == -1L
                 ? "Sleep Timer (Ends after track)"
                 : (remMs > 0L ? String.format(Locale.US, "Sleep Timer (%d min left)", (remMs + 59999) / 60000) : "Sleep Timer");
-        new AlertDialog.Builder(context)
+        new MaterialAlertDialogBuilder(context)
                 .setTitle(titleStr)
                 .setItems(labels, (d, which) -> {
                     if (which == 0) MusicPlayerManager.getInstance().setSleepTimerMinutes(15);
@@ -574,7 +574,7 @@ public final class YMusicDialogs {
             int count = p.tracks != null ? p.tracks.size() : 0;
             labels[i + 1] = p.name + " (" + count + " songs)";
         }
-        new AlertDialog.Builder(context)
+        new MaterialAlertDialogBuilder(context)
                 .setTitle("Add to Playlist")
                 .setItems(labels, (d, which) -> {
                     if (which == 0) {
@@ -586,7 +586,7 @@ public final class YMusicDialogs {
                         box.setPadding(pad, dp(context, 8), pad, 0);
                         box.addView(input, new LinearLayout.LayoutParams(
                                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-                        new AlertDialog.Builder(context)
+                        new MaterialAlertDialogBuilder(context)
                                 .setTitle("New Playlist")
                                 .setView(box)
                                 .setPositiveButton("Create & Add", (d2, w2) -> {

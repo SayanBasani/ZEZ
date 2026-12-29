@@ -100,13 +100,6 @@
                         android:layout_height="20dp"
                         android:src="@drawable/ic_chevron_right"
                         app:tint="?attr/colorThemeTextMuted" />
-
-                    <!-- Preserved for view binding compatibility -->
-                    <Spinner
-                        android:id="@+id/spinner_setting_theme"
-                        android:layout_width="0dp"
-                        android:layout_height="0dp"
-                        android:visibility="gone" />
                 </LinearLayout>
 
                 <View
@@ -668,7 +661,7 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <!-- Chat Account Info Row -->
+                <!-- Chat Account Info & Profile Hub Row -->
                 <LinearLayout
                     android:id="@+id/row_setting_chat_account_info"
                     android:layout_width="match_parent"
@@ -676,7 +669,10 @@
                     android:orientation="horizontal"
                     android:gravity="center_vertical"
                     android:paddingHorizontal="16dp"
-                    android:paddingVertical="14dp">
+                    android:paddingVertical="14dp"
+                    android:background="?attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true">
 
                     <ImageView
                         android:layout_width="40dp"
@@ -691,12 +687,13 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
+                        android:layout_marginEnd="8dp"
                         android:orientation="vertical">
 
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Chat Account"
+                            android:text="Chat Profile &amp; Account"
                             android:textSize="15sp"
                             android:singleLine="true"
                             android:ellipsize="end"
@@ -708,12 +705,18 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="Not registered"
+                            android:text="Not registered (Tap to create)"
                             android:textSize="12sp"
                             android:singleLine="true"
                             android:ellipsize="end"
                             android:textColor="?attr/colorThemeTextSecondary" />
                     </LinearLayout>
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:src="@drawable/ic_chevron_right"
+                        app:tint="?attr/colorThemeIconTint" />
                 </LinearLayout>
 
                 <View

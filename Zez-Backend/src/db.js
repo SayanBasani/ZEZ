@@ -626,7 +626,39 @@ async function initializeDatabase() {
     );
     CREATE INDEX IF NOT EXISTS idx_web_chat_sessions_user ON public.web_chat_sessions(user_id, is_revoked, last_active_at DESC);
     CREATE INDEX IF NOT EXISTS idx_web_chat_sessions_token ON public.web_chat_sessions(token_hash);
+
+    -- Shared backend routing registry (Phase 29 / Phase 31 dynamic multi-host coordination)
+    CREATE TABLE IF NOT EXISTS public.backend_routes (
+      id BIGSERIAL PRIMARY KEY,
+      url TEXT NOT NULL UNIQUE,
+      label VARCHAR(120) NOT NULL DEFAULT '',
+      supports_ws BOOLEAN NOT NULL DEFAULT TRUE,
+      is_active BOOLEAN NOT NULL DEFAULT TRUE,
+      is_primary BOOLEAN NOT NULL DEFAULT FALSE,
+      priority INTEGER NOT NULL DEFAULT 100,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_backend_routes_active_prio ON public.backend_routes(is_active, is_primary DESC, priority ASC);
   `);
+
+  // Idempotently pre-populate historical backend routes only when registry is empty
+  const routeCountRes = await pool.query("SELECT COUNT(*)::int AS count FROM public.backend_routes");
+  if ((routeCountRes.rows[0]?.count || 0) === 0) {
+    const initialRoutes = [
+      ["https://zez-backend.sayanbasani1.workers.dev", "Cloudflare Edge Worker", false, true, true, 10],
+      ["https://zez-chat-backend.onrender.com", "Render Primary", true, true, false, 20],
+      ["https://zez-chat-backend0-1.onrender.com", "Render Backup 1", true, true, false, 30],
+      ["https://zez-chat-backend-87vv.onrender.com", "Render Backup 2", true, true, false, 40],
+    ];
+    for (const [url, label, supportsWs, isActive, isPrimary, priority] of initialRoutes) {
+      await pool.query(
+        `INSERT INTO public.backend_routes (url, label, supports_ws, is_active, is_primary, priority)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (url) DO NOTHING`,
+        [url, label, supportsWs, isActive, isPrimary, priority]
+      );
+    }
+  }
 
   // Seed default admin if table is empty
   const adminCount = await pool.query("SELECT COUNT(*)::int AS count FROM public.admin_users");

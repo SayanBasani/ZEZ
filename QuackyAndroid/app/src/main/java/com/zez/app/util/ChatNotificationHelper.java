@@ -114,6 +114,9 @@ public class ChatNotificationHelper {
             if (ChatPreferencesHelper.isConversationMuted(context, conversationId)) {
                 return false;
             }
+            if (senderId != null && ChatPreferencesHelper.isUserBlocked(context, senderId)) {
+                return false;
+            }
             String myUserId = ChatPreferencesHelper.getUserId(context);
             if (myUserId != null && senderId != null && myUserId.equals(senderId)) {
                 return false;

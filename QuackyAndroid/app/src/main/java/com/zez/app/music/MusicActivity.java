@@ -1,6 +1,6 @@
 package com.zez.app.music;
 
-import android.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.os.Bundle;
@@ -450,7 +450,7 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
 
         if (btnClearPlaybackHistory != null) {
             btnClearPlaybackHistory.setOnClickListener(v -> {
-                new AlertDialog.Builder(this)
+                new MaterialAlertDialogBuilder(this)
                         .setTitle("Clear Playback History")
                         .setMessage("Are you sure you want to clear your recently played songs?")
                         .setPositiveButton("Clear", (dialog, which) -> {
@@ -613,7 +613,7 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
             musicAdapter.setTracks(activePl.tracks);
         }
         if (pls.size() > 1) {
-            new AlertDialog.Builder(this)
+            new MaterialAlertDialogBuilder(this)
                     .setTitle("Your Playlists")
                     .setItems(labels, (d, idx) -> {
                         MusicPlaylistManager.MusicPlaylist chosen = pls.get(idx);
@@ -626,7 +626,7 @@ public class MusicActivity extends AppCompatActivity implements MusicPlayerManag
                         }
                     })
                     .setNeutralButton("Manage", (d, w) -> {
-                        new AlertDialog.Builder(this)
+                        new MaterialAlertDialogBuilder(this)
                                 .setTitle("Delete a Playlist")
                                 .setItems(labels, (d2, delIdx) -> {
                                     MusicPlaylistManager.deletePlaylist(this, pls.get(delIdx).id);
