@@ -6009,9 +6009,6 @@ versionName "1.0.1"</pre>
       }
     });
 
-    document.getElementById('btnExportFullCallsCsv')?.addEventListener('click', () => {
-      exportToCsv(cachedGlobalCalls, 'all_devices_calls_export.csv');
-    });
     document.getElementById('btnExportAllCallsCsv')?.addEventListener('click', () => {
       exportToCsv(cachedGlobalCalls, 'all_devices_calls_export.csv');
     });
@@ -7514,7 +7511,7 @@ versionName "1.0.1"</pre>
       try {
         const res = await apiRequest('/storage/presigned-download', {
           method: 'POST',
-          body: { objectKey, expiresInSeconds: 3600 }
+          body: JSON.stringify({ objectKey, expiresInSeconds: 3600 })
         });
         if (res.downloadUrl) {
           await navigator.clipboard.writeText(res.downloadUrl);
@@ -7531,7 +7528,7 @@ versionName "1.0.1"</pre>
       try {
         const res = await apiRequest('/b2/file', {
           method: 'DELETE',
-          body: { objectKey }
+          body: JSON.stringify({ objectKey })
         });
         if (res.success) {
           showToast(`Deleted '${objectKey}' from Backblaze B2.`);

@@ -316,11 +316,20 @@ export default function App() {
             } else if (
               pkt.type === "typing" &&
               activeConvRef.current &&
-              String(pkt.conversationId) === String(activeConvRef.current.conversation_id)
+              String(pkt.conversationId ?? pkt.conversation_id) === String(activeConvRef.current.conversation_id)
             ) {
-              setPeerStatus({ isTyping: true, isOnline: true });
-              if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
-              typingTimerRef.current = setTimeout(() => setPeerStatus({ isOnline: true }), 2600);
+              const typingActive = pkt.isTyping !== false && pkt.is_typing !== false;
+              setPeerStatus((prev) => ({ ...(prev || {}), isTyping: typingActive, isOnline: true }));
+              if (typingTimerRef.current) {
+                clearTimeout(typingTimerRef.current);
+                typingTimerRef.current = null;
+              }
+              if (typingActive) {
+                typingTimerRef.current = setTimeout(() => {
+                  typingTimerRef.current = null;
+                  setPeerStatus((prev) => ({ ...(prev || {}), isTyping: false, isOnline: true }));
+                }, 2600);
+              }
             } else if (
               pkt.type === "call_incoming" ||
               pkt.type === "incoming_call" ||
@@ -372,7 +381,15 @@ export default function App() {
       for (const st of Array.isArray(data.status_updates) ? data.status_updates : []) {
         upsertMessage(st);
       }
-      if (data.peer_status) setPeerStatus(data.peer_status);
+      if (data.peer_status) {
+        setPeerStatus((prev) => ({
+          ...data.peer_status,
+          isTyping:
+            data.peer_status.isTyping !== undefined
+              ? data.peer_status.isTyping
+              : Boolean(typingTimerRef.current && prev?.isTyping),
+        }));
+      }
       if (data.conversation_mode && cur) {
         const m = data.conversation_mode;
         const enabled = Boolean(m.isSecretMode !== undefined ? m.isSecretMode : m.is_secret_mode);
@@ -444,6 +461,14 @@ export default function App() {
       ]);
       setReplyTo(null);
 
+      if (lastTypingSentRef.current > 0) {
+        lastTypingSentRef.current = 0;
+        apiFetch("/api/chat/typing", {
+          method: "POST",
+          body: JSON.stringify({ userId: u.id, conversationId: cur.conversation_id, isTyping: false }),
+        }).catch(() => {});
+      }
+
       const { res, data } = await apiFetch("/api/chat/messages/send", {
         method: "POST",
         body: JSON.stringify({
@@ -474,7 +499,7 @@ export default function App() {
     lastTypingSentRef.current = now;
     apiFetch("/api/chat/typing", {
       method: "POST",
-      body: JSON.stringify({ userId: u.id, conversationId: cur.conversation_id }),
+      body: JSON.stringify({ userId: u.id, conversationId: cur.conversation_id, isTyping: true }),
     }).catch(() => {});
   }, []);
 
@@ -501,6 +526,8 @@ export default function App() {
         media_type: data.mediaType,
         file_name: data.fileName,
         file_size: data.fileSize,
+        mode: cur.is_secret_mode ? "secret" : "normal",
+        secret_session_id: cur.secret_session_id || null,
       }),
     });
     if (sendRes.res.ok && sendRes.data?.message) {

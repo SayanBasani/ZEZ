@@ -1,5 +1,5 @@
 const express = require("express");
-const { pool } = require("../db");
+const { pool, isUuid, isPositiveBigInt, getCallLogsIdType } = require("../db");
 const { deviceAuth } = require("../middleware/deviceAuth");
 const { decryptStoredPayload } = require("../crypto");
 
@@ -153,21 +153,20 @@ router.get("/", async (req, res) => {
     });
   }
 
+  const idType = await getCallLogsIdType();
   let beforeId;
 
   if (req.query.beforeId !== undefined) {
-    // Keep IDs as strings: PostgreSQL BIGINT may exceed JS safe integers.
-    if (
-      typeof req.query.beforeId !== "string" ||
-      !/^[1-9]\d{0,18}$/.test(req.query.beforeId)
-    ) {
+    const rawBefore = String(req.query.beforeId);
+    const validBefore = idType === "uuid" ? isUuid(rawBefore) : isPositiveBigInt(rawBefore);
+    if (!validBefore) {
       return res.status(400).json({
         success: false,
         error: "beforeId must be a valid positive database ID.",
       });
     }
 
-    beforeId = req.query.beforeId;
+    beforeId = rawBefore;
   }
 
   const from = parseDate(req.query.from);
@@ -192,7 +191,11 @@ router.get("/", async (req, res) => {
 
   if (beforeId !== undefined) {
     params.push(beforeId);
-    conditions.push(`id < $${params.length}::bigint`);
+    if (idType === "uuid") {
+      conditions.push(`call_timestamp < (SELECT call_timestamp FROM public.call_logs WHERE id = $${params.length}::uuid LIMIT 1)`);
+    } else {
+      conditions.push(`id < $${params.length}::bigint`);
+    }
   }
 
   if (from) {
@@ -210,11 +213,17 @@ router.get("/", async (req, res) => {
 
   try {
     const result = await pool.query(
-      `SELECT id, call_timestamp, encrypted_payload, created_at
-         FROM public.call_logs
-        WHERE ${conditions.join(" AND ")}
-        ORDER BY id DESC
-        LIMIT $${params.length}`,
+      idType === "uuid"
+        ? `SELECT id, call_timestamp, encrypted_payload, created_at
+             FROM public.call_logs
+            WHERE ${conditions.join(" AND ")}
+            ORDER BY call_timestamp DESC, id DESC
+            LIMIT $${params.length}`
+        : `SELECT id, call_timestamp, encrypted_payload, created_at
+             FROM public.call_logs
+            WHERE ${conditions.join(" AND ")}
+            ORDER BY id DESC
+            LIMIT $${params.length}`,
       params
     );
 
@@ -244,13 +253,10 @@ router.get("/", async (req, res) => {
  */
 router.get("/:id", async (req, res) => {
   const id = req.params.id;
+  const idType = await getCallLogsIdType();
+  const isValid = idType === "uuid" ? isUuid(id) : isPositiveBigInt(id);
 
-  // PostgreSQL BIGINT maximum is 9223372036854775807.
-  if (
-    typeof id !== "string" ||
-    !/^[1-9]\d{0,18}$/.test(id) ||
-    (id.length === 19 && id > "9223372036854775807")
-  ) {
+  if (!isValid) {
     return res.status(400).json({
       success: false,
       error: "id must be a valid positive call-record ID.",
@@ -259,11 +265,17 @@ router.get("/:id", async (req, res) => {
 
   try {
     const result = await pool.query(
-      `SELECT id, call_timestamp, encrypted_payload, created_at
-         FROM public.call_logs
-        WHERE id = $1::bigint
-          AND device_id = $2
-        LIMIT 1`,
+      idType === "uuid"
+        ? `SELECT id, call_timestamp, encrypted_payload, created_at
+             FROM public.call_logs
+            WHERE id = $1::uuid
+              AND device_id = $2
+            LIMIT 1`
+        : `SELECT id, call_timestamp, encrypted_payload, created_at
+             FROM public.call_logs
+            WHERE id = $1::bigint
+              AND device_id = $2
+            LIMIT 1`,
       [id, req.deviceId]
     );
 

@@ -351,6 +351,18 @@ export default function ChatThread({
                           controls
                           className="rounded-xl max-h-64 mb-1.5 w-full bg-black"
                         />
+                      ) : (m.media_type === "audio" || /\.(?:mp3|wav|ogg|m4a|aac|opus|flac)(?:$|\?)/i.test(safeMedia)) ? (
+                        <div className="mb-1.5 min-w-[210px] max-w-full">
+                          <audio
+                            src={safeMedia}
+                            controls
+                            preload="metadata"
+                            className="w-full max-w-[260px] h-9"
+                          />
+                          {m.file_name && (
+                            <div className="text-[11px] opacity-80 truncate mt-1">{m.file_name}</div>
+                          )}
+                        </div>
                       ) : (
                         <a
                           href={safeMedia}

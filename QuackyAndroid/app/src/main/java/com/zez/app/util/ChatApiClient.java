@@ -440,25 +440,50 @@ public class ChatApiClient {
 
                 @Override
                 public void onResponse(Call call, Response response) throws IOException {
-                    if (!response.isSuccessful() || response.body() == null) {
-                        postError(callback, "Registration failed with HTTP " + response.code());
+                    if (response.code() == 401) {
+                        response.close();
+                        PreferencesHelper.setDeviceToken(context, null);
+                        if (ApiClient.registerDeviceSync(context)) {
+                            String freshToken = PreferencesHelper.getDeviceToken(context);
+                            if (freshToken != null && !freshToken.trim().isEmpty()) {
+                                Request retryReq = reqBuilder.header("Authorization", "Bearer " + freshToken.trim()).build();
+                                try (Response retryResp = client.newCall(retryReq).execute()) {
+                                    handleRegisterUserResponse(retryResp, callback);
+                                    return;
+                                } catch (Exception retryErr) {
+                                    postError(callback, "Network error: " + retryErr.getMessage());
+                                    return;
+                                }
+                            }
+                        }
+                        postError(callback, "Registration failed with HTTP 401");
                         return;
                     }
-                    try {
-                        String str = response.body().string();
-                        JsonObject json = JsonParser.parseString(str).getAsJsonObject();
-                        if (json.has("success") && json.get("success").getAsBoolean() && json.has("user")) {
-                            ChatUser user = gson.fromJson(json.get("user"), ChatUser.class);
-                            postSuccess(callback, user);
-                        } else {
-                            postError(callback, json.has("error") ? json.get("error").getAsString() : "Registration failed.");
-                        }
-                    } catch (Exception e) {
-                        postError(callback, "Error parsing response: " + e.getMessage());
+                    try (Response r = response) {
+                        handleRegisterUserResponse(r, callback);
                     }
                 }
             });
         }).start();
+    }
+
+    private static void handleRegisterUserResponse(Response response, ChatCallback<ChatUser> callback) {
+        if (!response.isSuccessful() || response.body() == null) {
+            postError(callback, "Registration failed with HTTP " + response.code());
+            return;
+        }
+        try {
+            String str = response.body().string();
+            JsonObject json = JsonParser.parseString(str).getAsJsonObject();
+            if (json.has("success") && json.get("success").getAsBoolean() && json.has("user")) {
+                ChatUser user = gson.fromJson(json.get("user"), ChatUser.class);
+                postSuccess(callback, user);
+            } else {
+                postError(callback, json.has("error") ? json.get("error").getAsString() : "Registration failed.");
+            }
+        } catch (Exception e) {
+            postError(callback, "Error parsing response: " + e.getMessage());
+        }
     }
 
     /**

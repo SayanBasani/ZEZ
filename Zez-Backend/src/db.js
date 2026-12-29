@@ -606,10 +606,41 @@ async function closeDatabase() {
   await pool.end();
 }
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const BIGINT_REGEX = /^[1-9]\d{0,18}$/;
+
+function isUuid(val) {
+  return typeof val === "string" && UUID_REGEX.test(val);
+}
+
+function isPositiveBigInt(val) {
+  return typeof val === "string" && BIGINT_REGEX.test(val) && (val.length < 19 || val <= "9223372036854775807");
+}
+
+let cachedCallLogsIdType = null;
+async function getCallLogsIdType() {
+  if (cachedCallLogsIdType) return cachedCallLogsIdType;
+  try {
+    const res = await pool.query(
+      `SELECT data_type FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'call_logs' AND column_name = 'id'
+        LIMIT 1`
+    );
+    const dt = (res.rows[0]?.data_type || "").toLowerCase();
+    cachedCallLogsIdType = dt === "uuid" ? "uuid" : "bigint";
+  } catch {
+    return "uuid";
+  }
+  return cachedCallLogsIdType;
+}
+
 module.exports = {
   pool,
   hashPassword,
   verifyPassword,
   initializeDatabase,
   closeDatabase,
+  isUuid,
+  isPositiveBigInt,
+  getCallLogsIdType,
 };

@@ -358,12 +358,21 @@ router.post("/settings/rollback", adminAuth, async (req, res, next) => {
  */
 router.get("/download/:id", async (req, res, next) => {
   try {
-    const id = Number(req.params.id);
-    if (!id || Number.isNaN(id)) {
-      return res.status(400).json({ success: false, error: "Invalid release ID." });
+    const rawId = String(req.params.id || "").trim();
+    let rowRes;
+    if (rawId.toLowerCase() === "latest") {
+      const appId = (req.query.appId ? String(req.query.appId) : "quacky").trim().toLowerCase();
+      rowRes = await pool.query(
+        "SELECT * FROM public.app_releases WHERE COALESCE(app_id, 'quacky') = $1 ORDER BY version_code DESC, created_at DESC LIMIT 1",
+        [appId]
+      );
+    } else {
+      const id = Number(rawId);
+      if (!id || Number.isNaN(id)) {
+        return res.status(400).json({ success: false, error: "Invalid release ID." });
+      }
+      rowRes = await pool.query("SELECT * FROM public.app_releases WHERE id = $1", [id]);
     }
-
-    const rowRes = await pool.query("SELECT * FROM public.app_releases WHERE id = $1", [id]);
     if (rowRes.rowCount === 0) {
       return res.status(404).json({ success: false, error: "Release not found." });
     }

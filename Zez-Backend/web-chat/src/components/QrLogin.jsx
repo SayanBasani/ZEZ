@@ -37,7 +37,7 @@ export default function QrLogin({ onAuthenticated, onToast }) {
         challengeId: data.challengeId,
         pollToken: data.pollToken,
         qrPayload: data.qrPayload,
-        expiresAtMs: data.expiresAt ? new Date(data.expiresAt).getTime() : Date.now() + 90_000,
+        expiresAtMs: data.expiresAt ? new Date(data.expiresAt).getTime() : Date.now() + 60_000,
       };
       challengeRef.current = challenge;
       setQrPayload(data.qrPayload);
@@ -108,35 +108,35 @@ export default function QrLogin({ onAuthenticated, onToast }) {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-2.5 sm:p-4">
       <div className="w-full max-w-4xl rounded-2xl bg-slate-900/90 border border-slate-800 shadow-2xl overflow-hidden grid md:grid-cols-[1.15fr_0.85fr]">
-        <div className="p-8 md:p-10 flex flex-col justify-between">
+        <div className="p-4 sm:p-7 md:p-10 flex flex-col justify-between">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 text-xs font-medium text-emerald-300">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              HttpOnly cookie session • Zero tokens in localStorage
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 text-[11px] sm:text-xs font-medium text-emerald-300">
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+              <span>HttpOnly session • Zero localStorage tokens</span>
             </div>
-            <h1 className="mt-5 text-2xl md:text-3xl font-semibold tracking-tight text-white">
+            <h1 className="mt-3 sm:mt-5 text-xl sm:text-2xl md:text-3xl font-semibold tracking-tight text-white">
               Quacky Web Chat
             </h1>
-            <p className="mt-2 text-sm text-slate-400">
+            <p className="mt-1.5 sm:mt-2 text-xs sm:text-sm text-slate-400">
               Link your phone once to chat, make voice/video calls, and play live Tic-Tac-Toe right from your browser.
             </p>
-            <ol className="mt-7 space-y-4 text-sm text-slate-300">
-              <li className="flex items-start gap-3">
-                <span className="w-6 h-6 rounded-full bg-slate-800 border border-slate-700 text-xs font-semibold flex items-center justify-center text-emerald-300 shrink-0">
+            <ol className="mt-3.5 sm:mt-7 space-y-2 sm:space-y-4 text-xs sm:text-sm text-slate-300">
+              <li className="flex items-start gap-2.5 sm:gap-3">
+                <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-slate-800 border border-slate-700 text-[11px] sm:text-xs font-semibold flex items-center justify-center text-emerald-300 shrink-0">
                   1
                 </span>
                 <span>Open <strong className="text-white">Quacky</strong> on your Android phone.</span>
               </li>
-              <li className="flex items-start gap-3">
-                <span className="w-6 h-6 rounded-full bg-slate-800 border border-slate-700 text-xs font-semibold flex items-center justify-center text-emerald-300 shrink-0">
+              <li className="flex items-start gap-2.5 sm:gap-3">
+                <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-slate-800 border border-slate-700 text-[11px] sm:text-xs font-semibold flex items-center justify-center text-emerald-300 shrink-0">
                   2
                 </span>
                 <span>Tap the <strong className="text-white">⋮ menu</strong> → <strong className="text-white">Linked Devices</strong>.</span>
               </li>
-              <li className="flex items-start gap-3">
-                <span className="w-6 h-6 rounded-full bg-slate-800 border border-slate-700 text-xs font-semibold flex items-center justify-center text-emerald-300 shrink-0">
+              <li className="flex items-start gap-2.5 sm:gap-3">
+                <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-slate-800 border border-slate-700 text-[11px] sm:text-xs font-semibold flex items-center justify-center text-emerald-300 shrink-0">
                   3
                 </span>
                 <span>Scan the rotating QR code or paste the manual pairing code.</span>
@@ -144,7 +144,7 @@ export default function QrLogin({ onAuthenticated, onToast }) {
             </ol>
 
             {qrPayload && (
-              <div className="mt-6">
+              <div className="mt-3 sm:mt-6">
                 <button
                   type="button"
                   onClick={() => setShowManual((v) => !v)}
@@ -172,9 +172,9 @@ export default function QrLogin({ onAuthenticated, onToast }) {
             )}
           </div>
 
-          <div className="mt-8 pt-5 border-t border-slate-800 flex items-center justify-between text-xs text-slate-500">
+          <div className="mt-4 pt-3 sm:mt-8 sm:pt-5 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
             <span className="inline-flex items-center gap-1.5">
-              <Smartphone className="w-3.5 h-3.5" />
+              <Smartphone className="w-3.5 h-3.5 shrink-0" />
               Powered by React + Vite + Tailwind CSS
             </span>
             <a
@@ -186,8 +186,8 @@ export default function QrLogin({ onAuthenticated, onToast }) {
           </div>
         </div>
 
-        <div className="bg-slate-950/60 border-t md:border-t-0 md:border-l border-slate-800 p-8 flex flex-col items-center justify-center gap-4">
-          <div className="w-60 h-60 rounded-2xl bg-white p-3 shadow-lg flex items-center justify-center relative">
+        <div className="bg-slate-950/60 border-t md:border-t-0 md:border-l border-slate-800 p-4 sm:p-6 md:p-8 flex flex-col items-center justify-center gap-2.5 sm:gap-4">
+          <div className="w-44 h-44 sm:w-52 sm:h-52 md:w-60 md:h-60 rounded-2xl bg-white p-2.5 sm:p-3 shadow-lg flex items-center justify-center relative">
             {status === "creating" && (
               <Loader2 className="w-8 h-8 text-emerald-600 animate-spin" />
             )}

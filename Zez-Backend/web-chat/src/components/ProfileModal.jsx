@@ -6,7 +6,7 @@ import { apiFetch, compressImageToWebp } from "../lib/api.js";
 export default function ProfileModal({ user, onClose, onSaved, onToast }) {
   const [name, setName] = useState(user?.name || "");
   const [avatarUrl, setAvatarUrl] = useState(user?.avatar_url || null);
-  const [uploadStatus, setUploadStatus] = useState("JPG, PNG or WebP up to 5 MB");
+  const [uploadStatus, setUploadStatus] = useState("JPG, PNG or WebP up to 10 MB");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const fileRef = useRef(null);
@@ -17,14 +17,16 @@ export default function ProfileModal({ user, onClose, onSaved, onToast }) {
     if (!file) return;
     const uploadFile = await compressImageToWebp(file, 512, 0.82);
     const fd = new FormData();
+    if (user?.id) fd.append("userId", String(user.id));
     fd.append("avatar", uploadFile);
     setUploadStatus("Uploading avatar…");
     const { res, data } = await apiFetch("/api/chat/upload-avatar", { method: "POST", body: fd });
-    if (!res.ok || !data?.url) {
+    const uploadedUrl = data?.avatar_url || data?.url;
+    if (!res.ok || !uploadedUrl) {
       setUploadStatus(data?.error || "Upload failed");
       return;
     }
-    setAvatarUrl(data.url);
+    setAvatarUrl(uploadedUrl);
     setUploadStatus("Ready — click Save Profile");
   };
 

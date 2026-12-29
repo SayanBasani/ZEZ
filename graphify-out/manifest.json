@@ -12,9 +12,9 @@
     "semantic_hash": "b5318fa003631b97782bdab1080191fd"
   },
   "Zez-Backend/src/db.js": {
-    "mtime": 1798210996.3105576,
-    "seen": 1798211277.7833824,
-    "ast_hash": "e0bb3072dca048ab8bdea5cf14ec7bf1",
+    "mtime": 1798537138.309216,
+    "seen": 1798537697.467253,
+    "ast_hash": "3065c0152352042367e1d74362070204",
     "semantic_hash": ""
   },
   "Zez-Backend/src/middleware/adminAuth.js": {
@@ -30,22 +30,22 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/admin.js": {
-    "mtime": 1798184685.1003394,
-    "seen": 1798185188.4381454,
-    "ast_hash": "72e9ff1e75cdc8ddf6dee7b0b2b890f7",
+    "mtime": 1798537302.382754,
+    "seen": 1798537697.4672897,
+    "ast_hash": "00e3205db8d95880b97dbf849c532dae",
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/appRelease.js": {
-    "mtime": 1796548953.1991498,
-    "seen": 1796550506.321012,
-    "ast_hash": "2b3fffbf2afad6c04704580f5fc525a2",
+    "mtime": 1798537139.8782244,
+    "seen": 1798537697.4672942,
+    "ast_hash": "6d0b83d26bb77371ba9dc943f3b5f1e7",
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/callRead.js": {
-    "mtime": 1794792650.075051,
-    "seen": 1795010101.3299332,
-    "ast_hash": "1ae9e2e2868dd0653de4bd9061e90287",
-    "semantic_hash": "1ae9e2e2868dd0653de4bd9061e90287"
+    "mtime": 1798537139.471932,
+    "seen": 1798537697.4672978,
+    "ast_hash": "11264e1263cc4fec883a99ca5b55fa67",
+    "semantic_hash": ""
   },
   "Zez-Backend/src/routes/callSync.js": {
     "mtime": 1795148629.739676,
@@ -54,9 +54,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/chat.js": {
-    "mtime": 1798210996.313067,
-    "seen": 1798211277.7834084,
-    "ast_hash": "bb769fff459a5a34bc1f8fcbe8bb15cb",
+    "mtime": 1798537138.6867812,
+    "seen": 1798537697.4673104,
+    "ast_hash": "6139391935d866c178059d632440bfe2",
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/devices.js": {
@@ -114,9 +114,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/public/admin/index.html": {
-    "mtime": 1798203273.1703198,
-    "seen": 1798203796.587553,
-    "ast_hash": "1fc7b88a08872a001829e01db452732f",
+    "mtime": 1798537218.2839274,
+    "seen": 1798537697.4681036,
+    "ast_hash": "ac3990858daf83a8c3591c6355c505f2",
     "semantic_hash": ""
   },
   "Zez-Backend/src/types/index.d.ts": {
@@ -870,9 +870,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/ChatApiClient.java": {
-    "mtime": 1798173539.0792232,
-    "seen": 1798173987.3652766,
-    "ast_hash": "95334f26a5efa7faba9f60628f971682",
+    "mtime": 1798537140.6775925,
+    "seen": 1798537697.4667454,
+    "ast_hash": "aa8babe4625c19755851224626b4b145",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/ChatLocalDbHelper.java": {
@@ -1584,9 +1584,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/middleware/security.js": {
-    "mtime": 1797783786.5740967,
-    "seen": 1797784348.4658704,
-    "ast_hash": "e3d15754fd2f33345245465cfc5ab2a5",
+    "mtime": 1798537217.473488,
+    "seen": 1798537697.4672658,
+    "ast_hash": "4e8d9304af50bdf7aafcbc4e7c52e219",
     "semantic_hash": ""
   },
   "Zez-Backend/tests/security_audit_test.js": {
@@ -1824,9 +1824,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/games/triangle-chain/repository.js": {
-    "mtime": 1796643231.0419064,
-    "seen": 1796643583.671994,
-    "ast_hash": "03d8a530e1de07bb0f47baee434e4104",
+    "mtime": 1798521899.6363292,
+    "seen": 1798537697.4671242,
+    "ast_hash": "f5d59c88f561366ab1591f56e0f90d3c",
     "semantic_hash": ""
   },
   "Zez-Backend/games/triangle-chain/service.js": {
@@ -2334,15 +2334,15 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/public/chat/index.html": {
-    "mtime": 1798516768.3692663,
-    "seen": 1798516928.73883,
-    "ast_hash": "cf7434901af5024cf946e934da4d77b3",
+    "mtime": 1798537324.2263598,
+    "seen": 1798537697.468106,
+    "ast_hash": "639a8622946389745fd43e847b01ce9b",
     "semantic_hash": ""
   },
   "Zez-Backend/src/public/home/index.html": {
-    "mtime": 1798211243.1169631,
-    "seen": 1798211277.7837005,
-    "ast_hash": "ab1df7c1ee4231b80d6fce764098831b",
+    "mtime": 1798537217.8653286,
+    "seen": 1798537697.4681077,
+    "ast_hash": "af650f55447b7d8affed640f58c1fcce",
     "semantic_hash": ""
   },
   "Zez-Backend/src/public/home/images/quacky-logo.png": {
@@ -2435,12 +2435,6 @@
     "ast_hash": "64db898e2443c63511efce52d662abbd",
     "semantic_hash": ""
   },
-  "Zez-Backend/src/public/chat/assets/index-TN2l3Wmw.js": {
-    "mtime": 1798516768.3692663,
-    "seen": 1798516928.7385972,
-    "ast_hash": "e5813d1d5c28febc9e6dcfe3ae0356bc",
-    "semantic_hash": ""
-  },
   "Zez-Backend/web-chat/package.json": {
     "mtime": 1798211544.7346637,
     "seen": 1798516928.7386591,
@@ -2460,9 +2454,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/web-chat/src/App.jsx": {
-    "mtime": 1798516634.5573192,
-    "seen": 1798516928.7386632,
-    "ast_hash": "3c5f0bb6ae93f23953fdc4caa17c017b",
+    "mtime": 1798537302.7801547,
+    "seen": 1798537697.4675262,
+    "ast_hash": "8f45ae567cc77040c746406c51f7111c",
     "semantic_hash": ""
   },
   "Zez-Backend/web-chat/src/components/Avatar.jsx": {
@@ -2478,9 +2472,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/web-chat/src/components/ChatThread.jsx": {
-    "mtime": 1798516634.1567545,
-    "seen": 1798516928.7386668,
-    "ast_hash": "9430735db907a615637c6566058fa0a1",
+    "mtime": 1798537287.0790668,
+    "seen": 1798537697.4675417,
+    "ast_hash": "a63225686d0adc509e31163f93964890",
     "semantic_hash": ""
   },
   "Zez-Backend/web-chat/src/components/LinkedDevicesModal.jsx": {
@@ -2496,15 +2490,15 @@
     "semantic_hash": ""
   },
   "Zez-Backend/web-chat/src/components/ProfileModal.jsx": {
-    "mtime": 1798516558.1169624,
-    "seen": 1798516928.7386703,
-    "ast_hash": "1e442bb8d4a30acf7c21adcd08897baf",
+    "mtime": 1798537251.4455004,
+    "seen": 1798537697.4675584,
+    "ast_hash": "85d9428e409b8d8ebfc22d729e8fe54b",
     "semantic_hash": ""
   },
   "Zez-Backend/web-chat/src/components/QrLogin.jsx": {
-    "mtime": 1798516556.115139,
-    "seen": 1798516928.7386715,
-    "ast_hash": "61a1e65be53a71255392b2d317a8ae8a",
+    "mtime": 1798537287.4338367,
+    "seen": 1798537697.4675639,
+    "ast_hash": "69045708bc3e7a07236afb4bd059ec07",
     "semantic_hash": ""
   },
   "Zez-Backend/web-chat/src/components/Sidebar.jsx": {
@@ -2526,9 +2520,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/web-chat/src/lib/api.js": {
-    "mtime": 1798516504.3081684,
-    "seen": 1798516928.7386765,
-    "ast_hash": "6071e352a13ca71b367d2890a501a803",
+    "mtime": 1798520100.0518084,
+    "seen": 1798537697.4675844,
+    "ast_hash": "02000f0415220b20940900454647c9d3",
     "semantic_hash": ""
   },
   "Zez-Backend/web-chat/src/main.jsx": {
@@ -2550,9 +2544,21 @@
     "semantic_hash": ""
   },
   "roadmap.md": {
-    "mtime": 1798516820.6862867,
-    "seen": 1798516928.738836,
-    "ast_hash": "6db545675f009b26b908b38429af255d",
+    "mtime": 1798537695.4230065,
+    "seen": 1798537697.4681149,
+    "ast_hash": "91a779fe29b071a762fbae19b61b4ebf",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/src/public/chat/assets/index-DpaPNdER.js": {
+    "mtime": 1798537324.2269337,
+    "seen": 1798537697.4672756,
+    "ast_hash": "4fc311ad2ac3ae095987d8fdbd51264d",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/tests/phase19_audit_fixpack.test.js": {
+    "mtime": 1798537501.901986,
+    "seen": 1798537697.4674594,
+    "ast_hash": "4849a5a857b1abcd4270cf1cfcd70034",
     "semantic_hash": ""
   },
   "Zez-Backend/package-lock.json": {

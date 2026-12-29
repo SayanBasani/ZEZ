@@ -161,9 +161,9 @@ function deviceOrWebAuth(req, res, next) {
   return webSessionAuth(req, res, next);
 }
 
-// 1. Register or update chat user
+// 1. Register or update chat user (requires authenticated device Bearer token)
 // POST /api/chat/register
-router.post("/register", async (req, res) => {
+router.post("/register", deviceAuth, async (req, res) => {
   try {
     const rawPhone = req.body.phone_number || req.body.phoneNumber;
     const rawName = req.body.name || req.body.displayName;
@@ -178,22 +178,7 @@ router.post("/register", async (req, res) => {
     const displayName = String(rawName).trim();
     const avatar = rawAvatar || null;
     const status = rawStatus || "Hey there! I am using Zez.";
-
-    // Optional trusted device link when Bearer device token is supplied
-    let linkedDeviceId = null;
-    const authHdr = req.get("authorization") || "";
-    const authMatch = authHdr.match(/^Bearer\s+(\S+)$/i);
-    if (authMatch) {
-      const tokenHash = require("node:crypto").createHash("sha256").update(authMatch[1]).digest("hex");
-      const devRes = await pool.query(
-        `SELECT id FROM public.devices
-         WHERE (token_hash = $1 OR device_details->'app_tokens'->>'quacky' = $1 OR device_details->'app_tokens'->>'zez' = $1)
-           AND registration_status = 'active'
-         LIMIT 1`,
-        [tokenHash]
-      );
-      if (devRes.rows.length > 0) linkedDeviceId = devRes.rows[0].id;
-    }
+    const linkedDeviceId = req.deviceId || null;
 
     // Check if user already exists by exact phone or matching last 10 digits (to merge +91 vs 10-digit)
     const existing = await pool.query(
@@ -515,7 +500,7 @@ router.post("/upload-avatar", requireChatUserAuth, uploadAvatar.single("avatar")
       return res.status(400).json({ success: false, error: validation.error });
     }
 
-    const { userId } = req.body;
+    const targetUserId = (req.body && req.body.userId) || req.authenticatedUserId;
     let relativeUrl;
     let objectKey = null;
     let storageProvider = "local";
@@ -540,7 +525,7 @@ router.post("/upload-avatar", requireChatUserAuth, uploadAvatar.single("avatar")
          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
          ON CONFLICT (object_key) DO NOTHING`,
         [
-          userId || null,
+          targetUserId || null,
           "backblaze_b2",
           uploadResult.bucketName,
           uploadResult.objectKey,
@@ -566,15 +551,16 @@ router.post("/upload-avatar", requireChatUserAuth, uploadAvatar.single("avatar")
       relativeUrl = `/uploads/avatars/${req.file.filename}`;
     }
 
-    if (userId) {
+    if (targetUserId) {
       await pool.query(
         "UPDATE public.chat_users SET avatar_url = $1, last_seen = NOW() WHERE id = $2",
-        [relativeUrl, userId]
+        [relativeUrl, targetUserId]
       );
     }
 
     return res.json({
       success: true,
+      url: relativeUrl,
       avatar_url: relativeUrl,
       objectKey,
       storage: storageProvider
@@ -1286,9 +1272,11 @@ router.get("/live-updates", requireChatUserAuth, async (req, res) => {
 // 7b. Update typing indicator status
 // POST /api/chat/typing
 // Body: { conversationId, userId, isTyping }
-router.post("/typing", requireChatUserAuth, (req, res) => {
+router.post("/typing", requireChatUserAuth, async (req, res) => {
   try {
-    const { conversationId, userId, isTyping } = req.body;
+    const conversationId = req.body.conversationId || req.body.conversation_id;
+    const userId = req.body.userId || req.body.user_id || req.authenticatedUserId;
+    const isTyping = req.body.isTyping !== undefined ? Boolean(req.body.isTyping) : true;
     if (!conversationId || !userId) {
       return res.status(400).json({ error: "conversationId and userId are required." });
     }
@@ -1298,19 +1286,29 @@ router.post("/typing", requireChatUserAuth, (req, res) => {
     } else {
       typingUsers.delete(key);
     }
-    const peers = conversationPeers.get(String(conversationId));
+    let peers = conversationPeers.get(String(conversationId));
+    if (!peers) {
+      const convRow = await pool.query(
+        "SELECT user1_id, user2_id FROM public.chat_conversations WHERE id = $1 LIMIT 1",
+        [conversationId]
+      ).catch(() => ({ rows: [] }));
+      if (convRow.rows && convRow.rows.length > 0) {
+        rememberConversationPeers(conversationId, convRow.rows[0].user1_id, convRow.rows[0].user2_id);
+        peers = conversationPeers.get(String(conversationId));
+      }
+    }
     if (peers) {
       for (const pId of peers) {
         if (String(pId) !== String(userId)) {
           chatEventEmitter.emit(`typing:${pId}`, {
             conversation_id: String(conversationId),
             sender_id: String(userId),
-            is_typing: !!isTyping,
+            is_typing: isTyping,
           });
         }
       }
     }
-    return res.json({ success: true, isTyping: !!isTyping });
+    return res.json({ success: true, isTyping });
   } catch (err) {
     console.error("Error in /api/chat/typing:", err);
     return res.status(500).json({ error: "Failed to update typing status." });

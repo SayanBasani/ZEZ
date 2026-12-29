@@ -7,6 +7,7 @@ const LOGIN_WINDOW_MS = 60 * 1000; // 1 minute window
 const LOGIN_BLOCK_MS = 15 * 60 * 1000; // 15 minute lockout
 
 const API_MAX_REQUESTS = 300;
+const CALL_RELAY_MAX_REQUESTS = 2400; // supports 120ms HTTP fallback audio + video polling during calls
 const API_WINDOW_MS = 60 * 1000; // 1 minute window
 
 function getClientIp(req) {
@@ -62,15 +63,40 @@ function adminLoginRateLimiter(req, res, next) {
   next();
 }
 
+const callRelayRequests = new Map();
+
 function globalApiRateLimiter(req, res, next) {
-  // Exempt static assets and local downloads
-  if (req.path.startsWith('/downloads') || req.path.startsWith('/uploads') || req.path.startsWith('/admin/images') || req.path.endsWith('.apk')) {
+  const path = req.path || '';
+  const pathLower = path.toLowerCase();
+
+  // Exempt static assets, health probes, local downloads, and web UI shells (preserve /api/* throttling)
+  if (
+    path === '/' ||
+    path === '/health' ||
+    path === '/ready' ||
+    path.startsWith('/home') ||
+    path.startsWith('/chat') ||
+    path === '/admin' ||
+    path.startsWith('/admin/') ||
+    path.startsWith('/downloads') ||
+    path.startsWith('/uploads') ||
+    /\.(?:apk|js|mjs|css|png|jpe?g|webp|gif|svg|ico|woff2?|ttf|map)$/.test(pathLower)
+  ) {
     return next();
   }
 
+  const isCallRelayRoute =
+    path.startsWith('/api/call/audio') ||
+    path.startsWith('/api/call/frame') ||
+    path.startsWith('/api/call/status') ||
+    path.startsWith('/api/call/signal');
+
+  const bucketMap = isCallRelayRoute ? callRelayRequests : apiRequests;
+  const maxRequests = isCallRelayRoute ? CALL_RELAY_MAX_REQUESTS : API_MAX_REQUESTS;
+
   const ip = getClientIp(req);
   const now = Date.now();
-  const entry = apiRequests.get(ip) || { count: 0, windowStart: now };
+  const entry = bucketMap.get(ip) || { count: 0, windowStart: now };
 
   if (now - entry.windowStart > API_WINDOW_MS) {
     entry.count = 1;
@@ -78,9 +104,15 @@ function globalApiRateLimiter(req, res, next) {
   } else {
     entry.count += 1;
   }
-  apiRequests.set(ip, entry);
+  bucketMap.set(ip, entry);
 
-  if (entry.count > API_MAX_REQUESTS) {
+  if (bucketMap.size > 10000) {
+    for (const [k, v] of bucketMap.entries()) {
+      if (now - v.windowStart > API_WINDOW_MS) bucketMap.delete(k);
+    }
+  }
+
+  if (entry.count > maxRequests) {
     return res.status(429).json({
       success: false,
       error: 'Rate limit exceeded. Please throttle your requests.',

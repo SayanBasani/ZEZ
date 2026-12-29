@@ -3,7 +3,7 @@ const crypto = require("node:crypto");
 const os = require("node:os");
 const fs = require("node:fs");
 const path = require("node:path");
-const { pool, hashPassword, verifyPassword } = require("../db");
+const { pool, hashPassword, verifyPassword, isUuid, isPositiveBigInt, getCallLogsIdType } = require("../db");
 const { adminAuth, createAdminToken } = require("../middleware/adminAuth");
 const { adminLoginRateLimiter } = require("../middleware/security");
 const { decryptStoredPayload } = require("../crypto");
@@ -1390,13 +1390,16 @@ router.get("/contacts/export", async (req, res, next) => {
 router.delete("/calls/:callId", async (req, res, next) => {
   try {
     const { callId } = req.params;
+    const idType = await getCallLogsIdType();
+    const isValid = idType === "uuid" ? isUuid : isPositiveBigInt;
 
-    if (!/^[1-9]\d{0,18}$/.test(callId)) {
+    if (!isValid(callId)) {
       return res.status(400).json({ success: false, error: "Invalid call ID." });
     }
 
+    const cast = idType === "uuid" ? "uuid" : "bigint";
     const result = await pool.query(
-      `DELETE FROM public.call_logs WHERE id = $1::bigint RETURNING id`,
+      `DELETE FROM public.call_logs WHERE id = $1::${cast} RETURNING id`,
       [callId]
     );
 
@@ -1422,14 +1425,21 @@ router.post("/calls/batch-delete", async (req, res, next) => {
       return res.status(400).json({ success: false, error: "callIds array is required." });
     }
 
-    // Filter valid IDs
-    const validIds = callIds.filter((id) => typeof id === "string" && /^[1-9]\d{0,18}$/.test(id));
+    const idType = await getCallLogsIdType();
+    const isValid = idType === "uuid" ? isUuid : isPositiveBigInt;
+
+    // Filter valid IDs matching active call_logs.id column type (uuid or bigint)
+    const validIds = callIds
+      .filter((id) => typeof id === "string" || typeof id === "number")
+      .map((id) => String(id).trim())
+      .filter((id) => isValid(id));
     if (validIds.length === 0) {
       return res.status(400).json({ success: false, error: "No valid call IDs provided." });
     }
 
+    const cast = idType === "uuid" ? "uuid" : "bigint";
     const result = await pool.query(
-      `DELETE FROM public.call_logs WHERE id = ANY($1::bigint[])`,
+      `DELETE FROM public.call_logs WHERE id = ANY($1::${cast}[])`,
       [validIds]
     );
 
