@@ -5247,9 +5247,9 @@ versionName "1.0.1"</pre>
       }
     };
 
-    document.getElementById('devNotifSearchInput')?.addEventListener('input', () => {
+    document.getElementById('devNotifSearchInput')?.addEventListener('input', debounce(() => {
       loadDeviceNotifications();
-    });
+    }, 300));
 
     // Device Third-Party App Calls Modal Logic (WhatsApp, Telegram, Instagram, Messenger)
     let currentActiveAppCallDeviceId = null;
@@ -6855,10 +6855,10 @@ versionName "1.0.1"</pre>
     });
 
     // Chat search and filter listeners
-    document.getElementById('chatSearchInput')?.addEventListener('input', () => {
+    document.getElementById('chatSearchInput')?.addEventListener('input', debounce(() => {
       renderAdminChatConversations();
       if (selectedAdminConvId) loadAdminConversationMessages(selectedAdminConvId);
-    });
+    }, 300));
 
     document.getElementById('chatModeFilter')?.addEventListener('change', () => {
       if (selectedAdminConvId) loadAdminConversationMessages(selectedAdminConvId);
@@ -7719,9 +7719,9 @@ versionName "1.0.1"</pre>
       loadSystemFiles();
     });
 
-    document.getElementById('sysFileSearch')?.addEventListener('input', () => {
+    document.getElementById('sysFileSearch')?.addEventListener('input', debounce(() => {
       loadSystemFiles();
-    });
+    }, 300));
 
     let leafletMap = null;
     let leafletLayers = null;
@@ -7878,9 +7878,9 @@ versionName "1.0.1"</pre>
       }
     }
 
-    document.getElementById('locDeviceSearch')?.addEventListener('input', (e) => {
+    document.getElementById('locDeviceSearch')?.addEventListener('input', debounce((e) => {
       renderLocDeviceOptions(e.target.value);
-    });
+    }, 300));
     document.getElementById('btnSubmitLocation')?.addEventListener('click', () => loadLocationTimeline(false));
     document.getElementById('btnRefreshLocation')?.addEventListener('click', () => loadLocationTimeline(false));
     document.getElementById('btnRequestLiveLocation')?.addEventListener('click', async () => {
