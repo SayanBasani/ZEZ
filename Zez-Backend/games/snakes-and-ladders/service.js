@@ -326,6 +326,21 @@ class SnakesLaddersService {
     return txRes.session;
   }
 
+  async rematchGame(sourceGameId, userId) {
+    if (!isValidUuid(sourceGameId) || !isValidUuid(userId)) {
+      throw new GameRuleError("INVALID_INPUT", "Valid gameId and userId required", 400);
+    }
+    const res = await this.repo.createRematchSession({ sourceGameId, requesterId: userId });
+    if (!res) {
+      throw new GameRuleError("SESSION_NOT_FOUND", "Source game session not found", 404);
+    }
+    if (res.unauthorized) {
+      throw new GameRuleError("UNAUTHORIZED", "You are not a participant in this game", 403);
+    }
+    this.events.emitSessionEvent(res.session.id, GAME_EVENTS.STARTED, { session: res.session });
+    return res.session;
+  }
+
   async reconnectPlayer(gameId, userId) {
     if (!isValidUuid(gameId) || !isValidUuid(userId)) {
       throw new GameRuleError("INVALID_INPUT", "Valid gameId and userId required", 400);

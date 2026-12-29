@@ -200,6 +200,15 @@ function createSnakesLaddersController({ service, events, authMiddleware }) {
     }
   });
 
+  router.post("/:gameId/rematch", async (req, res) => {
+    try {
+      const session = await service.rematchGame(req.params.gameId, req.authenticatedUserId);
+      return res.json({ success: true, session, game: session });
+    } catch (err) {
+      return handleError(res, err);
+    }
+  });
+
   router.post("/:gameId/resign", async (req, res) => {
     try {
       const session = await service.resignGame(req.params.gameId, req.authenticatedUserId);

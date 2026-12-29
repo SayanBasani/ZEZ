@@ -1,25 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="?attr/colorThemeBackground">
+
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="?attr/colorThemeBackground"
     android:paddingHorizontal="12dp"
     android:paddingTop="8dp"
     android:paddingBottom="10dp">
 
-    <!-- 8.1 Game Header -->
+    <!-- 8.1 Game Header (48dp touch targets) -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="44dp"
+        android:layout_height="48dp"
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
         <ImageButton
             android:id="@+id/btn_sl_back"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_arrow_back"
             app:tint="?attr/colorThemeTextPrimary"
@@ -75,8 +79,8 @@
 
         <ImageButton
             android:id="@+id/btn_sl_history"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_history"
             app:tint="?attr/colorThemeIconTint"
@@ -84,8 +88,8 @@
 
         <ImageButton
             android:id="@+id/btn_sl_menu"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_more_vert"
             app:tint="?attr/colorThemeTextPrimary"
@@ -415,8 +419,8 @@
 
         <ImageButton
             android:id="@+id/btn_sl_rules"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_info"
             app:tint="?attr/colorThemeIconTint"
@@ -424,17 +428,17 @@
 
         <ImageButton
             android:id="@+id/btn_sl_sound"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_volume_up"
             app:tint="?attr/colorThemeIconTint"
-            android:contentDescription="Toggle Sound" />
+            android:contentDescription="Audio and Haptics Settings" />
 
         <ImageButton
             android:id="@+id/btn_sl_exit"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_close"
             app:tint="?attr/colorThemeTextSecondary"
@@ -442,3 +446,12 @@
     </LinearLayout>
 
 </LinearLayout>
+
+    <com.zez.app.games.ConfettiOverlayView
+        android:id="@+id/confetti_sl_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:elevation="16dp"
+        android:visibility="gone" />
+
+</FrameLayout>

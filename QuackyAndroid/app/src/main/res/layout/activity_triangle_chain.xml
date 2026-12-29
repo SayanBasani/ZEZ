@@ -19,11 +19,11 @@
 
         <ImageButton
             android:id="@+id/btn_tc_back"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Back"
-            android:padding="8dp"
+            android:padding="12dp"
             android:src="@drawable/ic_arrow_back"
             app:tint="#F8FAFC" />
 
@@ -80,21 +80,21 @@
 
         <ImageButton
             android:id="@+id/btn_tc_sound"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Toggle Sound"
-            android:padding="8dp"
+            android:contentDescription="Audio and Haptics Settings"
+            android:padding="12dp"
             android:src="@drawable/ic_volume_up"
             app:tint="#F8FAFC" />
 
         <ImageButton
             android:id="@+id/btn_tc_how_to_play"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="How to Play"
-            android:padding="8dp"
+            android:padding="12dp"
             android:src="@drawable/ic_info"
             app:tint="#F8FAFC" />
 
@@ -524,8 +524,31 @@
                         app:cornerRadius="14dp"
                         app:strokeColor="#475569" />
                 </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_tc_overlay_peek"
+                    style="@style/Widget.MaterialComponents.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="8dp"
+                    android:paddingHorizontal="18dp"
+                    android:text="Peek Board"
+                    android:textAllCaps="false"
+                    android:textColor="#38BDF8"
+                    android:textSize="13.5sp"
+                    android:textStyle="bold"
+                    app:icon="@drawable/ic_visibility"
+                    app:iconPadding="8dp"
+                    app:iconTint="#38BDF8" />
             </LinearLayout>
         </FrameLayout>
+
+        <com.zez.app.games.ConfettiOverlayView
+            android:id="@+id/confetti_tc_overlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:elevation="14dp"
+            android:visibility="gone" />
     </FrameLayout>
 
     <!-- Post-Game Bottom Actions -->
@@ -555,7 +578,7 @@
             android:id="@+id/btn_tc_back_chat"
             style="@style/Widget.MaterialComponents.Button.OutlinedButton"
             android:layout_width="0dp"
-            android:layout_height="46dp"
+            android:layout_height="48dp"
             android:layout_marginStart="6dp"
             android:layout_weight="1"
             android:text="Back to Chat"
@@ -565,6 +588,23 @@
             android:textStyle="bold"
             app:cornerRadius="12dp"
             app:strokeColor="#475569" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_tc_restore_result"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:layout_marginStart="6dp"
+            android:minWidth="48dp"
+            android:paddingHorizontal="12dp"
+            android:text="Result"
+            android:textAllCaps="false"
+            android:textColor="#38BDF8"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:visibility="gone"
+            app:cornerRadius="12dp"
+            app:strokeColor="#38BDF8" />
     </LinearLayout>
 
 </LinearLayout>

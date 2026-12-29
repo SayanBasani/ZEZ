@@ -1,12 +1,16 @@
 package com.zez.app.games;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -15,9 +19,12 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.transition.AutoTransition;
+import androidx.transition.TransitionManager;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.color.MaterialColors;
 import com.zez.app.R;
 import com.zez.app.games.snakesladders.SnakesLaddersHistoryActivity;
 import com.zez.app.games.trianglechain.TriangleChainActivity;
@@ -61,12 +68,14 @@ public class GameSetupActivity extends AppCompatActivity {
     private TextView tvTitle;
     private TextView tvSubtitle;
     private TextView tvStepBadge;
+    private ViewGroup setupStepsContainer;
     private View stepLobby;
     private View stepMode;
     private View stepBoard;
     private View stepDifficulty;
 
-    private TextView tvModeGameIcon;
+    private View frameModeGameBadge;
+    private ImageView ivModeGameIcon;
     private TextView tvModeGameName;
     private TextView tvModeGameConfig;
     private TextView tvModePresencePill;
@@ -181,12 +190,14 @@ public class GameSetupActivity extends AppCompatActivity {
         tvTitle = findViewById(R.id.tv_setup_title);
         tvSubtitle = findViewById(R.id.tv_setup_subtitle);
         tvStepBadge = findViewById(R.id.tv_setup_step_badge);
+        setupStepsContainer = findViewById(R.id.container_setup_steps);
         stepLobby = findViewById(R.id.step_game_lobby);
         stepMode = findViewById(R.id.step_mode_select);
         stepBoard = findViewById(R.id.step_board_select);
         stepDifficulty = findViewById(R.id.step_difficulty_select);
 
-        tvModeGameIcon = findViewById(R.id.tv_mode_game_icon);
+        frameModeGameBadge = findViewById(R.id.frame_mode_game_badge);
+        ivModeGameIcon = findViewById(R.id.iv_mode_game_icon);
         tvModeGameName = findViewById(R.id.tv_mode_game_name);
         tvModeGameConfig = findViewById(R.id.tv_mode_game_config);
         tvModePresencePill = findViewById(R.id.tv_mode_presence_pill);
@@ -288,6 +299,11 @@ public class GameSetupActivity extends AppCompatActivity {
     }
 
     private void renderCurrentStep() {
+        if (setupStepsContainer != null && ValueAnimator.areAnimatorsEnabled() && getAnimatorDurationScale() > 0f) {
+            AutoTransition transition = new AutoTransition();
+            transition.setDuration(190L);
+            TransitionManager.beginDelayedTransition(setupStepsContainer, transition);
+        }
         GameSetupStateMachine.SetupStep step = stateMachine.getCurrentStep();
         stepLobby.setVisibility(step == GameSetupStateMachine.SetupStep.GAME_LOBBY ? View.VISIBLE : View.GONE);
         stepMode.setVisibility(step == GameSetupStateMachine.SetupStep.MODE_SELECT ? View.VISIBLE : View.GONE);
@@ -341,17 +357,20 @@ public class GameSetupActivity extends AppCompatActivity {
 
         switch (game) {
             case TRIANGLE_CHAIN:
-                tvModeGameIcon.setText("🔺");
+                if (ivModeGameIcon != null) ivModeGameIcon.setImageResource(R.drawable.ic_game_triangle_chain);
+                if (frameModeGameBadge != null) frameModeGameBadge.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#0E7490")));
                 tvModeGameName.setText("Triangle Chain");
                 tvModeGameConfig.setText("Standard 61 or Compact 37 · First to 21 triangles");
                 break;
             case TIC_TAC_TOE:
-                tvModeGameIcon.setText("X O");
+                if (ivModeGameIcon != null) ivModeGameIcon.setImageResource(R.drawable.ic_game_tictactoe);
+                if (frameModeGameBadge != null) frameModeGameBadge.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#2563EB")));
                 tvModeGameName.setText("Tic-Tac-Toe");
                 tvModeGameConfig.setText("3×3 live grid · Round scoreboard & rematch");
                 break;
             case SNAKES_LADDERS:
-                tvModeGameIcon.setText("🎲");
+                if (ivModeGameIcon != null) ivModeGameIcon.setImageResource(R.drawable.ic_game_snakes_ladders);
+                if (frameModeGameBadge != null) frameModeGameBadge.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#059669")));
                 tvModeGameName.setText("Snakes & Ladders");
                 tvModeGameConfig.setText("10×10 board · Live dice rolls");
                 break;
@@ -414,9 +433,18 @@ public class GameSetupActivity extends AppCompatActivity {
         }
     }
 
+    private float getAnimatorDurationScale() {
+        try {
+            return Settings.Global.getFloat(getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1.0f);
+        } catch (Exception ignored) {
+            return 1.0f;
+        }
+    }
+
     private void styleSelectableCard(@NonNull MaterialCardView card, boolean selected, int accentColor) {
         float d = getResources().getDisplayMetrics().density;
-        card.setStrokeColor(selected ? accentColor : Color.parseColor("#2E3B56"));
+        int defaultBorder = MaterialColors.getColor(card, R.attr.colorThemeBorder, Color.parseColor("#2E3B56"));
+        card.setStrokeColor(selected ? accentColor : defaultBorder);
         card.setStrokeWidth(Math.round((selected ? 2.2f : 1.2f) * d));
     }
 

@@ -45,8 +45,9 @@ public final class TicTacToeLocalEngine {
         s.guestName = "AI Bot (" + difficulty.displayName + ")";
         s.guestJoined = true;
         s.status = "playing";
-        s.currentTurn = humanUserId;
         s.roundNumber = Math.max(1, roundNumber);
+        // Alternate who opens each round cleanly (odd rounds: Human X; even rounds: AI Bot O)
+        s.currentTurn = (s.roundNumber % 2 == 0) ? BOT_USER_ID : humanUserId;
         s.hostScore = Math.max(0, hostScore);
         s.guestScore = Math.max(0, guestScore);
         s.drawsCount = Math.max(0, drawsCount);

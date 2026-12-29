@@ -9,19 +9,28 @@ import android.graphics.CornerPathEffect;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RadialGradient;
+import android.graphics.Rect;
 import android.graphics.Shader;
+import android.os.Bundle;
 import android.provider.Settings;
 import android.util.AttributeSet;
-import android.view.HapticFeedbackConstants;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import androidx.customview.widget.ExploreByTouchHelper;
+
+import com.zez.app.games.GameAudioManager;
 
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -113,6 +122,7 @@ public class TriangleChainBoardView extends View {
     private final Path symbolPath = new Path();
     private final int[] tempWinLoc = new int[2];
     private final Set<Integer> fallbackEmptyEdges = Collections.emptySet();
+    private PegTouchHelper pegTouchHelper;
 
     private Bitmap staticBoardBitmap;
     private Canvas staticBoardCanvas;
@@ -261,6 +271,30 @@ public class TriangleChainBoardView extends View {
         pegSelectedPaint.setStyle(Paint.Style.FILL);
 
         applyTurnPreviewColors(0);
+
+        pegTouchHelper = new PegTouchHelper(this);
+        ViewCompat.setAccessibilityDelegate(this, pegTouchHelper);
+        setFocusable(true);
+    }
+
+    @Override
+    protected boolean dispatchHoverEvent(MotionEvent event) {
+        return (pegTouchHelper != null && pegTouchHelper.dispatchHoverEvent(event))
+                || super.dispatchHoverEvent(event);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        return (pegTouchHelper != null && pegTouchHelper.dispatchKeyEvent(event))
+                || super.dispatchKeyEvent(event);
+    }
+
+    @Override
+    protected void onFocusChanged(boolean gainFocus, int direction, @Nullable Rect previouslyFocusedRect) {
+        super.onFocusChanged(gainFocus, direction, previouslyFocusedRect);
+        if (pegTouchHelper != null) {
+            pegTouchHelper.onFocusChanged(gainFocus, direction, previouslyFocusedRect);
+        }
     }
 
     private void applyTurnPreviewColors(int playerIndex) {
@@ -759,9 +793,10 @@ public class TriangleChainBoardView extends View {
                 }
                 if (selectedStartPegId >= 0 && nearest >= 0 && validTargetPegIds.contains(nearest)) {
                     int start = selectedStartPegId;
-                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    GameAudioManager.performHaptic(this, GameAudioManager.HapticEvent.MOVE_PLACE);
                     clearSelection();
                     if (bandListener != null) bandListener.onBandSelected(start, nearest);
+                    if (pegTouchHelper != null) pegTouchHelper.invalidateRoot();
                     return true;
                 }
                 if (nearest >= 0) {
@@ -774,11 +809,13 @@ public class TriangleChainBoardView extends View {
                         dragX = x;
                         dragY = y;
                         hoverTargetPegId = -1;
-                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                        GameAudioManager.performHaptic(this, GameAudioManager.HapticEvent.PEG_SELECT);
                         startTargetPulse();
                         invalidate();
+                        if (pegTouchHelper != null) pegTouchHelper.invalidateRoot();
                         return true;
                     }
+                    GameAudioManager.performHaptic(this, GameAudioManager.HapticEvent.INVALID_REJECT);
                 }
                 clearSelection();
                 return true;
@@ -792,7 +829,7 @@ public class TriangleChainBoardView extends View {
                     dragY = y;
                     int nextHover = (nearest >= 0 && validTargetPegIds.contains(nearest)) ? nearest : -1;
                     if (nextHover != hoverTargetPegId && nextHover >= 0) {
-                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                        GameAudioManager.performHaptic(this, GameAudioManager.HapticEvent.HOVER_SNAP);
                     }
                     hoverTargetPegId = nextHover;
                     invalidate();
@@ -810,9 +847,10 @@ public class TriangleChainBoardView extends View {
                     if (hoverTargetPegId >= 0 && validTargetPegIds.contains(hoverTargetPegId)) {
                         int start = selectedStartPegId;
                         int end = hoverTargetPegId;
-                        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                        GameAudioManager.performHaptic(this, GameAudioManager.HapticEvent.MOVE_PLACE);
                         clearSelection();
                         if (bandListener != null) bandListener.onBandSelected(start, end);
+                        if (pegTouchHelper != null) pegTouchHelper.invalidateRoot();
                         return true;
                     }
                     invalidate();
@@ -821,6 +859,81 @@ public class TriangleChainBoardView extends View {
                 break;
         }
         return super.onTouchEvent(event);
+    }
+
+    private final class PegTouchHelper extends ExploreByTouchHelper {
+        PegTouchHelper(@NonNull View host) {
+            super(host);
+        }
+
+        @Override
+        protected int getVirtualViewAt(float x, float y) {
+            if (pegScreenX == null) return INVALID_ID;
+            float density = getResources().getDisplayMetrics().density;
+            float hitRadius = Math.max(24f * density, boardScale * 0.58f);
+            int nearest = findNearestPeg(x, y, hitRadius);
+            return nearest >= 0 ? nearest : INVALID_ID;
+        }
+
+        @Override
+        protected void getVisibleVirtualViews(List<Integer> virtualViewIds) {
+            if (pegScreenX == null || topology == null) return;
+            for (int i = 0; i < topology.pegs.size(); i++) {
+                virtualViewIds.add(i);
+            }
+        }
+
+        @Override
+        protected void onPopulateNodeForVirtualView(int virtualViewId, @NonNull AccessibilityNodeInfoCompat node) {
+            if (pegScreenX == null || virtualViewId < 0 || virtualViewId >= pegScreenX.length) {
+                node.setContentDescription("Board peg");
+                node.setBoundsInParent(new Rect(0, 0, 1, 1));
+                return;
+            }
+            float d = getResources().getDisplayMetrics().density;
+            int half = Math.round(Math.max(24f * d, pegRadiusPx * 1.4f));
+            int cx = Math.round(pegScreenX[virtualViewId]);
+            int cy = Math.round(pegScreenY[virtualViewId]);
+            node.setBoundsInParent(new Rect(cx - half, cy - half, cx + half, cy + half));
+            node.setClickable(interactionEnabled);
+            node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK);
+
+            if (virtualViewId == selectedStartPegId) {
+                node.setContentDescription("Peg " + (virtualViewId + 1) + ", selected start peg");
+            } else if (selectedStartPegId >= 0 && validTargetPegIds.contains(virtualViewId)) {
+                node.setContentDescription("Peg " + (virtualViewId + 1) + ", valid 4-peg target");
+            } else {
+                node.setContentDescription("Peg " + (virtualViewId + 1));
+            }
+        }
+
+        @Override
+        protected boolean onPerformActionForVirtualView(int virtualViewId, int action, @Nullable Bundle arguments) {
+            if (action != AccessibilityNodeInfoCompat.ACTION_CLICK || !interactionEnabled) return false;
+            if (pegScreenX == null || virtualViewId < 0 || virtualViewId >= pegScreenX.length) return false;
+            if (selectedStartPegId >= 0 && validTargetPegIds.contains(virtualViewId)) {
+                int start = selectedStartPegId;
+                GameAudioManager.performHaptic(TriangleChainBoardView.this, GameAudioManager.HapticEvent.MOVE_PLACE);
+                clearSelection();
+                if (bandListener != null) bandListener.onBandSelected(start, virtualViewId);
+                invalidateRoot();
+                return true;
+            }
+            Set<Integer> covered = sessionState != null ? sessionState.coveredEdges : fallbackEmptyEdges;
+            Set<Integer> targets = topology.findValidTargetsForPeg(virtualViewId, covered);
+            if (!targets.isEmpty()) {
+                selectedStartPegId = virtualViewId;
+                validTargetPegIds = targets;
+                isDragging = false;
+                GameAudioManager.performHaptic(TriangleChainBoardView.this, GameAudioManager.HapticEvent.PEG_SELECT);
+                startTargetPulse();
+                invalidate();
+                invalidateRoot();
+                return true;
+            }
+            GameAudioManager.performHaptic(TriangleChainBoardView.this, GameAudioManager.HapticEvent.INVALID_REJECT);
+            return false;
+        }
     }
 
     private int findNearestPeg(float x, float y, float maxDist) {

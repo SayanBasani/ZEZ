@@ -17,6 +17,8 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.button.MaterialButton;
 import com.zez.app.R;
+import com.zez.app.games.ConfettiOverlayView;
+import com.zez.app.games.GameAudioManager;
 import com.zez.app.games.GameUiHelper;
 import com.zez.app.theme.ThemeManager;
 
@@ -45,6 +47,9 @@ public class TriangleChainActivity extends AppCompatActivity {
     private MaterialButton btnBackChat;
     private MaterialButton btnOverlayRematch;
     private MaterialButton btnOverlayHome;
+    private MaterialButton btnOverlayPeek;
+    private MaterialButton btnRestoreResult;
+    private ConfettiOverlayView confettiOverlay;
     private LinearLayout layoutBottomActions;
     private View layoutResultOverlay;
     private LinearLayout cardP1;
@@ -148,6 +153,9 @@ public class TriangleChainActivity extends AppCompatActivity {
         btnBackChat = findViewById(R.id.btn_tc_back_chat);
         btnOverlayRematch = findViewById(R.id.btn_tc_overlay_rematch);
         btnOverlayHome = findViewById(R.id.btn_tc_overlay_home);
+        btnOverlayPeek = findViewById(R.id.btn_tc_overlay_peek);
+        btnRestoreResult = findViewById(R.id.btn_tc_restore_result);
+        confettiOverlay = findViewById(R.id.confetti_tc_overlay);
         layoutBottomActions = findViewById(R.id.layout_tc_bottom_actions);
         layoutResultOverlay = findViewById(R.id.layout_tc_result_overlay);
         cardP1 = findViewById(R.id.card_tc_p1);
@@ -239,20 +247,23 @@ public class TriangleChainActivity extends AppCompatActivity {
     }
 
     private void showAudioSettingsDialog() {
-        final String[] labels = {"Sound Effects", "Voice Announcements (DUO / TRIO / TRIANGO)", "Background Music"};
+        final String[] labels = {
+                "Sound Effects",
+                "Voice Announcements (DUO / TRIO / TRIANGO)",
+                "Background Music",
+                "Haptic Feedback"
+        };
         final boolean[] checked = {
                 TriangleChainAudioManager.isSoundEnabled(this),
                 TriangleChainAudioManager.isVoiceEnabled(this),
-                TriangleChainAudioManager.isMusicEnabled(this)
+                TriangleChainAudioManager.isMusicEnabled(this),
+                GameAudioManager.isHapticsEnabled(this)
         };
         new AlertDialog.Builder(this)
-                .setTitle("Triangle Chain Audio")
+                .setTitle("Audio & Haptics")
                 .setMultiChoiceItems(labels, checked, (dialog, which, isChecked) -> {
                     if (which == 0) {
                         TriangleChainAudioManager.setSoundEnabled(this, isChecked);
-                        if (!isChecked && audioManager != null) {
-                            // SFX muted independently; music/voice remain untouched
-                        }
                     } else if (which == 1) {
                         TriangleChainAudioManager.setVoiceEnabled(this, isChecked);
                     } else if (which == 2) {
@@ -260,6 +271,8 @@ public class TriangleChainActivity extends AppCompatActivity {
                         if (audioManager != null) {
                             audioManager.syncMusicPlayback();
                         }
+                    } else if (which == 3) {
+                        GameAudioManager.setHapticsEnabled(this, isChecked);
                     }
                     updateSoundIcon();
                 })
@@ -274,6 +287,20 @@ public class TriangleChainActivity extends AppCompatActivity {
         btnEndGame.setOnClickListener(v -> confirmResign());
         btnRematch.setOnClickListener(v -> triggerRematch());
         if (btnOverlayRematch != null) btnOverlayRematch.setOnClickListener(v -> triggerRematch());
+        if (btnOverlayPeek != null) {
+            btnOverlayPeek.setOnClickListener(v -> {
+                if (layoutResultOverlay != null) layoutResultOverlay.setVisibility(View.GONE);
+                layoutBottomActions.setVisibility(View.VISIBLE);
+                if (btnRestoreResult != null) btnRestoreResult.setVisibility(View.VISIBLE);
+            });
+        }
+        if (btnRestoreResult != null) {
+            btnRestoreResult.setOnClickListener(v -> {
+                layoutBottomActions.setVisibility(View.GONE);
+                btnRestoreResult.setVisibility(View.GONE);
+                if (layoutResultOverlay != null) layoutResultOverlay.setVisibility(View.VISIBLE);
+            });
+        }
         if (btnSound != null) {
             btnSound.setOnClickListener(v -> showAudioSettingsDialog());
         }
@@ -645,6 +672,7 @@ public class TriangleChainActivity extends AppCompatActivity {
             boolean isMyTurn = myUserId != null && myUserId.equals(session.currentTurnPlayerId);
             boardView.setInteractionEnabled(isMyTurn && !isActionInFlight && !isTokenFlightActive);
             layoutBottomActions.setVisibility(View.GONE);
+            if (btnRestoreResult != null) btnRestoreResult.setVisibility(View.GONE);
             if (layoutResultOverlay != null) layoutResultOverlay.setVisibility(View.GONE);
             btnEndGame.setVisibility(View.VISIBLE);
             if (isMyTurn) {
@@ -734,6 +762,10 @@ public class TriangleChainActivity extends AppCompatActivity {
                             .alpha(1f).scaleX(1f).scaleY(1f)
                             .setDuration(260)
                             .start();
+                    if (!session.isDraw && session.winnerId != null && !isAbandoned) {
+                        GameAudioManager.performHaptic(boardView, GameAudioManager.HapticEvent.WIN_CONFIRM);
+                        if (confettiOverlay != null) confettiOverlay.launchBurst();
+                    }
                 }
             }
         }
@@ -827,6 +859,8 @@ public class TriangleChainActivity extends AppCompatActivity {
                 initialBoardSize);
         gameId = fresh.id;
         feedbackEngine.resetForNewSession(fresh.id);
+        if (confettiOverlay != null) confettiOverlay.stop();
+        if (btnRestoreResult != null) btnRestoreResult.setVisibility(View.GONE);
         if (layoutResultOverlay != null) layoutResultOverlay.setVisibility(View.GONE);
         if (comboView != null) {
             comboView.animate().cancel();
@@ -932,6 +966,8 @@ public class TriangleChainActivity extends AppCompatActivity {
                     gameId = data.id;
                     currentVersion = 0;
                     feedbackEngine.resetForNewSession(data.id);
+                    if (confettiOverlay != null) confettiOverlay.stop();
+                    if (btnRestoreResult != null) btnRestoreResult.setVisibility(View.GONE);
                     if (layoutResultOverlay != null) layoutResultOverlay.setVisibility(View.GONE);
                     if (comboView != null) {
                         comboView.animate().cancel();

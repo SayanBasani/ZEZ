@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/colorThemeBackground"
+    android:background="?attr/colorThemeBackground">
+
+<ScrollView
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
     android:fillViewport="true">
 
     <LinearLayout
@@ -25,8 +29,9 @@
 
             <ImageButton
                 android:id="@+id/btn_ttt_back"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:padding="12dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Leave game view"
                 android:src="@drawable/ic_close"
@@ -77,10 +82,23 @@
                     android:textSize="12sp" />
             </LinearLayout>
 
+            <ImageButton
+                android:id="@+id/btn_ttt_sound"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginEnd="4dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Audio and Haptics Settings"
+                android:padding="12dp"
+                android:src="@drawable/ic_volume_up"
+                app:tint="?attr/colorThemeIconTint" />
+
             <TextView
                 android:id="@+id/btn_ttt_end_game"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:gravity="center"
                 android:background="@drawable/bg_pill_badge"
                 android:backgroundTint="#EF4444"
                 android:paddingHorizontal="14dp"
@@ -235,15 +253,31 @@
                 android:paddingHorizontal="16dp"
                 android:paddingVertical="12dp">
 
-                <TextView
-                    android:id="@+id/tv_ttt_status"
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:gravity="center"
-                    android:text="Connecting to arena..."
-                    android:textColor="?attr/colorThemeTextPrimary"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
+                    android:orientation="horizontal">
+
+                    <ProgressBar
+                        android:id="@+id/pb_ttt_bot_thinking"
+                        style="?android:attr/progressBarStyleSmall"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:layout_marginEnd="8dp"
+                        android:indeterminateTint="#FB7185"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/tv_ttt_status"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="Connecting to arena..."
+                        android:textColor="?attr/colorThemeTextPrimary"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
 
                 <TextView
                     android:id="@+id/tv_ttt_substatus"
@@ -441,3 +475,12 @@
 
     </LinearLayout>
 </ScrollView>
+
+    <com.zez.app.games.ConfettiOverlayView
+        android:id="@+id/confetti_ttt_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:elevation="14dp"
+        android:visibility="gone" />
+
+</FrameLayout>

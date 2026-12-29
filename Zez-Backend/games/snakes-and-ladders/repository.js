@@ -321,6 +321,69 @@ class SnakesLaddersRepository {
     }
   }
 
+  async createRematchSession({ sourceGameId, requesterId }) {
+    await this.init();
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const srcRes = await client.query(
+        "SELECT * FROM public.sl_sessions WHERE id = $1 FOR UPDATE",
+        [sourceGameId]
+      );
+      if (srcRes.rows.length === 0) {
+        await client.query("ROLLBACK");
+        return null;
+      }
+      const src = srcRes.rows[0];
+      if (src.player1_id !== requesterId && src.player2_id !== requesterId) {
+        await client.query("ROLLBACK");
+        return { unauthorized: true };
+      }
+
+      const nextStarterIdx = src.current_turn_index === 0 ? 1 : 0;
+      const firstTurnUserId = nextStarterIdx === 0 ? src.player1_id : src.player2_id;
+      const newGameId = crypto.randomUUID();
+      const playerIds = [src.player1_id, src.player2_id];
+
+      await client.query(
+        `INSERT INTO public.sl_sessions (
+           id, conversation_id, invitation_id, game_type, status,
+           player1_id, player2_id, current_turn_player_id, current_turn_index,
+           board_configuration_version, state_version
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 1)`,
+        [
+          newGameId,
+          src.conversation_id,
+          src.invitation_id,
+          GAME_TYPE,
+          SESSION_STATUS.ACTIVE,
+          src.player1_id,
+          src.player2_id,
+          firstTurnUserId,
+          nextStarterIdx,
+          src.board_configuration_version || "sl-board-v1",
+        ]
+      );
+
+      for (let i = 0; i < playerIds.length; i++) {
+        await client.query(
+          `INSERT INTO public.sl_player_states (
+             game_id, user_id, seat_index, token_color, current_position, turn_count, consecutive_sixes, connected_status
+           ) VALUES ($1, $2, $3, $4, 0, 0, 0, $5)`,
+          [newGameId, playerIds[i], i, DEFAULT_PLAYER_COLORS[i], CONNECTION_STATUS.ONLINE]
+        );
+      }
+
+      await client.query("COMMIT");
+      return { session: await this.getSessionSnapshot(newGameId) };
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
   async getSessionSnapshot(gameId, client = this.pool) {
     await this.init();
     const sesRes = await client.query("SELECT * FROM public.sl_sessions WHERE id = $1", [gameId]);

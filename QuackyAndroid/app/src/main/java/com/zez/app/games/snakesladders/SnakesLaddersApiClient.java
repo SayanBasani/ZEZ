@@ -396,6 +396,16 @@ public final class SnakesLaddersApiClient {
         }, cb);
     }
 
+    public static void rematchGame(Context ctx, String gameId, String userId,
+                                   ApiCallback<SnakesLaddersModels.SessionState> cb) {
+        JsonObject body = new JsonObject();
+        body.addProperty("userId", userId);
+        Request req = authedBuilder(ctx, baseUrl(ctx) + "/" + Uri.encode(gameId) + "/rematch", userId)
+                .post(RequestBody.create(body.toString(), JSON))
+                .build();
+        enqueueJsonCall(req, json -> parseSession(json.getAsJsonObject("session")), cb);
+    }
+
     public static void resignGame(Context ctx, String gameId, String userId,
                                   ApiCallback<SnakesLaddersModels.SessionState> cb) {
         JsonObject body = new JsonObject();

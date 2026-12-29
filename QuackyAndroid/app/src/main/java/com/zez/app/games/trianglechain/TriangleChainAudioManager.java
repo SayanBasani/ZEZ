@@ -51,6 +51,9 @@ public final class TriangleChainAudioManager {
     private int sfxComboTrio = 0;
     private int sfxComboTriango = 0;
     private int sfxVictory = 0;
+    private int sfxVoiceDuo = 0;
+    private int sfxVoiceTrio = 0;
+    private int sfxVoiceTriango = 0;
 
     private TextToSpeech tts;
     private volatile boolean ttsReady = false;
@@ -78,7 +81,9 @@ public final class TriangleChainAudioManager {
     }
 
     public static void setSoundEnabled(@NonNull Context context, boolean enabled) {
-        getPrefs(context).edit().putBoolean(KEY_SOUND_ENABLED, enabled).commit();
+        Context app = context.getApplicationContext();
+        getPrefs(app).edit().putBoolean(KEY_SOUND_ENABLED, enabled).apply();
+        com.zez.app.games.GameAudioManager.setSoundEnabled(app, enabled);
     }
 
     public static boolean isVoiceEnabled(@NonNull Context context) {
@@ -86,7 +91,7 @@ public final class TriangleChainAudioManager {
     }
 
     public static void setVoiceEnabled(@NonNull Context context, boolean enabled) {
-        getPrefs(context).edit().putBoolean(KEY_VOICE_ENABLED, enabled).commit();
+        getPrefs(context).edit().putBoolean(KEY_VOICE_ENABLED, enabled).apply();
     }
 
     public static boolean isMusicEnabled(@NonNull Context context) {
@@ -94,7 +99,7 @@ public final class TriangleChainAudioManager {
     }
 
     public static void setMusicEnabled(@NonNull Context context, boolean enabled) {
-        getPrefs(context).edit().putBoolean(KEY_MUSIC_ENABLED, enabled).commit();
+        getPrefs(context).edit().putBoolean(KEY_MUSIC_ENABLED, enabled).apply();
     }
 
     public static boolean shouldPlaySfx(boolean soundEnabled, boolean sampleLoaded, boolean released, boolean ringerSilent) {
@@ -135,6 +140,9 @@ public final class TriangleChainAudioManager {
             sfxComboTrio = soundPool.load(appContext, R.raw.tc_sfx_combo_trio, 1);
             sfxComboTriango = soundPool.load(appContext, R.raw.tc_sfx_combo_triango, 1);
             sfxVictory = soundPool.load(appContext, R.raw.tc_sfx_victory, 1);
+            sfxVoiceDuo = soundPool.load(appContext, R.raw.tc_voice_duo, 1);
+            sfxVoiceTrio = soundPool.load(appContext, R.raw.tc_voice_trio, 1);
+            sfxVoiceTriango = soundPool.load(appContext, R.raw.tc_voice_triango, 1);
         } catch (Exception ignored) {
             soundPool = null;
         }
@@ -194,18 +202,18 @@ public final class TriangleChainAudioManager {
                 break;
             case COMBO_DUO:
                 playSfx(sfxComboDuo);
-                speak("Duo");
+                speakComboCue("Duo", sfxVoiceDuo);
                 break;
             case COMBO_TRIO:
                 playSfx(sfxComboTrio);
-                speak("Trio");
+                speakComboCue("Trio", sfxVoiceTrio);
                 break;
             case WIN_TRIANGO:
                 playSfx(sfxComboTriango);
                 mainHandler.postDelayed(() -> {
                     if (!released) playSfx(sfxVictory);
                 }, 260L);
-                speak("Triango");
+                speakComboCue("Triango", sfxVoiceTriango);
                 break;
             case DRAW:
             case RESIGNED:
@@ -234,6 +242,26 @@ public final class TriangleChainAudioManager {
         try {
             soundPool.play(soundId, SFX_VOLUME, SFX_VOLUME, 1, 0, 1.0f);
         } catch (Exception ignored) {}
+    }
+
+    private void speakComboCue(@NonNull String phrase, int bundledSampleId) {
+        if (released || !isVoiceEnabled(appContext) || !isSystemAudioAllowed()) {
+            return;
+        }
+        long now = android.os.SystemClock.uptimeMillis();
+        if (phrase.equals(lastSpokenPhrase) && (now - lastSpokenMs) < SPEECH_DEDUPE_MS) {
+            return;
+        }
+        if (soundPool != null && bundledSampleId > 0 && loadedSampleIds.contains(bundledSampleId)) {
+            lastSpokenPhrase = phrase;
+            lastSpokenMs = now;
+            duckBgmTemporarily();
+            try {
+                soundPool.play(bundledSampleId, 0.92f, 0.92f, 1, 0, 1.0f);
+                return;
+            } catch (Exception ignored) {}
+        }
+        speak(phrase);
     }
 
     private void speak(@Nullable String phrase) {

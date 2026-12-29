@@ -44,16 +44,22 @@ public class TicTacToeLocalEngineTest {
         // No moves accepted after win
         assertNull(TicTacToeLocalEngine.applyMove(s, TicTacToeLocalEngine.BOT_USER_ID, 5));
 
-        // Replay starts Round 2 with empty board and preserved score
+        // Replay starts Round 2 with empty board, preserved score, and alternating starter (Bot)
         ChatApiClient.GameState r2 = TicTacToeLocalEngine.createBotSession(
                 "u1", "You", TriangleChainLocalEngine.BotDifficulty.EASY, 2, s.hostScore, s.guestScore, s.drawsCount);
         assertEquals("playing", r2.status);
         assertEquals(2, r2.roundNumber);
         assertEquals(1, r2.hostScore);
+        assertEquals(TicTacToeLocalEngine.BOT_USER_ID, r2.currentTurn);
         assertNull(r2.winningLine);
         for (String cell : r2.board) {
             assertEquals("", cell);
         }
+
+        // Round 3 alternates back to Human starter
+        ChatApiClient.GameState r3 = TicTacToeLocalEngine.createBotSession(
+                "u1", "You", TriangleChainLocalEngine.BotDifficulty.EASY, 3, s.hostScore, s.guestScore, s.drawsCount);
+        assertEquals("u1", r3.currentTurn);
     }
 
     @Test

@@ -4,12 +4,9 @@ import android.animation.ValueAnimator;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
-import android.media.AudioManager;
-import android.media.ToneGenerator;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ImageButton;
@@ -22,6 +19,8 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.zez.app.R;
+import com.zez.app.games.ConfettiOverlayView;
+import com.zez.app.games.GameAudioManager;
 import com.zez.app.theme.ThemeManager;
 import com.zez.app.util.ChatPreferencesHelper;
 
@@ -71,6 +70,7 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
     private Button btnPlayAgain;
     private Button btnReturnChat;
     private Button btnViewDetails;
+    private ConfettiOverlayView confettiOverlay;
 
     private String myUserId;
     private String gameId;
@@ -89,13 +89,18 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
     private volatile boolean isAnimatingMove = false;
     private volatile boolean isRollInFlight = false;
     private volatile boolean isBotTurnPending = false;
-    private volatile boolean isSoundEnabled = true;
 
     private String lastHandledActionId = null;
+    private String trackedStatsGameId = null;
+    private int statTotalRolls = 0;
+    private int statLaddersClimbed = 0;
+    private int statSnakesBitten = 0;
+    private int statSixesRolled = 0;
+
     private Thread syncThread;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final Random botRandom = new Random();
-    private ToneGenerator toneGenerator;
+    private GameAudioManager gameAudioManager;
 
     private final Runnable botTurnRunnable = new Runnable() {
         @Override
@@ -112,7 +117,7 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
             SnakesLaddersModels.SessionState next = SnakesLaddersLocalEngine.rollAndApplyMove(
                     s, s.currentTurnPlayerId, diceValue, UUID.randomUUID().toString());
             if (next != null) {
-                playTone(ToneGenerator.TONE_PROP_BEEP, 60);
+                if (gameAudioManager != null) gameAudioManager.playDiceTick();
                 applySessionSnapshot(next, true);
             }
         }
@@ -127,6 +132,7 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
                         boardView.setBoardConfig(sessionSnapshot.boardConfig);
                     }
                     lastHandledActionId = move.actionId;
+                    recordMoveStats(move);
                     isAnimatingMove = true;
                     btnRollDice.setEnabled(false);
                     btnRollDice.setAlpha(0.48f);
@@ -136,11 +142,6 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
                         if (isFinishing() || isDestroyed()) return;
                         boardView.animateMove(move, sessionSnapshot.players, sessionSnapshot.currentTurnPlayerId, () -> {
                             if (isFinishing() || isDestroyed()) return;
-                            if ("LADDER".equals(move.specialMoveType)) {
-                                playTone(ToneGenerator.TONE_PROP_ACK, 180);
-                            } else if ("SNAKE".equals(move.specialMoveType)) {
-                                playTone(ToneGenerator.TONE_PROP_NACK, 200);
-                            }
                             animationController.onAnimationCompleted();
                         });
                     });
@@ -203,11 +204,10 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
             return;
         }
 
-        try {
-            toneGenerator = new ToneGenerator(AudioManager.STREAM_MUSIC, 65);
-        } catch (Exception ignored) {}
+        gameAudioManager = new GameAudioManager(this);
 
         bindViews();
+        updateSoundIcon();
         setupListeners();
         initializeSession();
     }
@@ -243,6 +243,7 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
         btnPlayAgain = findViewById(R.id.btn_sl_play_again);
         btnReturnChat = findViewById(R.id.btn_sl_return_chat);
         btnViewDetails = findViewById(R.id.btn_sl_view_details);
+        confettiOverlay = findViewById(R.id.confetti_sl_overlay);
 
         btnRollDice.setEnabled(false);
         btnRollDice.setAlpha(0.48f);
@@ -273,6 +274,30 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
         btnPlayAgain.setOnClickListener(v -> triggerPlayAgain());
         btnReturnChat.setOnClickListener(v -> finish());
         btnViewDetails.setOnClickListener(v -> openHistory());
+
+        diceView.setOnDiceTickListener(val -> {
+            if (gameAudioManager != null) gameAudioManager.playDiceTick();
+            GameAudioManager.performHaptic(diceView, GameAudioManager.HapticEvent.HOP_TICK);
+        });
+
+        boardView.setOnStepHopListener(new SnakesLaddersBoardView.OnStepHopListener() {
+            @Override
+            public void onStepHop(int squareNumber) {
+                if (gameAudioManager != null) gameAudioManager.playTokenHop();
+                GameAudioManager.performHaptic(boardView, GameAudioManager.HapticEvent.HOP_TICK);
+            }
+
+            @Override
+            public void onSpecialMoveTransition(String specialMoveType) {
+                if ("LADDER".equals(specialMoveType)) {
+                    if (gameAudioManager != null) gameAudioManager.playLadderClimb();
+                    GameAudioManager.performHaptic(boardView, GameAudioManager.HapticEvent.LADDER_CLIMB);
+                } else if ("SNAKE".equals(specialMoveType)) {
+                    if (gameAudioManager != null) gameAudioManager.playSnakeSlide();
+                    GameAudioManager.performHaptic(boardView, GameAudioManager.HapticEvent.SNAKE_BITE);
+                }
+            }
+        });
     }
 
     @Override
@@ -332,10 +357,31 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
         menu.show();
     }
 
+    private void updateSoundIcon() {
+        if (btnSound == null) return;
+        boolean on = GameAudioManager.isSoundEnabled(this);
+        btnSound.setImageResource(on ? R.drawable.ic_volume_up : R.drawable.ic_volume_off);
+        btnSound.setAlpha(on ? 1.0f : 0.6f);
+    }
+
     private void toggleSound() {
-        isSoundEnabled = !isSoundEnabled;
-        btnSound.setImageResource(isSoundEnabled ? R.drawable.ic_volume_up : R.drawable.ic_volume_off);
-        Toast.makeText(this, isSoundEnabled ? "Game sound ON" : "Game sound Muted", Toast.LENGTH_SHORT).show();
+        final String[] labels = {"Sound Effects", "Haptic Feedback"};
+        final boolean[] checked = {
+                GameAudioManager.isSoundEnabled(this),
+                GameAudioManager.isHapticsEnabled(this)
+        };
+        new AlertDialog.Builder(this)
+                .setTitle("Audio & Haptics")
+                .setMultiChoiceItems(labels, checked, (dialog, which, isChecked) -> {
+                    if (which == 0) {
+                        GameAudioManager.setSoundEnabled(this, isChecked);
+                        updateSoundIcon();
+                    } else if (which == 1) {
+                        GameAudioManager.setHapticsEnabled(this, isChecked);
+                    }
+                })
+                .setPositiveButton("Done", null)
+                .show();
     }
 
     private void openHistory() {
@@ -494,8 +540,10 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
         animationController.resetAll();
         currentVersion = 0;
         lastHandledActionId = null;
+        resetMatchStats(null);
         isAnimatingMove = false;
         isRollInFlight = false;
+        if (confettiOverlay != null) confettiOverlay.stop();
         if (resultOverlay != null) {
             resultOverlay.setVisibility(View.GONE);
         }
@@ -547,12 +595,12 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
             return;
         }
 
-        btnRollDice.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        GameAudioManager.performHaptic(btnRollDice, GameAudioManager.HapticEvent.TAP);
         isRollInFlight = true;
         btnRollDice.setEnabled(false);
         btnRollDice.setAlpha(0.48f);
         btnRollDice.setText("ROLLING...");
-        playTone(ToneGenerator.TONE_PROP_BEEP, 60);
+        if (gameAudioManager != null) gameAudioManager.playDiceTick();
 
         if (gameMode == SnakesLaddersLocalEngine.GameMode.BOT) {
             int diceValue = botRandom.nextInt(6) + 1;
@@ -596,6 +644,9 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
 
     private void applySessionSnapshot(SnakesLaddersModels.SessionState session, boolean animateLastMove) {
         if (session == null || isFinishing() || isDestroyed()) return;
+        if (session.id != null && !session.id.equals(trackedStatsGameId)) {
+            resetMatchStats(session.id);
+        }
         if (session.stateVersion < currentVersion) return;
         currentSession = session;
         currentVersion = Math.max(currentVersion, session.stateVersion);
@@ -734,8 +785,26 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
         }
     }
 
+    private void resetMatchStats(String nextGameId) {
+        trackedStatsGameId = nextGameId;
+        statTotalRolls = 0;
+        statLaddersClimbed = 0;
+        statSnakesBitten = 0;
+        statSixesRolled = 0;
+    }
+
+    private void recordMoveStats(SnakesLaddersModels.MoveRecord move) {
+        if (move == null) return;
+        statTotalRolls++;
+        if (move.diceValue == 6) statSixesRolled++;
+        if ("LADDER".equals(move.specialMoveType)) statLaddersClimbed++;
+        else if ("SNAKE".equals(move.specialMoveType)) statSnakesBitten++;
+    }
+
     private void showFinishedOverlay(SnakesLaddersModels.SessionState session) {
-        playTone(ToneGenerator.TONE_PROP_ACK, 300);
+        if (gameAudioManager != null) gameAudioManager.playWin();
+        GameAudioManager.performHaptic(boardView, GameAudioManager.HapticEvent.WIN_CONFIRM);
+
         SnakesLaddersModels.PlayerState winner = null;
         SnakesLaddersModels.PlayerState loser = null;
         for (SnakesLaddersModels.PlayerState p : session.players) {
@@ -750,8 +819,18 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
         StringBuilder sb = new StringBuilder();
         if (winner != null) sb.append("Final position: ").append(winner.currentPosition);
         if (loser != null) sb.append("\nOpponent: ").append(loser.name).append(" (Pos ").append(loser.currentPosition).append(")");
+        if (statTotalRolls > 0) {
+            sb.append("\nRolls: ").append(statTotalRolls)
+                    .append(" · 6s: ").append(statSixesRolled)
+                    .append(" · Ladders: ").append(statLaddersClimbed)
+                    .append(" · Snakes: ").append(statSnakesBitten);
+        }
         if (session.resignedBy != null) sb.append("\nEnded by resignation");
         tvResultDetails.setText(sb.toString());
+
+        if (confettiOverlay != null && winner != null && session.resignedBy == null) {
+            confettiOverlay.launchBurst();
+        }
 
         resultOverlay.setVisibility(View.VISIBLE);
         if (ValueAnimator.areAnimatorsEnabled()) {
@@ -814,6 +893,45 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
             startLocalBotSession();
             return;
         }
+        if (gameId != null && myUserId != null) {
+            btnPlayAgain.setEnabled(false);
+            SnakesLaddersApiClient.rematchGame(this, gameId, myUserId,
+                    new SnakesLaddersApiClient.ApiCallback<SnakesLaddersModels.SessionState>() {
+                        @Override
+                        public void onSuccess(SnakesLaddersModels.SessionState data) {
+                            btnPlayAgain.setEnabled(true);
+                            if (data != null && data.id != null) {
+                                gameId = data.id;
+                                currentVersion = 0;
+                                lastHandledActionId = null;
+                                animationController.resetAll();
+                                resetMatchStats(data.id);
+                                if (confettiOverlay != null) confettiOverlay.stop();
+                                if (resultOverlay != null) resultOverlay.setVisibility(View.GONE);
+                                diceView.setValue(1);
+                                applySessionSnapshot(data, false);
+                                startLiveSessionLoop();
+                                return;
+                            }
+                            fallbackCreateInvitationRematch();
+                        }
+
+                        @Override
+                        public void onError(String message, int httpCode, String code) {
+                            if (httpCode == 404) {
+                                fallbackCreateInvitationRematch();
+                            } else {
+                                btnPlayAgain.setEnabled(true);
+                                Toast.makeText(SnakesAndLaddersActivity.this, message, Toast.LENGTH_SHORT).show();
+                            }
+                        }
+                    });
+            return;
+        }
+        fallbackCreateInvitationRematch();
+    }
+
+    private void fallbackCreateInvitationRematch() {
         String targetOppId = peerId;
         if (targetOppId == null && currentSession != null) {
             for (SnakesLaddersModels.PlayerState p : currentSession.players) {
@@ -824,6 +942,7 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
             }
         }
         if (targetOppId == null) {
+            btnPlayAgain.setEnabled(true);
             finish();
             return;
         }
@@ -844,13 +963,6 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
                         Toast.makeText(SnakesAndLaddersActivity.this, message, Toast.LENGTH_SHORT).show();
                     }
                 });
-    }
-
-    private void playTone(int toneType, int durationMs) {
-        if (!isSoundEnabled || toneGenerator == null) return;
-        try {
-            toneGenerator.startTone(toneType, durationMs);
-        } catch (Exception ignored) {}
     }
 
     @Override
@@ -896,9 +1008,9 @@ public class SnakesAndLaddersActivity extends AppCompatActivity {
             syncThread.interrupt();
             syncThread = null;
         }
-        if (toneGenerator != null) {
-            try { toneGenerator.release(); } catch (Exception ignored) {}
-            toneGenerator = null;
+        if (gameAudioManager != null) {
+            gameAudioManager.release();
+            gameAudioManager = null;
         }
     }
 }

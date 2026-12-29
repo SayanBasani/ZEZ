@@ -11,13 +11,21 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PathMeasure;
 import android.graphics.PointF;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.os.Bundle;
 import android.provider.Settings;
 import android.util.AttributeSet;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import androidx.customview.widget.ExploreByTouchHelper;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -30,10 +38,17 @@ import java.util.Map;
  */
 public class SnakesLaddersBoardView extends View {
 
+    public interface OnStepHopListener {
+        void onStepHop(int squareNumber);
+        void onSpecialMoveTransition(String specialMoveType);
+    }
+
     private SnakesLaddersBoardConfig boardConfig = SnakesLaddersBoardConfig.defaultConfig();
     private final List<SnakesLaddersModels.PlayerState> players = new ArrayList<>();
     private final Map<String, PointF> animatedOverrides = new HashMap<>();
     private String activeTurnPlayerId = null;
+    private OnStepHopListener stepHopListener;
+    private BoardTouchHelper boardTouchHelper;
 
     // Pre-allocated Paints & reusable geometry (zero allocations in onDraw)
     private final Paint lightTilePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -188,6 +203,34 @@ public class SnakesLaddersBoardView extends View {
         tokenTextPaint.setColor(Color.WHITE);
         tokenTextPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
         tokenTextPaint.setTextAlign(Paint.Align.CENTER);
+
+        boardTouchHelper = new BoardTouchHelper(this);
+        ViewCompat.setAccessibilityDelegate(this, boardTouchHelper);
+        setFocusable(true);
+    }
+
+    public void setOnStepHopListener(@Nullable OnStepHopListener listener) {
+        this.stepHopListener = listener;
+    }
+
+    @Override
+    protected boolean dispatchHoverEvent(MotionEvent event) {
+        return (boardTouchHelper != null && boardTouchHelper.dispatchHoverEvent(event))
+                || super.dispatchHoverEvent(event);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        return (boardTouchHelper != null && boardTouchHelper.dispatchKeyEvent(event))
+                || super.dispatchKeyEvent(event);
+    }
+
+    @Override
+    protected void onFocusChanged(boolean gainFocus, int direction, @Nullable Rect previouslyFocusedRect) {
+        super.onFocusChanged(gainFocus, direction, previouslyFocusedRect);
+        if (boardTouchHelper != null) {
+            boardTouchHelper.onFocusChanged(gainFocus, direction, previouslyFocusedRect);
+        }
     }
 
     @Override
@@ -245,6 +288,7 @@ public class SnakesLaddersBoardView extends View {
             }
         }
         this.activeTurnPlayerId = activePlayerId;
+        if (boardTouchHelper != null) boardTouchHelper.invalidateRoot();
         invalidate();
     }
 
@@ -355,6 +399,8 @@ public class SnakesLaddersBoardView extends View {
         final PointF specialDestCenter = new PointF();
         if (hasSpecial) getPixelCenterForSquare(move.normalDestination, specialDestCenter);
         final float[] animPos = new float[2];
+        final int[] lastHopStep = {-1};
+        final boolean[] specialStarted = {false};
 
         ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
         animator.setDuration(Math.max(300L, totalDuration));
@@ -368,6 +414,13 @@ public class SnakesLaddersBoardView extends View {
                 int stepIdx = Math.min(numSteps - 1, (int) scaled);
                 float stepFrac = Math.min(1f, Math.max(0f, scaled - stepIdx));
 
+                if (stepIdx != lastHopStep[0]) {
+                    lastHopStep[0] = stepIdx;
+                    if (stepHopListener != null && stepIdx < stepSquares.size()) {
+                        stepHopListener.onStepHop(stepSquares.get(stepIdx));
+                    }
+                }
+
                 PointF a = stepWaypoints.get(stepIdx);
                 PointF b = stepWaypoints.get(stepIdx + 1);
                 float hopHeight = Math.max(14f, boardRect.width() * 0.05f);
@@ -379,6 +432,12 @@ public class SnakesLaddersBoardView extends View {
                 overridePt.x = specialDestCenter.x;
                 overridePt.y = specialDestCenter.y;
             } else {
+                if (hasSpecial && !specialStarted[0]) {
+                    specialStarted[0] = true;
+                    if (stepHopListener != null) {
+                        stepHopListener.onSpecialMoveTransition(move.specialMoveType);
+                    }
+                }
                 float specialFrac = (pausePhaseEnd < 1f) ? (t - pausePhaseEnd) / (1f - pausePhaseEnd) : 1f;
                 float eased = (float) (0.5f - 0.5f * Math.cos(specialFrac * Math.PI));
                 if (specialMeasure != null) {
@@ -832,5 +891,101 @@ public class SnakesLaddersBoardView extends View {
             staticBoardCanvas = null;
         }
         super.onDetachedFromWindow();
+    }
+
+    private final class BoardTouchHelper extends ExploreByTouchHelper {
+        private final PointF probePt = new PointF();
+
+        BoardTouchHelper(@NonNull View host) {
+            super(host);
+        }
+
+        @Override
+        protected int getVirtualViewAt(float x, float y) {
+            if (startRailRect.contains(x, y)) return 0;
+            if (!boardRect.contains(x, y)) return INVALID_ID;
+            float cellW = boardRect.width() / Math.max(1, boardConfig.columns);
+            float cellH = boardRect.height() / Math.max(1, boardConfig.rows);
+            int col = Math.min(boardConfig.columns - 1, Math.max(0, (int) ((x - boardRect.left) / cellW)));
+            int row = Math.min(boardConfig.rows - 1, Math.max(0, (int) ((y - boardRect.top) / cellH)));
+            return SnakesLaddersCoordinates.gridToSquare(row, col, boardConfig.rows, boardConfig.columns);
+        }
+
+        @Override
+        protected void getVisibleVirtualViews(List<Integer> virtualViewIds) {
+            if (boardRect.width() <= 0f) return;
+            virtualViewIds.add(0);
+            int maxSq = boardConfig.rows * boardConfig.columns;
+            for (int sq = 1; sq <= maxSq; sq++) {
+                boolean occupied = false;
+                for (SnakesLaddersModels.PlayerState p : players) {
+                    if (p.currentPosition == sq) {
+                        occupied = true;
+                        break;
+                    }
+                }
+                if (occupied || sq == 1 || sq == maxSq
+                        || boardConfig.isLadderStart(sq)
+                        || boardConfig.isSnakeHead(sq)) {
+                    virtualViewIds.add(sq);
+                }
+            }
+        }
+
+        @Nullable
+        private Integer findLadderTarget(int sq) {
+            for (SnakesLaddersBoardConfig.LadderDef l : boardConfig.ladders) {
+                if (l.start == sq) return l.end;
+            }
+            return null;
+        }
+
+        @Nullable
+        private Integer findSnakeTarget(int sq) {
+            for (SnakesLaddersBoardConfig.SnakeDef s : boardConfig.snakes) {
+                if (s.head == sq) return s.tail;
+            }
+            return null;
+        }
+
+        @Override
+        protected void onPopulateNodeForVirtualView(int virtualViewId, @NonNull AccessibilityNodeInfoCompat node) {
+            StringBuilder desc = new StringBuilder();
+            if (virtualViewId == 0) {
+                desc.append("Start Bench position 0");
+                for (SnakesLaddersModels.PlayerState p : players) {
+                    if (p.currentPosition <= 0) {
+                        desc.append(", ").append(p.name != null ? p.name : "Player");
+                    }
+                }
+                node.setContentDescription(desc.toString());
+                node.setBoundsInParent(new Rect(
+                        Math.round(startRailRect.left), Math.round(startRailRect.top),
+                        Math.round(startRailRect.right), Math.round(startRailRect.bottom)));
+                return;
+            }
+            desc.append("Square ").append(virtualViewId);
+            Integer ladderTo = findLadderTarget(virtualViewId);
+            if (ladderTo != null) desc.append(", ladder up to ").append(ladderTo);
+            Integer snakeTo = findSnakeTarget(virtualViewId);
+            if (snakeTo != null) desc.append(", snake down to ").append(snakeTo);
+            for (SnakesLaddersModels.PlayerState p : players) {
+                if (p.currentPosition == virtualViewId) {
+                    desc.append(", ").append(p.name != null ? p.name : "Player").append(" token");
+                }
+            }
+            node.setContentDescription(desc.toString());
+            getPixelCenterForSquare(virtualViewId, probePt);
+            float halfW = Math.max(24f, boardRect.width() / Math.max(1, boardConfig.columns) * 0.5f);
+            float halfH = Math.max(24f, boardRect.height() / Math.max(1, boardConfig.rows) * 0.5f);
+            node.setBoundsInParent(new Rect(
+                    Math.round(probePt.x - halfW), Math.round(probePt.y - halfH),
+                    Math.round(probePt.x + halfW), Math.round(probePt.y + halfH)));
+        }
+
+        @Override
+        protected boolean onPerformActionForVirtualView(int virtualViewId, int action, @Nullable Bundle arguments) {
+            return false;
+        }
     }
 }

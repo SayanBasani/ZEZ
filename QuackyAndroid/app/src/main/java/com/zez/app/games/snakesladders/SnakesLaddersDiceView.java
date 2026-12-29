@@ -83,6 +83,16 @@ public class SnakesLaddersDiceView extends View {
         }
     }
 
+    public interface OnDiceTickListener {
+        void onDiceTick(int previewValue);
+    }
+
+    private OnDiceTickListener diceTickListener;
+
+    public void setOnDiceTickListener(@Nullable OnDiceTickListener listener) {
+        this.diceTickListener = listener;
+    }
+
     public void rollDiceToValue(int diceValue, long durationMs, Runnable onSettled) {
         stopRollingAnimation();
         final int target = Math.max(1, Math.min(6, diceValue));
@@ -108,6 +118,7 @@ public class SnakesLaddersDiceView extends View {
                     lastRollTickStep = step;
                     int next = 1 + ((animatedPreviewValue + random.nextInt(5)) % 6);
                     animatedPreviewValue = next;
+                    if (diceTickListener != null) diceTickListener.onDiceTick(next);
                 }
                 tiltDegrees = (float) Math.sin(f * Math.PI * 8.0) * (20f * (1f - f * 0.5f));
                 float scale = 1.0f + (float) Math.sin(f * Math.PI) * 0.16f;
@@ -158,7 +169,11 @@ public class SnakesLaddersDiceView extends View {
         rollAnimator.setInterpolator(new LinearInterpolator());
         rollAnimator.addUpdateListener(anim -> {
             float f = (float) anim.getAnimatedValue();
-            animatedPreviewValue = 1 + ((int) (f * 6f)) % 6;
+            int nextVal = 1 + ((int) (f * 6f)) % 6;
+            if (nextVal != animatedPreviewValue) {
+                animatedPreviewValue = nextVal;
+                if (diceTickListener != null) diceTickListener.onDiceTick(nextVal);
+            }
             tiltDegrees = (float) Math.sin(f * Math.PI * 4.0) * 10f;
             invalidate();
         });

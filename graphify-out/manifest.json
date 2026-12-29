@@ -324,9 +324,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/games/snakes-and-ladders/controller.js": {
-    "mtime": 1796564466.4627793,
-    "seen": 1796564862.8316143,
-    "ast_hash": "b6a19522989aa67f0c6fd305c3c0ba0f",
+    "mtime": 1798540885.5376718,
+    "seen": 1798541562.9899733,
+    "ast_hash": "1a714f1b30d87170324e6e6d417578ba",
     "semantic_hash": ""
   },
   "Zez-Backend/games/snakes-and-ladders/coordinates.js": {
@@ -360,15 +360,15 @@
     "semantic_hash": ""
   },
   "Zez-Backend/games/snakes-and-ladders/repository.js": {
-    "mtime": 1796643231.0958645,
-    "seen": 1796643583.671976,
-    "ast_hash": "772878dfc19defd402a69686e99834bd",
+    "mtime": 1798540884.3897417,
+    "seen": 1798541562.9900138,
+    "ast_hash": "a2b678a56ca132f7d16e0768ff32a849",
     "semantic_hash": ""
   },
   "Zez-Backend/games/snakes-and-ladders/service.js": {
-    "mtime": 1796552083.4367838,
-    "seen": 1796552444.5310557,
-    "ast_hash": "3cfe6f3925d6cbe3a957801866c8b953",
+    "mtime": 1798540884.986149,
+    "seen": 1798541562.990019,
+    "ast_hash": "590cb2d8389012f3b9de0905d9772de8",
     "semantic_hash": ""
   },
   "Zez-Backend/games/snakes-and-ladders/tests/engine.test.js": {
@@ -492,9 +492,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/TicTacToeActivity.java": {
-    "mtime": 1798539310.5018191,
-    "seen": 1798540095.5331914,
-    "ast_hash": "89f44437cc1e13183a044243371fffac",
+    "mtime": 1798541060.9768074,
+    "seen": 1798541562.9890792,
+    "ast_hash": "277c6ba3c24829195bfe575a42775505",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/ZezApplication.java": {
@@ -570,15 +570,15 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/snakesladders/SnakesAndLaddersActivity.java": {
-    "mtime": 1796728359.313672,
-    "seen": 1796728777.3883328,
-    "ast_hash": "439b0fe84e482f3434aad0a5266153bf",
+    "mtime": 1798541021.236212,
+    "seen": 1798541562.9892027,
+    "ast_hash": "236210474d788b84bb8ed4724a6b76e3",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/snakesladders/SnakesLaddersApiClient.java": {
-    "mtime": 1796643222.0815356,
-    "seen": 1796643583.671832,
-    "ast_hash": "62fcebc7a15f9f8e389869a95f84a588",
+    "mtime": 1798540886.0759544,
+    "seen": 1798541562.9892166,
+    "ast_hash": "fb9df3534ccaeda563ea431bbceb535a",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/snakesladders/SnakesLaddersBoardConfig.java": {
@@ -588,9 +588,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/snakesladders/SnakesLaddersBoardView.java": {
-    "mtime": 1798539093.6547418,
-    "seen": 1798540095.5332866,
-    "ast_hash": "46776c0b05b73e020ce2f4ae7e98c3ae",
+    "mtime": 1798541238.5537364,
+    "seen": 1798541562.989226,
+    "ast_hash": "7171da3c89a8281740b8d1c043e32aab",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/snakesladders/SnakesLaddersCoordinates.java": {
@@ -600,9 +600,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/snakesladders/SnakesLaddersDiceView.java": {
-    "mtime": 1798539094.168438,
-    "seen": 1798540095.5332954,
-    "ast_hash": "bd6741081159ec72d0fcea6ca2ce1bac",
+    "mtime": 1798540729.5340939,
+    "seen": 1798541562.9892385,
+    "ast_hash": "52af09c35d6fdb8a44310771854b53f2",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/snakesladders/SnakesLaddersHistoryActivity.java": {
@@ -1758,9 +1758,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/trianglechain/TriangleChainActivity.java": {
-    "mtime": 1798539232.3673384,
-    "seen": 1798540095.5333605,
-    "ast_hash": "84e0cb2b3a76fd5a09ae3a8933d49d73",
+    "mtime": 1798541059.5976007,
+    "seen": 1798541562.9892857,
+    "ast_hash": "1f1b822f67ef11c65c6a963f7ca460e8",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/trianglechain/TriangleChainApiClient.java": {
@@ -1776,9 +1776,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/trianglechain/TriangleChainBoardView.java": {
-    "mtime": 1798539737.7665613,
-    "seen": 1798540095.5333781,
-    "ast_hash": "b5fcb86a34708eb922425f01891449e7",
+    "mtime": 1798541163.0735042,
+    "seen": 1798541562.9893079,
+    "ast_hash": "1226b6bb16d5029eefcb9959175d8c1d",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/trianglechain/TriangleChainModels.java": {
@@ -2004,9 +2004,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/trianglechain/TriangleChainAudioManager.java": {
-    "mtime": 1796725614.1246996,
-    "seen": 1796725918.1728058,
-    "ast_hash": "859abe44984f16ca5ea4b627f1d1297f",
+    "mtime": 1798540716.3811624,
+    "seen": 1798541562.9892964,
+    "ast_hash": "4dd279e68a5f7c8053a57ba779c04055",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/trianglechain/TriangleChainFeedbackEngine.java": {
@@ -2052,9 +2052,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/GameSetupActivity.java": {
-    "mtime": 1797796669.6339664,
-    "seen": 1797796988.7602348,
-    "ast_hash": "acac3e9fd9bbef94716dd2d124801d37",
+    "mtime": 1798540930.422786,
+    "seen": 1798541562.9891791,
+    "ast_hash": "6fb5a712aa8914ba22e8d1f9c199d1a4",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/GameSetupStateMachine.java": {
@@ -2148,9 +2148,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/tictactoe/TicTacToeLocalEngine.java": {
-    "mtime": 1796726642.0429423,
-    "seen": 1796727327.8279831,
-    "ast_hash": "a7c939b36f993d00ab2ab77520431bae",
+    "mtime": 1798541060.5023768,
+    "seen": 1798541562.9892726,
+    "ast_hash": "5b238a731230dc957db013dc09a8defd",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/tictactoe/TicTacToeWinningLineView.java": {
@@ -2166,9 +2166,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/test/java/com/zez/app/games/tictactoe/TicTacToeLocalEngineTest.java": {
-    "mtime": 1796726778.58662,
-    "seen": 1796727327.8281755,
-    "ast_hash": "9f925a208c165003e90a27e625bbad17",
+    "mtime": 1798541084.2341316,
+    "seen": 1798541562.9898484,
+    "ast_hash": "39354ed5c5be0dfe6e98a451fbfa6b1c",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/snakesladders/SnakesLaddersLocalEngine.java": {
@@ -2544,9 +2544,9 @@
     "semantic_hash": ""
   },
   "roadmap.md": {
-    "mtime": 1798538927.7740736,
-    "seen": 1798540095.534718,
-    "ast_hash": "86040fb7e399d2d774f0a08a75a855dc",
+    "mtime": 1798541520.7322624,
+    "seen": 1798541562.9912515,
+    "ast_hash": "453f769b7a82643b42ec02e336535a7e",
     "semantic_hash": ""
   },
   "Zez-Backend/src/public/chat/assets/index-DpaPNdER.js": {
@@ -2589,6 +2589,84 @@
     "mtime": 1798539298.2493482,
     "seen": 1798540095.533347,
     "ast_hash": "de30dd74ff606dd6eb69c8b536a3aff6",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/java/com/zez/app/games/ConfettiOverlayView.java": {
+    "mtime": 1798540698.4711332,
+    "seen": 1798541562.9891603,
+    "ast_hash": "7d31eb91f5eb3fd5ab7f683cf6f854f9",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/java/com/zez/app/games/GameAudioManager.java": {
+    "mtime": 1798540697.9418507,
+    "seen": 1798541562.989172,
+    "ast_hash": "1da79a66ad6bc0b4ae84a3eb035e5f0e",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/test/java/com/zez/app/games/GameAudioManagerTest.java": {
+    "mtime": 1798541084.6960442,
+    "seen": 1798541562.9898224,
+    "ast_hash": "005c49f27a9f970b36eddc91e1729f1c",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/res/raw/sfx_dice_tick.wav": {
+    "mtime": 1798540665.766428,
+    "seen": 1798541562.9914012,
+    "ast_hash": "99ff7744aad5323e7c2f21042b0dd3eb",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/res/raw/sfx_game_draw.wav": {
+    "mtime": 1798540665.8582096,
+    "seen": 1798541562.9914079,
+    "ast_hash": "cb3ce57c9dedd9f9558a1a7949c74b2a",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/res/raw/sfx_game_win.wav": {
+    "mtime": 1798540665.8495228,
+    "seen": 1798541562.9914122,
+    "ast_hash": "19fd22f37b0111068a3c8d905c9fac81",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/res/raw/sfx_ladder_climb.wav": {
+    "mtime": 1798540665.794621,
+    "seen": 1798541562.9914193,
+    "ast_hash": "b8298158c4bc35d710c1d4b844cf459d",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/res/raw/sfx_snake_slide.wav": {
+    "mtime": 1798540665.8126788,
+    "seen": 1798541562.9914243,
+    "ast_hash": "a581f9ab1a1da9f689ab400465a5d22e",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/res/raw/sfx_token_hop.wav": {
+    "mtime": 1798540665.770813,
+    "seen": 1798541562.9914284,
+    "ast_hash": "924358db1fb608f409e4cbdaf75f04dd",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/res/raw/sfx_token_o.wav": {
+    "mtime": 1798540665.7752423,
+    "seen": 1798541562.9914327,
+    "ast_hash": "807a69aa7d8a1d6bd5ef23b1051adfa0",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/res/raw/tc_voice_duo.wav": {
+    "mtime": 1798540665.5017767,
+    "seen": 1798541562.991478,
+    "ast_hash": "45c349609e1838606d9086a3c71fc677",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/res/raw/tc_voice_triango.wav": {
+    "mtime": 1798540665.55724,
+    "seen": 1798541562.991482,
+    "ast_hash": "b87cfc39af93fc261620925e79fb1b51",
+    "semantic_hash": ""
+  },
+  "QuackyAndroid/app/src/main/res/raw/tc_voice_trio.wav": {
+    "mtime": 1798540665.5302546,
+    "seen": 1798541562.9914863,
+    "ast_hash": "db4a1373fd4d17fd191fa6a95fcc2e37",
     "semantic_hash": ""
   },
   "Zez-Backend/package-lock.json": {

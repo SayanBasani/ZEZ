@@ -1,31 +1,29 @@
 package com.zez.app;
 
-import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
-import android.media.AudioManager;
-import android.media.ToneGenerator;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
-import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.zez.app.games.ConfettiOverlayView;
+import com.zez.app.games.GameAudioManager;
 import com.zez.app.games.tictactoe.TicTacToeBotEngine;
 import com.zez.app.games.tictactoe.TicTacToeCellView;
 import com.zez.app.games.tictactoe.TicTacToeLocalEngine;
 import com.zez.app.games.tictactoe.TicTacToeWinningLineView;
-import com.zez.app.games.trianglechain.TriangleChainAudioManager;
 import com.zez.app.games.trianglechain.TriangleChainLocalEngine;
 import com.zez.app.util.ChatApiClient;
 import com.zez.app.util.ChatPreferencesHelper;
@@ -66,6 +64,9 @@ public class TicTacToeActivity extends AppCompatActivity {
     private TextView tvRound;
     private TextView tvStatus;
     private TextView tvSubstatus;
+    private ProgressBar pbBotThinking;
+    private ImageButton btnSound;
+    private ConfettiOverlayView confettiOverlay;
     private Button btnRematch;
     private Button btnFinish;
     private TextView btnEndGame;
@@ -91,7 +92,7 @@ public class TicTacToeActivity extends AppCompatActivity {
     private volatile boolean isPlacementAnimating = false;
     private Runnable pendingBotRunnable;
     private Runnable pendingUnlockRunnable;
-    private ToneGenerator toneGenerator;
+    private GameAudioManager gameAudioManager;
     private String lastTerminalEventKey = "";
 
     private volatile ChatApiClient.GameState currentGame;
@@ -175,7 +176,12 @@ public class TicTacToeActivity extends AppCompatActivity {
         tvRound = findViewById(R.id.tv_ttt_round);
         tvStatus = findViewById(R.id.tv_ttt_status);
         tvSubstatus = findViewById(R.id.tv_ttt_substatus);
+        pbBotThinking = findViewById(R.id.pb_ttt_bot_thinking);
+        btnSound = findViewById(R.id.btn_ttt_sound);
+        confettiOverlay = findViewById(R.id.confetti_ttt_overlay);
         btnRematch = findViewById(R.id.btn_ttt_rematch);
+        gameAudioManager = new GameAudioManager(this);
+        updateSoundIcon();
         btnFinish = findViewById(R.id.btn_ttt_finish);
         btnEndGame = findViewById(R.id.btn_ttt_end_game);
         tvModeBadge = findViewById(R.id.tv_ttt_mode_badge);
@@ -231,6 +237,9 @@ public class TicTacToeActivity extends AppCompatActivity {
         ImageButton btnBack = findViewById(R.id.btn_ttt_back);
         if (btnBack != null) {
             btnBack.setOnClickListener(v -> finish());
+        }
+        if (btnSound != null) {
+            btnSound.setOnClickListener(v -> showAudioSettingsDialog());
         }
         btnFinish.setOnClickListener(v -> finish());
 
@@ -401,10 +410,10 @@ public class TicTacToeActivity extends AppCompatActivity {
 
         if (gameMode == TicTacToeLocalEngine.GameMode.BOT) {
             if (!myUserId.equals(g.currentTurn)) return;
-            cells[index].performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            GameAudioManager.performHaptic(cells[index], GameAudioManager.HapticEvent.MOVE_PLACE);
             ChatApiClient.GameState next = TicTacToeLocalEngine.applyMove(g, myUserId, index);
             if (next == null) return;
-            playOptionalTone(ToneGenerator.TONE_PROP_BEEP, 55);
+            if (gameAudioManager != null) gameAudioManager.playMarkX();
             isPlacementAnimating = true;
             applyGameState(next);
             long animMs = areSystemAnimationsDisabled() ? 0L : HUMAN_PLACE_ANIM_MS;
@@ -429,7 +438,11 @@ public class TicTacToeActivity extends AppCompatActivity {
             return;
         }
 
-        cells[index].performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        GameAudioManager.performHaptic(cells[index], GameAudioManager.HapticEvent.MOVE_PLACE);
+        if (gameAudioManager != null) {
+            if (myUserId.equals(g.hostId)) gameAudioManager.playMarkX();
+            else gameAudioManager.playMarkO();
+        }
         isActionInFlight = true;
 
         ChatApiClient.makeGameMove(this, gameId, myUserId, index, new ChatApiClient.ChatCallback<ChatApiClient.GameState>() {
@@ -521,7 +534,20 @@ public class TicTacToeActivity extends AppCompatActivity {
         String terminalKey = g.roundNumber + "_" + g.status + "_" + g.version;
         if (("won".equals(g.status) || "draw".equals(g.status)) && !terminalKey.equals(lastTerminalEventKey)) {
             lastTerminalEventKey = terminalKey;
-            playOptionalTone("won".equals(g.status) ? ToneGenerator.TONE_PROP_ACK : ToneGenerator.TONE_PROP_BEEP2, 120);
+            if ("won".equals(g.status)) {
+                if (gameAudioManager != null) gameAudioManager.playWin();
+                GameAudioManager.performHaptic(gridBoard, GameAudioManager.HapticEvent.WIN_CONFIRM);
+                if (confettiOverlay != null) confettiOverlay.launchBurst();
+            } else {
+                if (gameAudioManager != null) gameAudioManager.playDraw();
+            }
+        }
+
+        if (pbBotThinking != null) {
+            boolean showThinking = gameMode == TicTacToeLocalEngine.GameMode.BOT
+                    && "playing".equals(g.status)
+                    && TicTacToeLocalEngine.BOT_USER_ID.equals(g.currentTurn);
+            pbBotThinking.setVisibility(showThinking ? View.VISIBLE : View.GONE);
         }
 
         boolean amIHost = myUserId != null && myUserId.equals(g.hostId);
@@ -658,9 +684,13 @@ public class TicTacToeActivity extends AppCompatActivity {
             if (cells[i] != null) cells[i].animate().cancel();
         }
         if (winningLineView != null) winningLineView.clearLine();
+        if (confettiOverlay != null) confettiOverlay.stop();
         ChatApiClient.GameState fresh = TicTacToeLocalEngine.createBotSession(
                 myUserId, myName, botDifficulty, roundNumber, hostScore, guestScore, drawsCount);
         applyGameState(fresh);
+        if (TicTacToeLocalEngine.BOT_USER_ID.equals(fresh.currentTurn)) {
+            scheduleBotTurn(fresh.roundNumber, fresh.version);
+        }
     }
 
     private void scheduleBotTurn(int expectedRound, int expectedVersion) {
@@ -689,7 +719,7 @@ public class TicTacToeActivity extends AppCompatActivity {
                 ChatApiClient.GameState afterBot = TicTacToeLocalEngine.applyMove(
                         currentGame, TicTacToeLocalEngine.BOT_USER_ID, chosenCell);
                 if (afterBot != null) {
-                    playOptionalTone(ToneGenerator.TONE_PROP_BEEP, 55);
+                    if (gameAudioManager != null) gameAudioManager.playMarkO();
                     applyGameState(afterBot);
                 }
             };
@@ -721,16 +751,31 @@ public class TicTacToeActivity extends AppCompatActivity {
         }
     }
 
-    private void playOptionalTone(int toneType, int durationMs) {
-        if (isFinishing() || isDestroyed() || !TriangleChainAudioManager.isSoundEnabled(this)) return;
-        try {
-            AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-            if (am != null && am.getRingerMode() == AudioManager.RINGER_MODE_SILENT) return;
-            if (toneGenerator == null) {
-                toneGenerator = new ToneGenerator(AudioManager.STREAM_MUSIC, 65);
-            }
-            toneGenerator.startTone(toneType, durationMs);
-        } catch (Exception ignored) {}
+    private void updateSoundIcon() {
+        if (btnSound == null) return;
+        boolean on = GameAudioManager.isSoundEnabled(this);
+        btnSound.setImageResource(on ? R.drawable.ic_volume_up : R.drawable.ic_volume_off);
+        btnSound.setAlpha(on ? 1.0f : 0.6f);
+    }
+
+    private void showAudioSettingsDialog() {
+        final String[] labels = {"Sound Effects", "Haptic Feedback"};
+        final boolean[] checked = {
+                GameAudioManager.isSoundEnabled(this),
+                GameAudioManager.isHapticsEnabled(this)
+        };
+        new AlertDialog.Builder(this)
+                .setTitle("Audio & Haptics")
+                .setMultiChoiceItems(labels, checked, (dialog, which, isChecked) -> {
+                    if (which == 0) {
+                        GameAudioManager.setSoundEnabled(this, isChecked);
+                        updateSoundIcon();
+                    } else if (which == 1) {
+                        GameAudioManager.setHapticsEnabled(this, isChecked);
+                    }
+                })
+                .setPositiveButton("Done", null)
+                .show();
     }
 
     @Override
@@ -791,9 +836,9 @@ public class TicTacToeActivity extends AppCompatActivity {
         cancelPendingBotWork();
         botExecutor.shutdownNow();
         if (winningLineView != null) winningLineView.clearLine();
-        if (toneGenerator != null) {
-            try { toneGenerator.release(); } catch (Exception ignored) {}
-            toneGenerator = null;
+        if (gameAudioManager != null) {
+            gameAudioManager.release();
+            gameAudioManager = null;
         }
         isSyncActive = false;
         if (syncThread != null) {
