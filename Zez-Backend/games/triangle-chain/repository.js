@@ -9,76 +9,109 @@ const {
 } = require("./types");
 
 let tablesInitialized = false;
+let initPromise = null;
 
 async function ensureTables(pool) {
   if (tablesInitialized) return;
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS public.tc_invitations (
-      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-      sender_id UUID NOT NULL REFERENCES public.chat_users(id) ON DELETE CASCADE,
-      receiver_id UUID NOT NULL REFERENCES public.chat_users(id) ON DELETE CASCADE,
-      conversation_id UUID REFERENCES public.chat_conversations(id) ON DELETE SET NULL,
-      game_type VARCHAR(64) NOT NULL DEFAULT '${GAME_TYPE}',
-      board_size VARCHAR(24) NOT NULL DEFAULT '${BOARD_SIZES.STANDARD_61}',
-      status VARCHAR(24) NOT NULL DEFAULT '${INVITATION_STATUS.PENDING}',
-      game_id UUID,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      expires_at TIMESTAMPTZ NOT NULL,
-      accepted_at TIMESTAMPTZ
-    );
-    CREATE INDEX IF NOT EXISTS idx_tc_inv_receiver ON public.tc_invitations(receiver_id, status, created_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_tc_inv_sender ON public.tc_invitations(sender_id, created_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_tc_inv_status_expires ON public.tc_invitations(status, expires_at);
+  if (initPromise) return initPromise;
 
-    CREATE TABLE IF NOT EXISTS public.tc_sessions (
-      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-      conversation_id UUID REFERENCES public.chat_conversations(id) ON DELETE SET NULL,
-      invitation_id UUID REFERENCES public.tc_invitations(id) ON DELETE SET NULL,
-      game_type VARCHAR(64) NOT NULL DEFAULT '${GAME_TYPE}',
-      board_size VARCHAR(24) NOT NULL DEFAULT '${BOARD_SIZES.STANDARD_61}',
-      target_score INTEGER NOT NULL DEFAULT 21,
-      status VARCHAR(24) NOT NULL DEFAULT '${SESSION_STATUS.ACTIVE}',
-      player1_id UUID NOT NULL REFERENCES public.chat_users(id) ON DELETE CASCADE,
-      player2_id UUID NOT NULL REFERENCES public.chat_users(id) ON DELETE CASCADE,
-      player1_score INTEGER NOT NULL DEFAULT 0,
-      player2_score INTEGER NOT NULL DEFAULT 0,
-      player1_connected VARCHAR(24) NOT NULL DEFAULT '${CONNECTION_STATUS.ONLINE}',
-      player2_connected VARCHAR(24) NOT NULL DEFAULT '${CONNECTION_STATUS.ONLINE}',
-      player1_last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      player2_last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      current_turn_player_id UUID NOT NULL,
-      current_turn_index INTEGER NOT NULL DEFAULT 0,
-      winner_id UUID,
-      is_draw BOOLEAN NOT NULL DEFAULT FALSE,
-      resigned_by UUID,
-      covered_edges JSONB NOT NULL DEFAULT '[]'::jsonb,
-      triangle_owners JSONB NOT NULL DEFAULT '{}'::jsonb,
-      placed_bands JSONB NOT NULL DEFAULT '[]'::jsonb,
-      state_version INTEGER NOT NULL DEFAULT 1,
-      result_posted BOOLEAN NOT NULL DEFAULT FALSE,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      finished_at TIMESTAMPTZ
-    );
-    CREATE INDEX IF NOT EXISTS idx_tc_sessions_players ON public.tc_sessions(player1_id, player2_id, updated_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_tc_sessions_status_updated ON public.tc_sessions(status, updated_at DESC);
+  initPromise = (async () => {
+    // Fast read-only existence check avoids acquiring DDL locks when tables already exist
+    const check = await pool.query(`
+      SELECT
+        to_regclass('public.tc_invitations') IS NOT NULL AS has_inv,
+        to_regclass('public.tc_sessions') IS NOT NULL AS has_sess,
+        to_regclass('public.tc_move_history') IS NOT NULL AS has_moves
+    `);
+    const row = check.rows && check.rows[0];
+    if (row && row.has_inv && row.has_sess && row.has_moves) {
+      tablesInitialized = true;
+      return;
+    }
 
-    CREATE TABLE IF NOT EXISTS public.tc_move_history (
-      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-      game_id UUID NOT NULL REFERENCES public.tc_sessions(id) ON DELETE CASCADE,
-      action_id VARCHAR(128) NOT NULL,
-      player_id UUID NOT NULL REFERENCES public.chat_users(id) ON DELETE CASCADE,
-      start_peg_id INTEGER NOT NULL,
-      end_peg_id INTEGER NOT NULL,
-      new_edges JSONB NOT NULL DEFAULT '[]'::jsonb,
-      claimed_triangles JSONB NOT NULL DEFAULT '[]'::jsonb,
-      state_version INTEGER NOT NULL,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      UNIQUE (game_id, action_id)
-    );
-    CREATE INDEX IF NOT EXISTS idx_tc_moves_game_ver ON public.tc_move_history(game_id, state_version DESC);
-  `);
-  tablesInitialized = true;
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT pg_advisory_xact_lock(hashtextextended('zez-tc-ensure-tables', 0))");
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS public.tc_invitations (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          sender_id UUID NOT NULL REFERENCES public.chat_users(id) ON DELETE CASCADE,
+          receiver_id UUID NOT NULL REFERENCES public.chat_users(id) ON DELETE CASCADE,
+          conversation_id UUID REFERENCES public.chat_conversations(id) ON DELETE SET NULL,
+          game_type VARCHAR(64) NOT NULL DEFAULT '${GAME_TYPE}',
+          board_size VARCHAR(24) NOT NULL DEFAULT '${BOARD_SIZES.STANDARD_61}',
+          status VARCHAR(24) NOT NULL DEFAULT '${INVITATION_STATUS.PENDING}',
+          game_id UUID,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          expires_at TIMESTAMPTZ NOT NULL,
+          accepted_at TIMESTAMPTZ
+        );
+        CREATE INDEX IF NOT EXISTS idx_tc_inv_receiver ON public.tc_invitations(receiver_id, status, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_tc_inv_sender ON public.tc_invitations(sender_id, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_tc_inv_status_expires ON public.tc_invitations(status, expires_at);
+
+        CREATE TABLE IF NOT EXISTS public.tc_sessions (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          conversation_id UUID REFERENCES public.chat_conversations(id) ON DELETE SET NULL,
+          invitation_id UUID REFERENCES public.tc_invitations(id) ON DELETE SET NULL,
+          game_type VARCHAR(64) NOT NULL DEFAULT '${GAME_TYPE}',
+          board_size VARCHAR(24) NOT NULL DEFAULT '${BOARD_SIZES.STANDARD_61}',
+          target_score INTEGER NOT NULL DEFAULT 21,
+          status VARCHAR(24) NOT NULL DEFAULT '${SESSION_STATUS.ACTIVE}',
+          player1_id UUID NOT NULL REFERENCES public.chat_users(id) ON DELETE CASCADE,
+          player2_id UUID NOT NULL REFERENCES public.chat_users(id) ON DELETE CASCADE,
+          player1_score INTEGER NOT NULL DEFAULT 0,
+          player2_score INTEGER NOT NULL DEFAULT 0,
+          player1_connected VARCHAR(24) NOT NULL DEFAULT '${CONNECTION_STATUS.ONLINE}',
+          player2_connected VARCHAR(24) NOT NULL DEFAULT '${CONNECTION_STATUS.ONLINE}',
+          player1_last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          player2_last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          current_turn_player_id UUID NOT NULL,
+          current_turn_index INTEGER NOT NULL DEFAULT 0,
+          winner_id UUID,
+          is_draw BOOLEAN NOT NULL DEFAULT FALSE,
+          resigned_by UUID,
+          covered_edges JSONB NOT NULL DEFAULT '[]'::jsonb,
+          triangle_owners JSONB NOT NULL DEFAULT '{}'::jsonb,
+          placed_bands JSONB NOT NULL DEFAULT '[]'::jsonb,
+          state_version INTEGER NOT NULL DEFAULT 1,
+          result_posted BOOLEAN NOT NULL DEFAULT FALSE,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          finished_at TIMESTAMPTZ
+        );
+        CREATE INDEX IF NOT EXISTS idx_tc_sessions_players ON public.tc_sessions(player1_id, player2_id, updated_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_tc_sessions_status_updated ON public.tc_sessions(status, updated_at DESC);
+
+        CREATE TABLE IF NOT EXISTS public.tc_move_history (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          game_id UUID NOT NULL REFERENCES public.tc_sessions(id) ON DELETE CASCADE,
+          action_id VARCHAR(128) NOT NULL,
+          player_id UUID NOT NULL REFERENCES public.chat_users(id) ON DELETE CASCADE,
+          start_peg_id INTEGER NOT NULL,
+          end_peg_id INTEGER NOT NULL,
+          new_edges JSONB NOT NULL DEFAULT '[]'::jsonb,
+          claimed_triangles JSONB NOT NULL DEFAULT '[]'::jsonb,
+          state_version INTEGER NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          UNIQUE (game_id, action_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_tc_moves_game_ver ON public.tc_move_history(game_id, state_version DESC);
+      `);
+      await client.query("COMMIT");
+      tablesInitialized = true;
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+  })().finally(() => {
+    initPromise = null;
+  });
+
+  return initPromise;
 }
 
 class TriangleChainRepository {
