@@ -182,6 +182,7 @@ const serverBaseDir = typeof __dirname !== "undefined" ? __dirname : (process.cw
 // Public Quacky Home & Web Chat Entry (Static UI)
 app.use('/home', express.static(path.join(serverBaseDir, 'public/home')));
 app.use('/chat', express.static(path.join(serverBaseDir, 'public/chat')));
+app.use('/chat-next', express.static(path.join(serverBaseDir, 'public/chat-next')));
 
 // Admin Web Portal (Static UI)
 app.use('/admin', express.static(path.join(serverBaseDir, 'public/admin')));
