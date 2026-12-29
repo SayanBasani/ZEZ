@@ -10,6 +10,7 @@ import TicTacToeModal from "./components/TicTacToeModal.jsx";
 import { ActiveCallOverlay, IncomingCallModal } from "./components/CallOverlay.jsx";
 import {
   apiFetch,
+  compressImageToWebp,
   playChime,
   setUnauthorizedHandler,
   summarizeMessageText,
@@ -481,8 +482,9 @@ export default function App() {
     const cur = activeConvRef.current;
     const u = userRef.current;
     if (!cur || !u) return;
+    const uploadFile = await compressImageToWebp(file, 1600, 0.82);
     const fd = new FormData();
-    fd.append("file", file);
+    fd.append("file", uploadFile);
     showToast("Uploading attachment…");
     const { res, data } = await apiFetch("/api/chat/upload", { method: "POST", body: fd });
     if (!res.ok || !data?.url) {

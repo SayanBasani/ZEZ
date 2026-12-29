@@ -131,3 +131,57 @@ export function getInitials(name = "") {
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
+
+/**
+ * Client-side WebP compression using <canvas>.
+ * Skips non-images, animated GIFs, SVGs, and falls back to original file
+ * if the browser lacks WebP encoding or compression increases byte size.
+ */
+export async function compressImageToWebp(file, maxDim = 1600, quality = 0.82) {
+  if (!file || typeof file.type !== "string") return file;
+  const type = file.type.toLowerCase();
+  if (!type.startsWith("image/") || type === "image/gif" || type === "image/svg+xml") {
+    return file;
+  }
+  if (type === "image/webp" && file.size <= 350 * 1024) {
+    return file;
+  }
+
+  let bitmap = null;
+  try {
+    bitmap = await createImageBitmap(file);
+    let { width, height } = bitmap;
+    if (width <= 0 || height <= 0) return file;
+
+    if (width > maxDim || height > maxDim) {
+      const scale = Math.min(maxDim / width, maxDim / height);
+      width = Math.max(1, Math.round(width * scale));
+      height = Math.max(1, Math.round(height * scale));
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.drawImage(bitmap, 0, 0, width, height);
+
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", quality));
+    if (!blob || blob.size === 0 || blob.type !== "image/webp") return file;
+    if (type === "image/webp" && blob.size >= file.size) return file;
+    if (blob.size >= file.size && width === bitmap.width && height === bitmap.height) return file;
+
+    const baseName = String(file.name || "image").replace(/\.[^.]+$/, "");
+    return new File([blob], `${baseName}.webp`, { type: "image/webp", lastModified: Date.now() });
+  } catch {
+    return file;
+  } finally {
+    if (bitmap && typeof bitmap.close === "function") {
+      try {
+        bitmap.close();
+      } catch {
+        // ignore
+      }
+    }
+  }
+}

@@ -1,6 +1,9 @@
 package com.zez.app.util;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -250,12 +253,14 @@ public class ChatApiClient {
                 byte[] fileBytes = baos.toByteArray();
 
                 String safeName = fileName != null ? fileName : "file_" + System.currentTimeMillis();
-                MediaType okMediaType = MediaType.parse(mimeType != null ? mimeType : "application/octet-stream");
-                RequestBody fileBody = RequestBody.create(fileBytes, okMediaType);
+                String resolvedMime = mimeType != null ? mimeType : "application/octet-stream";
+                CompressedMedia compressed = compressImageToWebp(fileBytes, safeName, resolvedMime, 1600, 82);
+                MediaType okMediaType = MediaType.parse(compressed.mimeType);
+                RequestBody fileBody = RequestBody.create(compressed.bytes, okMediaType);
 
                 MultipartBody multipartBody = new MultipartBody.Builder()
                         .setType(MultipartBody.FORM)
-                        .addFormDataPart("file", safeName, fileBody)
+                        .addFormDataPart("file", compressed.fileName, fileBody)
                         .build();
 
                 String url = getBaseUrl(context) + "/api/chat/upload";
@@ -315,11 +320,13 @@ public class ChatApiClient {
                 }
                 is.close();
                 byte[] fileBytes = baos.toByteArray();
+                String rawAvatarName = "avatar_" + System.currentTimeMillis() + ".jpg";
+                CompressedMedia compressed = compressImageToWebp(fileBytes, rawAvatarName, "image/jpeg", 512, 82);
 
-                RequestBody fileBody = RequestBody.create(fileBytes, MediaType.parse("image/jpeg"));
+                RequestBody fileBody = RequestBody.create(compressed.bytes, MediaType.parse(compressed.mimeType));
                 MultipartBody.Builder builder = new MultipartBody.Builder()
                         .setType(MultipartBody.FORM)
-                        .addFormDataPart("avatar", "avatar_" + System.currentTimeMillis() + ".jpg", fileBody);
+                        .addFormDataPart("avatar", compressed.fileName, fileBody);
                 if (userId != null) {
                     builder.addFormDataPart("userId", userId);
                 }
@@ -1684,6 +1691,101 @@ public class ChatApiClient {
                 }
             }
         });
+    }
+
+    private static final class CompressedMedia {
+        final byte[] bytes;
+        final String fileName;
+        final String mimeType;
+
+        CompressedMedia(byte[] bytes, String fileName, String mimeType) {
+            this.bytes = bytes;
+            this.fileName = fileName;
+            this.mimeType = mimeType;
+        }
+    }
+
+    /**
+     * Downscales and compresses raster photos (JPEG/PNG/large WebP) to WebP before upload
+     * to cut Backblaze B2 storage and mobile data usage. Skips non-images, GIFs, and SVGs.
+     */
+    @SuppressWarnings("deprecation")
+    private static CompressedMedia compressImageToWebp(byte[] rawBytes, String fileName, String mimeType, int maxDim, int quality) {
+        if (rawBytes == null || rawBytes.length == 0) {
+            return new CompressedMedia(rawBytes, fileName, mimeType);
+        }
+        String lowerMime = mimeType != null ? mimeType.toLowerCase() : "";
+        String lowerName = fileName != null ? fileName.toLowerCase() : "";
+        boolean isImage = lowerMime.startsWith("image/")
+                || lowerName.endsWith(".jpg") || lowerName.endsWith(".jpeg")
+                || lowerName.endsWith(".png") || lowerName.endsWith(".webp");
+        if (!isImage || lowerMime.equals("image/gif") || lowerName.endsWith(".gif")
+                || lowerMime.equals("image/svg+xml") || lowerName.endsWith(".svg")) {
+            return new CompressedMedia(rawBytes, fileName, mimeType);
+        }
+        if ((lowerMime.equals("image/webp") || lowerName.endsWith(".webp")) && rawBytes.length <= 350 * 1024) {
+            return new CompressedMedia(rawBytes, fileName, mimeType);
+        }
+
+        Bitmap bitmap = null;
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.length, bounds);
+            int srcW = bounds.outWidth;
+            int srcH = bounds.outHeight;
+            if (srcW <= 0 || srcH <= 0) {
+                return new CompressedMedia(rawBytes, fileName, mimeType);
+            }
+
+            int sampleSize = 1;
+            int largest = Math.max(srcW, srcH);
+            while (largest / sampleSize > maxDim * 2) {
+                sampleSize *= 2;
+            }
+
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inSampleSize = sampleSize;
+            bitmap = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.length, opts);
+            if (bitmap == null) {
+                return new CompressedMedia(rawBytes, fileName, mimeType);
+            }
+
+            int w = bitmap.getWidth();
+            int h = bitmap.getHeight();
+            if (w > maxDim || h > maxDim) {
+                float scale = Math.min((float) maxDim / w, (float) maxDim / h);
+                int nw = Math.max(1, Math.round(w * scale));
+                int nh = Math.max(1, Math.round(h * scale));
+                Bitmap scaled = Bitmap.createScaledBitmap(bitmap, nw, nh, true);
+                if (scaled != bitmap) {
+                    bitmap.recycle();
+                    bitmap = scaled;
+                }
+            }
+
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            Bitmap.CompressFormat format = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                    ? Bitmap.CompressFormat.WEBP_LOSSY
+                    : Bitmap.CompressFormat.WEBP;
+            if (!bitmap.compress(format, quality, out)) {
+                return new CompressedMedia(rawBytes, fileName, mimeType);
+            }
+            byte[] webpBytes = out.toByteArray();
+            if (webpBytes.length == 0 || (webpBytes.length >= rawBytes.length && lowerMime.equals("image/webp"))) {
+                return new CompressedMedia(rawBytes, fileName, mimeType);
+            }
+            String baseName = fileName != null ? fileName.replaceFirst("\\.[^.]+$", "") : ("img_" + System.currentTimeMillis());
+            Log.d(TAG, "WebP compressed " + rawBytes.length + "B -> " + webpBytes.length + "B (" + baseName + ".webp)");
+            return new CompressedMedia(webpBytes, baseName + ".webp", "image/webp");
+        } catch (Throwable t) {
+            Log.w(TAG, "WebP compression skipped: " + t.getMessage());
+            return new CompressedMedia(rawBytes, fileName, mimeType);
+        } finally {
+            if (bitmap != null && !bitmap.isRecycled()) {
+                bitmap.recycle();
+            }
+        }
     }
 
     private static <T> void postSuccess(ChatCallback<T> callback, T data) {

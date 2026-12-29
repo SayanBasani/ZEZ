@@ -1,7 +1,7 @@
 import React, { useRef, useState } from "react";
 import { Camera, X } from "lucide-react";
 import Avatar from "./Avatar.jsx";
-import { apiFetch } from "../lib/api.js";
+import { apiFetch, compressImageToWebp } from "../lib/api.js";
 
 export default function ProfileModal({ user, onClose, onSaved, onToast }) {
   const [name, setName] = useState(user?.name || "");
@@ -15,8 +15,9 @@ export default function ProfileModal({ user, onClose, onSaved, onToast }) {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    const uploadFile = await compressImageToWebp(file, 512, 0.82);
     const fd = new FormData();
-    fd.append("avatar", file);
+    fd.append("avatar", uploadFile);
     setUploadStatus("Uploading avatar…");
     const { res, data } = await apiFetch("/api/chat/upload-avatar", { method: "POST", body: fd });
     if (!res.ok || !data?.url) {
