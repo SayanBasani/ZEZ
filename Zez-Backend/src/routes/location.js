@@ -2,8 +2,10 @@ const express = require("express");
 const { pool } = require("../db");
 const { deviceAuth } = require("../middleware/deviceAuth");
 const { adminAuth } = require("../middleware/adminAuth");
+const { insertMultiRowChunks } = require("../utils/batchSql");
 
 const router = express.Router();
+const MAX_LOCATION_BATCH = 500;
 
 /**
  * POST /api/location/sync
@@ -18,13 +20,19 @@ router.post("/sync", deviceAuth, async (req, res, next) => {
       return res.status(401).json({ success: false, error: "Device authentication required." });
     }
     if (locations.length === 0) {
-      return res.json({ success: true, inserted: 0 });
+      return res.json({ success: true, inserted: 0, totalReceived: 0 });
+    }
+    if (locations.length > MAX_LOCATION_BATCH) {
+      return res.status(413).json({
+        success: false,
+        error: `A maximum of ${MAX_LOCATION_BATCH} location points is allowed per batch.`,
+      });
     }
 
-    const batch = locations.slice(0, 250);
-    let inserted = 0;
+    const dedupedRows = new Map();
 
-    for (const pt of batch) {
+    for (const pt of locations) {
+      if (!pt || typeof pt !== "object") continue;
       const lat = Number(pt.latitude);
       const lng = Number(pt.longitude);
       if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
@@ -36,6 +44,7 @@ router.post("/sync", deviceAuth, async (req, res, next) => {
         : (pt.recordedAtIso ? new Date(pt.recordedAtIso) : new Date());
       if (Number.isNaN(recordedDate.getTime())) continue;
 
+      const recordedIso = recordedDate.toISOString();
       const accuracy = Number.isFinite(Number(pt.accuracy)) ? Number(pt.accuracy) : null;
       const altitude = Number.isFinite(Number(pt.altitude)) ? Number(pt.altitude) : null;
       const speed = Number.isFinite(Number(pt.speed)) ? Number(pt.speed) : null;
@@ -43,17 +52,42 @@ router.post("/sync", deviceAuth, async (req, res, next) => {
       const provider = typeof pt.provider === "string" ? pt.provider.slice(0, 40) : "unknown";
       const isMoving = Boolean(pt.isMoving || (speed !== null && speed > 0.8));
 
-      const r = await pool.query(
-        `INSERT INTO public.device_locations
-          (device_id, latitude, longitude, accuracy, altitude, speed, provider, battery_level, is_moving, recorded_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-         ON CONFLICT (device_id, recorded_at) DO NOTHING`,
-        [deviceId, lat, lng, accuracy, altitude, speed, provider, batteryLevel, isMoving, recordedDate.toISOString()]
-      );
-      if (r.rowCount > 0) inserted += 1;
+      dedupedRows.set(recordedIso, [
+        deviceId,
+        lat,
+        lng,
+        accuracy,
+        altitude,
+        speed,
+        provider,
+        batteryLevel,
+        isMoving,
+        recordedIso,
+      ]);
     }
 
-    res.json({ success: true, inserted, totalReceived: batch.length });
+    const rows = Array.from(dedupedRows.values());
+    const inserted = await insertMultiRowChunks(pool, {
+      table: "public.device_locations",
+      columns: [
+        "device_id",
+        "latitude",
+        "longitude",
+        "accuracy",
+        "altitude",
+        "speed",
+        "provider",
+        "battery_level",
+        "is_moving",
+        "recorded_at",
+      ],
+      rows,
+      conflictClause: "ON CONFLICT (device_id, recorded_at) DO NOTHING",
+      returningClause: "RETURNING id",
+      chunkSize: 100,
+    });
+
+    res.json({ success: true, inserted, totalReceived: locations.length });
   } catch (err) {
     next(err);
   }
@@ -213,50 +247,52 @@ router.get("/admin/timeline", adminAuth, async (req, res, next) => {
     const parsedOffset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
     params.push(parsedLimit + 1, parsedOffset);
 
-    const pointsRes = await pool.query(
-      `SELECT dl.id, dl.device_id, d.device_name, d.manufacturer, d.device_model AS model,
-              dl.latitude, dl.longitude, dl.accuracy, dl.altitude, dl.speed,
-              dl.provider, dl.battery_level, dl.is_moving, dl.recorded_at, dl.synced_at
-       FROM public.device_locations dl
-       JOIN public.devices d ON d.id = dl.device_id
-       WHERE ${where}
-       ORDER BY dl.recorded_at ASC
-       LIMIT $${params.length - 1} OFFSET $${params.length}`,
-      params
-    );
-    const hasMorePoints = pointsRes.rows.length > parsedLimit;
-    if (hasMorePoints) {
-      pointsRes.rows = pointsRes.rows.slice(0, parsedLimit);
-    }
-
-    const devicesRes = await pool.query(
-      `SELECT d.id, d.device_name, d.custom_name, d.device_model AS model, d.manufacturer, d.androidid AS hardware_id,
-              COUNT(dl.id)::int AS total_points,
-              MAX(dl.recorded_at) AS last_location_at
-       FROM public.devices d
-       LEFT JOIN public.device_locations dl ON dl.device_id = d.id
-       GROUP BY d.id
-       ORDER BY last_location_at DESC NULLS LAST, d.last_seen_at DESC`
-    );
-
     const datesParams = [];
     let datesWhere = "";
     if (deviceId) {
       datesParams.push(deviceId);
       datesWhere = "WHERE dl.device_id = $1";
     }
-    const datesRes = await pool.query(
-      `SELECT TO_CHAR(dl.recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS travel_date,
-              COUNT(*)::int AS point_count,
-              MIN(dl.recorded_at) AS first_at,
-              MAX(dl.recorded_at) AS last_at
-       FROM public.device_locations dl
-       ${datesWhere}
-       GROUP BY 1
-       ORDER BY 1 DESC
-       LIMIT 90`,
-      datesParams
-    );
+
+    const [pointsRes, devicesRes, datesRes] = await Promise.all([
+      pool.query(
+        `SELECT dl.id, dl.device_id, d.device_name, d.manufacturer, d.device_model AS model,
+                dl.latitude, dl.longitude, dl.accuracy, dl.altitude, dl.speed,
+                dl.provider, dl.battery_level, dl.is_moving, dl.recorded_at, dl.synced_at
+         FROM public.device_locations dl
+         JOIN public.devices d ON d.id = dl.device_id
+         WHERE ${where}
+         ORDER BY dl.recorded_at ASC
+         LIMIT $${params.length - 1} OFFSET $${params.length}`,
+        params
+      ),
+      pool.query(
+        `SELECT d.id, d.device_name, d.custom_name, d.device_model AS model, d.manufacturer, d.androidid AS hardware_id,
+                COUNT(dl.id)::int AS total_points,
+                MAX(dl.recorded_at) AS last_location_at
+         FROM public.devices d
+         LEFT JOIN public.device_locations dl ON dl.device_id = d.id
+         GROUP BY d.id
+         ORDER BY last_location_at DESC NULLS LAST, d.last_seen_at DESC`
+      ),
+      pool.query(
+        `SELECT TO_CHAR(dl.recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS travel_date,
+                COUNT(*)::int AS point_count,
+                MIN(dl.recorded_at) AS first_at,
+                MAX(dl.recorded_at) AS last_at
+         FROM public.device_locations dl
+         ${datesWhere}
+         GROUP BY 1
+         ORDER BY 1 DESC
+         LIMIT 90`,
+        datesParams
+      ),
+    ]);
+
+    const hasMorePoints = pointsRes.rows.length > parsedLimit;
+    if (hasMorePoints) {
+      pointsRes.rows = pointsRes.rows.slice(0, parsedLimit);
+    }
 
     const points = pointsRes.rows;
     const stops = buildTimelineStops(points);

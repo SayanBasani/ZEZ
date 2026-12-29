@@ -1,6 +1,7 @@
 const crypto = require("node:crypto");
 const { pool } = require("../db");
 const { isOriginAllowed } = require("../config/corsConfig");
+const { waitUntil } = require("../utils/requestContext");
 
 const WEB_SESSION_COOKIE_NAME = "quacky_web_sid";
 const WEB_SESSION_TTL_DAYS = 30;
@@ -116,7 +117,7 @@ async function resolveWebSession(req) {
   // Throttle DB write on active web session requests (~30s)
   const lastActiveMs = row.last_active_at ? new Date(row.last_active_at).getTime() : 0;
   if (!lastActiveMs || Date.now() - lastActiveMs > 30000) {
-    pool.query("UPDATE public.web_chat_sessions SET last_active_at = NOW() WHERE id = $1", [row.session_id]).catch(() => {});
+    waitUntil(pool.query("UPDATE public.web_chat_sessions SET last_active_at = NOW() WHERE id = $1", [row.session_id]));
   }
 
   return {

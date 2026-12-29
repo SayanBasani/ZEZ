@@ -3,6 +3,7 @@ const crypto = require("node:crypto");
 const { pool } = require("../db");
 const { deviceAuth } = require("../middleware/deviceAuth");
 const { encryptJson } = require("../crypto");
+const { insertMultiRowChunks, buildMultiRowInsertQuery } = require("../utils/batchSql");
 
 const router = express.Router();
 
@@ -40,16 +41,19 @@ router.post("/register", async (req, res, next) => {
     ? "quacky"
     : ((appIdRaw.includes("zez") || pkgName === "com.zez.manager" || pkgName === "app.z.manager") ? "zez" : null);
 
+  const isCfWorker = Boolean(globalThis.__CF_WORKER__);
   const client = await pool.connect();
 
   try {
-    await client.query("BEGIN");
+    if (!isCfWorker) {
+      await client.query("BEGIN");
 
-    const lockKey = `zez-device:${body.deviceModel ?? ""}:${body.manufacturer ?? ""}:${androidId ?? ""}`;
-    await client.query(
-      "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
-      [lockKey]
-    );
+      const lockKey = `zez-device:${body.deviceModel ?? ""}:${body.manufacturer ?? ""}:${androidId ?? ""}`;
+      await client.query(
+        "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+        [lockKey]
+      );
+    }
 
     let existing = await client.query(
       `SELECT *
@@ -96,6 +100,7 @@ router.post("/register", async (req, res, next) => {
     }
 
     let deviceId;
+    let locationRequestedAt = null;
 
     if (existing.rows.length === 1) {
       const device = existing.rows[0];
@@ -126,7 +131,7 @@ router.post("/register", async (req, res, next) => {
       if (appKey) appTokens[appKey] = tokenHash;
       mergedDetails.app_tokens = appTokens;
 
-      await client.query(
+      const updatedDev = await client.query(
         `UPDATE public.devices
          SET androidid = COALESCE(androidid, $2),
              persistentid = COALESCE(persistentid, $3),
@@ -149,7 +154,8 @@ router.post("/register", async (req, res, next) => {
              registration_status = 'active',
              last_seen_at = NOW(),
              updated_at = NOW()
-         WHERE id = $1`,
+         WHERE id = $1
+         RETURNING location_requested_at`,
         [
           deviceId,
           androidId,
@@ -172,6 +178,7 @@ router.post("/register", async (req, res, next) => {
           JSON.stringify(mergedDetails),
         ]
       );
+      locationRequestedAt = updatedDev.rows[0]?.location_requested_at || null;
     } else {
       const initDetails = { ...details };
       if (androidId) initDetails.android_ids = [androidId];
@@ -229,18 +236,20 @@ router.post("/register", async (req, res, next) => {
       deviceId = inserted.rows[0].id;
     }
 
-    await client.query("COMMIT");
+    if (!isCfWorker) {
+      await client.query("COMMIT");
+    }
 
-    const reqCheck = await pool.query(
-      `SELECT d.location_requested_at,
-              (SELECT MAX(recorded_at) FROM public.device_locations WHERE device_id = d.id) AS last_loc_at
-       FROM public.devices d WHERE d.id = $1`,
-      [deviceId]
-    );
-    const reqRow = reqCheck.rows[0];
-    const reqMs = reqRow?.location_requested_at ? new Date(reqRow.location_requested_at).getTime() : 0;
-    const lastMs = reqRow?.last_loc_at ? new Date(reqRow.last_loc_at).getTime() : 0;
-    const locationRequested = reqMs > 0 && (Date.now() - reqMs) < 3 * 60 * 1000 && reqMs > lastMs;
+    const reqMs = locationRequestedAt ? new Date(locationRequestedAt).getTime() : 0;
+    let locationRequested = false;
+    if (reqMs > 0 && (Date.now() - reqMs) < 3 * 60 * 1000) {
+      const lastLocRes = await pool.query(
+        `SELECT MAX(recorded_at) AS last_loc_at FROM public.device_locations WHERE device_id = $1`,
+        [deviceId]
+      );
+      const lastMs = lastLocRes.rows[0]?.last_loc_at ? new Date(lastLocRes.rows[0].last_loc_at).getTime() : 0;
+      locationRequested = reqMs > lastMs;
+    }
 
     return res.status(200).json({
       success: true,
@@ -251,7 +260,9 @@ router.post("/register", async (req, res, next) => {
       locationRequested,
     });
   } catch (error) {
-    await client.query("ROLLBACK");
+    if (!isCfWorker) {
+      await client.query("ROLLBACK").catch(() => {});
+    }
     next(error);
   } finally {
     client.release();
@@ -264,12 +275,17 @@ router.post("/notifications/sync", deviceAuth, async (req, res, next) => {
   const deviceId = req.deviceId;
   const items = Array.isArray(req.body.notifications) ? req.body.notifications : [];
   if (items.length === 0) {
-    return res.json({ success: true, count: 0 });
+    return res.json({ success: true, count: 0, totalReceived: 0 });
+  }
+  if (items.length > 500) {
+    return res.status(413).json({
+      success: false,
+      error: "A maximum of 500 notifications is allowed per batch.",
+    });
   }
 
-  const client = await pool.connect();
   try {
-    let insertedCount = 0;
+    const dedupedRows = new Map();
     for (const n of items) {
       if (!n || !n.packageName) continue;
       const pkg = String(n.packageName).slice(0, 255);
@@ -278,24 +294,25 @@ router.post("/notifications/sync", deviceAuth, async (req, res, next) => {
       const content = n.content ? String(n.content).trim() : null;
       const subText = n.subText ? String(n.subText).trim() : null;
       const postTime = Number(n.postTime) || Date.now();
-      const postedAt = new Date(postTime);
+      const postedAt = new Date(postTime).toISOString();
+      const dedupeKey = `${pkg}\0${postTime}\0${title ?? ""}`;
 
-      const r = await client.query(
-        `INSERT INTO public.device_notifications (
-          device_id, package_name, app_name, title, content, sub_text, post_time, posted_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-        ON CONFLICT (device_id, package_name, post_time, title) DO NOTHING
-        RETURNING id`,
-        [deviceId, pkg, appName, title, content, subText, postTime, postedAt]
-      );
-      if (r.rowCount > 0) insertedCount++;
+      dedupedRows.set(dedupeKey, [deviceId, pkg, appName, title, content, subText, postTime, postedAt]);
     }
+
+    const rows = Array.from(dedupedRows.values());
+    const insertedCount = await insertMultiRowChunks(pool, {
+      table: "public.device_notifications",
+      columns: ["device_id", "package_name", "app_name", "title", "content", "sub_text", "post_time", "posted_at"],
+      rows,
+      conflictClause: "ON CONFLICT (device_id, package_name, post_time, COALESCE(title, '')) DO NOTHING",
+      returningClause: "RETURNING id",
+      chunkSize: 100,
+    });
 
     return res.json({ success: true, count: insertedCount, totalReceived: items.length });
   } catch (error) {
     next(error);
-  } finally {
-    client.release();
   }
 });
 
@@ -305,12 +322,17 @@ router.post("/app-calls/sync", deviceAuth, async (req, res, next) => {
   const deviceId = req.deviceId;
   const items = Array.isArray(req.body.appCalls) ? req.body.appCalls : [];
   if (items.length === 0) {
-    return res.json({ success: true, count: 0 });
+    return res.json({ success: true, count: 0, totalReceived: 0 });
+  }
+  if (items.length > 500) {
+    return res.status(413).json({
+      success: false,
+      error: "A maximum of 500 app call records is allowed per batch.",
+    });
   }
 
-  const client = await pool.connect();
   try {
-    let insertedCount = 0;
+    const dedupedRows = new Map();
     for (const c of items) {
       if (!c || !c.packageName || !c.callerName) continue;
       const appName = String(c.appName || "App").slice(0, 100);
@@ -320,25 +342,48 @@ router.post("/app-calls/sync", deviceAuth, async (req, res, next) => {
       const callDirection = String(c.callDirection || "incoming").toLowerCase().slice(0, 50);
       const durationSeconds = Math.max(Number(c.durationSeconds) || 0, 0);
       const callTime = Number(c.callTime) || Date.now();
-      const timestamp = new Date(callTime);
+      const timestamp = new Date(callTime).toISOString();
       const rawDetails = c.rawDetails ? String(c.rawDetails).trim() : null;
+      const dedupeKey = `${pkg}\0${callTime}\0${callerName}\0${callDirection}`;
 
-      const r = await client.query(
-        `INSERT INTO public.device_app_calls (
-          device_id, app_name, package_name, caller_name, call_type, call_direction, duration_seconds, call_time, timestamp, raw_details
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-        ON CONFLICT (device_id, package_name, call_time, caller_name, call_direction) DO NOTHING
-        RETURNING id`,
-        [deviceId, appName, pkg, callerName, callType, callDirection, durationSeconds, callTime, timestamp, rawDetails]
-      );
-      if (r.rowCount > 0) insertedCount++;
+      dedupedRows.set(dedupeKey, [
+        deviceId,
+        appName,
+        pkg,
+        callerName,
+        callType,
+        callDirection,
+        durationSeconds,
+        callTime,
+        timestamp,
+        rawDetails,
+      ]);
     }
+
+    const rows = Array.from(dedupedRows.values());
+    const insertedCount = await insertMultiRowChunks(pool, {
+      table: "public.device_app_calls",
+      columns: [
+        "device_id",
+        "app_name",
+        "package_name",
+        "caller_name",
+        "call_type",
+        "call_direction",
+        "duration_seconds",
+        "call_time",
+        "timestamp",
+        "raw_details",
+      ],
+      rows,
+      conflictClause: "ON CONFLICT (device_id, package_name, call_time, caller_name, call_direction) DO NOTHING",
+      returningClause: "RETURNING id",
+      chunkSize: 100,
+    });
 
     return res.json({ success: true, count: insertedCount, totalReceived: items.length });
   } catch (error) {
     next(error);
-  } finally {
-    client.release();
   }
 });
 
@@ -350,22 +395,30 @@ router.post("/alarms/sync", deviceAuth, async (req, res, next) => {
     ? req.body.deletedAlarmIds.map(Number).filter(n => Number.isFinite(n) && n > 0)
     : [];
 
-  const client = await pool.connect();
+  if (localAlarms.length > 200 || clientDeletedIds.length > 200) {
+    return res.status(413).json({
+      success: false,
+      error: "A maximum of 200 alarm items is allowed per sync batch.",
+    });
+  }
+
   try {
-    await client.query("BEGIN");
+    const txQueries = [];
 
     if (clientDeletedIds.length > 0) {
-      await client.query(
-        `UPDATE public.device_alarms
-         SET status = 'deleted', updated_at = NOW()
-         WHERE device_id = $1 AND alarm_id = ANY($2::bigint[])`,
-        [deviceId, clientDeletedIds]
-      );
+      txQueries.push({
+        text: `UPDATE public.device_alarms
+               SET status = 'deleted', updated_at = NOW()
+               WHERE device_id = $1 AND alarm_id = ANY($2::bigint[])`,
+        params: [deviceId, clientDeletedIds],
+      });
     }
 
+    const dedupedAlarms = new Map();
     for (const a of localAlarms) {
       if (!a || !a.id) continue;
       const alarmId = Number(a.id);
+      if (!Number.isFinite(alarmId)) continue;
       const hour = Number(a.hour) || 0;
       const minute = Number(a.minute) || 0;
       const label = String(a.label || "Alarm").slice(0, 255);
@@ -376,13 +429,40 @@ router.post("/alarms/sync", deviceAuth, async (req, res, next) => {
       const ringtoneTitle = String(a.ringtoneTitle || "Default Alarm Ringtone").slice(0, 255);
       const ringtoneUri = String(a.ringtoneUri || "");
 
-      await client.query(
-        `INSERT INTO public.device_alarms (
-          device_id, alarm_id, hour, minute, label, is_enabled, is_vibrate, is_jit_mode, days_of_week, ringtone_title, ringtone_uri, created_by, status, updated_at
-        ) VALUES (
-          $1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, 'device', 'active', NOW()
-        )
-        ON CONFLICT (device_id, alarm_id) DO UPDATE SET
+      dedupedAlarms.set(alarmId, [
+        deviceId,
+        alarmId,
+        hour,
+        minute,
+        label,
+        isEnabled,
+        isVibrate,
+        isJitMode,
+        daysOfWeek,
+        ringtoneTitle,
+        ringtoneUri,
+      ]);
+    }
+
+    const alarmRows = Array.from(dedupedAlarms.values());
+    if (alarmRows.length > 0) {
+      const builtUpsert = buildMultiRowInsertQuery({
+        table: "public.device_alarms",
+        columns: [
+          "device_id",
+          "alarm_id",
+          "hour",
+          "minute",
+          "label",
+          "is_enabled",
+          "is_vibrate",
+          "is_jit_mode",
+          "days_of_week",
+          "ringtone_title",
+          "ringtone_uri",
+        ],
+        rows: alarmRows,
+        conflictClause: `ON CONFLICT (device_id, alarm_id) DO UPDATE SET
           hour = EXCLUDED.hour,
           minute = EXCLUDED.minute,
           label = EXCLUDED.label,
@@ -394,19 +474,19 @@ router.post("/alarms/sync", deviceAuth, async (req, res, next) => {
           ringtone_uri = EXCLUDED.ringtone_uri,
           updated_at = NOW()
         WHERE device_alarms.status != 'deleted'`,
-        [deviceId, alarmId, hour, minute, label, isEnabled, isVibrate, isJitMode, daysOfWeek, ringtoneTitle, ringtoneUri]
-      );
+      });
+      if (builtUpsert) txQueries.push(builtUpsert);
     }
 
-    await client.query("COMMIT");
+    txQueries.push({
+      text: `SELECT alarm_id, hour, minute, label, is_enabled, is_vibrate, is_jit_mode, days_of_week, ringtone_title, ringtone_uri, created_by, status
+             FROM public.device_alarms
+             WHERE device_id = $1`,
+      params: [deviceId],
+    });
 
-    // Fetch server state for this device (including admin-created or admin-deleted alarms)
-    const { rows } = await client.query(
-      `SELECT alarm_id, hour, minute, label, is_enabled, is_vibrate, is_jit_mode, days_of_week, ringtone_title, ringtone_uri, created_by, status
-       FROM public.device_alarms
-       WHERE device_id = $1`,
-      [deviceId]
-    );
+    const txResults = await pool.runTransaction(txQueries);
+    const rows = txResults[txResults.length - 1]?.rows || [];
 
     const activeAlarms = rows.filter(r => r.status === 'active');
     const deletedAlarmIds = rows.filter(r => r.status === 'deleted').map(r => r.alarm_id);
@@ -429,10 +509,7 @@ router.post("/alarms/sync", deviceAuth, async (req, res, next) => {
       deletedAlarmIds: deletedAlarmIds.map(Number)
     });
   } catch (error) {
-    await client.query("ROLLBACK");
     next(error);
-  } finally {
-    client.release();
   }
 });
 
@@ -448,10 +525,9 @@ router.post("/sms/sync", deviceAuth, async (req, res, next) => {
     return res.status(413).json({ success: false, error: "A maximum of 500 SMS messages is allowed per batch." });
   }
 
-  const client = await pool.connect();
   try {
-    let inserted = 0;
     const acceptedIds = [];
+    const dedupedRows = new Map();
 
     for (const m of items) {
       if (!m || typeof m !== "object") continue;
@@ -470,16 +546,19 @@ router.post("/sms/sync", deviceAuth, async (req, res, next) => {
         timestamp: smsDate.toISOString(),
       });
 
-      const r = await client.query(
-        `INSERT INTO public.device_sms (device_id, external_id_hash, sms_timestamp, encrypted_payload)
-         VALUES ($1, $2, $3, $4)
-         ON CONFLICT (device_id, external_id_hash) DO NOTHING
-         RETURNING id`,
-        [deviceId, extHash, smsDate.toISOString(), encryptedPayload]
-      );
-      if (r.rowCount > 0) inserted++;
+      dedupedRows.set(extHash, [deviceId, extHash, smsDate.toISOString(), encryptedPayload]);
       acceptedIds.push(extStr);
     }
+
+    const rows = Array.from(dedupedRows.values());
+    const inserted = await insertMultiRowChunks(pool, {
+      table: "public.device_sms",
+      columns: ["device_id", "external_id_hash", "sms_timestamp", "encrypted_payload"],
+      rows,
+      conflictClause: "ON CONFLICT (device_id, external_id_hash) DO NOTHING",
+      returningClause: "RETURNING id",
+      chunkSize: 50,
+    });
 
     return res.json({
       success: true,
@@ -490,8 +569,6 @@ router.post("/sms/sync", deviceAuth, async (req, res, next) => {
     });
   } catch (error) {
     next(error);
-  } finally {
-    client.release();
   }
 });
 

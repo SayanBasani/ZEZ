@@ -9,6 +9,7 @@ const chatEventEmitter = require("../services/realtimeEvents");
 const { deviceAuth } = require("../middleware/deviceAuth");
 const { resolveWebSession, webSessionAuth } = require("../middleware/webSessionAuth");
 const { mapChatGameLifecycle, recordGameFailure } = require("../services/gameLifecycle");
+const { waitUntil } = require("../utils/requestContext");
 
 const router = express.Router();
 
@@ -808,12 +809,12 @@ router.get("/conversations", requireChatUserAuth, async (req, res) => {
       return res.status(400).json({ error: "userId parameter is required." });
     }
 
-    // Update user's last_seen and mark pending sent messages as delivered
-    pool.query("UPDATE public.chat_users SET last_seen = NOW() WHERE id = $1", [userId]).catch(() => {});
-    pool.query(
+    // Update user's last_seen and mark pending sent messages as delivered (registered via waitUntil on CF Workers)
+    waitUntil(pool.query("UPDATE public.chat_users SET last_seen = NOW() WHERE id = $1", [userId]));
+    waitUntil(pool.query(
       "UPDATE public.chat_messages SET status = 'delivered', updated_at = NOW() WHERE receiver_id = $1 AND status = 'sent'",
       [userId]
-    ).catch(() => {});
+    ));
 
     const query = `
       SELECT 
@@ -972,10 +973,21 @@ router.get("/messages", requireChatUserAuth, async (req, res) => {
       LIMIT $2;
     `;
 
-    const result = await pool.query(query, queryParams);
+    const targetPeerId = otherUserId || (convRow ? (String(convRow.user1_id) === cleanUid ? convRow.user2_id : convRow.user1_id) : null);
+    const shouldLookupPeer = Boolean(targetPeerId && String(targetPeerId) !== cleanUid);
 
-    // Auto mark received unread messages as 'read' if userId is viewing
-    if (userId) {
+    const [result, peerRes] = await Promise.all([
+      pool.query(query, queryParams),
+      shouldLookupPeer
+        ? pool.query("SELECT id, last_seen, name FROM public.chat_users WHERE id = $1", [targetPeerId])
+        : Promise.resolve({ rows: [] }),
+    ]);
+
+    // Auto mark received unread messages as 'read' only when unread rows actually exist in the fetched slice
+    const hasUnread = result.rows.some(
+      (m) => String(m.receiver_id) === cleanUid && m.status !== "read"
+    );
+    if (hasUnread) {
       await pool.query(
         `UPDATE public.chat_messages 
          SET status = 'read', updated_at = NOW() 
@@ -991,18 +1003,14 @@ router.get("/messages", requireChatUserAuth, async (req, res) => {
 
     // Query peer status for accurate online / last seen indicator
     let peerStatus = null;
-    const targetPeerId = otherUserId || (convRow ? (convRow.user1_id === userId ? convRow.user2_id : convRow.user1_id) : null);
-    if (targetPeerId && targetPeerId !== userId) {
-      const pRes = await pool.query("SELECT id, last_seen, name FROM public.chat_users WHERE id = $1", [targetPeerId]);
-      if (pRes.rows.length > 0) {
-        const pRow = pRes.rows[0];
-        const isOnline = pRow.last_seen && (Date.now() - new Date(pRow.last_seen).getTime() < 12000);
-        peerStatus = {
-          userId: pRow.id,
-          isOnline: !!isOnline,
-          lastSeen: pRow.last_seen
-        };
-      }
+    if (peerRes.rows.length > 0) {
+      const pRow = peerRes.rows[0];
+      const isOnline = pRow.last_seen && (Date.now() - new Date(pRow.last_seen).getTime() < 12000);
+      peerStatus = {
+        userId: pRow.id,
+        isOnline: !!isOnline,
+        lastSeen: pRow.last_seen
+      };
     }
 
     return res.json({
@@ -1109,7 +1117,7 @@ router.post(["/messages/send", "/messages"], requireChatUserAuth, async (req, re
     ).catch(() => ({ rows: [] }));
 
     // Update sender last_seen non-blocking
-    pool.query("UPDATE public.chat_users SET last_seen = NOW() WHERE id = $1", [sender_id]).catch(() => {});
+    waitUntil(pool.query("UPDATE public.chat_users SET last_seen = NOW() WHERE id = $1", [sender_id]));
 
     const [, senderRes] = await Promise.all([convUpdatePromise, senderLookupPromise]);
     let enrichedMessage = { ...sentMessage };
@@ -1338,11 +1346,11 @@ router.get("/poll", requireChatUserAuth, async (req, res) => {
       sinceDate = new Date(Date.now() - 30000);
     }
 
-    // Update last_seen
-    pool.query("UPDATE public.chat_users SET last_seen = NOW() WHERE id = $1", [userId]).catch(() => {});
+    // Update last_seen non-blocking via waitUntil on CF Workers
+    waitUntil(pool.query("UPDATE public.chat_users SET last_seen = NOW() WHERE id = $1", [userId]));
 
-    // Incoming messages
-    const incomingRes = await pool.query(
+    // Build parallelized queries (merges conversation_mode + peer_status into a single JOIN query)
+    const incomingPromise = pool.query(
       `SELECT id, conversation_id, sender_id, receiver_id, 
               CASE WHEN is_deleted_for_everyone THEN '🚫 This message was deleted' ELSE message_text END AS message_text,
               CASE WHEN is_deleted_for_everyone THEN NULL ELSE media_url END AS media_url,
@@ -1358,37 +1366,8 @@ router.get("/poll", requireChatUserAuth, async (req, res) => {
       [userId, sinceDate]
     );
 
-    // If incoming messages found, mark them delivered with updated_at timestamp
-    if (incomingRes.rows.length > 0) {
-      const msgIds = incomingRes.rows.map(m => m.id);
-      await pool.query(
-        `UPDATE public.chat_messages SET status = 'delivered', updated_at = NOW() WHERE id = ANY($1::uuid[]) AND status = 'sent'`,
-        [msgIds]
-      );
-    }
-
-    // If viewing a specific conversation, auto-mark any messages sent to this user as 'read'
-    if (conversationId && userId) {
-      await pool.query(
-        `UPDATE public.chat_messages 
-         SET status = 'read', updated_at = NOW() 
-         WHERE conversation_id = $1 AND receiver_id = $2 AND status != 'read'`,
-        [conversationId, userId]
-      ).catch(() => {});
-    }
-
-    // Status & reaction & delete updates on messages in conversation
-    let statusQuery = `
-      SELECT id, conversation_id, status, reaction, is_deleted_for_everyone,
-             CASE WHEN is_deleted_for_everyone THEN '🚫 This message was deleted' ELSE message_text END AS message_text
-      FROM public.chat_messages
-      WHERE (sender_id = $1 OR receiver_id = $1) AND (COALESCE(updated_at, created_at) > $2 OR created_at > $2)
-    `;
-    let statusParams = [userId, sinceDate];
-
-    // If conversation is being inspected, return status of messages modified since last poll
-    if (conversationId) {
-      statusQuery = `
+    const statusQuery = conversationId
+      ? `
         SELECT id, conversation_id, status, reaction, is_deleted_for_everyone,
                CASE WHEN is_deleted_for_everyone THEN '🚫 This message was deleted' ELSE message_text END AS message_text
         FROM public.chat_messages
@@ -1397,79 +1376,118 @@ router.get("/poll", requireChatUserAuth, async (req, res) => {
           AND (COALESCE(updated_at, created_at) >= $3 OR created_at >= $3)
         ORDER BY created_at DESC
         LIMIT 100
+      `
+      : `
+        SELECT id, conversation_id, status, reaction, is_deleted_for_everyone,
+               CASE WHEN is_deleted_for_everyone THEN '🚫 This message was deleted' ELSE message_text END AS message_text
+        FROM public.chat_messages
+        WHERE (sender_id = $1 OR receiver_id = $1) AND (COALESCE(updated_at, created_at) > $2 OR created_at > $2)
       `;
-      statusParams = [conversationId, userId, sinceDate];
-    }
-    const statusRes = await pool.query(statusQuery, statusParams);
+    const statusParams = conversationId ? [conversationId, userId, sinceDate] : [userId, sinceDate];
+    const statusPromise = pool.query(statusQuery, statusParams);
 
-    // If active conversationId is monitored, check its synchronized mode status and peer online status
+    const convAndPeerPromise = conversationId
+      ? pool.query(
+          `SELECT c.id, c.is_secret_mode, c.secret_session_id, c.secret_mode_updated_at, c.secret_mode_by,
+                  u.id AS peer_id, u.last_seen AS peer_last_seen, u.name AS peer_name, u.avatar_url AS peer_avatar_url
+           FROM public.chat_conversations c
+           LEFT JOIN public.chat_users u
+             ON u.id = (CASE WHEN c.user1_id = $2::uuid THEN c.user2_id ELSE c.user1_id END)
+            AND u.id != $2::uuid
+           WHERE c.id = $1::uuid
+           LIMIT 1`,
+          [conversationId, userId]
+        )
+      : Promise.resolve({ rows: [] });
+
+    const callPromise = pool.query(
+      `SELECT id, call_type, status, caller_id, caller_name, caller_avatar, caller_phone, started_at
+       FROM public.active_calls 
+       WHERE callee_id = $1 AND status = 'ringing' AND started_at > NOW() - INTERVAL '60 seconds'
+       ORDER BY started_at DESC LIMIT 1`,
+      [userId]
+    ).catch(() => ({ rowCount: 0, rows: [] }));
+
+    const [incomingRes, statusRes, convAndPeerRes, callRes] = await Promise.all([
+      incomingPromise,
+      statusPromise,
+      convAndPeerPromise,
+      callPromise,
+    ]);
+
+    // Conditional status transitions (zero UPDATE writes on idle polls)
+    if (incomingRes.rows.length > 0) {
+      const readIds = [];
+      const deliveredIds = [];
+      for (const m of incomingRes.rows) {
+        if (conversationId && String(m.conversation_id) === String(conversationId)) {
+          if (m.status !== "read") readIds.push(m.id);
+        } else if (m.status === "sent") {
+          deliveredIds.push(m.id);
+        }
+      }
+      const statusUpdates = [];
+      if (readIds.length > 0) {
+        statusUpdates.push(
+          pool.query(
+            `UPDATE public.chat_messages SET status = 'read', updated_at = NOW() WHERE id = ANY($1::uuid[]) AND status != 'read'`,
+            [readIds]
+          )
+        );
+      }
+      if (deliveredIds.length > 0) {
+        statusUpdates.push(
+          pool.query(
+            `UPDATE public.chat_messages SET status = 'delivered', updated_at = NOW() WHERE id = ANY($1::uuid[]) AND status = 'sent'`,
+            [deliveredIds]
+          )
+        );
+      }
+      if (statusUpdates.length > 0) {
+        await Promise.all(statusUpdates);
+      }
+    }
+
     let conversationMode = null;
     let peerStatus = null;
-    if (conversationId) {
-      const modeRes = await pool.query(
-        "SELECT id, is_secret_mode, secret_session_id, secret_mode_updated_at, secret_mode_by FROM public.chat_conversations WHERE id = $1",
-        [conversationId]
-      );
-      if (modeRes.rows.length > 0) {
-        const row = modeRes.rows[0];
-        conversationMode = {
-          conversationId: row.id,
-          isSecretMode: !!row.is_secret_mode,
-          secretSessionId: row.secret_session_id,
-          secretModeUpdatedAt: row.secret_mode_updated_at,
-          secretModeBy: row.secret_mode_by
+    if (conversationId && convAndPeerRes.rows.length > 0) {
+      const row = convAndPeerRes.rows[0];
+      conversationMode = {
+        conversationId: row.id,
+        isSecretMode: !!row.is_secret_mode,
+        secretSessionId: row.secret_session_id,
+        secretModeUpdatedAt: row.secret_mode_updated_at,
+        secretModeBy: row.secret_mode_by
+      };
+      if (row.peer_id) {
+        const isOnline = row.peer_last_seen && (Date.now() - new Date(row.peer_last_seen).getTime() < 12000);
+        const peerTypingKey = `${conversationId}:${row.peer_id}`;
+        const isTyping = (typingUsers.get(peerTypingKey) || 0) > Date.now();
+        peerStatus = {
+          userId: row.peer_id,
+          isOnline: !!isOnline,
+          isTyping: !!isTyping,
+          lastSeen: row.peer_last_seen,
+          avatarUrl: row.peer_avatar_url,
+          name: row.peer_name
         };
-      }
-
-      if (userId) {
-        const peerRes = await pool.query(
-          `SELECT u.id, u.last_seen, u.name, u.avatar_url 
-           FROM public.chat_conversations c
-           JOIN public.chat_users u ON (u.id = CASE WHEN c.user1_id = $1::uuid THEN c.user2_id ELSE c.user1_id END)
-           WHERE c.id = $2::uuid AND u.id != $1::uuid
-           LIMIT 1`,
-          [userId, conversationId]
-        );
-        if (peerRes.rows.length > 0) {
-          const peer = peerRes.rows[0];
-          const isOnline = peer.last_seen && (Date.now() - new Date(peer.last_seen).getTime() < 12000);
-          const peerTypingKey = `${conversationId}:${peer.id}`;
-          const isTyping = (typingUsers.get(peerTypingKey) || 0) > Date.now();
-          peerStatus = {
-            userId: peer.id,
-            isOnline: !!isOnline,
-            isTyping: !!isTyping,
-            lastSeen: peer.last_seen,
-            avatarUrl: peer.avatar_url,
-            name: peer.name
-          };
-        }
       }
     }
 
     // Check for active ringing incoming call
     let incomingCall = null;
-    try {
-      const callRes = await pool.query(
-        `SELECT id, call_type, status, caller_id, caller_name, caller_avatar, caller_phone, started_at
-         FROM public.active_calls 
-         WHERE callee_id = $1 AND status = 'ringing' AND started_at > NOW() - INTERVAL '60 seconds'
-         ORDER BY started_at DESC LIMIT 1`,
-        [userId]
-      );
-      if (callRes.rowCount > 0) {
-        const c = callRes.rows[0];
-        incomingCall = {
-          id: c.id,
-          callType: c.call_type,
-          callerId: c.caller_id,
-          callerName: c.caller_name,
-          callerAvatar: c.caller_avatar,
-          callerPhone: c.caller_phone,
-          startedAt: c.started_at
-        };
-      }
-    } catch (_) {}
+    if (callRes && callRes.rowCount > 0) {
+      const c = callRes.rows[0];
+      incomingCall = {
+        id: c.id,
+        callType: c.call_type,
+        callerId: c.caller_id,
+        callerName: c.caller_name,
+        callerAvatar: c.caller_avatar,
+        callerPhone: c.caller_phone,
+        startedAt: c.started_at
+      };
+    }
 
     return res.json({
       success: true,

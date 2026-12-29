@@ -4,6 +4,7 @@ const { pool } = require("../db");
 const { deviceAuth } = require("../middleware/deviceAuth");
 const { getClientIp } = require("../middleware/security");
 const chatEventEmitter = require("../services/realtimeEvents");
+const { waitUntil } = require("../utils/requestContext");
 const {
   WEB_SESSION_TTL_DAYS,
   hashToken,
@@ -78,7 +79,7 @@ router.post("/qr/create", async (req, res, next) => {
     const expiresAt = new Date(Date.now() + QR_TTL_SECONDS * 1000);
 
     // Opportunistically clean up stale expired challenges older than 1 hour
-    pool.query("DELETE FROM public.web_qr_challenges WHERE expires_at < NOW() - INTERVAL '1 hour'").catch(() => {});
+    waitUntil(pool.query("DELETE FROM public.web_qr_challenges WHERE expires_at < NOW() - INTERVAL '1 hour'"));
 
     const ins = await pool.query(
       `INSERT INTO public.web_qr_challenges (nonce_hash, browser_poll_hash, status, user_agent, ip_address, expires_at)

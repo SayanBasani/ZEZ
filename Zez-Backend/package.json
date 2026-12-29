@@ -19,6 +19,7 @@
     "@distube/ytdl-core": "^5.2.1",
     "@neondatabase/serverless": "^1.2.2",
     "@noble/ciphers": "^2.4.0",
+    "compression": "^1.8.2",
     "cors": "^2.8.5",
     "dotenv": "^18.0.7",
     "express": "^5.1.0",
@@ -26,6 +27,7 @@
     "pg": "^8.23.1"
   },
   "devDependencies": {
+    "@types/compression": "^1.8.1",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/multer": "^2.3.0",

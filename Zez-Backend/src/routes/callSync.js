@@ -3,6 +3,7 @@ const crypto = require("node:crypto");
 const { pool } = require("../db");
 const { encryptJson } = require("../crypto");
 const { deviceAuth } = require("../middleware/deviceAuth");
+const { buildMultiRowInsertQuery } = require("../utils/batchSql");
 
 const router = express.Router();
 const MAX_BATCH_SIZE = 500;
@@ -73,98 +74,75 @@ router.post("/sync", deviceAuth, async (req, res, next) => {
       uniqueRecords.push(record);
     }
 
-    const client = await pool.connect();
     let inserted = 0;
+    const txQueries = [];
 
-    try {
-      await client.query("BEGIN");
-
-      if (details !== undefined) {
-        const appVersion = details && details.application && details.application.appVersion ? details.application.appVersion : null;
-        if (appVersion) {
-          await client.query(
-            `UPDATE public.devices
-             SET device_details = COALESCE(device_details, '{}'::jsonb) || $2::jsonb,
-                 app_version = $3,
-                 last_seen_at = NOW(),
-                 updated_at = NOW()
-             WHERE id = $1`,
-            [req.deviceId, JSON.stringify(details), appVersion]
-          );
-        } else {
-          await client.query(
-            `UPDATE public.devices
-             SET device_details = COALESCE(device_details, '{}'::jsonb) || $2::jsonb,
-                 last_seen_at = NOW(),
-                 updated_at = NOW()
-             WHERE id = $1`,
-            [req.deviceId, JSON.stringify(details)]
-          );
-        }
-      } else {
-        await client.query(
-          `UPDATE public.devices
-           SET last_seen_at = NOW(),
-               updated_at = NOW()
-           WHERE id = $1`,
-          [req.deviceId]
-        );
-      }
-
-      // Batch insert with single multi-row queries for massive performance boost
-      const recordsToInsert = uniqueRecords.map(r => {
-        const externalIdHash = crypto
-          .createHash("sha256")
-          .update(r.externalId)
-          .digest("hex");
-        const encryptedPayload = encryptJson(r);
-        return {
-          deviceId: req.deviceId,
-          externalIdHash,
-          timestamp: r.timestamp,
-          encryptedPayload
-        };
-      });
-
-      const CHUNK_SIZE = 50;
-      for (let i = 0; i < recordsToInsert.length; i += CHUNK_SIZE) {
-        const chunk = recordsToInsert.slice(i, i + CHUNK_SIZE);
-        const valuePlaceholders = [];
-        const queryParams = [];
-
-        chunk.forEach((item, idx) => {
-          const offset = idx * 4;
-          valuePlaceholders.push(`($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4})`);
-          queryParams.push(item.deviceId, item.externalIdHash, item.timestamp, item.encryptedPayload);
+    if (details !== undefined) {
+      const appVersion = details && details.application && details.application.appVersion ? details.application.appVersion : null;
+      if (appVersion) {
+        txQueries.push({
+          text: `UPDATE public.devices
+                 SET device_details = COALESCE(device_details, '{}'::jsonb) || $2::jsonb,
+                     app_version = $3,
+                     last_seen_at = NOW(),
+                     updated_at = NOW()
+                 WHERE id = $1`,
+          params: [req.deviceId, JSON.stringify(details), appVersion],
         });
-
-        const batchSql = `
-          INSERT INTO public.call_logs (device_id, external_id_hash, call_timestamp, encrypted_payload)
-          VALUES ${valuePlaceholders.join(", ")}
-          ON CONFLICT (device_id, external_id_hash) DO NOTHING
-          RETURNING id
-        `;
-
-        const res = await client.query(batchSql, queryParams);
-        inserted += res.rowCount;
+      } else {
+        txQueries.push({
+          text: `UPDATE public.devices
+                 SET device_details = COALESCE(device_details, '{}'::jsonb) || $2::jsonb,
+                     last_seen_at = NOW(),
+                     updated_at = NOW()
+                 WHERE id = $1`,
+          params: [req.deviceId, JSON.stringify(details)],
+        });
       }
-      duplicates += (uniqueRecords.length - inserted);
-
-      await client.query("COMMIT");
-
-      return res.status(200).json({
-        success: true,
-        received: records.length,
-        inserted,
-        duplicates,
-        acceptedIds: records.map((record) => record.externalId),
+    } else {
+      txQueries.push({
+        text: `UPDATE public.devices
+               SET last_seen_at = NOW(),
+                   updated_at = NOW()
+               WHERE id = $1`,
+        params: [req.deviceId],
       });
-    } catch (error) {
-      await client.query("ROLLBACK");
-      throw error;
-    } finally {
-      client.release();
     }
+
+    // Batch insert inside a single transaction (Node pg or Neon HTTP sql.transaction)
+    const rowsToInsert = uniqueRecords.map((r) => [
+      req.deviceId,
+      crypto.createHash("sha256").update(r.externalId).digest("hex"),
+      r.timestamp,
+      encryptJson(r),
+    ]);
+
+    const CHUNK_SIZE = 50;
+    for (let i = 0; i < rowsToInsert.length; i += CHUNK_SIZE) {
+      const chunk = rowsToInsert.slice(i, i + CHUNK_SIZE);
+      const q = buildMultiRowInsertQuery({
+        table: "public.call_logs",
+        columns: ["device_id", "external_id_hash", "call_timestamp", "encrypted_payload"],
+        rows: chunk,
+        conflictClause: "ON CONFLICT (device_id, external_id_hash) DO NOTHING",
+        returningClause: "RETURNING id",
+      });
+      if (q) txQueries.push(q);
+    }
+
+    const txResults = await pool.runTransaction(txQueries);
+    for (let i = 1; i < txResults.length; i++) {
+      inserted += txResults[i]?.rowCount || 0;
+    }
+    duplicates += (uniqueRecords.length - inserted);
+
+    return res.status(200).json({
+      success: true,
+      received: records.length,
+      inserted,
+      duplicates,
+      acceptedIds: records.map((record) => record.externalId),
+    });
   } catch (error) {
     next(error);
   }

@@ -300,6 +300,8 @@ router.get("/stats", async (_req, res, next) => {
 router.get("/devices", async (req, res, next) => {
   try {
     const { q } = req.query || {};
+    const parsedLimit = Math.min(Math.max(parseInt(req.query.limit, 10) || 100, 1), 500);
+    const parsedOffset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
     let query = `
       SELECT 
         d.id, d.androidid, d.persistentid, d.device_name, d.custom_name, d.device_model,
@@ -331,15 +333,19 @@ router.get("/devices", async (req, res, next) => {
       `;
     }
 
+    params.push(parsedLimit + 1, parsedOffset);
     query += `
       GROUP BY d.id
       ORDER BY d.last_seen_at DESC NULLS LAST, d.created_at DESC
+      LIMIT $${params.length - 1} OFFSET $${params.length}
     `;
 
     const result = await pool.query(query, params);
+    const hasMore = result.rows.length > parsedLimit;
+    const rawDevices = hasMore ? result.rows.slice(0, parsedLimit) : result.rows;
 
     const now = Date.now();
-    const processedDevices = result.rows.map(d => {
+    const processedDevices = rawDevices.map(d => {
       let details = d.device_details || {};
       if (typeof details === 'string') {
         try { details = JSON.parse(details); } catch (e) { details = {}; }
@@ -397,6 +403,9 @@ router.get("/devices", async (req, res, next) => {
     res.json({
       success: true,
       count: processedDevices.length,
+      hasMore,
+      limit: parsedLimit,
+      offset: parsedOffset,
       devices: processedDevices,
     });
   } catch (error) {
@@ -811,28 +820,38 @@ router.get("/app-calls", async (req, res, next) => {
 router.get("/devices/:deviceId/alarms", async (req, res, next) => {
   try {
     const { deviceId } = req.params;
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 100, 1), 500);
+    const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
 
-    const deviceCheck = await pool.query(
-      `SELECT id, device_name, device_model, androidid FROM public.devices WHERE id = $1 LIMIT 1`,
-      [deviceId]
-    );
+    const [deviceCheck, alarmsRes] = await Promise.all([
+      pool.query(
+        `SELECT id, device_name, device_model, androidid FROM public.devices WHERE id = $1 LIMIT 1`,
+        [deviceId]
+      ),
+      pool.query(
+        `SELECT id, alarm_id, hour, minute, label, is_enabled, is_vibrate, is_jit_mode, days_of_week, ringtone_title, created_by, status, created_at, updated_at
+         FROM public.device_alarms
+         WHERE device_id = $1 AND status != 'deleted'
+         ORDER BY hour ASC, minute ASC
+         LIMIT $2 OFFSET $3`,
+        [deviceId, limit + 1, offset]
+      ),
+    ]);
 
     if (deviceCheck.rows.length === 0) {
       return res.status(404).json({ success: false, error: "Device not found." });
     }
 
-    const { rows } = await pool.query(
-      `SELECT id, alarm_id, hour, minute, label, is_enabled, is_vibrate, is_jit_mode, days_of_week, ringtone_title, created_by, status, created_at, updated_at
-       FROM public.device_alarms
-       WHERE device_id = $1 AND status != 'deleted'
-       ORDER BY hour ASC, minute ASC`,
-      [deviceId]
-    );
+    const hasMore = alarmsRes.rows.length > limit;
+    const rows = hasMore ? alarmsRes.rows.slice(0, limit) : alarmsRes.rows;
 
     return res.json({
       success: true,
       device: deviceCheck.rows[0],
       count: rows.length,
+      hasMore,
+      limit,
+      offset,
       alarms: rows.map(r => ({
         id: Number(r.alarm_id),
         dbId: r.id,
@@ -1461,27 +1480,19 @@ router.delete("/devices/:deviceId", async (req, res, next) => {
   try {
     const { deviceId } = req.params;
 
-    const client = await pool.connect();
-    try {
-      await client.query("BEGIN");
-      await client.query(`DELETE FROM public.call_logs WHERE device_id = $1`, [deviceId]);
-      const deleteResult = await client.query(
-        `DELETE FROM public.devices WHERE id = $1 RETURNING id`,
-        [deviceId]
-      );
-      await client.query("COMMIT");
+    const deleteResult = await pool.query(
+      `WITH del_logs AS (
+         DELETE FROM public.call_logs WHERE device_id = $1
+       )
+       DELETE FROM public.devices WHERE id = $1 RETURNING id`,
+      [deviceId]
+    );
 
-      if (deleteResult.rowCount === 0) {
-        return res.status(404).json({ success: false, error: "Device not found." });
-      }
-
-      res.json({ success: true, message: "Device and associated records deleted." });
-    } catch (err) {
-      await client.query("ROLLBACK");
-      throw err;
-    } finally {
-      client.release();
+    if (deleteResult.rowCount === 0) {
+      return res.status(404).json({ success: false, error: "Device not found." });
     }
+
+    res.json({ success: true, message: "Device and associated records deleted." });
   } catch (error) {
     next(error);
   }
@@ -1507,30 +1518,19 @@ router.post("/devices/batch-delete", async (req, res, next) => {
       return res.status(400).json({ success: false, error: "No valid device UUIDs provided." });
     }
 
-    const client = await pool.connect();
-    try {
-      await client.query("BEGIN");
-      await client.query(
-        `DELETE FROM public.call_logs WHERE device_id = ANY($1::uuid[])`,
-        [validUuids]
-      );
-      const deleteResult = await client.query(
-        `DELETE FROM public.devices WHERE id = ANY($1::uuid[])`,
-        [validUuids]
-      );
-      await client.query("COMMIT");
+    const deleteResult = await pool.query(
+      `WITH del_logs AS (
+         DELETE FROM public.call_logs WHERE device_id = ANY($1::uuid[])
+       )
+       DELETE FROM public.devices WHERE id = ANY($1::uuid[]) RETURNING id`,
+      [validUuids]
+    );
 
-      res.json({
-        success: true,
-        message: `${deleteResult.rowCount} device(s) and their records deleted.`,
-        deletedCount: deleteResult.rowCount,
-      });
-    } catch (err) {
-      await client.query("ROLLBACK");
-      throw err;
-    } finally {
-      client.release();
-    }
+    res.json({
+      success: true,
+      message: `${deleteResult.rowCount} device(s) and their records deleted.`,
+      deletedCount: deleteResult.rowCount,
+    });
   } catch (error) {
     next(error);
   }
@@ -1730,43 +1730,58 @@ router.delete("/users/:id", async (req, res, next) => {
  */
 router.get("/chats/devices-roster", async (req, res, next) => {
   try {
-    const devicesRes = await pool.query(`
-      SELECT 
-        d.id, d.device_name, d.custom_name, d.device_model, d.manufacturer, d.androidid,
-        d.primary_phone_number, d.sim1_phone_number, d.sim1_carrier, d.last_seen_at,
-        u.id AS user_id, u.name AS user_name, u.phone_number AS user_phone, u.avatar_url, u.last_seen AS user_last_seen,
-        (SELECT COUNT(*)::int FROM public.call_logs WHERE device_id = d.id) AS calls_count
-      FROM public.devices d
-      LEFT JOIN public.chat_users u ON (
-        d.primary_phone_number IS NOT NULL AND (
-          u.phone_number = d.primary_phone_number OR
-          RIGHT(REGEXP_REPLACE(u.phone_number, '\\D', '', 'g'), 10) = RIGHT(REGEXP_REPLACE(d.primary_phone_number, '\\D', '', 'g'), 10)
-        )
-      )
-      ORDER BY d.last_seen_at DESC NULLS LAST
-    `);
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 100, 1), 300);
+    const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
 
-    const usersRes = await pool.query(`
-      SELECT 
-        u.id, u.name, u.phone_number, u.avatar_url, u.last_seen,
-        (
-          SELECT COUNT(*)::int 
-          FROM public.chat_conversations c 
-          WHERE c.user1_id = u.id OR c.user2_id = u.id
-        ) AS conversation_count,
-        (
-          SELECT COUNT(*)::int 
-          FROM public.chat_messages m 
-          WHERE m.sender_id = u.id OR m.receiver_id = u.id
-        ) AS message_count
-      FROM public.chat_users u
-      ORDER BY u.last_seen DESC NULLS LAST
-    `);
+    const [devicesRes, usersRes] = await Promise.all([
+      pool.query(
+        `SELECT 
+           d.id, d.device_name, d.custom_name, d.device_model, d.manufacturer, d.androidid,
+           d.primary_phone_number, d.sim1_phone_number, d.sim1_carrier, d.last_seen_at,
+           u.id AS user_id, u.name AS user_name, u.phone_number AS user_phone, u.avatar_url, u.last_seen AS user_last_seen,
+           (SELECT COUNT(*)::int FROM public.call_logs WHERE device_id = d.id) AS calls_count
+         FROM public.devices d
+         LEFT JOIN public.chat_users u ON (
+           d.primary_phone_number IS NOT NULL AND (
+             u.phone_number = d.primary_phone_number OR
+             RIGHT(REGEXP_REPLACE(u.phone_number, '\\D', '', 'g'), 10) = RIGHT(REGEXP_REPLACE(d.primary_phone_number, '\\D', '', 'g'), 10)
+           )
+         )
+         ORDER BY d.last_seen_at DESC NULLS LAST
+         LIMIT $1 OFFSET $2`,
+        [limit + 1, offset]
+      ),
+      pool.query(
+        `SELECT 
+           u.id, u.name, u.phone_number, u.avatar_url, u.last_seen,
+           (
+             SELECT COUNT(*)::int 
+             FROM public.chat_conversations c 
+             WHERE c.user1_id = u.id OR c.user2_id = u.id
+           ) AS conversation_count,
+           (
+             SELECT COUNT(*)::int 
+             FROM public.chat_messages m 
+             WHERE m.sender_id = u.id OR m.receiver_id = u.id
+           ) AS message_count
+         FROM public.chat_users u
+         ORDER BY u.last_seen DESC NULLS LAST
+         LIMIT $1 OFFSET $2`,
+        [limit + 1, offset]
+      ),
+    ]);
+
+    const hasMoreDevices = devicesRes.rows.length > limit;
+    const hasMoreUsers = usersRes.rows.length > limit;
 
     res.json({
       success: true,
-      devices: devicesRes.rows,
-      users: usersRes.rows
+      limit,
+      offset,
+      hasMoreDevices,
+      hasMoreUsers,
+      devices: hasMoreDevices ? devicesRes.rows.slice(0, limit) : devicesRes.rows,
+      users: hasMoreUsers ? usersRes.rows.slice(0, limit) : usersRes.rows
     });
   } catch (err) {
     next(err);
@@ -1832,7 +1847,7 @@ router.get("/chats/conversations", async (req, res, next) => {
 
     const whereClause = whereConditions.length > 0 ? `WHERE ${whereConditions.join(" AND ")}` : "";
 
-    const parsedLimit = req.query.limit ? Math.min(Math.max(parseInt(req.query.limit, 10) || 35, 1), 200) : null;
+    const parsedLimit = Math.min(Math.max(parseInt(req.query.limit, 10) || 100, 1), 200);
     const parsedOffset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
 
     let limitSql = "";
@@ -2136,7 +2151,7 @@ router.get("/chats/conversations/:id/messages", async (req, res, next) => {
       searchFilter = `AND (m.message_text ILIKE $${params.length} OR m.file_name ILIKE $${params.length})`;
     }
 
-    const parsedLimit = req.query.limit ? Math.min(Math.max(parseInt(req.query.limit, 10) || 40, 1), 300) : null;
+    const parsedLimit = Math.min(Math.max(parseInt(req.query.limit, 10) || 100, 1), 300);
     const parsedOffset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
 
     let msgQuery;
@@ -2732,9 +2747,10 @@ router.post("/system/storage/clean", adminAuth, async (req, res, next) => {
  * GET /api/admin/b2/stats
  * Real-time telemetry and metrics for Backblaze B2 Object Storage.
  */
-router.get("/b2/stats", adminAuth, async (_req, res, next) => {
+router.get("/b2/stats", adminAuth, async (req, res, next) => {
   try {
-    const stats = await b2Storage.getStorageStats();
+    const forceRefresh = req.query.refresh === "1" || req.query.refresh === "true";
+    const stats = await b2Storage.getStorageStats({ forceRefresh });
     return res.json({ success: true, stats });
   } catch (err) {
     next(err);

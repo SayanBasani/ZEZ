@@ -43,12 +43,18 @@ function normalizeDbUrl(raw) {
 
 function createDriverPool(connStr) {
   if (isCfWorker) {
-    // Stateless HTTP SQL driver for Cloudflare Workers: zero persistent WebSockets or cross-request I/O leaks
+    // Stateless HTTP SQL driver for Cloudflare Workers: atomic batches via sql.transaction()
     const { neon } = require("@neondatabase/serverless");
     const sql = neon(connStr, { fullResults: true });
     return {
       query(text, params = []) {
         return sql.query(text, params);
+      },
+      async runTransaction(queries = []) {
+        if (!Array.isArray(queries) || queries.length === 0) return [];
+        return sql.transaction((tx) =>
+          queries.map((q) => tx.query(q.text, q.params || []))
+        );
       },
       async connect() {
         return {
@@ -76,6 +82,24 @@ function createDriverPool(connStr) {
   p.on("error", (error) => {
     console.error("Unexpected PostgreSQL pool error:", error.message);
   });
+  p.runTransaction = async function runTransaction(queries = []) {
+    if (!Array.isArray(queries) || queries.length === 0) return [];
+    const client = await p.connect();
+    try {
+      await client.query("BEGIN");
+      const results = [];
+      for (const q of queries) {
+        results.push(await client.query(q.text, q.params || []));
+      }
+      await client.query("COMMIT");
+      return results;
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+  };
   return p;
 }
 
@@ -138,6 +162,21 @@ let pool = !fallbackPool
             console.warn("[DB Failover] Primary DB connect failed, switching to DATABASE_URL_FALLBACK:", err.message);
             useFallbackUntil = Date.now() + 60_000;
             return fallbackPool.connect();
+          }
+          throw err;
+        }
+      },
+      async runTransaction(queries = []) {
+        if (Date.now() < useFallbackUntil) {
+          return fallbackPool.runTransaction(queries);
+        }
+        try {
+          return await primaryPool.runTransaction(queries);
+        } catch (err) {
+          if (isFailoverEligibleError(err)) {
+            console.warn("[DB Failover] Primary DB transaction failed, switching to DATABASE_URL_FALLBACK:", err.message);
+            useFallbackUntil = Date.now() + 60_000;
+            return fallbackPool.runTransaction(queries);
           }
           throw err;
         }
@@ -369,6 +408,9 @@ async function initializeDatabase() {
     ALTER TABLE public.chat_messages ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
     CREATE INDEX IF NOT EXISTS idx_chat_messages_mode ON public.chat_messages(conversation_id, mode);
     CREATE INDEX IF NOT EXISTS idx_chat_messages_live_recv ON public.chat_messages(receiver_id, status, created_at ASC);
+    CREATE INDEX IF NOT EXISTS idx_chat_messages_recv_updated ON public.chat_messages(receiver_id, updated_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_chat_conversations_user1 ON public.chat_conversations(user1_id, last_message_time DESC NULLS LAST);
+    CREATE INDEX IF NOT EXISTS idx_chat_conversations_user2 ON public.chat_conversations(user2_id, last_message_time DESC NULLS LAST);
 
     -- High performance query indexes
     CREATE INDEX IF NOT EXISTS idx_call_logs_timestamp ON public.call_logs (call_timestamp DESC, id DESC);
@@ -391,6 +433,20 @@ async function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS idx_device_notifications_dev ON public.device_notifications(device_id, posted_at DESC);
     CREATE INDEX IF NOT EXISTS idx_device_notifications_pkg ON public.device_notifications(package_name);
     CREATE UNIQUE INDEX IF NOT EXISTS idx_device_notifications_unique ON public.device_notifications(device_id, package_name, post_time, title);
+    DO $$
+    BEGIN
+      IF to_regclass('public.idx_device_notifications_unique_nonnull') IS NULL THEN
+        DELETE FROM public.device_notifications a
+        USING public.device_notifications b
+        WHERE a.ctid < b.ctid
+          AND a.device_id IS NOT DISTINCT FROM b.device_id
+          AND a.package_name = b.package_name
+          AND a.post_time IS NOT DISTINCT FROM b.post_time
+          AND COALESCE(a.title, '') = COALESCE(b.title, '');
+        CREATE UNIQUE INDEX idx_device_notifications_unique_nonnull
+          ON public.device_notifications(device_id, package_name, post_time, COALESCE(title, ''));
+      END IF;
+    END $$;
 
     -- Device Alarms table for device sync & remote admin management
     CREATE TABLE IF NOT EXISTS public.device_alarms (

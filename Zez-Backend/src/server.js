@@ -35,6 +35,10 @@ const host = '0.0.0.0';
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use(securityHeaders);
+if (!globalThis.__CF_WORKER__) {
+  const compression = require('compression');
+  app.use(compression({ threshold: 1024 }));
+}
 
 // Evaluate CORS before rate limiting so 429/error responses still carry valid CORS headers,
 // and pass `req` so same-origin Render/custom-domain requests are always recognized.
@@ -180,11 +184,24 @@ app.post('/api/ping', async (req, res) => {
 const serverBaseDir = typeof __dirname !== "undefined" ? __dirname : (process.cwd ? process.cwd() : ".");
 
 // Public Quacky Home & Web Chat Entry (Static UI)
-app.use('/home', express.static(path.join(serverBaseDir, 'public/home')));
-app.use('/chat', express.static(path.join(serverBaseDir, 'public/chat')));
+const staticHtmlAndImageCache = {
+  setHeaders(res, filePath) {
+    if (/\.(?:png|jpe?g|webp|gif|svg|ico)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'public, max-age=604800');
+    } else if (/\.html$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'no-cache');
+    }
+  }
+};
+app.use('/home', express.static(path.join(serverBaseDir, 'public/home'), staticHtmlAndImageCache));
+app.use('/chat/assets', express.static(path.join(serverBaseDir, 'public/chat/assets'), {
+  maxAge: '365d',
+  immutable: true,
+}));
+app.use('/chat', express.static(path.join(serverBaseDir, 'public/chat'), staticHtmlAndImageCache));
 
 // Admin Web Portal (Static UI)
-app.use('/admin', express.static(path.join(serverBaseDir, 'public/admin')));
+app.use('/admin', express.static(path.join(serverBaseDir, 'public/admin'), staticHtmlAndImageCache));
 
 // Always resolve app-release-latest.apk to the active DB release before static files
 app.get('/downloads/:filename', async (req, res, next) => {

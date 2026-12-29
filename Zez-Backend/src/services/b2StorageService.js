@@ -465,6 +465,8 @@ async function uploadFile({
     throw new Error(`Backblaze B2 PUT failed (HTTP ${res.status}): ${errText.slice(0, 200)}`);
   }
 
+  invalidateStorageStatsCache();
+
   return {
     success: true,
     objectKey: finalKey,
@@ -597,6 +599,7 @@ async function deleteFile(key) {
     const errText = await res.text().catch(() => "");
     throw new Error(`B2 DELETE failed (HTTP ${res.status}): ${errText.slice(0, 200)}`);
   }
+  invalidateStorageStatsCache();
   return { success: true, key: safeKey };
 }
 
@@ -664,7 +667,15 @@ async function listFiles({ prefix = "", maxKeys = 100, continuationToken = undef
   return parseListObjectsXml(xml);
 }
 
-async function getStorageStats() {
+const STATS_CACHE_TTL_MS = 60_000;
+let storageStatsCache = null;
+let storageStatsInFlight = null;
+
+function invalidateStorageStatsCache() {
+  storageStatsCache = null;
+}
+
+async function computeStorageStats() {
   const config = getB2Config();
   if (!config.isConfigured) {
     return {
@@ -757,6 +768,27 @@ async function getStorageStats() {
   };
 }
 
+async function getStorageStats({ forceRefresh = false } = {}) {
+  const now = Date.now();
+  if (!forceRefresh && storageStatsCache && storageStatsCache.expiresAt > now) {
+    return storageStatsCache.data;
+  }
+  if (!forceRefresh && storageStatsInFlight) {
+    return storageStatsInFlight;
+  }
+  storageStatsInFlight = computeStorageStats()
+    .then((data) => {
+      if (data && data.isConfigured) {
+        storageStatsCache = { data, expiresAt: Date.now() + STATS_CACHE_TTL_MS };
+      }
+      return data;
+    })
+    .finally(() => {
+      storageStatsInFlight = null;
+    });
+  return storageStatsInFlight;
+}
+
 module.exports = {
   getB2Config,
   getS3Client,
@@ -770,6 +802,7 @@ module.exports = {
   generateDownloadUrl,
   listFiles,
   getStorageStats,
+  invalidateStorageStatsCache,
   sanitizeKey,
   generateObjectKey,
   validateFile,

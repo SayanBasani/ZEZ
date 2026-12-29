@@ -11,6 +11,8 @@ if (typeof globalThis.__filename === 'undefined') {
   globalThis.__filename = '/var/task/worker.js';
 }
 
+const { runWithRequestContext } = require('./utils/requestContext');
+
 let cachedApp = null;
 
 function injectEnv(env) {
@@ -222,12 +224,14 @@ export default {
         };
       });
 
-      app(req, res);
+      runWithRequestContext(ctx, () => {
+        app(req, res);
 
-      if (bodyBuffer && bodyBuffer.length > 0) {
-        req.push(bodyBuffer);
-      }
-      req.push(null);
+        if (bodyBuffer && bodyBuffer.length > 0) {
+          req.push(bodyBuffer);
+        }
+        req.push(null);
+      });
 
       return await responsePromise;
     } catch (err) {

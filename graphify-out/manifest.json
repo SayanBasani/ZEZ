@@ -1,8 +1,8 @@
 {
   "Zez-Backend/package.json": {
-    "mtime": 1796065876.4751556,
-    "seen": 1796188348.0910642,
-    "ast_hash": "485a5004012ce1b2bcd541f063f5cd17",
+    "mtime": 1798538045.202811,
+    "seen": 1798538614.8487911,
+    "ast_hash": "e97de89c9db5a4b89b0a7624ef3f5f10",
     "semantic_hash": ""
   },
   "Zez-Backend/src/crypto.js": {
@@ -12,9 +12,9 @@
     "semantic_hash": "b5318fa003631b97782bdab1080191fd"
   },
   "Zez-Backend/src/db.js": {
-    "mtime": 1798537138.309216,
-    "seen": 1798537697.467253,
-    "ast_hash": "3065c0152352042367e1d74362070204",
+    "mtime": 1798538195.158331,
+    "seen": 1798538614.8489006,
+    "ast_hash": "44f93ada1a3c3f941ad60abf716ec198",
     "semantic_hash": ""
   },
   "Zez-Backend/src/middleware/adminAuth.js": {
@@ -30,9 +30,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/admin.js": {
-    "mtime": 1798537302.382754,
-    "seen": 1798537697.4672897,
-    "ast_hash": "00e3205db8d95880b97dbf849c532dae",
+    "mtime": 1798538328.6762903,
+    "seen": 1798538614.8489356,
+    "ast_hash": "5c3fdc034c560fcf5b3e04beef3fdada",
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/appRelease.js": {
@@ -48,27 +48,27 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/callSync.js": {
-    "mtime": 1795148629.739676,
-    "seen": 1795150629.884878,
-    "ast_hash": "e9ead15396269f54e0bade3d2148c8e3",
+    "mtime": 1798538196.5103624,
+    "seen": 1798538614.8489528,
+    "ast_hash": "6097369f2965b00b3e17c54dac637759",
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/chat.js": {
-    "mtime": 1798537138.6867812,
-    "seen": 1798537697.4673104,
-    "ast_hash": "6139391935d866c178059d632440bfe2",
+    "mtime": 1798538267.248019,
+    "seen": 1798538614.8489559,
+    "ast_hash": "28c0a9e38ec7f0b4c9760ac656201506",
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/devices.js": {
-    "mtime": 1798210996.3140724,
-    "seen": 1798211277.78341,
-    "ast_hash": "126b89623f0f138c0fbf2a3f18d77f89",
+    "mtime": 1798538233.1700578,
+    "seen": 1798538614.8489592,
+    "ast_hash": "f5df4873cee3b1262d8906469e6627ac",
     "semantic_hash": ""
   },
   "Zez-Backend/src/server.js": {
-    "mtime": 1798516723.7155514,
-    "seen": 1798516928.7386189,
-    "ast_hash": "a1d738aec34b5c3a0557499efa1bed84",
+    "mtime": 1798538082.4315004,
+    "seen": 1798538614.8489773,
+    "ast_hash": "cec3768a231ce5e7ca6adbd4baa3256a",
     "semantic_hash": ""
   },
   "Zez-Backend/test_backend_suite.js": {
@@ -264,9 +264,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/services/b2StorageService.js": {
-    "mtime": 1796562251.0257432,
-    "seen": 1796563876.1859682,
-    "ast_hash": "00d4ec23ff4f6e00c22cbe43f73f02f5",
+    "mtime": 1798538328.0578322,
+    "seen": 1798538614.848981,
+    "ast_hash": "a1572808744b59a47eb3d586e6b08812",
     "semantic_hash": ""
   },
   "Zez-Backend/tests/test-b2-integration.js": {
@@ -1596,21 +1596,21 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/public/admin/images/quacky-logo.png": {
-    "mtime": 1795632498.274133,
-    "seen": 1795753104.146407,
-    "ast_hash": "b669b97aeb126db35c90a3a6f34a96e1",
+    "mtime": 1798538084.741204,
+    "seen": 1798538614.8497014,
+    "ast_hash": "e44d2cdc1b09a56082e66132407eb4de",
     "semantic_hash": ""
   },
   "Zez-Backend/src/public/admin/images/zez-logo.png": {
-    "mtime": 1795627682.9518268,
-    "seen": 1795753104.14641,
-    "ast_hash": "58812b2d3fc1d0d41fe16a356c7c8f18",
+    "mtime": 1798538084.8191726,
+    "seen": 1798538614.8497045,
+    "ast_hash": "30577d11ad29ec4f8b992985aef79f3e",
     "semantic_hash": ""
   },
   "Zez-Backend/src/worker.js": {
-    "mtime": 1798173327.1690793,
-    "seen": 1798173987.3656237,
-    "ast_hash": "4a3783864e39b2799b9f18112b6d81d7",
+    "mtime": 1798538133.4691174,
+    "seen": 1798538614.8490937,
+    "ast_hash": "2f526a24fd8be2158c6cf515356c08b5",
     "semantic_hash": ""
   },
   "Zez-Backend/worker-configuration.d.ts": {
@@ -1638,9 +1638,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/location.js": {
-    "mtime": 1796548953.3328187,
-    "seen": 1796550506.321024,
-    "ast_hash": "59b32424f624bb23dee7886f553ebe7a",
+    "mtime": 1798538195.8134682,
+    "seen": 1798538614.8489628,
+    "ast_hash": "ac0d7bb2160bc7a8bc22c9020bdfa60e",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/location/LocationDbHelper.java": {
@@ -2346,9 +2346,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/public/home/images/quacky-logo.png": {
-    "mtime": 1795632498.274133,
-    "seen": 1797780364.150119,
-    "ast_hash": "b669b97aeb126db35c90a3a6f34a96e1",
+    "mtime": 1798538084.88436,
+    "seen": 1798538614.8497078,
+    "ast_hash": "e44d2cdc1b09a56082e66132407eb4de",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/LinkedDevicesActivity.java": {
@@ -2370,9 +2370,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/middleware/webSessionAuth.js": {
-    "mtime": 1797785126.7518559,
-    "seen": 1797786496.1903157,
-    "ast_hash": "1a9903a94c4a41f06288c93153925f6f",
+    "mtime": 1798538285.8050015,
+    "seen": 1798538614.8489158,
+    "ast_hash": "430ee6f7d3bc130f54361e8fb0046d04",
     "semantic_hash": ""
   },
   "Zez-Backend/src/public/chat/qr.js": {
@@ -2382,9 +2382,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/webAuth.js": {
-    "mtime": 1797785174.52996,
-    "seen": 1797786496.1903343,
-    "ast_hash": "d1979927de9a93fbfb1f1b1492fd4e85",
+    "mtime": 1798538196.997589,
+    "seen": 1798538614.8489738,
+    "ast_hash": "c6ddd0140ba710c5d727d121b0701913",
     "semantic_hash": ""
   },
   "Zez-Backend/tests/phase13_web_qr_chat.test.js": {
@@ -2544,9 +2544,9 @@
     "semantic_hash": ""
   },
   "roadmap.md": {
-    "mtime": 1798537695.4230065,
-    "seen": 1798537697.4681149,
-    "ast_hash": "91a779fe29b071a762fbae19b61b4ebf",
+    "mtime": 1798538551.3914335,
+    "seen": 1798538614.8496518,
+    "ast_hash": "6f431d4842d898e0598ee8068e915cbb",
     "semantic_hash": ""
   },
   "Zez-Backend/src/public/chat/assets/index-DpaPNdER.js": {
@@ -2561,10 +2561,34 @@
     "ast_hash": "4849a5a857b1abcd4270cf1cfcd70034",
     "semantic_hash": ""
   },
+  "Zez-Backend/src/utils/batchSql.js": {
+    "mtime": 1798538133.0319395,
+    "seen": 1798538614.8490572,
+    "ast_hash": "81b2c0648e841ac7f0c06c10d7f61484",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/src/utils/requestContext.js": {
+    "mtime": 1798538132.525311,
+    "seen": 1798538614.8490794,
+    "ast_hash": "8a005b2ccfdba0c44a46ebc40f69c775",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/src/worker-shims/empty-module.js": {
+    "mtime": 1798538298.210922,
+    "seen": 1798538614.8490858,
+    "ast_hash": "aa2d33f69e63ad9b7fecd209151c8c98",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/tests/phase20_speed_and_cf_slimming.test.js": {
+    "mtime": 1798538470.409697,
+    "seen": 1798538614.849171,
+    "ast_hash": "4716e15ec997e174884c6664b3b493cb",
+    "semantic_hash": ""
+  },
   "Zez-Backend/package-lock.json": {
-    "mtime": 1796065876.511482,
-    "seen": 1796188348.091891,
-    "ast_hash": "4ec508dffa482c36d4e624928bc98071",
+    "mtime": 1798538045.3920863,
+    "seen": 1798538614.849779,
+    "ast_hash": "155eab8f198fb3df715bdb74a2be44e8",
     "semantic_hash": ""
   },
   "Zez-Backend/web-chat/package-lock.json": {

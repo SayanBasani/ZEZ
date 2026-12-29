@@ -3,6 +3,12 @@ main = "src/worker.js"
 compatibility_date = "2024-09-23"
 compatibility_flags = ["nodejs_compat"]
 keep_vars = true
+minify = true
+
+[alias]
+"pg" = "./src/worker-shims/empty-module.js"
+"@distube/ytdl-core" = "./src/worker-shims/empty-module.js"
+"compression" = "./src/worker-shims/empty-module.js"
 
 [assets]
 directory = "src/public"
