@@ -34,12 +34,29 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
         void onSelectionChanged(int count);
     }
 
-    private final List<ChatConversation> conversations = new ArrayList<>();
+    private static final String PAYLOAD_SELECTION = "selection_payload";
+
     private final Set<String> selectedConversationIds = new HashSet<>();
     private boolean isSelectionMode = false;
     private final OnConversationClickListener listener;
     private OnAvatarClickListener avatarClickListener;
     private OnSelectionListener selectionListener;
+
+    private final androidx.recyclerview.widget.AsyncListDiffer<ChatConversation> differ =
+            new androidx.recyclerview.widget.AsyncListDiffer<>(this, new androidx.recyclerview.widget.DiffUtil.ItemCallback<ChatConversation>() {
+                @Override
+                public boolean areItemsTheSame(@NonNull ChatConversation o, @NonNull ChatConversation n) {
+                    if (o.getConversationId() != null && n.getConversationId() != null) {
+                        return o.getConversationId().equals(n.getConversationId());
+                    }
+                    return java.util.Objects.equals(o.getOtherUserId(), n.getOtherUserId());
+                }
+
+                @Override
+                public boolean areContentsTheSame(@NonNull ChatConversation o, @NonNull ChatConversation n) {
+                    return isSameConversation(o, n);
+                }
+            });
 
     public void setOnAvatarClickListener(OnAvatarClickListener avatarClickListener) {
         this.avatarClickListener = avatarClickListener;
@@ -79,7 +96,7 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
 
     public List<ChatConversation> getSelectedConversations() {
         List<ChatConversation> selected = new ArrayList<>();
-        for (ChatConversation c : conversations) {
+        for (ChatConversation c : differ.getCurrentList()) {
             if (c.getConversationId() != null && selectedConversationIds.contains(c.getConversationId())) {
                 selected.add(c);
             }
@@ -89,13 +106,13 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
 
     public void selectAll() {
         selectedConversationIds.clear();
-        for (ChatConversation c : conversations) {
+        for (ChatConversation c : differ.getCurrentList()) {
             if (c.getConversationId() != null) {
                 selectedConversationIds.add(c.getConversationId());
             }
         }
         isSelectionMode = !selectedConversationIds.isEmpty();
-        notifyDataSetChanged();
+        notifyItemRangeChanged(0, getItemCount(), PAYLOAD_SELECTION);
         if (selectionListener != null) {
             selectionListener.onSelectionChanged(selectedConversationIds.size());
         }
@@ -104,7 +121,7 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
     public void clearSelection() {
         selectedConversationIds.clear();
         isSelectionMode = false;
-        notifyDataSetChanged();
+        notifyItemRangeChanged(0, getItemCount(), PAYLOAD_SELECTION);
         if (selectionListener != null) {
             selectionListener.onSelectionChanged(0);
         }
@@ -119,7 +136,20 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
             selectedConversationIds.add(id);
         }
         isSelectionMode = !selectedConversationIds.isEmpty();
-        notifyDataSetChanged();
+        List<ChatConversation> current = differ.getCurrentList();
+        int idx = -1;
+        for (int i = 0; i < current.size(); i++) {
+            ChatConversation c = current.get(i);
+            if (c != null && id.equals(c.getConversationId())) {
+                idx = i;
+                break;
+            }
+        }
+        if (idx >= 0) {
+            notifyItemChanged(idx, PAYLOAD_SELECTION);
+        } else {
+            notifyItemRangeChanged(0, current.size(), PAYLOAD_SELECTION);
+        }
         if (selectionListener != null) {
             selectionListener.onSelectionChanged(selectedConversationIds.size());
         }
@@ -127,8 +157,9 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
 
     @Override
     public long getItemId(int position) {
-        if (position >= 0 && position < conversations.size()) {
-            String id = conversations.get(position).getConversationId();
+        List<ChatConversation> current = differ.getCurrentList();
+        if (position >= 0 && position < current.size()) {
+            String id = current.get(position).getConversationId();
             if (id != null) return id.hashCode();
         }
         return position;
@@ -152,39 +183,7 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
                 return tB.compareTo(tA);
             });
         }
-        final List<ChatConversation> oldList = new ArrayList<>(conversations);
-
-        androidx.recyclerview.widget.DiffUtil.DiffResult diffResult = androidx.recyclerview.widget.DiffUtil.calculateDiff(new androidx.recyclerview.widget.DiffUtil.Callback() {
-            @Override
-            public int getOldListSize() {
-                return oldList.size();
-            }
-
-            @Override
-            public int getNewListSize() {
-                return targetList.size();
-            }
-
-            @Override
-            public boolean areItemsTheSame(int oldItemPosition, int newItemPosition) {
-                ChatConversation o = oldList.get(oldItemPosition);
-                ChatConversation n = targetList.get(newItemPosition);
-                if (o == null || n == null) return o == n;
-                if (o.getConversationId() != null && n.getConversationId() != null) {
-                    return o.getConversationId().equals(n.getConversationId());
-                }
-                return java.util.Objects.equals(o.getOtherUserId(), n.getOtherUserId());
-            }
-
-            @Override
-            public boolean areContentsTheSame(int oldItemPosition, int newItemPosition) {
-                return isSameConversation(oldList.get(oldItemPosition), targetList.get(newItemPosition));
-            }
-        });
-
-        conversations.clear();
-        conversations.addAll(targetList);
-        diffResult.dispatchUpdatesTo(this);
+        differ.submitList(targetList);
     }
 
     private boolean isSameConversation(ChatConversation a, ChatConversation b) {
@@ -213,14 +212,23 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-        ChatConversation item = conversations.get(position);
+        onBindViewHolder(holder, position, java.util.Collections.emptyList());
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull ViewHolder holder, int position, @NonNull List<Object> payloads) {
+        ChatConversation item = differ.getCurrentList().get(position);
         boolean isSelected = item.getConversationId() != null && selectedConversationIds.contains(item.getConversationId());
+        if (!payloads.isEmpty() && payloads.contains(PAYLOAD_SELECTION)) {
+            holder.bindSelection(isSelected);
+            return;
+        }
         holder.bind(item, isSelected, this, listener, isoFormat, timeFormat, dateFormat);
     }
 
     @Override
     public int getItemCount() {
-        return conversations.size();
+        return differ.getCurrentList().size();
     }
 
     public static class ViewHolder extends RecyclerView.ViewHolder {
@@ -251,17 +259,7 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
             ivPin = itemView.findViewById(R.id.iv_conv_pin);
         }
 
-        void bind(ChatConversation item, boolean isSelected, ConversationsAdapter adapter, OnConversationClickListener listener, SimpleDateFormat isoFmt, SimpleDateFormat timeFmt, SimpleDateFormat dateFmt) {
-            String myUserId = com.zez.app.util.ChatPreferencesHelper.getUserId(itemView.getContext());
-            String displayName;
-            if (item.getOtherUserId() != null && item.getOtherUserId().equals(myUserId)) {
-                displayName = "You (Message yourself)";
-            } else {
-                displayName = com.zez.app.util.PhoneHelper.resolveContactName(itemView.getContext(), item.getOtherUserPhone(), item.getOtherUserName());
-            }
-            tvName.setText(displayName);
-
-            // Selection state: row background and theme-aware checkmark badge
+        void bindSelection(boolean isSelected) {
             if (isSelected) {
                 if (layoutRoot != null) {
                     layoutRoot.setBackgroundColor(com.zez.app.theme.ThemeManager.getSelectionHighlightColor(itemView.getContext()));
@@ -277,6 +275,20 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
                     ivCheckBadge.clearColorFilter();
                 }
             }
+        }
+
+        void bind(ChatConversation item, boolean isSelected, ConversationsAdapter adapter, OnConversationClickListener listener, SimpleDateFormat isoFmt, SimpleDateFormat timeFmt, SimpleDateFormat dateFmt) {
+            String myUserId = com.zez.app.util.ChatPreferencesHelper.getUserId(itemView.getContext());
+            String displayName;
+            if (item.getOtherUserId() != null && item.getOtherUserId().equals(myUserId)) {
+                displayName = "You (Message yourself)";
+            } else {
+                displayName = com.zez.app.util.PhoneHelper.resolveContactName(itemView.getContext(), item.getOtherUserPhone(), item.getOtherUserName());
+            }
+            tvName.setText(displayName);
+
+            // Selection state: row background and theme-aware checkmark badge
+            bindSelection(isSelected);
 
             String avatarUrl = item.getOtherUserAvatar();
             if (item.getOtherUserId() != null && item.getOtherUserId().equals(myUserId)) {
@@ -291,6 +303,7 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
                 final TextView initialsRef = tvInitials;
                 com.bumptech.glide.Glide.with(itemView.getContext())
                         .load(fullUrl)
+                        .override(144, 144)
                         .circleCrop()
                         .listener(new com.bumptech.glide.request.RequestListener<android.graphics.drawable.Drawable>() {
                             @Override

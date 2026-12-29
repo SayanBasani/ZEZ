@@ -10,6 +10,8 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.AsyncListDiffer;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.zez.app.R;
@@ -33,24 +35,58 @@ public class AppCallAdapter extends RecyclerView.Adapter<AppCallAdapter.CallView
     }
 
     private final Context context;
-    private final List<AppCallItem> items = new ArrayList<>();
     private final OnCallActionListener listener;
     private final SimpleDateFormat isoFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);
     private final SimpleDateFormat timeFmt = new SimpleDateFormat("h:mm a", Locale.getDefault());
     private final SimpleDateFormat dateFmt = new SimpleDateFormat("MMM d, h:mm a", Locale.getDefault());
 
+    private static final DiffUtil.ItemCallback<AppCallItem> DIFF_CALLBACK = new DiffUtil.ItemCallback<AppCallItem>() {
+        @Override
+        public boolean areItemsTheSame(@NonNull AppCallItem o, @NonNull AppCallItem n) {
+            if (o.getId() != null && n.getId() != null) {
+                return o.getId().equals(n.getId());
+            }
+            return java.util.Objects.equals(o.getPeerId(), n.getPeerId())
+                    && java.util.Objects.equals(o.getStartedAt(), n.getStartedAt());
+        }
+
+        @Override
+        public boolean areContentsTheSame(@NonNull AppCallItem o, @NonNull AppCallItem n) {
+            return java.util.Objects.equals(o.getPeerName(), n.getPeerName())
+                    && java.util.Objects.equals(o.getPeerAvatar(), n.getPeerAvatar())
+                    && java.util.Objects.equals(o.getStatus(), n.getStatus())
+                    && java.util.Objects.equals(o.getCallType(), n.getCallType())
+                    && o.isOutgoing() == n.isOutgoing()
+                    && o.getDurationSeconds() == n.getDurationSeconds()
+                    && java.util.Objects.equals(o.getStartedAt(), n.getStartedAt());
+        }
+    };
+
+    private final AsyncListDiffer<AppCallItem> differ = new AsyncListDiffer<>(this, DIFF_CALLBACK);
+
     public AppCallAdapter(Context context, OnCallActionListener listener) {
         this.context = context;
         this.listener = listener;
         this.isoFormat.setTimeZone(TimeZone.getTimeZone("UTC"));
+        setHasStableIds(true);
+    }
+
+    @Override
+    public long getItemId(int position) {
+        List<AppCallItem> current = differ.getCurrentList();
+        if (position >= 0 && position < current.size()) {
+            AppCallItem item = current.get(position);
+            if (item != null) {
+                String key = item.getId() != null ? item.getId()
+                        : (String.valueOf(item.getPeerId()) + "_" + String.valueOf(item.getStartedAt()));
+                return key.hashCode();
+            }
+        }
+        return position;
     }
 
     public void setCalls(List<AppCallItem> newItems) {
-        items.clear();
-        if (newItems != null) {
-            items.addAll(newItems);
-        }
-        notifyDataSetChanged();
+        differ.submitList(newItems != null ? new ArrayList<>(newItems) : new ArrayList<>());
     }
 
     @NonNull
@@ -62,7 +98,7 @@ public class AppCallAdapter extends RecyclerView.Adapter<AppCallAdapter.CallView
 
     @Override
     public void onBindViewHolder(@NonNull CallViewHolder holder, int position) {
-        AppCallItem item = items.get(position);
+        AppCallItem item = differ.getCurrentList().get(position);
         if (item == null) return;
 
         holder.tvName.setText(item.getPeerName());
@@ -139,7 +175,7 @@ public class AppCallAdapter extends RecyclerView.Adapter<AppCallAdapter.CallView
 
     @Override
     public int getItemCount() {
-        return items.size();
+        return differ.getCurrentList().size();
     }
 
     static class CallViewHolder extends RecyclerView.ViewHolder {

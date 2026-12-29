@@ -17,6 +17,135 @@ import java.util.Set;
 
 public class MediaHelper {
 
+    public interface MediaProgressCallback {
+        void onFirstPage(List<MediaItem> firstPage);
+        void onComplete(List<MediaItem> allMedia, List<AlbumItem> albums);
+    }
+
+    private static final String[] IMAGE_PROJECTION = {
+            MediaStore.Images.Media._ID,
+            MediaStore.Images.Media.DISPLAY_NAME,
+            MediaStore.Images.Media.SIZE,
+            MediaStore.Images.Media.DATE_ADDED,
+            MediaStore.Images.Media.WIDTH,
+            MediaStore.Images.Media.HEIGHT,
+            MediaStore.Images.Media.BUCKET_DISPLAY_NAME,
+            MediaStore.Images.Media.BUCKET_ID
+    };
+
+    private static final String[] VIDEO_PROJECTION = {
+            MediaStore.Video.Media._ID,
+            MediaStore.Video.Media.DISPLAY_NAME,
+            MediaStore.Video.Media.SIZE,
+            MediaStore.Video.Media.DATE_ADDED,
+            MediaStore.Video.Media.DURATION,
+            MediaStore.Video.Media.WIDTH,
+            MediaStore.Video.Media.HEIGHT,
+            MediaStore.Video.Media.BUCKET_DISPLAY_NAME,
+            MediaStore.Video.Media.BUCKET_ID
+    };
+
+    public static void loadImagesAndVideosProgressive(Context context, int firstPageLimit, MediaProgressCallback callback) {
+        if (context == null || callback == null) return;
+        int pageSize = Math.max(30, firstPageLimit);
+        List<MediaItem> firstBatch = new ArrayList<>(pageSize);
+        List<MediaItem> allActive = new ArrayList<>();
+        String sortOrder = MediaStore.MediaColumns.DATE_ADDED + " DESC";
+        boolean firstPageDispatched = false;
+
+        Uri imagesUri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+        try (Cursor cImg = context.getContentResolver().query(imagesUri, IMAGE_PROJECTION, null, null, sortOrder)) {
+            if (cImg != null && cImg.moveToFirst()) {
+                int iId = cImg.getColumnIndex(MediaStore.Images.Media._ID);
+                int iName = cImg.getColumnIndex(MediaStore.Images.Media.DISPLAY_NAME);
+                int iSize = cImg.getColumnIndex(MediaStore.Images.Media.SIZE);
+                int iDate = cImg.getColumnIndex(MediaStore.Images.Media.DATE_ADDED);
+                int iW = cImg.getColumnIndex(MediaStore.Images.Media.WIDTH);
+                int iH = cImg.getColumnIndex(MediaStore.Images.Media.HEIGHT);
+                int iBkt = cImg.getColumnIndex(MediaStore.Images.Media.BUCKET_DISPLAY_NAME);
+                int iBktId = cImg.getColumnIndex(MediaStore.Images.Media.BUCKET_ID);
+
+                do {
+                    long id = iId >= 0 ? cImg.getLong(iId) : -1;
+                    if (id < 0 || RecycleBinHelper.isRecycled(context, id)) continue;
+                    Uri uri = ContentUris.withAppendedId(imagesUri, id);
+                    String name = iName >= 0 ? cImg.getString(iName) : null;
+                    if (name == null || name.trim().isEmpty()) name = "Photo_" + id;
+                    long size = iSize >= 0 ? cImg.getLong(iSize) : 0;
+                    long date = iDate >= 0 ? cImg.getLong(iDate) : System.currentTimeMillis() / 1000;
+                    int w = iW >= 0 ? cImg.getInt(iW) : 0;
+                    int h = iH >= 0 ? cImg.getInt(iH) : 0;
+                    String bkt = iBkt >= 0 ? cImg.getString(iBkt) : "Photos";
+                    if (bkt == null || bkt.trim().isEmpty()) bkt = "Photos";
+                    long bktId = 0;
+                    if (iBktId >= 0) {
+                        try { bktId = cImg.getLong(iBktId); } catch (Exception ignored) {}
+                    }
+                    MediaItem item = new MediaItem(id, uri, name, size, date, false, 0, w, h, bkt, bktId);
+                    allActive.add(item);
+                    if (!firstPageDispatched) {
+                        firstBatch.add(item);
+                        if (firstBatch.size() >= pageSize) {
+                            firstPageDispatched = true;
+                            callback.onFirstPage(new ArrayList<>(firstBatch));
+                        }
+                    }
+                } while (cImg.moveToNext());
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        Uri videosUri = MediaStore.Video.Media.EXTERNAL_CONTENT_URI;
+        try (Cursor cVid = context.getContentResolver().query(videosUri, VIDEO_PROJECTION, null, null, sortOrder)) {
+            if (cVid != null && cVid.moveToFirst()) {
+                int iId = cVid.getColumnIndex(MediaStore.Video.Media._ID);
+                int iName = cVid.getColumnIndex(MediaStore.Video.Media.DISPLAY_NAME);
+                int iSize = cVid.getColumnIndex(MediaStore.Video.Media.SIZE);
+                int iDate = cVid.getColumnIndex(MediaStore.Video.Media.DATE_ADDED);
+                int iDur = cVid.getColumnIndex(MediaStore.Video.Media.DURATION);
+                int iW = cVid.getColumnIndex(MediaStore.Video.Media.WIDTH);
+                int iH = cVid.getColumnIndex(MediaStore.Video.Media.HEIGHT);
+                int iBkt = cVid.getColumnIndex(MediaStore.Video.Media.BUCKET_DISPLAY_NAME);
+                int iBktId = cVid.getColumnIndex(MediaStore.Video.Media.BUCKET_ID);
+
+                do {
+                    long id = iId >= 0 ? cVid.getLong(iId) : -1;
+                    if (id < 0 || RecycleBinHelper.isRecycled(context, id)) continue;
+                    Uri uri = ContentUris.withAppendedId(videosUri, id);
+                    String name = iName >= 0 ? cVid.getString(iName) : null;
+                    if (name == null || name.trim().isEmpty()) name = "Video_" + id;
+                    long size = iSize >= 0 ? cVid.getLong(iSize) : 0;
+                    long date = iDate >= 0 ? cVid.getLong(iDate) : System.currentTimeMillis() / 1000;
+                    long dur = iDur >= 0 ? cVid.getLong(iDur) : 0;
+                    int w = iW >= 0 ? cVid.getInt(iW) : 0;
+                    int h = iH >= 0 ? cVid.getInt(iH) : 0;
+                    String bkt = iBkt >= 0 ? cVid.getString(iBkt) : "Videos";
+                    if (bkt == null || bkt.trim().isEmpty()) bkt = "Videos";
+                    long bktId = 0;
+                    if (iBktId >= 0) {
+                        try { bktId = cVid.getLong(iBktId); } catch (Exception ignored) {}
+                    }
+                    MediaItem item = new MediaItem(id, uri, name, size, date, true, dur, w, h, bkt, bktId);
+                    allActive.add(item);
+                    if (!firstPageDispatched) {
+                        firstBatch.add(item);
+                        if (firstBatch.size() >= pageSize) {
+                            firstPageDispatched = true;
+                            callback.onFirstPage(new ArrayList<>(firstBatch));
+                        }
+                    }
+                } while (cVid.moveToNext());
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        allActive.sort((a, b) -> Long.compare(b.getDateAdded(), a.getDateAdded()));
+        List<AlbumItem> albums = buildAlbumsFromMedia(context, allActive, true);
+        callback.onComplete(allActive, albums);
+    }
+
     public static List<MediaItem> getImagesAndVideos(Context context) {
         List<MediaItem> items = new ArrayList<>();
         if (context == null) return items;
@@ -27,7 +156,7 @@ public class MediaHelper {
         Uri imagesUri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
         Cursor cImg = null;
         try {
-            cImg = context.getContentResolver().query(imagesUri, null, null, null, sortOrder);
+            cImg = context.getContentResolver().query(imagesUri, IMAGE_PROJECTION, null, null, sortOrder);
             if (cImg != null && cImg.moveToFirst()) {
                 int iId = cImg.getColumnIndex(MediaStore.Images.Media._ID);
                 int iName = cImg.getColumnIndex(MediaStore.Images.Media.DISPLAY_NAME);
@@ -67,7 +196,7 @@ public class MediaHelper {
         Uri videosUri = MediaStore.Video.Media.EXTERNAL_CONTENT_URI;
         Cursor cVid = null;
         try {
-            cVid = context.getContentResolver().query(videosUri, null, null, null, sortOrder);
+            cVid = context.getContentResolver().query(videosUri, VIDEO_PROJECTION, null, null, sortOrder);
             if (cVid != null && cVid.moveToFirst()) {
                 int iId = cVid.getColumnIndex(MediaStore.Video.Media._ID);
                 int iName = cVid.getColumnIndex(MediaStore.Video.Media.DISPLAY_NAME);
@@ -110,13 +239,21 @@ public class MediaHelper {
     }
 
     public static List<AlbumItem> getAlbums(Context context) {
-        List<MediaItem> all = getImagesAndVideos(context);
+        return buildAlbumsFromMedia(context, getImagesAndVideos(context), false);
+    }
 
-        // Filter out items in recycle bin
-        List<MediaItem> activeList = new ArrayList<>();
-        for (MediaItem item : all) {
-            if (!RecycleBinHelper.isRecycled(context, item.getId())) {
-                activeList.add(item);
+    public static List<AlbumItem> buildAlbumsFromMedia(Context context, List<MediaItem> sourceList, boolean alreadyFilteredRecycled) {
+        List<MediaItem> activeList;
+        if (alreadyFilteredRecycled) {
+            activeList = sourceList != null ? sourceList : new ArrayList<>();
+        } else {
+            activeList = new ArrayList<>();
+            if (sourceList != null) {
+                for (MediaItem item : sourceList) {
+                    if (!RecycleBinHelper.isRecycled(context, item.getId())) {
+                        activeList.add(item);
+                    }
+                }
             }
         }
 

@@ -198,9 +198,6 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
 
-        <!-- Calls View -->
-        <include layout="@layout/view_calls" />
-
         <!-- Recycle Bin View -->
         <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
             android:id="@+id/swipe_refresh_bin"
@@ -235,33 +232,37 @@
                 android:textSize="14sp" />
         </LinearLayout>
 
-        <!-- Settings View -->
-        <include layout="@layout/view_settings" />
+        <!-- Font Size Sub-Page (Lazy) -->
+        <ViewStub
+            android:id="@+id/stub_font_page"
+            android:layout="@layout/view_font_page"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
 
-        <!-- Font Size Sub-Page -->
-        <include layout="@layout/view_font_page" />
+        <!-- Storage & Hardware Sub-Page (Lazy) -->
+        <ViewStub
+            android:id="@+id/stub_hardware_page"
+            android:layout="@layout/view_hardware_page"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
 
-        <!-- Storage & Hardware Sub-Page -->
-        <include layout="@layout/view_hardware_page" />
-
-        <!-- Appearance & Themes Sub-Page -->
-        <include layout="@layout/view_appearance_page" />
-
-        <!-- Alarms View -->
-        <include layout="@layout/view_alarms" />
-
-        <!-- Gallery View (new modern) -->
-        <include layout="@layout/view_gallery" />
+        <!-- Appearance & Themes Sub-Page (Lazy) -->
+        <ViewStub
+            android:id="@+id/stub_appearance_page"
+            android:layout="@layout/view_appearance_page"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
 
         <!-- Chats View (WhatsApp style) -->
         <include layout="@layout/view_chats" />
 
     </FrameLayout>
 
-    <!-- Bottom Mini Player (YMusic floating bar when playing) -->
-    <include
-        android:id="@+id/layout_main_mini_player"
-        layout="@layout/view_music_mini_player"
+    <!-- Bottom Mini Player (YMusic floating bar when playing, Lazy) -->
+    <ViewStub
+        android:id="@+id/stub_main_mini_player"
+        android:inflatedId="@+id/layout_main_mini_player"
+        android:layout="@layout/view_music_mini_player"
         android:layout_width="match_parent"
         android:layout_height="64dp"
         app:layout_constraintBottom_toTopOf="@id/bottom_navigation" />

@@ -733,8 +733,8 @@ public class CallActivity extends AppCompatActivity {
                             ivRemoteVideo.setVisibility(View.VISIBLE);
                         }
                         if (layoutAvatarBox != null) layoutAvatarBox.setVisibility(View.GONE);
-                        if (layoutEncryptionBadge != null) layoutEncryptionBadge.setVisibility(View.GONE);
-                        if (tvEncryptionNote != null) tvEncryptionNote.setVisibility(View.GONE);
+                        if (layoutEncryptionBadge != null) layoutEncryptionBadge.setVisibility(View.VISIBLE);
+                        if (tvEncryptionNote != null) tvEncryptionNote.setVisibility(View.VISIBLE);
                     });
                 }
             });

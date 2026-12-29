@@ -79,7 +79,11 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:visibility="gone">
-            <include layout="@layout/view_alarms" />
+            <ViewStub
+                android:id="@+id/stub_alarms"
+                android:layout="@layout/view_alarms"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
         </FrameLayout>
 
         <!-- TAB 3: GALLERY (Full Gallery + PDF/PPT Studio wired in Step 5) -->
@@ -88,7 +92,11 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:visibility="gone">
-            <include layout="@layout/view_gallery" />
+            <ViewStub
+                android:id="@+id/stub_gallery"
+                android:layout="@layout/view_gallery"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
         </FrameLayout>
 
         <!-- TAB 4: SETTINGS -->
@@ -97,17 +105,33 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:visibility="gone">
-            <include layout="@layout/view_settings" />
+            <ViewStub
+                android:id="@+id/stub_settings"
+                android:layout="@layout/view_settings"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
         </FrameLayout>
 
         <!-- SUB-PAGE: APPEARANCE -->
-        <include layout="@layout/view_appearance_page" />
+        <ViewStub
+            android:id="@+id/stub_appearance_page"
+            android:layout="@layout/view_appearance_page"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
 
         <!-- SUB-PAGE: FONT -->
-        <include layout="@layout/view_font_page" />
+        <ViewStub
+            android:id="@+id/stub_font_page"
+            android:layout="@layout/view_font_page"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
 
         <!-- SUB-PAGE: HARDWARE -->
-        <include layout="@layout/view_hardware_page" />
+        <ViewStub
+            android:id="@+id/stub_hardware_page"
+            android:layout="@layout/view_hardware_page"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
     </FrameLayout>
 
     <!-- Persistent Cross-Tab Mini-Player Dock -->

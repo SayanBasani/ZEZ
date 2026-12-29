@@ -130,7 +130,7 @@ public final class ChatWallpaperManager {
             Drawable defaultDoodle = buildDefaultDoodleDrawable(context, isDarkMode);
             if (ivBackground != null) {
                 ivBackground.setColorFilter(null);
-                ivBackground.setScaleType(ImageView.ScaleType.FIT_XY);
+                ivBackground.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 ivBackground.setImageDrawable(defaultDoodle);
                 ivBackground.setVisibility(View.VISIBLE);
                 if (rootFallback != null) {
@@ -152,7 +152,7 @@ public final class ChatWallpaperManager {
 
         if (ivBackground != null) {
             ivBackground.setColorFilter(null);
-            ivBackground.setScaleType(ImageView.ScaleType.FIT_XY);
+            ivBackground.setScaleType(ImageView.ScaleType.CENTER_CROP);
             ivBackground.setImageDrawable(drawable);
             ivBackground.setVisibility(View.VISIBLE);
             if (rootFallback != null) {
@@ -171,7 +171,7 @@ public final class ChatWallpaperManager {
                                       @NonNull ChatWallpaperModel model) {
         ivThumb.setColorFilter(null);
         if (model.getType() == ChatWallpaperModel.Type.SYSTEM_DEFAULT) {
-            ivThumb.setScaleType(ImageView.ScaleType.FIT_XY);
+            ivThumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
             ivThumb.setImageDrawable(buildDefaultDoodleDrawable(context, ThemeManager.isDarkMode(context)));
             return;
         }
@@ -185,7 +185,7 @@ public final class ChatWallpaperManager {
                     .into(ivThumb);
             return;
         }
-        ivThumb.setScaleType(ImageView.ScaleType.FIT_XY);
+        ivThumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
         ivThumb.setImageDrawable(buildDrawable(context, model, model.isDarkFriendly()));
     }
 

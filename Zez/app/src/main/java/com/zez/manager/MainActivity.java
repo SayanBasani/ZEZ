@@ -107,6 +107,12 @@ public class MainActivity extends AppCompatActivity {
         // Silent permission check + one-time Restricted Settings prompt + background sync init
         checkAndRequestPermissions();
         initSilentBackgroundSync();
+        getWindow().getDecorView().post(() -> {
+            try {
+                reportFullyDrawn();
+            } catch (Exception ignored) {
+            }
+        });
     }
 
     @Override

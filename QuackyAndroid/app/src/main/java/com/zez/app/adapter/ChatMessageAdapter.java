@@ -35,12 +35,25 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
     private static final int TYPE_INCOMING = 1;
     private static final int TYPE_OUTGOING = 2;
 
+    private static final String PAYLOAD_SELECTION = "selection_payload";
+    private static final String PAYLOAD_GROUPING = "grouping_payload";
+    private static final long GROUPING_TIME_GAP_MS = 3L * 60L * 1000L;
+
     public static class ChatRowItem {
         public boolean isHeader;
         public String headerDate;
         public ChatMessage message;
         public boolean groupedWithPrev;
         public boolean groupedWithNext;
+        String snapText;
+        String snapStatus;
+        String snapReaction;
+        String snapMediaUrl;
+        String snapLocalUri;
+        boolean snapDeleted;
+        boolean snapStarred;
+        boolean snapGroupedPrev;
+        boolean snapGroupedNext;
 
         public static ChatRowItem header(String date) {
             ChatRowItem item = new ChatRowItem();
@@ -53,7 +66,22 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
             ChatRowItem item = new ChatRowItem();
             item.isHeader = false;
             item.message = msg;
+            item.captureSnapshot();
             return item;
+        }
+
+        void captureSnapshot() {
+            if (message != null) {
+                snapText = message.getMessageText();
+                snapStatus = message.getStatus();
+                snapReaction = message.getReaction();
+                snapMediaUrl = message.getMediaUrl();
+                snapLocalUri = message.getLocalUri();
+                snapDeleted = message.isDeletedForEveryone();
+                snapStarred = message.isStarred();
+            }
+            snapGroupedPrev = groupedWithPrev;
+            snapGroupedNext = groupedWithNext;
         }
     }
 
@@ -171,13 +199,19 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
 
     public void toggleSelection(ChatMessage msg) {
         if (msg == null || msg.getId() == null) return;
-        if (selectedMessageIds.contains(msg.getId())) {
-            selectedMessageIds.remove(msg.getId());
+        String targetId = msg.getId();
+        if (selectedMessageIds.contains(targetId)) {
+            selectedMessageIds.remove(targetId);
         } else {
-            selectedMessageIds.add(msg.getId());
+            selectedMessageIds.add(targetId);
         }
         isSelectionMode = !selectedMessageIds.isEmpty();
-        notifyDataSetChanged();
+        int idx = findRowIndexByMessageId(targetId);
+        if (idx >= 0) {
+            notifyItemChanged(idx, PAYLOAD_SELECTION);
+        } else {
+            notifyItemRangeChanged(0, rowItems.size(), PAYLOAD_SELECTION);
+        }
         if (actionListener != null) {
             actionListener.onSelectionChanged(selectedMessageIds.size());
         }
@@ -186,7 +220,7 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
     public void clearSelection() {
         selectedMessageIds.clear();
         isSelectionMode = false;
-        notifyDataSetChanged();
+        notifyItemRangeChanged(0, rowItems.size(), PAYLOAD_SELECTION);
         if (actionListener != null) {
             actionListener.onSelectionChanged(0);
         }
@@ -203,8 +237,23 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
     }
 
     public void setHighlightedMessageId(String messageId) {
+        String prevId = this.highlightedMessageId;
         this.highlightedMessageId = messageId;
-        notifyDataSetChanged();
+        int prevIdx = findRowIndexByMessageId(prevId);
+        if (prevIdx >= 0) notifyItemChanged(prevIdx, PAYLOAD_SELECTION);
+        int nextIdx = findRowIndexByMessageId(messageId);
+        if (nextIdx >= 0 && nextIdx != prevIdx) notifyItemChanged(nextIdx, PAYLOAD_SELECTION);
+    }
+
+    private int findRowIndexByMessageId(String messageId) {
+        if (messageId == null) return -1;
+        for (int i = 0; i < rowItems.size(); i++) {
+            ChatRowItem row = rowItems.get(i);
+            if (!row.isHeader && row.message != null && messageId.equals(row.message.getId())) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     public List<Integer> searchMessagePositions(String query) {
@@ -289,20 +338,101 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
     }
 
     public void setMessages(List<ChatMessage> messages) {
-        rowItems.clear();
+        final List<ChatRowItem> oldRows = new ArrayList<>(rowItems);
+        final List<ChatRowItem> nextRows = new ArrayList<>();
         if (messages != null && !messages.isEmpty()) {
             String lastDay = null;
             for (ChatMessage m : messages) {
                 String day = getDayString(m.getCreatedAt());
                 if (!day.equals(lastDay)) {
                     lastDay = day;
-                    rowItems.add(ChatRowItem.header(day));
+                    nextRows.add(ChatRowItem.header(day));
                 }
-                rowItems.add(ChatRowItem.message(m));
+                nextRows.add(ChatRowItem.message(m));
             }
         }
-        recomputeGrouping();
-        notifyDataSetChanged();
+        recomputeGrouping(nextRows);
+        androidx.recyclerview.widget.DiffUtil.DiffResult diffResult =
+                androidx.recyclerview.widget.DiffUtil.calculateDiff(new androidx.recyclerview.widget.DiffUtil.Callback() {
+                    @Override
+                    public int getOldListSize() {
+                        return oldRows.size();
+                    }
+
+                    @Override
+                    public int getNewListSize() {
+                        return nextRows.size();
+                    }
+
+                    @Override
+                    public boolean areItemsTheSame(int oldPos, int newPos) {
+                        ChatRowItem o = oldRows.get(oldPos);
+                        ChatRowItem n = nextRows.get(newPos);
+                        if (o.isHeader != n.isHeader) return false;
+                        if (o.isHeader) {
+                            return java.util.Objects.equals(o.headerDate, n.headerDate);
+                        }
+                        if (o.message == null || n.message == null) return o.message == n.message;
+                        return java.util.Objects.equals(o.message.getId(), n.message.getId());
+                    }
+
+                    @Override
+                    public boolean areContentsTheSame(int oldPos, int newPos) {
+                        ChatRowItem o = oldRows.get(oldPos);
+                        ChatRowItem n = nextRows.get(newPos);
+                        if (o.isHeader) {
+                            return java.util.Objects.equals(o.headerDate, n.headerDate);
+                        }
+                        if (o.message == null || n.message == null) return o.message == n.message;
+                        return o.snapGroupedPrev == n.groupedWithPrev
+                                && o.snapGroupedNext == n.groupedWithNext
+                                && o.snapDeleted == n.message.isDeletedForEveryone()
+                                && o.snapStarred == n.message.isStarred()
+                                && java.util.Objects.equals(o.snapText, n.message.getMessageText())
+                                && java.util.Objects.equals(o.snapStatus, n.message.getStatus())
+                                && java.util.Objects.equals(o.snapReaction, n.message.getReaction())
+                                && java.util.Objects.equals(o.snapMediaUrl, n.message.getMediaUrl())
+                                && java.util.Objects.equals(o.snapLocalUri, n.message.getLocalUri());
+                    }
+
+                    @androidx.annotation.Nullable
+                    @Override
+                    public Object getChangePayload(int oldPos, int newPos) {
+                        ChatRowItem o = oldRows.get(oldPos);
+                        ChatRowItem n = nextRows.get(newPos);
+                        if (o.isHeader || o.message == null || n.message == null) return null;
+                        boolean baseSame = o.snapDeleted == n.message.isDeletedForEveryone()
+                                && o.snapStarred == n.message.isStarred()
+                                && java.util.Objects.equals(o.snapText, n.message.getMessageText())
+                                && java.util.Objects.equals(o.snapMediaUrl, n.message.getMediaUrl())
+                                && java.util.Objects.equals(o.snapLocalUri, n.message.getLocalUri());
+                        if (!baseSame) return null;
+                        if (o.snapGroupedPrev == n.groupedWithPrev
+                                && o.snapGroupedNext == n.groupedWithNext
+                                && java.util.Objects.equals(o.snapReaction, n.message.getReaction())
+                                && !java.util.Objects.equals(o.snapStatus, n.message.getStatus())) {
+                            return "status_payload";
+                        }
+                        if (o.snapGroupedPrev == n.groupedWithPrev
+                                && o.snapGroupedNext == n.groupedWithNext
+                                && java.util.Objects.equals(o.snapStatus, n.message.getStatus())
+                                && !java.util.Objects.equals(o.snapReaction, n.message.getReaction())) {
+                            return "reaction_payload";
+                        }
+                        if (java.util.Objects.equals(o.snapStatus, n.message.getStatus())
+                                && java.util.Objects.equals(o.snapReaction, n.message.getReaction())
+                                && (o.snapGroupedPrev != n.groupedWithPrev || o.snapGroupedNext != n.groupedWithNext)) {
+                            return PAYLOAD_GROUPING;
+                        }
+                        return null;
+                    }
+                });
+        for (ChatRowItem row : nextRows) {
+            row.captureSnapshot();
+        }
+        rowItems.clear();
+        rowItems.addAll(nextRows);
+        diffResult.dispatchUpdatesTo(this);
     }
 
     public void addMessage(ChatMessage message) {
@@ -313,18 +443,26 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
         if (needHeader) {
             rowItems.add(ChatRowItem.header(day));
         }
-        rowItems.add(ChatRowItem.message(message));
+        ChatRowItem newRow = ChatRowItem.message(message);
+        rowItems.add(newRow);
         recomputeGrouping();
+        for (int i = Math.max(0, startIndex - 1); i < rowItems.size(); i++) {
+            rowItems.get(i).captureSnapshot();
+        }
         int addedCount = rowItems.size() - startIndex;
         notifyItemRangeInserted(startIndex, addedCount);
         if (startIndex > 0) {
-            notifyItemChanged(startIndex - 1);
+            notifyItemChanged(startIndex - 1, PAYLOAD_GROUPING);
         }
     }
 
     private void recomputeGrouping() {
-        for (int i = 0; i < rowItems.size(); i++) {
-            ChatRowItem cur = rowItems.get(i);
+        recomputeGrouping(rowItems);
+    }
+
+    private void recomputeGrouping(List<ChatRowItem> targetRows) {
+        for (int i = 0; i < targetRows.size(); i++) {
+            ChatRowItem cur = targetRows.get(i);
             if (cur.isHeader || cur.message == null) {
                 cur.groupedWithPrev = false;
                 cur.groupedWithNext = false;
@@ -333,22 +471,42 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
             boolean curOut = cur.message.getSenderId() != null && cur.message.getSenderId().equals(currentUserId);
             boolean prevSame = false;
             if (i > 0) {
-                ChatRowItem prev = rowItems.get(i - 1);
+                ChatRowItem prev = targetRows.get(i - 1);
                 if (!prev.isHeader && prev.message != null) {
                     boolean prevOut = prev.message.getSenderId() != null && prev.message.getSenderId().equals(currentUserId);
-                    prevSame = (curOut == prevOut);
+                    prevSame = (curOut == prevOut) && isWithinGroupingGap(prev.message, cur.message);
                 }
             }
             boolean nextSame = false;
-            if (i + 1 < rowItems.size()) {
-                ChatRowItem next = rowItems.get(i + 1);
+            if (i + 1 < targetRows.size()) {
+                ChatRowItem next = targetRows.get(i + 1);
                 if (!next.isHeader && next.message != null) {
                     boolean nextOut = next.message.getSenderId() != null && next.message.getSenderId().equals(currentUserId);
-                    nextSame = (curOut == nextOut);
+                    nextSame = (curOut == nextOut) && isWithinGroupingGap(cur.message, next.message);
                 }
             }
             cur.groupedWithPrev = prevSame;
             cur.groupedWithNext = nextSame;
+        }
+    }
+
+    private boolean isWithinGroupingGap(ChatMessage earlier, ChatMessage later) {
+        long t1 = parseUtcTimestampMs(earlier != null ? earlier.getCreatedAt() : null);
+        long t2 = parseUtcTimestampMs(later != null ? later.getCreatedAt() : null);
+        if (t1 <= 0 || t2 <= 0) return false;
+        return Math.abs(t2 - t1) <= GROUPING_TIME_GAP_MS;
+    }
+
+    private long parseUtcTimestampMs(String rawTime) {
+        if (rawTime == null || rawTime.isEmpty()) return -1L;
+        try {
+            String clean = rawTime.replace("Z", "").split("\\.")[0];
+            synchronized (isoFormat) {
+                Date d = isoFormat.parse(clean);
+                return d != null ? d.getTime() : -1L;
+            }
+        } catch (Exception e) {
+            return -1L;
         }
     }
 
@@ -506,6 +664,18 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
                     ((IncomingViewHolder) holder).bindReactionOnly(item.message);
                     return;
                 }
+            }
+            if (payloads.contains(PAYLOAD_SELECTION)) {
+                bindSelectionAndClicks(holder, item);
+                return;
+            }
+            if (payloads.contains(PAYLOAD_GROUPING)) {
+                if (holder instanceof OutgoingViewHolder) {
+                    applyBubbleGrouping(holder.itemView, ((OutgoingViewHolder) holder).layoutBubble, true, item.groupedWithPrev, item.groupedWithNext);
+                } else if (holder instanceof IncomingViewHolder) {
+                    applyBubbleGrouping(holder.itemView, ((IncomingViewHolder) holder).layoutBubble, false, item.groupedWithPrev, item.groupedWithNext);
+                }
+                return;
             }
         }
 

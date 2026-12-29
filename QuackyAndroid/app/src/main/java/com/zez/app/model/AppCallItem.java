@@ -73,7 +73,7 @@ public class AppCallItem implements Serializable {
 
     public String getFormattedDuration() {
         if (isMissed()) return "Missed";
-        if (durationSeconds <= 0) return "< 1 min";
+        if (durationSeconds <= 0) return "0 sec";
         int mins = durationSeconds / 60;
         int secs = durationSeconds % 60;
         if (mins > 0) {

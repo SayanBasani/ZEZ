@@ -52,11 +52,21 @@ public class AlarmsViewController {
     private AlarmItem pendingRingtoneAlarm;
     private TextView pendingRingtoneTextView;
 
+    private boolean bound = false;
+
     public AlarmsViewController(@NonNull MainActivity activity) {
         this.activity = activity;
+    }
+
+    private void ensureBound() {
+        if (bound) return;
+        android.view.ViewStub stub = activity.findViewById(R.id.stub_alarms);
+        if (stub != null) {
+            stub.inflate();
+        }
         initViews();
         setupListeners();
-        loadAlarmsData();
+        bound = true;
     }
 
     private void initViews() {
@@ -197,6 +207,7 @@ public class AlarmsViewController {
     }
 
     public void loadAlarmsData() {
+        ensureBound();
         List<AlarmItem> list = AlarmHelper.getAlarms(activity);
         if (alarmAdapter != null) {
             alarmAdapter.setAlarms(list);
@@ -422,6 +433,7 @@ public class AlarmsViewController {
     }
 
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (!bound) return;
         if (requestCode == RINGTONE_PICKER_REQUEST_CODE && resultCode == Activity.RESULT_OK && data != null) {
             Uri uri = data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
             if (pendingRingtoneAlarm != null) {
@@ -440,6 +452,7 @@ public class AlarmsViewController {
     }
 
     public boolean onBackPressed() {
+        if (!bound) return false;
         if (alarmAdapter != null && alarmAdapter.isSelectionMode()) {
             alarmAdapter.clearSelection();
             return true;
@@ -448,6 +461,7 @@ public class AlarmsViewController {
     }
 
     public void onResume() {
+        if (!bound) return;
         loadAlarmsData();
         AlarmHelper.syncWithBackend(activity, this::loadAlarmsData);
     }

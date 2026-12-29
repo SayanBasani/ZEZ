@@ -511,14 +511,8 @@ public class ChatActivity extends AppCompatActivity {
         }
 
         if (recyclerView != null) {
-            recyclerView.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-                if (bottom < oldBottom && adapter != null && adapter.getItemCount() > 0 && layoutManager != null) {
-                    int lastVisible = layoutManager.findLastVisibleItemPosition();
-                    if (lastVisible >= adapter.getItemCount() - 3) {
-                        recyclerView.post(() -> recyclerView.scrollToPosition(adapter.getItemCount() - 1));
-                    }
-                }
-            });
+            recyclerView.removeOnLayoutChangeListener(keyboardLayoutChangeListener);
+            recyclerView.addOnLayoutChangeListener(keyboardLayoutChangeListener);
         }
 
         btnBack.setOnClickListener(v -> finish());
@@ -1164,15 +1158,7 @@ public class ChatActivity extends AppCompatActivity {
         View btnViewAllMedia = view.findViewById(R.id.btn_profile_view_all_media);
         View.OnClickListener openMediaBrowser = v -> {
             sheet.dismiss();
-            com.zez.app.util.MediaLinksDocsHelper.showMediaLinksDocsDialog(this, normalMessages, messageId -> {
-                scrollToMessage(messageId);
-            }, messageIds -> {
-                List<ChatMessage> toDel = new ArrayList<>();
-                for (ChatMessage nm : normalMessages) {
-                    if (messageIds.contains(nm.getId())) toDel.add(nm);
-                }
-                if (!toDel.isEmpty()) showDeleteMessagesDialog(toDel);
-            });
+            openMediaLinksDocsBrowser();
         };
         if (layoutMediaSection != null) layoutMediaSection.setOnClickListener(openMediaBrowser);
         if (btnViewAllMedia != null) btnViewAllMedia.setOnClickListener(openMediaBrowser);
@@ -1236,6 +1222,18 @@ public class ChatActivity extends AppCompatActivity {
         }
 
         sheet.show();
+    }
+
+    private void openMediaLinksDocsBrowser() {
+        com.zez.app.util.MediaLinksDocsHelper.showMediaLinksDocsDialog(this, normalMessages,
+                this::scrollToMessage,
+                messageIds -> {
+                    List<ChatMessage> toDel = new ArrayList<>();
+                    for (ChatMessage nm : normalMessages) {
+                        if (messageIds.contains(nm.getId())) toDel.add(nm);
+                    }
+                    if (!toDel.isEmpty()) showDeleteMessagesDialog(toDel);
+                });
     }
 
     private void showMuteDialog(String convId, TextView tvSubtitle) {
@@ -1968,10 +1966,10 @@ public class ChatActivity extends AppCompatActivity {
                 openChatSearch();
                 return true;
             } else if (id == 3) {
-                Toast.makeText(this, "Media & documents browser", Toast.LENGTH_SHORT).show();
+                openMediaLinksDocsBrowser();
                 return true;
             } else if (id == 4) {
-                Toast.makeText(this, "Notifications muted", Toast.LENGTH_SHORT).show();
+                showMuteDialog(conversationId, null);
                 return true;
             } else if (id == 5) {
                 toggleMode();
@@ -3567,16 +3565,6 @@ public class ChatActivity extends AppCompatActivity {
             btnSendContainer.setAlpha(hasTextNow ? 1.0f : 0.45f);
         }
 
-        if (recyclerView != null) {
-            recyclerView.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-                if (bottom < oldBottom && adapter != null && adapter.getItemCount() > 0 && layoutManager != null) {
-                    int lastVisible = layoutManager.findLastVisibleItemPosition();
-                    if (lastVisible >= adapter.getItemCount() - 3) {
-                        recyclerView.post(() -> recyclerView.scrollToPosition(adapter.getItemCount() - 1));
-                    }
-                }
-            });
-        }
         activeConversationId = conversationId;
         if (conversationId != null) {
             ChatNotificationHelper.clearNotification(this, conversationId);
@@ -3875,8 +3863,20 @@ public class ChatActivity extends AppCompatActivity {
         }
     }
 
+    private final View.OnLayoutChangeListener keyboardLayoutChangeListener = (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+        if (bottom < oldBottom && adapter != null && adapter.getItemCount() > 0 && layoutManager != null && recyclerView != null) {
+            int lastVisible = layoutManager.findLastVisibleItemPosition();
+            if (lastVisible >= adapter.getItemCount() - 3) {
+                recyclerView.post(() -> recyclerView.scrollToPosition(adapter.getItemCount() - 1));
+            }
+        }
+    };
+
     @Override
     protected void onDestroy() {
+        if (recyclerView != null) {
+            recyclerView.removeOnLayoutChangeListener(keyboardLayoutChangeListener);
+        }
         super.onDestroy();
         if (conversationId != null && conversationId.equals(activeConversationId)) {
             activeConversationId = null;

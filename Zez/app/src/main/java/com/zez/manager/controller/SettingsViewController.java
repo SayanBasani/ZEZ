@@ -171,11 +171,27 @@ public class SettingsViewController {
     private int developerTapCount = 0;
     private long lastDeveloperTapTime = 0;
 
+    private View rootView;
+    private boolean mainBound = false;
+    private boolean appearanceBound = false;
+    private boolean fontBound = false;
+    private boolean hardwareBound = false;
+
     public SettingsViewController(Activity activity) {
         this.activity = activity;
     }
 
     public void bindViews(View root) {
+        this.rootView = root;
+    }
+
+    private void ensureMainSettingsBound() {
+        if (mainBound || rootView == null) return;
+        android.view.ViewStub stub = rootView.findViewById(R.id.stub_settings);
+        if (stub != null) {
+            stub.inflate();
+        }
+        View root = rootView;
         scrollSettings = root.findViewById(R.id.scroll_settings);
         rowSettingTheme = root.findViewById(R.id.row_setting_theme);
         tvSettingThemeCurrent = root.findViewById(R.id.tv_setting_theme_current);
@@ -216,16 +232,41 @@ public class SettingsViewController {
         swatchCheckAmber = root.findViewById(R.id.swatch_check_amber);
         swatchCheckCyan = root.findViewById(R.id.swatch_check_cyan);
 
-        // Sub-pages
-        viewAppearancePage = root.findViewById(R.id.view_appearance_page);
-        viewFontPage = root.findViewById(R.id.view_font_page);
-        viewHardwarePage = root.findViewById(R.id.view_hardware_page);
-
         setupMainSettingsListeners();
-        initAppearanceViews(root);
-        initFontViews(root);
-        initHardwareViews(root);
-        loadSettingsData();
+        mainBound = true;
+    }
+
+    private void ensureAppearanceBound() {
+        if (appearanceBound || rootView == null) return;
+        android.view.ViewStub stub = rootView.findViewById(R.id.stub_appearance_page);
+        if (stub != null) {
+            stub.inflate();
+        }
+        viewAppearancePage = rootView.findViewById(R.id.view_appearance_page);
+        initAppearanceViews(rootView);
+        appearanceBound = true;
+    }
+
+    private void ensureFontBound() {
+        if (fontBound || rootView == null) return;
+        android.view.ViewStub stub = rootView.findViewById(R.id.stub_font_page);
+        if (stub != null) {
+            stub.inflate();
+        }
+        viewFontPage = rootView.findViewById(R.id.view_font_page);
+        initFontViews(rootView);
+        fontBound = true;
+    }
+
+    private void ensureHardwareBound() {
+        if (hardwareBound || rootView == null) return;
+        android.view.ViewStub stub = rootView.findViewById(R.id.stub_hardware_page);
+        if (stub != null) {
+            stub.inflate();
+        }
+        viewHardwarePage = rootView.findViewById(R.id.view_hardware_page);
+        initHardwareViews(rootView);
+        hardwareBound = true;
     }
 
     private void setupMainSettingsListeners() {
@@ -259,6 +300,7 @@ public class SettingsViewController {
     }
 
     public void loadSettingsData() {
+        ensureMainSettingsBound();
         // Theme description
         int themeMode = PreferencesHelper.getThemeMode(activity);
         String modeStr = (themeMode == PreferencesHelper.THEME_LIGHT) ? "Light"
@@ -421,6 +463,7 @@ public class SettingsViewController {
     }
 
     public void openAppearancePage() {
+        ensureAppearanceBound();
         View appBar = activity.findViewById(R.id.layout_app_bar);
         if (appBar != null) appBar.setVisibility(View.GONE);
         if (scrollSettings != null) scrollSettings.setVisibility(View.GONE);
@@ -713,6 +756,7 @@ public class SettingsViewController {
     }
 
     public void openFontPage() {
+        ensureFontBound();
         View appBar = activity.findViewById(R.id.layout_app_bar);
         if (appBar != null) appBar.setVisibility(View.GONE);
         if (scrollSettings != null) scrollSettings.setVisibility(View.GONE);
@@ -896,6 +940,7 @@ public class SettingsViewController {
     }
 
     public void openHardwarePage() {
+        ensureHardwareBound();
         View appBar = activity.findViewById(R.id.layout_app_bar);
         if (appBar != null) appBar.setVisibility(View.GONE);
         if (scrollSettings != null) scrollSettings.setVisibility(View.GONE);
@@ -1018,6 +1063,7 @@ public class SettingsViewController {
     }
 
     public void onResume() {
+        if (!mainBound) return;
         loadSettingsData();
     }
 

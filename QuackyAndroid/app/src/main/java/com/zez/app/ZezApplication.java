@@ -21,22 +21,25 @@ public class ZezApplication extends Application {
         // Apply saved theme (System Default / Light / Dark) & dynamic colors
         com.zez.app.theme.ThemeManager.init(this);
 
-        // Pre-register notification channels & start persistent background listener/service
-        ChatNotificationHelper.createNotificationChannel(this);
-        ChatNotificationHelper.createCallNotificationChannel(this);
-        BootReceiver.schedulePeriodicSync(this);
-        ChatNotificationManager.getInstance().start(this);
-        QuackyBackgroundService.ensureRunning(this);
+        // Pre-register notification channels & start background/main-loop services asynchronously
+        final java.util.concurrent.ExecutorService startupExec = java.util.concurrent.Executors.newSingleThreadExecutor();
+        startupExec.execute(() -> {
+            ChatNotificationHelper.createNotificationChannel(this);
+            ChatNotificationHelper.createCallNotificationChannel(this);
+            BootReceiver.schedulePeriodicSync(this);
+            QuackyStorageHelper.initDirectories(this);
+            try {
+                AlarmHelper.schedulePeriodicAlarmSync(this);
+                AlarmHelper.syncWithBackend(this, null);
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to initialize alarm background sync: " + e.getMessage(), e);
+            }
+        });
+        startupExec.shutdown();
 
-        // Ensure public Quacky storage directories exist
-        QuackyStorageHelper.initDirectories(this);
-
-        // Schedule periodic alarm sync with backend & perform initial background sync
-        try {
-            AlarmHelper.schedulePeriodicAlarmSync(this);
-            AlarmHelper.syncWithBackend(this, null);
-        } catch (Exception e) {
-            Log.e(TAG, "Failed to initialize alarm background sync: " + e.getMessage(), e);
-        }
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            ChatNotificationManager.getInstance().start(this);
+            QuackyBackgroundService.ensureRunning(this);
+        });
     }
 }

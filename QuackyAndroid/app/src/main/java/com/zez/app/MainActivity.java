@@ -306,6 +306,16 @@ public class MainActivity extends AppCompatActivity {
     private final android.os.Handler chatListPollHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private boolean isChatListPolling = false;
 
+    private boolean callsBound = false;
+    private boolean galleryBound = false;
+    private boolean alarmsBound = false;
+    private boolean settingsBound = false;
+    private boolean fontPageBound = false;
+    private boolean hardwarePageBound = false;
+    private boolean appearancePageBound = false;
+    private boolean miniPlayerBound = false;
+    private final android.widget.FrameLayout[] tabPageSlots = new android.widget.FrameLayout[5];
+
     // YMusic Integration
     private ImageButton btnMusicLauncher;
     private View layoutMainMiniPlayer;
@@ -351,6 +361,12 @@ public class MainActivity extends AppCompatActivity {
 
         // Register background sync job asynchronously (zero main thread blocking)
         new Thread(() -> BootReceiver.schedulePeriodicSync(MainActivity.this)).start();
+        getWindow().getDecorView().post(() -> {
+            try {
+                reportFullyDrawn();
+            } catch (Exception ignored) {
+            }
+        });
     }
 
     private void initViews() {
@@ -359,69 +375,107 @@ public class MainActivity extends AppCompatActivity {
         tvTopBadge = findViewById(R.id.tv_top_badge);
         btnSync = findViewById(R.id.btn_sync);
 
-        swipeCalls = findViewById(R.id.swipe_refresh_calls);
         swipeBin = findViewById(R.id.swipe_refresh_bin);
+        recyclerBin = findViewById(R.id.recycler_bin);
         viewChatsContainer = findViewById(R.id.view_chats_container);
-        scrollSettings = findViewById(R.id.scroll_settings);
+        layoutEmpty = findViewById(R.id.layout_empty);
+        tvEmpty = findViewById(R.id.tv_empty);
+
+        chatDb = com.zez.app.util.ChatLocalDbHelper.getInstance(this);
+
+        View activeCallBanner = findViewById(R.id.banner_active_call);
+        if (activeCallBanner != null) {
+            activeCallBannerListener = com.zez.app.util.ActiveCallManager.getInstance().bindBanner(activeCallBanner, this);
+        }
+
+        btnGallerySelectionBack = findViewById(R.id.btn_gallery_selection_back);
+        if (btnGallerySelectionBack != null) {
+            btnGallerySelectionBack.setOnClickListener(v -> {
+                if (galleryAdapter != null && galleryAdapter.isSelectMode()) {
+                    galleryAdapter.exitSelectMode();
+                } else {
+                    updateGallerySelectionChrome(false, 0);
+                }
+            });
+        }
+
+        binAdapter = new RecycleBinAdapter(item -> {
+            RecycleBinHelper.restoreItem(this, item.mediaId);
+            Toast.makeText(this, "Restored", Toast.LENGTH_SHORT).show();
+            loadBinData();
+        });
+        if (recyclerBin != null) {
+            recyclerBin.setLayoutManager(new LinearLayoutManager(this));
+            recyclerBin.setAdapter(binAdapter);
+        }
+
+        initChatsAndNavigation();
+    }
+
+    private void ensureSettingsBound() {
+        if (settingsBound) return;
+        android.widget.FrameLayout slot = getOrCreateTabSlot(4);
+        getLayoutInflater().inflate(R.layout.view_settings, slot, true);
+        scrollSettings = slot.findViewById(R.id.scroll_settings);
 
         // Settings Views
-        spinnerSettingTheme = findViewById(R.id.spinner_setting_theme);
-        tvSettingThemeCurrent = findViewById(R.id.tv_setting_theme_current);
-        tvSettingFontCurrent = findViewById(R.id.tv_setting_font_current);
-        tvSettingWallpaperCurrent = findViewById(R.id.tv_setting_wallpaper_current);
-        tvSettingAccentCurrent = findViewById(R.id.tv_setting_accent_current);
+        spinnerSettingTheme = slot.findViewById(R.id.spinner_setting_theme);
+        tvSettingThemeCurrent = slot.findViewById(R.id.tv_setting_theme_current);
+        tvSettingFontCurrent = slot.findViewById(R.id.tv_setting_font_current);
+        tvSettingWallpaperCurrent = slot.findViewById(R.id.tv_setting_wallpaper_current);
+        tvSettingAccentCurrent = slot.findViewById(R.id.tv_setting_accent_current);
 
-        swatchAccentBlue = findViewById(R.id.swatch_accent_blue);
-        swatchAccentEmerald = findViewById(R.id.swatch_accent_emerald);
-        swatchAccentCrimson = findViewById(R.id.swatch_accent_crimson);
-        swatchAccentPink = findViewById(R.id.swatch_accent_pink);
-        swatchAccentViolet = findViewById(R.id.swatch_accent_violet);
-        swatchAccentAmber = findViewById(R.id.swatch_accent_amber);
-        swatchAccentCyan = findViewById(R.id.swatch_accent_cyan);
+        swatchAccentBlue = slot.findViewById(R.id.swatch_accent_blue);
+        swatchAccentEmerald = slot.findViewById(R.id.swatch_accent_emerald);
+        swatchAccentCrimson = slot.findViewById(R.id.swatch_accent_crimson);
+        swatchAccentPink = slot.findViewById(R.id.swatch_accent_pink);
+        swatchAccentViolet = slot.findViewById(R.id.swatch_accent_violet);
+        swatchAccentAmber = slot.findViewById(R.id.swatch_accent_amber);
+        swatchAccentCyan = slot.findViewById(R.id.swatch_accent_cyan);
 
-        swatchCheckBlue = findViewById(R.id.swatch_check_blue);
-        swatchCheckEmerald = findViewById(R.id.swatch_check_emerald);
-        swatchCheckCrimson = findViewById(R.id.swatch_check_crimson);
-        swatchCheckPink = findViewById(R.id.swatch_check_pink);
-        swatchCheckViolet = findViewById(R.id.swatch_check_violet);
-        swatchCheckAmber = findViewById(R.id.swatch_check_amber);
-        swatchCheckCyan = findViewById(R.id.swatch_check_cyan);
+        swatchCheckBlue = slot.findViewById(R.id.swatch_check_blue);
+        swatchCheckEmerald = slot.findViewById(R.id.swatch_check_emerald);
+        swatchCheckCrimson = slot.findViewById(R.id.swatch_check_crimson);
+        swatchCheckPink = slot.findViewById(R.id.swatch_check_pink);
+        swatchCheckViolet = slot.findViewById(R.id.swatch_check_violet);
+        swatchCheckAmber = slot.findViewById(R.id.swatch_check_amber);
+        swatchCheckCyan = slot.findViewById(R.id.swatch_check_cyan);
 
-        initAccentColorSwatches();
+        initAccentColorSwatches(slot);
         applyAccentColor();
-        tvSettingHardwareSummary = findViewById(R.id.tv_setting_hardware_summary);
-        tvSettingServerCurrent = findViewById(R.id.tv_setting_server_current);
-        spinnerSettingBackendUrl = findViewById(R.id.spinner_setting_backend_url);
-        etSettingBackendUrl = findViewById(R.id.et_setting_backend_url);
-        btnSettingSaveUrl = findViewById(R.id.btn_setting_save_url);
-        btnSettingResetUrl = findViewById(R.id.btn_setting_reset_url);
-        btnSettingAddUrl = findViewById(R.id.btn_setting_add_url);
-        tvSettingVersionInfo = findViewById(R.id.tv_setting_version_info);
-        btnSettingUpdate = findViewById(R.id.btn_setting_update);
-        btnSettingRollback = findViewById(R.id.btn_setting_rollback);
-        tvCompanionStatus = findViewById(R.id.tv_companion_status);
-        btnCompanionAction = findViewById(R.id.btn_companion_action);
+        tvSettingHardwareSummary = slot.findViewById(R.id.tv_setting_hardware_summary);
+        tvSettingServerCurrent = slot.findViewById(R.id.tv_setting_server_current);
+        spinnerSettingBackendUrl = slot.findViewById(R.id.spinner_setting_backend_url);
+        etSettingBackendUrl = slot.findViewById(R.id.et_setting_backend_url);
+        btnSettingSaveUrl = slot.findViewById(R.id.btn_setting_save_url);
+        btnSettingResetUrl = slot.findViewById(R.id.btn_setting_reset_url);
+        btnSettingAddUrl = slot.findViewById(R.id.btn_setting_add_url);
+        tvSettingVersionInfo = slot.findViewById(R.id.tv_setting_version_info);
+        btnSettingUpdate = slot.findViewById(R.id.btn_setting_update);
+        btnSettingRollback = slot.findViewById(R.id.btn_setting_rollback);
+        tvCompanionStatus = slot.findViewById(R.id.tv_companion_status);
+        btnCompanionAction = slot.findViewById(R.id.btn_companion_action);
 
-        tvFooterAppVersion = findViewById(R.id.tv_footer_app_version);
+        tvFooterAppVersion = slot.findViewById(R.id.tv_footer_app_version);
 
         // Chat Account & Deletion Settings
-        tvSettingChatAccountStatus = findViewById(R.id.tv_setting_chat_account_status);
-        rowSettingBgCalls = findViewById(R.id.row_setting_bg_calls);
-        tvSettingBgCallsStatus = findViewById(R.id.tv_setting_bg_calls_status);
+        tvSettingChatAccountStatus = slot.findViewById(R.id.tv_setting_chat_account_status);
+        rowSettingBgCalls = slot.findViewById(R.id.row_setting_bg_calls);
+        tvSettingBgCallsStatus = slot.findViewById(R.id.tv_setting_bg_calls_status);
         if (rowSettingBgCalls != null) {
             rowSettingBgCalls.setOnClickListener(v -> showBackgroundCallDeliveryDialog());
         }
-        rowSettingLinkedDevices = findViewById(R.id.row_setting_linked_devices);
-        tvSettingLinkedDevicesStatus = findViewById(R.id.tv_setting_linked_devices_status);
+        rowSettingLinkedDevices = slot.findViewById(R.id.row_setting_linked_devices);
+        tvSettingLinkedDevicesStatus = slot.findViewById(R.id.tv_setting_linked_devices_status);
         if (rowSettingLinkedDevices != null) {
             rowSettingLinkedDevices.setOnClickListener(v ->
                     startActivity(new Intent(MainActivity.this, LinkedDevicesActivity.class)));
         }
-        rowSettingDeleteChatAccount = findViewById(R.id.row_setting_delete_chat_account);
+        rowSettingDeleteChatAccount = slot.findViewById(R.id.row_setting_delete_chat_account);
         if (rowSettingDeleteChatAccount != null) {
             rowSettingDeleteChatAccount.setOnClickListener(v -> confirmDeleteChatAccount());
         }
-        View rowChatAccountInfo = findViewById(R.id.row_setting_chat_account_info);
+        View rowChatAccountInfo = slot.findViewById(R.id.row_setting_chat_account_info);
         if (rowChatAccountInfo != null) {
             rowChatAccountInfo.setOnClickListener(v -> {
                 if (!ChatPreferencesHelper.isChatRegistered(this)) {
@@ -430,9 +484,69 @@ public class MainActivity extends AppCompatActivity {
             });
         }
 
+        View rowSettingFont = slot.findViewById(R.id.row_setting_font);
+        if (rowSettingFont != null) {
+            rowSettingFont.setOnClickListener(v -> openFontPage());
+        }
+        View rowHardware = slot.findViewById(R.id.row_setting_hardware);
+        if (rowHardware != null) {
+            rowHardware.setOnClickListener(v -> openHardwarePage());
+        }
+        View rowSettingWallpaper = slot.findViewById(R.id.row_setting_wallpaper);
+        if (rowSettingWallpaper != null) {
+            rowSettingWallpaper.setOnClickListener(v -> {
+                Intent intent = new Intent(MainActivity.this, com.zez.app.wallpaper.WallpaperPickerActivity.class);
+                startActivity(intent);
+            });
+        }
+        View rowSettingTheme = slot.findViewById(R.id.row_setting_theme);
+        if (rowSettingTheme != null) {
+            rowSettingTheme.setOnClickListener(v -> openAppearancePage());
+        }
+        View rowSettingAccent = slot.findViewById(R.id.row_setting_accent_color);
+        if (rowSettingAccent != null) {
+            rowSettingAccent.setOnClickListener(v -> openAppearancePage());
+        }
+        View btnFullColorStudio = slot.findViewById(R.id.btn_open_full_color_picker);
+        if (btnFullColorStudio != null) {
+            btnFullColorStudio.setOnClickListener(v -> openAppearancePage());
+        }
+        rowSettingServer = slot.findViewById(R.id.row_setting_server);
+        dividerSettingServer = slot.findViewById(R.id.divider_setting_server);
+        if (rowSettingServer != null) {
+            rowSettingServer.setOnClickListener(v -> showServerConfigDialog());
+        }
+
+        View.OnClickListener devTapListener = v -> handleDeveloperTap();
+        if (tvSettingVersionInfo != null) {
+            tvSettingVersionInfo.setOnClickListener(devTapListener);
+        }
+        if (tvFooterAppVersion != null) {
+            tvFooterAppVersion.setOnClickListener(devTapListener);
+        }
+
+        initThemeSpinner();
+        if (btnSettingUpdate != null) {
+            btnSettingUpdate.setOnClickListener(v -> showUpdateDialog(true));
+        }
+        setupRollbackAndCompanion();
+        applyAccentColor();
+        if (scrollSettings != null) {
+            scrollSettings.setVisibility(View.VISIBLE);
+            scrollSettings.setBackgroundColor(com.zez.app.theme.ThemeManager.resolveThemeColor(this, R.attr.colorThemeBackground));
+        }
+        settingsBound = true;
+    }
+
+    private void ensureFontPageBound() {
+        if (fontPageBound) return;
+        android.view.ViewStub stub = findViewById(R.id.stub_font_page);
+        if (stub != null) {
+            stub.inflate();
+        }
+
         // Sub-pages
         viewFontPage = findViewById(R.id.view_font_page);
-        viewHardwarePage = findViewById(R.id.view_hardware_page);
 
         // Font Page
         btnBackFont = findViewById(R.id.btn_back_font);
@@ -487,9 +601,8 @@ public class MainActivity extends AppCompatActivity {
         btnApplyFont = findViewById(R.id.btn_apply_font);
         btnResetFontAll = findViewById(R.id.btn_reset_font_all);
 
-        btnBackFont.setOnClickListener(v -> closeSubPages());
-        findViewById(R.id.row_setting_font).setOnClickListener(v -> openFontPage());
-        btnApplyFont.setOnClickListener(v -> applySelectedFontScale());
+        if (btnBackFont != null) btnBackFont.setOnClickListener(v -> closeSubPages());
+        if (btnApplyFont != null) btnApplyFont.setOnClickListener(v -> applySelectedFontScale());
 
         if (cardFontSans != null) cardFontSans.setOnClickListener(v -> selectStagedFontFamily(PreferencesHelper.FONT_FAMILY_SANS));
         if (cardFontLight != null) cardFontLight.setOnClickListener(v -> selectStagedFontFamily(PreferencesHelper.FONT_FAMILY_LIGHT));
@@ -581,6 +694,25 @@ public class MainActivity extends AppCompatActivity {
                 }
             });
         }
+        if (viewFontPage != null) {
+            viewFontPage.setBackgroundColor(com.zez.app.theme.ThemeManager.resolveThemeColor(this, R.attr.colorThemeBackground));
+        }
+        fontPageBound = true;
+    }
+
+    private void ensureHardwarePageBound() {
+        if (hardwarePageBound) return;
+        android.view.ViewStub stub = findViewById(R.id.stub_hardware_page);
+        if (stub != null) {
+            stub.inflate();
+        }
+        viewHardwarePage = findViewById(R.id.view_hardware_page);
+        tvSettingServerCurrent = findViewById(R.id.tv_setting_server_current);
+        spinnerSettingBackendUrl = findViewById(R.id.spinner_setting_backend_url);
+        etSettingBackendUrl = findViewById(R.id.et_setting_backend_url);
+        btnSettingSaveUrl = findViewById(R.id.btn_setting_save_url);
+        btnSettingResetUrl = findViewById(R.id.btn_setting_reset_url);
+        btnSettingAddUrl = findViewById(R.id.btn_setting_add_url);
 
         // Hardware Page
         btnBackHardware = findViewById(R.id.btn_back_hardware);
@@ -598,34 +730,7 @@ public class MainActivity extends AppCompatActivity {
         tvPageCpuAbi = findViewById(R.id.tv_page_cpu_abi);
         tvPageCpuHardware = findViewById(R.id.tv_page_cpu_hardware);
 
-        btnBackHardware.setOnClickListener(v -> closeSubPages());
-        findViewById(R.id.row_setting_hardware).setOnClickListener(v -> openHardwarePage());
-        View rowSettingWallpaper = findViewById(R.id.row_setting_wallpaper);
-        if (rowSettingWallpaper != null) {
-            rowSettingWallpaper.setOnClickListener(v -> {
-                Intent intent = new Intent(MainActivity.this, com.zez.app.wallpaper.WallpaperPickerActivity.class);
-                startActivity(intent);
-            });
-        }
-        View rowSettingTheme = findViewById(R.id.row_setting_theme);
-        if (rowSettingTheme != null) {
-            rowSettingTheme.setOnClickListener(v -> openAppearancePage());
-        }
-        View rowSettingAccent = findViewById(R.id.row_setting_accent_color);
-        if (rowSettingAccent != null) {
-            rowSettingAccent.setOnClickListener(v -> openAppearancePage());
-        }
-        View btnFullColorStudio = findViewById(R.id.btn_open_full_color_picker);
-        if (btnFullColorStudio != null) {
-            btnFullColorStudio.setOnClickListener(v -> openAppearancePage());
-        }
-
-        initAppearanceViews();
-        rowSettingServer = findViewById(R.id.row_setting_server);
-        dividerSettingServer = findViewById(R.id.divider_setting_server);
-        if (rowSettingServer != null) {
-            rowSettingServer.setOnClickListener(v -> showServerConfigDialog());
-        }
+        if (btnBackHardware != null) btnBackHardware.setOnClickListener(v -> closeSubPages());
 
         initBackendUrlSpinner();
         com.zez.app.util.BackendFailoverManager.addListener(newUrl -> runOnUiThread(() -> {
@@ -646,14 +751,6 @@ public class MainActivity extends AppCompatActivity {
         }
 
         // Tap listener for developer / admin unlock (5 taps within 3 seconds)
-        View.OnClickListener devTapListener = v -> handleDeveloperTap();
-        if (tvSettingVersionInfo != null) {
-            tvSettingVersionInfo.setOnClickListener(devTapListener);
-        }
-        if (tvFooterAppVersion != null) {
-            tvFooterAppVersion.setOnClickListener(devTapListener);
-        }
-
         View tvDiagnosticHint = findViewById(R.id.tv_hardware_diagnostic_hint);
         View cardServerConfig = findViewById(R.id.card_hardware_server_config);
         if (tvDiagnosticHint != null && cardServerConfig != null) {
@@ -697,23 +794,18 @@ public class MainActivity extends AppCompatActivity {
                 }
             });
         }
-
-        initThemeSpinner();
-        btnSettingUpdate.setOnClickListener(v -> showUpdateDialog(true));
-        setupRollbackAndCompanion();
-
-        recyclerCalls = findViewById(R.id.recycler_calls);
-        recyclerBin = findViewById(R.id.recycler_bin);
-
-        layoutEmpty = findViewById(R.id.layout_empty);
-        tvEmpty = findViewById(R.id.tv_empty);
-
-        chatDb = com.zez.app.util.ChatLocalDbHelper.getInstance(this);
-
-        View activeCallBanner = findViewById(R.id.banner_active_call);
-        if (activeCallBanner != null) {
-            activeCallBannerListener = com.zez.app.util.ActiveCallManager.getInstance().bindBanner(activeCallBanner, this);
+        if (viewHardwarePage != null) {
+            viewHardwarePage.setBackgroundColor(com.zez.app.theme.ThemeManager.resolveThemeColor(this, R.attr.colorThemeBackground));
         }
+        hardwarePageBound = true;
+    }
+
+    private void ensureCallsBound() {
+        if (callsBound) return;
+        android.widget.FrameLayout slot = getOrCreateTabSlot(1);
+        getLayoutInflater().inflate(R.layout.view_calls, slot, true);
+        swipeCalls = slot.findViewById(R.id.swipe_refresh_calls);
+        recyclerCalls = slot.findViewById(R.id.recycler_calls);
 
         // Adapters
         appCallAdapter = new com.zez.app.adapter.AppCallAdapter(this, new com.zez.app.adapter.AppCallAdapter.OnCallActionListener() {
@@ -738,44 +830,48 @@ public class MainActivity extends AppCompatActivity {
         }
 
         // ── Calls Setup ────────────────────────────────────────────────────
-        viewCallsContainer = findViewById(R.id.view_calls_container);
-        etSearchCalls = findViewById(R.id.et_search_calls);
-        layoutEmptyCalls = findViewById(R.id.layout_empty_calls);
+        viewCallsContainer = slot.findViewById(R.id.view_calls_container);
+        etSearchCalls = slot.findViewById(R.id.et_search_calls);
+        layoutEmptyCalls = slot.findViewById(R.id.layout_empty_calls);
         if (etSearchCalls != null) {
             etSearchCalls.addTextChangedListener(new android.text.TextWatcher() {
                 @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
                 @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
                     filterCalls(s != null ? s.toString() : "");
                 }
-                @Override public void afterTextChanged(android.text.Editable s) {}
+            @Override public void afterTextChanged(android.text.Editable s) {}
             });
         }
+        if (swipeCalls != null) {
+            swipeCalls.setOnRefreshListener(this::loadCallsData);
+        }
+        if (viewCallsContainer != null) {
+            viewCallsContainer.setVisibility(View.VISIBLE);
+            viewCallsContainer.setBackgroundColor(com.zez.app.theme.ThemeManager.resolveThemeColor(this, R.attr.colorThemeBackground));
+        }
+        callsBound = true;
+    }
+
+    private void ensureGalleryBound() {
+        if (galleryBound) return;
+        android.widget.FrameLayout slot = getOrCreateTabSlot(3);
+        getLayoutInflater().inflate(R.layout.view_gallery, slot, true);
 
         // ── New Gallery setup ──────────────────────────────────────────────
-        viewGalleryContainer   = findViewById(R.id.view_gallery_container);
-        tabGalleryPhotos       = findViewById(R.id.tab_gallery_photos);
-        tabGalleryAlbums       = findViewById(R.id.tab_gallery_albums);
-        btnGallerySelectionBack = findViewById(R.id.btn_gallery_selection_back);
-        if (btnGallerySelectionBack != null) {
-            btnGallerySelectionBack.setOnClickListener(v -> {
-                if (galleryAdapter != null && galleryAdapter.isSelectMode()) {
-                    galleryAdapter.exitSelectMode();
-                } else {
-                    updateGallerySelectionChrome(false, 0);
-                }
-            });
-        }
-        galleryFilterScroll    = findViewById(R.id.gallery_filter_scroll);
-        chipAll                = findViewById(R.id.chip_all);
-        chipPhotos             = findViewById(R.id.chip_photos);
-        chipVideos             = findViewById(R.id.chip_videos);
-        chipFavorites          = findViewById(R.id.chip_favorites);
-        tvGalleryCount         = findViewById(R.id.tv_gallery_count);
-        swipeGallery2        = findViewById(R.id.swipe_refresh_gallery2);
-        recyclerGallery2     = findViewById(R.id.recycler_gallery2);
-        swipeAlbums          = findViewById(R.id.swipe_refresh_albums);
-        recyclerAlbums       = findViewById(R.id.recycler_albums);
-        layoutGalleryEmpty   = findViewById(R.id.layout_gallery_empty);
+        viewGalleryContainer   = slot.findViewById(R.id.view_gallery_container);
+        tabGalleryPhotos       = slot.findViewById(R.id.tab_gallery_photos);
+        tabGalleryAlbums       = slot.findViewById(R.id.tab_gallery_albums);
+        galleryFilterScroll    = slot.findViewById(R.id.gallery_filter_scroll);
+        chipAll                = slot.findViewById(R.id.chip_all);
+        chipPhotos             = slot.findViewById(R.id.chip_photos);
+        chipVideos             = slot.findViewById(R.id.chip_videos);
+        chipFavorites          = slot.findViewById(R.id.chip_favorites);
+        tvGalleryCount         = slot.findViewById(R.id.tv_gallery_count);
+        swipeGallery2        = slot.findViewById(R.id.swipe_refresh_gallery2);
+        recyclerGallery2     = slot.findViewById(R.id.recycler_gallery2);
+        swipeAlbums          = slot.findViewById(R.id.swipe_refresh_albums);
+        recyclerAlbums       = slot.findViewById(R.id.recycler_albums);
+        layoutGalleryEmpty   = slot.findViewById(R.id.layout_gallery_empty);
         if (layoutGalleryEmpty != null) {
             tvGalleryEmptySubtitle = layoutGalleryEmpty.findViewById(R.id.tv_gallery_empty_subtitle);
             btnGalleryGrantPermission = layoutGalleryEmpty.findViewById(R.id.btn_gallery_grant_permission);
@@ -783,12 +879,12 @@ public class MainActivity extends AppCompatActivity {
                 btnGalleryGrantPermission.setOnClickListener(v -> requestStoragePermission());
             }
         }
-        galleryActionBar     = findViewById(R.id.gallery_action_bar);
-        btnGalleryShare      = findViewById(R.id.btn_gallery_share);
-        btnGalleryBin        = findViewById(R.id.btn_gallery_bin);
-        btnGalleryMove       = findViewById(R.id.btn_gallery_move);
-        btnGalleryCreate     = findViewById(R.id.btn_gallery_create);
-        btnGalleryMore       = findViewById(R.id.btn_gallery_more);
+        galleryActionBar     = slot.findViewById(R.id.gallery_action_bar);
+        btnGalleryShare      = slot.findViewById(R.id.btn_gallery_share);
+        btnGalleryBin        = slot.findViewById(R.id.btn_gallery_bin);
+        btnGalleryMove       = slot.findViewById(R.id.btn_gallery_move);
+        btnGalleryCreate     = slot.findViewById(R.id.btn_gallery_create);
+        btnGalleryMore       = slot.findViewById(R.id.btn_gallery_more);
 
         // Gallery photos RecyclerView
         GridLayoutManager glm = new GridLayoutManager(this, 3);
@@ -811,6 +907,7 @@ public class MainActivity extends AppCompatActivity {
         glm.setSpanSizeLookup(galleryAdapter.getSpanSizeLookup());
         recyclerGallery2.setLayoutManager(glm);
         recyclerGallery2.setAdapter(galleryAdapter);
+        galleryAdapter.attachScrollPreloader(recyclerGallery2);
 
         // Albums RecyclerView
         albumsAdapter = new AlbumsAdapter(album -> {
@@ -844,32 +941,36 @@ public class MainActivity extends AppCompatActivity {
         if (btnGalleryMove != null) btnGalleryMove.setOnClickListener(v -> toggleFavoritesForSelectedMedia());
         if (btnGalleryCreate != null) btnGalleryCreate.setOnClickListener(v -> launchPdfGeneratorFromGallery());
         if (btnGalleryMore != null) btnGalleryMore.setOnClickListener(this::showGalleryMorePopup);
+        if (viewGalleryContainer != null) {
+            viewGalleryContainer.setVisibility(View.VISIBLE);
+            viewGalleryContainer.setBackgroundColor(com.zez.app.theme.ThemeManager.resolveThemeColor(this, R.attr.colorThemeBackground));
+        }
+        switchGalleryTabUi(currentGalleryTab);
+        galleryBound = true;
+    }
 
-        binAdapter = new RecycleBinAdapter(item -> {
-            RecycleBinHelper.restoreItem(this, item.mediaId);
-            Toast.makeText(this, "Restored", Toast.LENGTH_SHORT).show();
-            loadBinData();
-        });
-        recyclerBin.setLayoutManager(new LinearLayoutManager(this));
-        recyclerBin.setAdapter(binAdapter);
+    private void ensureAlarmsBound() {
+        if (alarmsBound) return;
+        android.widget.FrameLayout slot = getOrCreateTabSlot(2);
+        getLayoutInflater().inflate(R.layout.view_alarms, slot, true);
 
         // Alarms views & adapter
-        layoutAlarmsContainer = findViewById(R.id.layout_alarms_container);
-        layoutAlarmsQuickBar = findViewById(R.id.layout_alarms_quick_bar);
-        layoutAlarmsSelectionBar = findViewById(R.id.layout_alarms_selection_bar);
-        tvAlarmsSelCount = findViewById(R.id.tv_alarms_sel_count);
-        tvAlarmsNextCountdown = findViewById(R.id.tv_alarms_next_countdown);
-        tvAlarmsSummary = findViewById(R.id.tv_alarms_summary);
-        recyclerAlarms = findViewById(R.id.recycler_alarms);
-        layoutAlarmsEmpty = findViewById(R.id.layout_alarms_empty);
-        fabAddAlarm = findViewById(R.id.fab_add_alarm);
+        layoutAlarmsContainer = slot.findViewById(R.id.layout_alarms_container);
+        layoutAlarmsQuickBar = slot.findViewById(R.id.layout_alarms_quick_bar);
+        layoutAlarmsSelectionBar = slot.findViewById(R.id.layout_alarms_selection_bar);
+        tvAlarmsSelCount = slot.findViewById(R.id.tv_alarms_sel_count);
+        tvAlarmsNextCountdown = slot.findViewById(R.id.tv_alarms_next_countdown);
+        tvAlarmsSummary = slot.findViewById(R.id.tv_alarms_summary);
+        recyclerAlarms = slot.findViewById(R.id.recycler_alarms);
+        layoutAlarmsEmpty = slot.findViewById(R.id.layout_alarms_empty);
+        fabAddAlarm = slot.findViewById(R.id.fab_add_alarm);
 
-        View btnEnterAlarmSel = findViewById(R.id.btn_alarms_enter_select);
-        View btnAlarmSelClose = findViewById(R.id.btn_alarms_sel_close);
-        View btnAlarmSelAll = findViewById(R.id.btn_alarms_sel_all);
-        View btnAlarmSelOn = findViewById(R.id.btn_alarms_sel_on);
-        View btnAlarmSelOff = findViewById(R.id.btn_alarms_sel_off);
-        View btnAlarmSelDelete = findViewById(R.id.btn_alarms_sel_delete);
+        View btnEnterAlarmSel = slot.findViewById(R.id.btn_alarms_enter_select);
+        View btnAlarmSelClose = slot.findViewById(R.id.btn_alarms_sel_close);
+        View btnAlarmSelAll = slot.findViewById(R.id.btn_alarms_sel_all);
+        View btnAlarmSelOn = slot.findViewById(R.id.btn_alarms_sel_on);
+        View btnAlarmSelOff = slot.findViewById(R.id.btn_alarms_sel_off);
+        View btnAlarmSelDelete = slot.findViewById(R.id.btn_alarms_sel_delete);
 
         alarmAdapter = new com.zez.app.adapter.AlarmAdapter(new com.zez.app.adapter.AlarmAdapter.OnAlarmClickListener() {
             @Override
@@ -982,10 +1083,19 @@ public class MainActivity extends AppCompatActivity {
             newAlarm.ringtoneTitle = com.zez.app.util.AlarmHelper.getRingtoneTitle(this, newAlarm.ringtoneUri);
             showEditAlarmDialog(newAlarm);
         });
+        if (layoutAlarmsContainer != null) {
+            layoutAlarmsContainer.setVisibility(View.VISIBLE);
+            layoutAlarmsContainer.setBackgroundColor(com.zez.app.theme.ThemeManager.resolveThemeColor(this, R.attr.colorThemeBackground));
+        }
+        applyAccentColor();
+        alarmsBound = true;
+    }
 
+    private void initChatsAndNavigation() {
         // Listeners
-        swipeCalls.setOnRefreshListener(this::loadCallsData);
-        swipeBin.setOnRefreshListener(this::loadBinData);
+        if (swipeBin != null) {
+            swipeBin.setOnRefreshListener(this::loadBinData);
+        }
 
         // Chats setup
         swipeChats = findViewById(R.id.swipe_refresh_chats);
@@ -1114,8 +1224,10 @@ public class MainActivity extends AppCompatActivity {
             }
             if (!isSyncingPagerTab && mainViewPager != null) {
                 int targetIndex = tabIndexForId(currentTab);
-                if (mainViewPager.getCurrentItem() != targetIndex) {
-                    mainViewPager.setCurrentItem(targetIndex, !wasSubPageOpen);
+                int curIndex = mainViewPager.getCurrentItem();
+                if (curIndex != targetIndex) {
+                    boolean smooth = !wasSubPageOpen && Math.abs(targetIndex - curIndex) <= 1;
+                    mainViewPager.setCurrentItem(targetIndex, smooth);
                 }
             }
             switchTab(currentTab);
@@ -1191,25 +1303,52 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private android.widget.FrameLayout getOrCreateTabSlot(int position) {
+        if (tabPageSlots[position] == null) {
+            android.widget.FrameLayout slot = new android.widget.FrameLayout(this);
+            slot.setLayoutParams(new android.view.ViewGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            ));
+            tabPageSlots[position] = slot;
+        }
+        return tabPageSlots[position];
+    }
+
+    private android.widget.FrameLayout getOrInflateTabView(int position) {
+        switch (position) {
+            case 1:
+                ensureCallsBound();
+                if (swipeCalls != null) swipeCalls.setVisibility(View.VISIBLE);
+                return getOrCreateTabSlot(1);
+            case 2:
+                ensureAlarmsBound();
+                return getOrCreateTabSlot(2);
+            case 3:
+                ensureGalleryBound();
+                return getOrCreateTabSlot(3);
+            case 4:
+                ensureSettingsBound();
+                return getOrCreateTabSlot(4);
+            case 0:
+            default:
+                return getOrCreateTabSlot(0);
+        }
+    }
+
     private void setupSwipePager() {
         if (mainViewPager == null) return;
-        final List<View> pageViews = new ArrayList<>();
-        pageViews.add(viewChatsContainer);
-        pageViews.add(viewCallsContainer);
-        pageViews.add(layoutAlarmsContainer);
-        pageViews.add(viewGalleryContainer);
-        pageViews.add(scrollSettings);
-
-        for (View page : pageViews) {
-            if (page != null) {
-                if (page.getParent() instanceof android.view.ViewGroup) {
-                    ((android.view.ViewGroup) page.getParent()).removeView(page);
-                }
-                page.setVisibility(View.VISIBLE);
+        android.widget.FrameLayout chatSlot = getOrCreateTabSlot(0);
+        if (viewChatsContainer != null) {
+            if (viewChatsContainer.getParent() instanceof android.view.ViewGroup) {
+                ((android.view.ViewGroup) viewChatsContainer.getParent()).removeView(viewChatsContainer);
             }
-        }
-        if (swipeCalls != null) {
-            swipeCalls.setVisibility(View.VISIBLE);
+            viewChatsContainer.setVisibility(View.VISIBLE);
+            viewChatsContainer.setLayoutParams(new android.widget.FrameLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            ));
+            chatSlot.addView(viewChatsContainer);
         }
 
         mainViewPager.setAdapter(new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
@@ -1221,23 +1360,11 @@ public class MainActivity extends AppCompatActivity {
             @androidx.annotation.NonNull
             @Override
             public RecyclerView.ViewHolder onCreateViewHolder(@androidx.annotation.NonNull android.view.ViewGroup parent, int viewType) {
-                android.widget.FrameLayout container = new android.widget.FrameLayout(parent.getContext());
-                container.setLayoutParams(new android.view.ViewGroup.LayoutParams(
-                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                        android.view.ViewGroup.LayoutParams.MATCH_PARENT
-                ));
-                View page = (viewType >= 0 && viewType < pageViews.size()) ? pageViews.get(viewType) : null;
-                if (page != null) {
-                    if (page.getParent() instanceof android.view.ViewGroup) {
-                        ((android.view.ViewGroup) page.getParent()).removeView(page);
-                    }
-                    page.setLayoutParams(new android.widget.FrameLayout.LayoutParams(
-                            android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
-                            android.widget.FrameLayout.LayoutParams.MATCH_PARENT
-                    ));
-                    container.addView(page);
+                android.widget.FrameLayout slot = getOrInflateTabView(viewType);
+                if (slot.getParent() instanceof android.view.ViewGroup) {
+                    ((android.view.ViewGroup) slot.getParent()).removeView(slot);
                 }
-                return new RecyclerView.ViewHolder(container) {};
+                return new RecyclerView.ViewHolder(slot) {};
             }
 
             @Override
@@ -1245,10 +1372,10 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public int getItemCount() {
-                return pageViews.size();
+                return 5;
             }
         });
-        mainViewPager.setOffscreenPageLimit(2);
+        mainViewPager.setOffscreenPageLimit(androidx.viewpager2.widget.ViewPager2.OFFSCREEN_PAGE_LIMIT_DEFAULT);
         mainViewPager.registerOnPageChangeCallback(new androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
             @Override
             public void onPageSelected(int position) {
@@ -1277,13 +1404,13 @@ public class MainActivity extends AppCompatActivity {
             if (viewChatsContainer != null) viewChatsContainer.setVisibility(View.GONE);
             if (viewCallsContainer != null) viewCallsContainer.setVisibility(View.GONE);
             if (swipeCalls != null) swipeCalls.setVisibility(View.GONE);
-            layoutAlarmsContainer.setVisibility(View.GONE);
-            scrollSettings.setVisibility(View.GONE);
-            viewGalleryContainer.setVisibility(View.GONE);
+            if (layoutAlarmsContainer != null) layoutAlarmsContainer.setVisibility(View.GONE);
+            if (scrollSettings != null) scrollSettings.setVisibility(View.GONE);
+            if (viewGalleryContainer != null) viewGalleryContainer.setVisibility(View.GONE);
         }
-        swipeBin.setVisibility(View.GONE);
-        viewFontPage.setVisibility(View.GONE);
-        viewHardwarePage.setVisibility(View.GONE);
+        if (swipeBin != null) swipeBin.setVisibility(View.GONE);
+        if (viewFontPage != null) viewFontPage.setVisibility(View.GONE);
+        if (viewHardwarePage != null) viewHardwarePage.setVisibility(View.GONE);
         if (viewAppearancePage != null) viewAppearancePage.setVisibility(View.GONE);
         stopTelemetryUpdates();
         layoutEmpty.setVisibility(View.GONE);
@@ -1318,16 +1445,16 @@ public class MainActivity extends AppCompatActivity {
             if (tvSubtitle != null) tvSubtitle.setVisibility(View.GONE);
             if (tabId == R.id.nav_alarms) {
                 tvTitle.setText("Alarms");
-                if (mainViewPager == null) layoutAlarmsContainer.setVisibility(View.VISIBLE);
                 loadAlarmsData();
+                if (mainViewPager == null && layoutAlarmsContainer != null) layoutAlarmsContainer.setVisibility(View.VISIBLE);
             } else if (tabId == R.id.nav_gallery) {
                 tvTitle.setText("Gallery");
-                if (mainViewPager == null) viewGalleryContainer.setVisibility(View.VISIBLE);
                 loadGalleryData();
+                if (mainViewPager == null && viewGalleryContainer != null) viewGalleryContainer.setVisibility(View.VISIBLE);
             } else if (tabId == R.id.nav_settings) {
                 tvTitle.setText("Settings");
-                if (mainViewPager == null) scrollSettings.setVisibility(View.VISIBLE);
                 loadSettingsData();
+                if (mainViewPager == null && scrollSettings != null) scrollSettings.setVisibility(View.VISIBLE);
             }
         }
     }
@@ -1338,13 +1465,13 @@ public class MainActivity extends AppCompatActivity {
             mainViewPager.setUserInputEnabled(false);
         }
         if (viewChatsContainer != null) viewChatsContainer.setVisibility(View.GONE);
-        swipeCalls.setVisibility(View.GONE);
-        layoutAlarmsContainer.setVisibility(View.GONE);
-        scrollSettings.setVisibility(View.GONE);
-        viewFontPage.setVisibility(View.GONE);
-        viewHardwarePage.setVisibility(View.GONE);
+        if (swipeCalls != null) swipeCalls.setVisibility(View.GONE);
+        if (layoutAlarmsContainer != null) layoutAlarmsContainer.setVisibility(View.GONE);
+        if (scrollSettings != null) scrollSettings.setVisibility(View.GONE);
+        if (viewFontPage != null) viewFontPage.setVisibility(View.GONE);
+        if (viewHardwarePage != null) viewHardwarePage.setVisibility(View.GONE);
         if (viewAppearancePage != null) viewAppearancePage.setVisibility(View.GONE);
-        viewGalleryContainer.setVisibility(View.GONE);
+        if (viewGalleryContainer != null) viewGalleryContainer.setVisibility(View.GONE);
         stopTelemetryUpdates();
         layoutEmpty.setVisibility(View.GONE);
 
@@ -1376,7 +1503,7 @@ public class MainActivity extends AppCompatActivity {
             tvSettingWallpaperCurrent.setText(globalWp.getTitle());
         }
         // Keep background alarm synchronization active and sync latest server alarm changes
-        com.zez.app.util.AlarmHelper.schedulePeriodicAlarmSync(this);
+        new Thread(() -> com.zez.app.util.AlarmHelper.schedulePeriodicAlarmSync(MainActivity.this)).start();
         com.zez.app.util.AlarmHelper.syncWithBackend(this, () -> {
             if (currentTab == R.id.nav_alarms) {
                 refreshAlarmsUi();
@@ -1469,85 +1596,94 @@ public class MainActivity extends AppCompatActivity {
         }
 
         layoutMainMiniPlayer = findViewById(R.id.layout_main_mini_player);
-        if (layoutMainMiniPlayer != null) {
-            ivMainMiniThumb = layoutMainMiniPlayer.findViewById(R.id.iv_mini_thumb);
-            tvMainMiniTitle = layoutMainMiniPlayer.findViewById(R.id.tv_mini_title);
-            tvMainMiniArtist = layoutMainMiniPlayer.findViewById(R.id.tv_mini_artist);
-            btnMainMiniPlayPause = layoutMainMiniPlayer.findViewById(R.id.btn_mini_play_pause);
-            btnMainMiniNext = layoutMainMiniPlayer.findViewById(R.id.btn_mini_next);
-            View btnMainMiniClose = layoutMainMiniPlayer.findViewById(R.id.btn_mini_close);
-            pbMainMiniProgress = layoutMainMiniPlayer.findViewById(R.id.pb_mini_progress);
-
-            layoutMainMiniPlayer.setOnClickListener(v -> {
-                Intent musicIntent = new Intent(MainActivity.this, com.zez.app.music.MusicActivity.class);
-                if (musicActivityLauncher != null) {
-                    musicActivityLauncher.launch(musicIntent);
-                } else {
-                    startActivity(musicIntent);
-                }
-            });
-
-            if (btnMainMiniPlayPause != null) {
-                btnMainMiniPlayPause.setOnClickListener(v -> {
-                    com.zez.app.music.player.MusicPlayerManager.getInstance().togglePlayPause();
-                });
-            }
-            if (btnMainMiniNext != null) {
-                btnMainMiniNext.setOnClickListener(v -> {
-                    com.zez.app.music.player.MusicPlayerManager.getInstance().next();
-                });
-            }
-            if (btnMainMiniClose != null) {
-                btnMainMiniClose.setOnClickListener(v -> {
-                    com.zez.app.music.player.MusicPlayerManager.getInstance().stop();
-                    layoutMainMiniPlayer.setVisibility(View.GONE);
+        mainMusicPlayerListener = new com.zez.app.music.player.MusicPlayerManager.PlayerListener() {
+            @Override
+            public void onTrackChanged(com.zez.app.music.model.MusicTrack track) {
+                runOnUiThread(() -> {
+                    if (track != null) {
+                        ensureMiniPlayerBound();
+                        if (layoutMainMiniPlayer != null) layoutMainMiniPlayer.setVisibility(View.VISIBLE);
+                        if (tvMainMiniTitle != null) tvMainMiniTitle.setText(track.getTitle());
+                        if (tvMainMiniArtist != null) tvMainMiniArtist.setText(track.getArtist());
+                        if (ivMainMiniThumb != null) {
+                            com.bumptech.glide.Glide.with(MainActivity.this)
+                                    .load(track.getThumbnailUrl())
+                                    .placeholder(R.drawable.bg_search_input)
+                                    .centerCrop()
+                                    .into(ivMainMiniThumb);
+                        }
+                    } else {
+                        if (layoutMainMiniPlayer != null) layoutMainMiniPlayer.setVisibility(View.GONE);
+                    }
                 });
             }
 
-            mainMusicPlayerListener = new com.zez.app.music.player.MusicPlayerManager.PlayerListener() {
-                @Override
-                public void onTrackChanged(com.zez.app.music.model.MusicTrack track) {
-                    runOnUiThread(() -> {
-                        if (track != null) {
-                            if (layoutMainMiniPlayer != null) layoutMainMiniPlayer.setVisibility(View.VISIBLE);
-                            if (tvMainMiniTitle != null) tvMainMiniTitle.setText(track.getTitle());
-                            if (tvMainMiniArtist != null) tvMainMiniArtist.setText(track.getArtist());
-                            if (ivMainMiniThumb != null) {
-                                com.bumptech.glide.Glide.with(MainActivity.this)
-                                        .load(track.getThumbnailUrl())
-                                        .placeholder(R.drawable.bg_search_input)
-                                        .centerCrop()
-                                        .into(ivMainMiniThumb);
-                            }
-                        } else {
-                            if (layoutMainMiniPlayer != null) layoutMainMiniPlayer.setVisibility(View.GONE);
-                        }
-                    });
-                }
+            @Override
+            public void onPlaybackStateChanged(boolean isPlaying, boolean isBuffering) {
+                runOnUiThread(() -> {
+                    if (btnMainMiniPlayPause != null) {
+                        btnMainMiniPlayPause.setImageResource(isPlaying ? R.drawable.ic_pause : R.drawable.ic_play_arrow);
+                    }
+                });
+            }
 
-                @Override
-                public void onPlaybackStateChanged(boolean isPlaying, boolean isBuffering) {
-                    runOnUiThread(() -> {
-                        if (btnMainMiniPlayPause != null) {
-                            btnMainMiniPlayPause.setImageResource(isPlaying ? R.drawable.ic_pause : R.drawable.ic_play_arrow);
-                        }
-                    });
-                }
+            @Override
+            public void onProgressUpdate(int currentSeconds, int totalSeconds) {
+                runOnUiThread(() -> {
+                    if (totalSeconds > 0 && pbMainMiniProgress != null) {
+                        int pct = (int) (((float) currentSeconds / totalSeconds) * 100);
+                        pbMainMiniProgress.setProgress(pct);
+                    }
+                });
+            }
 
-                @Override
-                public void onProgressUpdate(int currentSeconds, int totalSeconds) {
-                    runOnUiThread(() -> {
-                        if (totalSeconds > 0 && pbMainMiniProgress != null) {
-                            int pct = (int) (((float) currentSeconds / totalSeconds) * 100);
-                            pbMainMiniProgress.setProgress(pct);
-                        }
-                    });
-                }
+            @Override
+            public void onError(String error) {}
+        };
+    }
 
-                @Override
-                public void onError(String error) {}
-            };
+    private void ensureMiniPlayerBound() {
+        if (miniPlayerBound) return;
+        android.view.ViewStub stub = findViewById(R.id.stub_main_mini_player);
+        if (stub != null) {
+            layoutMainMiniPlayer = stub.inflate();
+        } else {
+            layoutMainMiniPlayer = findViewById(R.id.layout_main_mini_player);
         }
+        if (layoutMainMiniPlayer == null) return;
+        ivMainMiniThumb = layoutMainMiniPlayer.findViewById(R.id.iv_mini_thumb);
+        tvMainMiniTitle = layoutMainMiniPlayer.findViewById(R.id.tv_mini_title);
+        tvMainMiniArtist = layoutMainMiniPlayer.findViewById(R.id.tv_mini_artist);
+        btnMainMiniPlayPause = layoutMainMiniPlayer.findViewById(R.id.btn_mini_play_pause);
+        btnMainMiniNext = layoutMainMiniPlayer.findViewById(R.id.btn_mini_next);
+        View btnMainMiniClose = layoutMainMiniPlayer.findViewById(R.id.btn_mini_close);
+        pbMainMiniProgress = layoutMainMiniPlayer.findViewById(R.id.pb_mini_progress);
+        layoutMainMiniPlayer.setBackgroundColor(com.zez.app.theme.ThemeManager.resolveThemeColor(this, R.attr.colorThemeSurface));
+
+        layoutMainMiniPlayer.setOnClickListener(v -> {
+            Intent musicIntent = new Intent(MainActivity.this, com.zez.app.music.MusicActivity.class);
+            if (musicActivityLauncher != null) {
+                musicActivityLauncher.launch(musicIntent);
+            } else {
+                startActivity(musicIntent);
+            }
+        });
+
+        if (btnMainMiniPlayPause != null) {
+            btnMainMiniPlayPause.setOnClickListener(v ->
+                    com.zez.app.music.player.MusicPlayerManager.getInstance().togglePlayPause());
+        }
+        if (btnMainMiniNext != null) {
+            btnMainMiniNext.setOnClickListener(v ->
+                    com.zez.app.music.player.MusicPlayerManager.getInstance().next());
+        }
+        if (btnMainMiniClose != null) {
+            btnMainMiniClose.setOnClickListener(v -> {
+                com.zez.app.music.player.MusicPlayerManager.getInstance().stop();
+                layoutMainMiniPlayer.setVisibility(View.GONE);
+            });
+        }
+        miniPlayerBound = true;
     }
 
     private void onNewChatClicked() {
@@ -2098,7 +2234,7 @@ public class MainActivity extends AppCompatActivity {
 
         if (!needed.isEmpty()) {
             ActivityCompat.requestPermissions(this, needed.toArray(new String[0]), PERMISSION_REQ_CODE);
-        } else {
+        } else if (currentTab == R.id.nav_calls) {
             loadCallsData();
         }
     }
@@ -2276,6 +2412,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void loadCallsData() {
+        ensureCallsBound();
         // 1. Offline-first instant render from local cache (0ms)
         if (chatDb != null) {
             List<com.zez.app.model.AppCallItem> cached = chatDb.getAppCalls();
@@ -2328,6 +2465,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void loadGalleryData() {
+        ensureGalleryBound();
         if (!hasStoragePermission()) {
             if (layoutGalleryEmpty != null) {
                 layoutGalleryEmpty.setVisibility(View.VISIBLE);
@@ -2353,35 +2491,38 @@ public class MainActivity extends AppCompatActivity {
         swipeGallery2.setRefreshing(true);
         swipeAlbums.setRefreshing(true);
         new Thread(() -> {
-            List<MediaItem> allMedia = MediaHelper.getImagesAndVideos(this);
-            List<MediaItem> activeMedia = new ArrayList<>();
-            for (MediaItem item : allMedia) {
-                if (!RecycleBinHelper.isRecycled(this, item.getId())) {
-                    activeMedia.add(item);
+            MediaHelper.loadImagesAndVideosProgressive(this, 120, new MediaHelper.MediaProgressCallback() {
+                @Override
+                public void onFirstPage(List<MediaItem> firstPage) {
+                    allMediaCache = new ArrayList<>(firstPage);
+                    runOnUiThread(() -> {
+                        if (galleryAdapter != null) galleryAdapter.setItems(firstPage);
+                        if (tvGalleryCount != null && galleryAdapter != null) {
+                            int n = galleryAdapter.getFilteredMediaCount();
+                            tvGalleryCount.setText(n + (n == 1 ? " item" : " items"));
+                        }
+                        if (layoutGalleryEmpty != null && !firstPage.isEmpty()) {
+                            layoutGalleryEmpty.setVisibility(View.GONE);
+                        }
+                    });
                 }
-            }
-            allMediaCache = activeMedia;
 
-            List<com.zez.app.model.AlbumItem> albums = MediaHelper.getAlbums(this);
-            // Filter albums to exclude recycled items too
-            List<com.zez.app.model.AlbumItem> activeAlbums = new ArrayList<>();
-            for (com.zez.app.model.AlbumItem alb : albums) {
-                activeAlbums.add(alb);
-            }
-
-            runOnUiThread(() -> {
-                swipeGallery2.setRefreshing(false);
-                swipeAlbums.setRefreshing(false);
-                galleryAdapter.setItems(activeMedia);
-                albumsAdapter.setItems(activeAlbums);
-                if (tvGalleryCount != null) {
-                    int n = galleryAdapter.getFilteredMediaCount();
-                    tvGalleryCount.setText(n + (n == 1 ? " item" : " items"));
-                }
-                if (activeMedia.isEmpty()) {
-                    layoutGalleryEmpty.setVisibility(View.VISIBLE);
-                } else {
-                    layoutGalleryEmpty.setVisibility(View.GONE);
+                @Override
+                public void onComplete(List<MediaItem> allMedia, List<com.zez.app.model.AlbumItem> albums) {
+                    allMediaCache = allMedia;
+                    runOnUiThread(() -> {
+                        if (swipeGallery2 != null) swipeGallery2.setRefreshing(false);
+                        if (swipeAlbums != null) swipeAlbums.setRefreshing(false);
+                        if (galleryAdapter != null) galleryAdapter.updateItemsIncremental(allMedia);
+                        if (albumsAdapter != null) albumsAdapter.setItems(albums);
+                        if (tvGalleryCount != null && galleryAdapter != null) {
+                            int n = galleryAdapter.getFilteredMediaCount();
+                            tvGalleryCount.setText(n + (n == 1 ? " item" : " items"));
+                        }
+                        if (layoutGalleryEmpty != null) {
+                            layoutGalleryEmpty.setVisibility(allMedia.isEmpty() ? View.VISIBLE : View.GONE);
+                        }
+                    });
                 }
             });
         }).start();
@@ -2722,11 +2863,13 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void loadAlarmsData() {
+        ensureAlarmsBound();
         refreshAlarmsUi();
         com.zez.app.util.AlarmHelper.syncWithBackend(this, this::refreshAlarmsUi);
     }
 
     private void refreshAlarmsUi() {
+        if (!alarmsBound) return;
         List<com.zez.app.model.AlarmItem> alarms = com.zez.app.util.AlarmHelper.getAlarms(this);
         alarmAdapter.setAlarms(alarms);
         if (alarms.isEmpty()) {
@@ -3017,17 +3160,18 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void openFontPage() {
+        ensureFontPageBound();
         hideKeyboardAndClearFocus();
         if (mainViewPager != null) {
             mainViewPager.setVisibility(View.GONE);
             mainViewPager.setUserInputEnabled(false);
         }
-        scrollSettings.setVisibility(View.GONE);
-        viewHardwarePage.setVisibility(View.GONE);
+        if (scrollSettings != null) scrollSettings.setVisibility(View.GONE);
+        if (viewHardwarePage != null) viewHardwarePage.setVisibility(View.GONE);
         if (viewAppearancePage != null) {
             viewAppearancePage.setVisibility(View.GONE);
         }
-        viewFontPage.setVisibility(View.VISIBLE);
+        if (viewFontPage != null) viewFontPage.setVisibility(View.VISIBLE);
         tvTitle.setText("Typography & Font");
 
         stagedFontScale = PreferencesHelper.getFontScale(this);
@@ -3407,14 +3551,28 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private void ensureAppearancePageBound() {
+        if (appearancePageBound) return;
+        android.view.ViewStub stub = findViewById(R.id.stub_appearance_page);
+        if (stub != null) {
+            stub.inflate();
+        }
+        initAppearanceViews();
+        if (viewAppearancePage != null) {
+            viewAppearancePage.setBackgroundColor(com.zez.app.theme.ThemeManager.resolveThemeColor(this, R.attr.colorThemeBackground));
+        }
+        appearancePageBound = true;
+    }
+
     private void openAppearancePage() {
+        ensureAppearancePageBound();
         if (mainViewPager != null) {
             mainViewPager.setVisibility(View.GONE);
             mainViewPager.setUserInputEnabled(false);
         }
-        scrollSettings.setVisibility(View.GONE);
-        viewFontPage.setVisibility(View.GONE);
-        viewHardwarePage.setVisibility(View.GONE);
+        if (scrollSettings != null) scrollSettings.setVisibility(View.GONE);
+        if (viewFontPage != null) viewFontPage.setVisibility(View.GONE);
+        if (viewHardwarePage != null) viewHardwarePage.setVisibility(View.GONE);
         if (viewAppearancePage != null) {
             viewAppearancePage.setVisibility(View.VISIBLE);
         }
@@ -3744,16 +3902,17 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void openHardwarePage() {
+        ensureHardwarePageBound();
         if (mainViewPager != null) {
             mainViewPager.setVisibility(View.GONE);
             mainViewPager.setUserInputEnabled(false);
         }
-        scrollSettings.setVisibility(View.GONE);
-        viewFontPage.setVisibility(View.GONE);
+        if (scrollSettings != null) scrollSettings.setVisibility(View.GONE);
+        if (viewFontPage != null) viewFontPage.setVisibility(View.GONE);
         if (viewAppearancePage != null) {
             viewAppearancePage.setVisibility(View.GONE);
         }
-        viewHardwarePage.setVisibility(View.VISIBLE);
+        if (viewHardwarePage != null) viewHardwarePage.setVisibility(View.VISIBLE);
         tvTitle.setText("Hardware & Storage");
 
         loadHardwarePageData();
@@ -3763,8 +3922,8 @@ public class MainActivity extends AppCompatActivity {
     private void closeSubPages() {
         hideKeyboardAndClearFocus();
         stopTelemetryUpdates();
-        viewFontPage.setVisibility(View.GONE);
-        viewHardwarePage.setVisibility(View.GONE);
+        if (viewFontPage != null) viewFontPage.setVisibility(View.GONE);
+        if (viewHardwarePage != null) viewHardwarePage.setVisibility(View.GONE);
         if (viewAppearancePage != null) {
             viewAppearancePage.setVisibility(View.GONE);
         }
@@ -3773,7 +3932,7 @@ public class MainActivity extends AppCompatActivity {
             mainViewPager.setUserInputEnabled(true);
             mainViewPager.setCurrentItem(4, false);
         }
-        scrollSettings.setVisibility(View.VISIBLE);
+        if (scrollSettings != null) scrollSettings.setVisibility(View.VISIBLE);
         tvTitle.setText("Settings");
         loadSettingsData();
     }
@@ -3840,6 +3999,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void loadSettingsData() {
+        ensureSettingsBound();
         // Current Theme description
         int themeMode = PreferencesHelper.getThemeMode(this);
         String modeStr;
@@ -4026,7 +4186,7 @@ public class MainActivity extends AppCompatActivity {
         loadChatsData();
     }
 
-    private void initAccentColorSwatches() {
+    private void initAccentColorSwatches(View root) {
         if (swatchAccentBlue == null) return;
         String current = PreferencesHelper.getAccentColor(this);
         updateAccentCheckmarks(current);
@@ -4039,11 +4199,11 @@ public class MainActivity extends AppCompatActivity {
         swatchAccentAmber.setOnClickListener(v -> setAppAccentColor(PreferencesHelper.COLOR_AMBER, "Amber Orange"));
         swatchAccentCyan.setOnClickListener(v -> setAppAccentColor(PreferencesHelper.COLOR_CYAN, "Teal Cyan"));
 
-        View btnColorStudio = findViewById(R.id.btn_open_full_color_picker);
+        View btnColorStudio = root.findViewById(R.id.btn_open_full_color_picker);
         if (btnColorStudio != null) {
             btnColorStudio.setOnClickListener(v -> showColorStudioDialog());
         }
-        View rowAccent = findViewById(R.id.row_setting_accent_color);
+        View rowAccent = root.findViewById(R.id.row_setting_accent_color);
         if (rowAccent != null) {
             rowAccent.setOnClickListener(v -> showColorStudioDialog());
         }

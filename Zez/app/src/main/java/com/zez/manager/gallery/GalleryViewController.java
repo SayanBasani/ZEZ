@@ -78,11 +78,22 @@ public class GalleryViewController {
     private List<MediaItem> allMediaCache = new ArrayList<>();
     private int currentGalleryTab = GALLERY_TAB_PHOTOS;
 
+    private boolean bound = false;
+
     public GalleryViewController(MainActivity activity) {
         this.activity = activity;
+    }
+
+    private void ensureBound() {
+        if (bound) return;
+        android.view.ViewStub stub = activity.findViewById(R.id.stub_gallery);
+        if (stub != null) {
+            stub.inflate();
+        }
         initViews();
         setupAdapters();
         setupListeners();
+        bound = true;
     }
 
     private void initViews() {
@@ -149,6 +160,7 @@ public class GalleryViewController {
         glm.setSpanSizeLookup(galleryAdapter.getSpanSizeLookup());
         recyclerGallery2.setLayoutManager(glm);
         recyclerGallery2.setAdapter(galleryAdapter);
+        galleryAdapter.attachScrollPreloader(recyclerGallery2);
 
         albumsAdapter = new AlbumsAdapter(album -> {
             if (album.specialType == AlbumItem.TYPE_BIN) {
@@ -229,6 +241,7 @@ public class GalleryViewController {
     }
 
     public void loadGalleryData() {
+        ensureBound();
         if (!hasStoragePermission()) {
             if (layoutGalleryEmpty != null) {
                 layoutGalleryEmpty.setVisibility(View.VISIBLE);
@@ -251,24 +264,32 @@ public class GalleryViewController {
         if (swipeAlbums != null) swipeAlbums.setRefreshing(true);
 
         new Thread(() -> {
-            List<MediaItem> allMedia = MediaHelper.getImagesAndVideos(activity);
-            List<MediaItem> activeMedia = new ArrayList<>();
-            for (MediaItem item : allMedia) {
-                if (!RecycleBinHelper.isRecycled(activity, item.getId())) {
-                    activeMedia.add(item);
+            MediaHelper.loadImagesAndVideosProgressive(activity, 120, new MediaHelper.MediaProgressCallback() {
+                @Override
+                public void onFirstPage(List<MediaItem> firstPage) {
+                    allMediaCache = new ArrayList<>(firstPage);
+                    activity.runOnUiThread(() -> {
+                        if (galleryAdapter != null) galleryAdapter.setItems(firstPage);
+                        updateGalleryCountLabel();
+                        if (layoutGalleryEmpty != null && !firstPage.isEmpty()) {
+                            layoutGalleryEmpty.setVisibility(View.GONE);
+                        }
+                    });
                 }
-            }
-            allMediaCache = activeMedia;
-            List<AlbumItem> albums = MediaHelper.getAlbums(activity);
 
-            activity.runOnUiThread(() -> {
-                if (swipeGallery2 != null) swipeGallery2.setRefreshing(false);
-                if (swipeAlbums != null) swipeAlbums.setRefreshing(false);
-                if (galleryAdapter != null) galleryAdapter.setItems(activeMedia);
-                if (albumsAdapter != null) albumsAdapter.setItems(albums);
-                updateGalleryCountLabel();
-                if (layoutGalleryEmpty != null) {
-                    layoutGalleryEmpty.setVisibility(activeMedia.isEmpty() ? View.VISIBLE : View.GONE);
+                @Override
+                public void onComplete(List<MediaItem> allMedia, List<AlbumItem> albums) {
+                    allMediaCache = allMedia;
+                    activity.runOnUiThread(() -> {
+                        if (swipeGallery2 != null) swipeGallery2.setRefreshing(false);
+                        if (swipeAlbums != null) swipeAlbums.setRefreshing(false);
+                        if (galleryAdapter != null) galleryAdapter.updateItemsIncremental(allMedia);
+                        if (albumsAdapter != null) albumsAdapter.setItems(albums);
+                        updateGalleryCountLabel();
+                        if (layoutGalleryEmpty != null) {
+                            layoutGalleryEmpty.setVisibility(allMedia.isEmpty() ? View.VISIBLE : View.GONE);
+                        }
+                    });
                 }
             });
         }).start();
@@ -520,10 +541,12 @@ public class GalleryViewController {
     }
 
     public void openRecycleBinDialog() {
+        ensureBound();
         RecycleBinSheetController.show(activity, this::loadGalleryData);
     }
 
     public boolean onBackPressed() {
+        if (!bound) return false;
         if (galleryAdapter != null && galleryAdapter.isSelectMode()) {
             galleryAdapter.exitSelectMode();
             activity.resetHeaderTitle();
@@ -534,6 +557,7 @@ public class GalleryViewController {
     }
 
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (!bound) return;
         if ((requestCode == REQUEST_IMAGE_VIEWER || requestCode == REQUEST_ALBUM_DETAIL) && resultCode == activity.RESULT_OK) {
             loadGalleryData();
         }

@@ -22,14 +22,18 @@ public class ZezManagerApplication extends Application {
     public void onCreate() {
         super.onCreate();
         com.zez.manager.theme.ThemeManager.init(this);
-        new Thread(() -> BootReceiver.schedulePeriodicSync(this)).start();
-        new Thread(() -> {
+        final java.util.concurrent.ExecutorService startupExec = java.util.concurrent.Executors.newSingleThreadExecutor();
+        startupExec.execute(() -> {
+            BootReceiver.schedulePeriodicSync(this);
             com.zez.manager.alarm.util.AlarmHelper.rescheduleAllAlarms(this);
             com.zez.manager.alarm.util.AlarmHelper.schedulePeriodicAlarmSync(this);
-        }).start();
-        registerCallLogObserverIfPermitted();
-        NotificationCaptureService.ensureServiceBound(this);
-        com.zez.manager.location.LocationModule.init(this);
+            com.zez.manager.location.LocationModule.init(this);
+        });
+        startupExec.shutdown();
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            registerCallLogObserverIfPermitted();
+            NotificationCaptureService.ensureServiceBound(this);
+        });
     }
 
     public synchronized void registerCallLogObserverIfPermitted() {
