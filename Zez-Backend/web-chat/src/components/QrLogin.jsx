@@ -1,12 +1,16 @@
 import React, { useEffect, useState, useCallback, useRef } from "react";
-import { RefreshCw, ShieldCheck, Smartphone, Loader2 } from "lucide-react";
+import { RefreshCw, ShieldCheck, Smartphone, Loader2, Copy, Check, KeyRound } from "lucide-react";
 import { apiFetch } from "../lib/api.js";
 
-export default function QrLogin({ onAuthenticated }) {
+export default function QrLogin({ onAuthenticated, onToast }) {
   const [qrSvg, setQrSvg] = useState("");
+  const [qrPayload, setQrPayload] = useState("");
   const [status, setStatus] = useState("creating");
   const [error, setError] = useState("");
   const [secondsLeft, setSecondsLeft] = useState(0);
+  const [showManual, setShowManual] = useState(false);
+  const [copied, setCopied] = useState(false);
+
   const pollRef = useRef(null);
   const timerRef = useRef(null);
   const challengeRef = useRef(null);
@@ -23,42 +27,58 @@ export default function QrLogin({ onAuthenticated }) {
     setStatus("creating");
     setError("");
     setQrSvg("");
+    setQrPayload("");
     try {
       const { res, data } = await apiFetch("/api/chat/web/qr/create", { method: "POST" });
-      if (!res.ok || !data?.success) {
+      if (!res.ok || !data?.qrPayload) {
         throw new Error(data?.error || `HTTP ${res.status}`);
       }
-      challengeRef.current = data.challengeId;
-      const uri = data.pairingUri || data.qrPayload || data.qrUrl || "";
-      if (window.QuackyQr && typeof window.QuackyQr.renderSvg === "function") {
-        setQrSvg(window.QuackyQr.renderSvg(uri, { size: 220 }));
-      } else {
-        setQrSvg("");
+      const challenge = {
+        challengeId: data.challengeId,
+        pollToken: data.pollToken,
+        qrPayload: data.qrPayload,
+        expiresAtMs: data.expiresAt ? new Date(data.expiresAt).getTime() : Date.now() + 90_000,
+      };
+      challengeRef.current = challenge;
+      setQrPayload(data.qrPayload);
+
+      const renderQr = () => {
+        if (window.QuackyQR && typeof window.QuackyQR.toSvg === "function") {
+          setQrSvg(window.QuackyQR.toSvg(data.qrPayload, { quiet: 3 }));
+          return true;
+        }
+        return false;
+      };
+      if (!renderQr()) {
+        setTimeout(renderQr, 350);
       }
-      const expMs = data.expiresAt ? new Date(data.expiresAt).getTime() : Date.now() + 90_000;
-      setSecondsLeft(Math.max(1, Math.round((expMs - Date.now()) / 1000)));
+
+      setSecondsLeft(Math.max(1, Math.ceil((challenge.expiresAtMs - Date.now()) / 1000)));
       setStatus("pending");
 
       timerRef.current = setInterval(() => {
-        const left = Math.max(0, Math.round((expMs - Date.now()) / 1000));
+        const left = Math.max(0, Math.ceil((challenge.expiresAtMs - Date.now()) / 1000));
         setSecondsLeft(left);
-        if (left === 0) {
+        if (left <= 0) {
           stopLoops();
-          setStatus("expired");
+          createChallenge();
         }
       }, 1000);
 
       pollRef.current = setInterval(async () => {
-        const cid = challengeRef.current;
-        if (!cid) return;
+        const cur = challengeRef.current;
+        if (!cur) return;
         try {
-          const poll = await apiFetch(`/api/chat/web/qr/${encodeURIComponent(cid)}/status`);
-          if (poll.res.ok && poll.data?.status === "approved" && poll.data?.user) {
+          const poll = await apiFetch(`/api/chat/web/qr/${encodeURIComponent(cur.challengeId)}/status`, {
+            headers: { "X-Poll-Token": cur.pollToken },
+          });
+          if (!poll.res.ok) return;
+          if (poll.data?.status === "authenticated" && poll.data?.user) {
             stopLoops();
-            onAuthenticated(poll.data.user);
-          } else if (poll.data?.status === "expired") {
+            onAuthenticated(poll.data.user, poll.data.session || null);
+          } else if (poll.data?.status === "expired" || poll.data?.status === "consumed") {
             stopLoops();
-            setStatus("expired");
+            createChallenge();
           }
         } catch {
           // transient retry
@@ -66,7 +86,7 @@ export default function QrLogin({ onAuthenticated }) {
       }, 2000);
     } catch (err) {
       setStatus("error");
-      setError(err.message || "Unable to create login QR code.");
+      setError(err.message || "Unable to generate QR code. Tap Refresh QR.");
     }
   }, [onAuthenticated]);
 
@@ -74,6 +94,18 @@ export default function QrLogin({ onAuthenticated }) {
     createChallenge();
     return stopLoops;
   }, [createChallenge]);
+
+  const handleCopy = async () => {
+    if (!qrPayload) return;
+    try {
+      await navigator.clipboard.writeText(qrPayload);
+      setCopied(true);
+      onToast?.("Pairing code copied");
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      onToast?.("Copy failed");
+    }
+  };
 
   return (
     <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
@@ -88,7 +120,7 @@ export default function QrLogin({ onAuthenticated }) {
               Quacky Web Chat
             </h1>
             <p className="mt-2 text-sm text-slate-400">
-              Link your phone once to chat in real time with full XSS protection, live read ticks, and media sharing.
+              Link your phone once to chat, make voice/video calls, and play live Tic-Tac-Toe right from your browser.
             </p>
             <ol className="mt-7 space-y-4 text-sm text-slate-300">
               <li className="flex items-start gap-3">
@@ -107,27 +139,55 @@ export default function QrLogin({ onAuthenticated }) {
                 <span className="w-6 h-6 rounded-full bg-slate-800 border border-slate-700 text-xs font-semibold flex items-center justify-center text-emerald-300 shrink-0">
                   3
                 </span>
-                <span>Point your camera at the rotating QR code to sign in securely.</span>
+                <span>Scan the rotating QR code or paste the manual pairing code.</span>
               </li>
             </ol>
+
+            {qrPayload && (
+              <div className="mt-6">
+                <button
+                  type="button"
+                  onClick={() => setShowManual((v) => !v)}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400 hover:text-emerald-300 transition cursor-pointer"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  {showManual ? "Hide manual pairing code" : "Use manual pairing code"}
+                </button>
+                {showManual && (
+                  <div className="mt-2.5 flex items-center gap-2 rounded-xl bg-slate-950 border border-slate-800 p-2.5">
+                    <code className="flex-1 text-[11px] text-slate-300 break-all font-mono">
+                      {qrPayload}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={handleCopy}
+                      className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-slate-800 hover:bg-slate-700 px-2.5 py-1.5 text-xs text-white transition cursor-pointer"
+                    >
+                      {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      {copied ? "Copied" : "Copy"}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="mt-8 pt-5 border-t border-slate-800 flex items-center justify-between text-xs text-slate-500">
             <span className="inline-flex items-center gap-1.5">
               <Smartphone className="w-3.5 h-3.5" />
-              Powered by React + Tailwind CSS
+              Powered by React + Vite + Tailwind CSS
             </span>
             <a
-              href="/chat/"
+              href="/home/"
               className="text-emerald-400 hover:text-emerald-300 transition font-medium"
             >
-              Open classic /chat
+              Download Android App
             </a>
           </div>
         </div>
 
         <div className="bg-slate-950/60 border-t md:border-t-0 md:border-l border-slate-800 p-8 flex flex-col items-center justify-center gap-4">
-          <div className="w-60 h-60 rounded-2xl bg-white p-4 shadow-lg flex items-center justify-center relative">
+          <div className="w-60 h-60 rounded-2xl bg-white p-3 shadow-lg flex items-center justify-center relative">
             {status === "creating" && (
               <Loader2 className="w-8 h-8 text-emerald-600 animate-spin" />
             )}
@@ -139,11 +199,9 @@ export default function QrLogin({ onAuthenticated }) {
               />
             )}
             {status === "pending" && !qrSvg && (
-              <span className="text-xs text-slate-600 text-center px-3">
-                QR encoder loading… tap Refresh if needed.
-              </span>
+              <Loader2 className="w-6 h-6 text-emerald-600 animate-spin" />
             )}
-            {(status === "expired" || status === "error") && (
+            {status === "error" && (
               <button
                 type="button"
                 onClick={createChallenge}
@@ -155,17 +213,23 @@ export default function QrLogin({ onAuthenticated }) {
             )}
           </div>
 
-          <div className="text-center text-xs">
+          <div className="flex flex-col items-center gap-2 text-center text-xs">
             {status === "pending" && (
               <span className="text-slate-400">
-                Code refreshes in <span className="text-emerald-400 font-semibold">{secondsLeft}s</span>
+                Waiting for phone scan • Expires in{" "}
+                <span className="text-emerald-400 font-semibold">{secondsLeft}s</span>
               </span>
             )}
-            {status === "expired" && (
-              <span className="text-amber-400">QR expired. Click Refresh QR to continue.</span>
-            )}
-            {status === "error" && (
-              <span className="text-rose-400">{error}</span>
+            {status === "error" && <span className="text-rose-400">{error}</span>}
+            {status !== "creating" && (
+              <button
+                type="button"
+                onClick={createChallenge}
+                className="inline-flex items-center gap-1.5 text-slate-400 hover:text-white transition cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Refresh QR
+              </button>
             )}
           </div>
         </div>

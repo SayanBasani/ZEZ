@@ -1,31 +1,127 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { MessageSquare, ShieldCheck, Loader2 } from "lucide-react";
+import { Loader2, MessageSquare, ShieldCheck } from "lucide-react";
 import QrLogin from "./components/QrLogin.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import ChatThread from "./components/ChatThread.jsx";
 import ProfileModal from "./components/ProfileModal.jsx";
-import { apiFetch } from "./lib/api.js";
+import NewChatModal from "./components/NewChatModal.jsx";
+import LinkedDevicesModal from "./components/LinkedDevicesModal.jsx";
+import TicTacToeModal from "./components/TicTacToeModal.jsx";
+import { ActiveCallOverlay, IncomingCallModal } from "./components/CallOverlay.jsx";
+import {
+  apiFetch,
+  playChime,
+  setUnauthorizedHandler,
+  summarizeMessageText,
+} from "./lib/api.js";
 
 export default function App() {
   const [booting, setBooting] = useState(true);
   const [user, setUser] = useState(null);
+  const [session, setSession] = useState(null);
   const [conversations, setConversations] = useState([]);
   const [loadingConvs, setLoadingConvs] = useState(false);
   const [activeConv, setActiveConv] = useState(null);
   const [messages, setMessages] = useState([]);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
+  const [peerStatus, setPeerStatus] = useState(null);
+  const [replyTo, setReplyTo] = useState(null);
   const [connected, setConnected] = useState(false);
+
   const [showProfile, setShowProfile] = useState(false);
-  const [peerTyping, setPeerTyping] = useState(false);
+  const [showNewChat, setShowNewChat] = useState(false);
+  const [showDevices, setShowDevices] = useState(false);
+  const [showAlertsBtn, setShowAlertsBtn] = useState(false);
+  const [toast, setToast] = useState("");
+
+  const [activeGame, setActiveGame] = useState(null);
+  const [incomingCall, setIncomingCall] = useState(null);
+  const [activeCall, setActiveCall] = useState(null);
+  const [callMeta, setCallMeta] = useState({ peerName: "", peerAvatar: "", statusLabel: "", connected: false });
+
   const wsRef = useRef(null);
   const activeConvRef = useRef(null);
+  const userRef = useRef(null);
+  const sessionRef = useRef(null);
+  const convsRef = useRef([]);
+  const activeCallRef = useRef(null);
+  const incomingCallRef = useRef(null);
+  const lastPollIsoRef = useRef("");
   const typingTimerRef = useRef(null);
+  const lastTypingSentRef = useRef(0);
+  const toastTimerRef = useRef(null);
+
+  activeConvRef.current = activeConv;
+  userRef.current = user;
+  sessionRef.current = session;
+  convsRef.current = conversations;
+  activeCallRef.current = activeCall;
+  incomingCallRef.current = incomingCall;
+
+  const showToast = useCallback((msg) => {
+    if (!msg) return;
+    setToast(msg);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(""), 2800);
+  }, []);
+
+  const notifyEvent = useCallback(
+    (title, body, kind = "msg") => {
+      playChime(kind);
+      if (document.hidden) showToast(`${title}: ${body}`);
+      if ("Notification" in window && Notification.permission === "granted") {
+        try {
+          new Notification(title, { body, icon: "/home/images/quacky-logo.png" });
+        } catch {
+          // ignore
+        }
+      }
+    },
+    [showToast]
+  );
+
+  const cleanupCall = useCallback(() => {
+    setIncomingCall(null);
+    setActiveCall(null);
+    setCallMeta({ peerName: "", peerAvatar: "", statusLabel: "", connected: false });
+  }, []);
+
+  const handleSessionEnded = useCallback(
+    (message) => {
+      if (wsRef.current) {
+        try {
+          wsRef.current.close();
+        } catch {
+          // ignore
+        }
+        wsRef.current = null;
+      }
+      cleanupCall();
+      setActiveGame(null);
+      setUser(null);
+      setSession(null);
+      setConversations([]);
+      setActiveConv(null);
+      setMessages([]);
+      setPeerStatus(null);
+      setReplyTo(null);
+      setConnected(false);
+      if (message) showToast(message);
+    },
+    [cleanupCall, showToast]
+  );
 
   useEffect(() => {
-    activeConvRef.current = activeConv;
-  }, [activeConv]);
+    setUnauthorizedHandler(handleSessionEnded);
+    return () => setUnauthorizedHandler(null);
+  }, [handleSessionEnded]);
 
-  // Check existing HttpOnly session cookie
+  useEffect(() => {
+    if ("Notification" in window && Notification.permission === "default") {
+      setShowAlertsBtn(true);
+    }
+  }, []);
+
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -33,9 +129,8 @@ export default function App() {
         const { res, data } = await apiFetch("/api/chat/web/session");
         if (alive && res.ok && data?.authenticated && data?.user) {
           setUser(data.user);
+          setSession(data.session || null);
         }
-      } catch {
-        // Not logged in yet
       } finally {
         if (alive) setBooting(false);
       }
@@ -46,13 +141,12 @@ export default function App() {
   }, []);
 
   const loadConversations = useCallback(async (uid) => {
-    if (!uid) return;
+    const id = uid || userRef.current?.id;
+    if (!id) return;
     setLoadingConvs(true);
     try {
-      const { res, data } = await apiFetch(
-        `/api/chat/conversations?userId=${encodeURIComponent(uid)}`
-      );
-      if (res.ok && data?.success && Array.isArray(data.conversations)) {
+      const { res, data } = await apiFetch(`/api/chat/conversations?userId=${encodeURIComponent(id)}`);
+      if (res.ok && Array.isArray(data?.conversations)) {
         setConversations(data.conversations);
       }
     } finally {
@@ -60,66 +154,193 @@ export default function App() {
     }
   }, []);
 
-  const loadMessages = useCallback(async (conv, uid) => {
-    const convId = conv?.conversation_id || conv?.id;
-    if (!convId || !uid) return;
-    setLoadingMsgs(true);
-    try {
-      const { res, data } = await apiFetch(
-        `/api/chat/messages?conversationId=${encodeURIComponent(convId)}&userId=${encodeURIComponent(uid)}`
-      );
-      if (res.ok && data?.success && Array.isArray(data.messages)) {
-        setMessages(data.messages);
-        // Mark read
-        apiFetch("/api/chat/messages/status", {
-          method: "POST",
-          body: JSON.stringify({ conversationId: convId, userId: uid, status: "read" }),
-        }).catch(() => {});
-      }
-    } finally {
-      setLoadingMsgs(false);
-    }
+  const markThreadRead = useCallback((convId, msgs) => {
+    const uid = userRef.current?.id;
+    if (!uid || !convId || !Array.isArray(msgs)) return;
+    const hasUnread = msgs.some((m) => String(m.receiver_id) === String(uid) && m.status !== "read");
+    if (!hasUnread) return;
+    apiFetch("/api/chat/messages/status", {
+      method: "POST",
+      body: JSON.stringify({ conversation_id: convId, receiver_id: uid, status: "read" }),
+    }).catch(() => {});
   }, []);
 
+  const upsertMessage = useCallback((msg) => {
+    if (!msg?.id) return;
+    const cur = activeConvRef.current;
+    if (cur && msg.conversation_id && String(msg.conversation_id) !== String(cur.conversation_id)) {
+      return;
+    }
+    setMessages((prev) => {
+      const idx = prev.findIndex((x) => String(x.id) === String(msg.id));
+      if (idx >= 0) {
+        const copy = prev.slice();
+        copy[idx] = { ...copy[idx], ...msg };
+        return copy;
+      }
+      return [...prev, msg];
+    });
+  }, []);
+
+  const openConversation = useCallback(
+    async (conv) => {
+      const uid = userRef.current?.id;
+      if (!conv || !uid) return;
+      setActiveConv({ ...conv, unread_count: 0 });
+      setReplyTo(null);
+      setLoadingMsgs(true);
+      try {
+        const modeParam =
+          conv.is_secret_mode && conv.secret_session_id
+            ? `&mode=secret&secretSessionId=${encodeURIComponent(conv.secret_session_id)}`
+            : "&mode=normal";
+        const url = `/api/chat/messages?conversationId=${encodeURIComponent(
+          conv.conversation_id
+        )}&userId=${encodeURIComponent(uid)}&limit=80${modeParam}`;
+        const { res, data } = await apiFetch(url);
+        if (res.ok && Array.isArray(data?.messages)) {
+          setMessages(data.messages);
+          lastPollIsoRef.current = data.timestamp || new Date().toISOString();
+          setPeerStatus(data.peer_status || null);
+          markThreadRead(conv.conversation_id, data.messages);
+        }
+      } finally {
+        setLoadingMsgs(false);
+      }
+    },
+    [markThreadRead]
+  );
+
+  const handleIncomingMessage = useCallback(
+    (msg, fromRealtime) => {
+      if (!msg?.id || !userRef.current) return;
+      const isMine = String(msg.sender_id) === String(userRef.current.id);
+      const cur = activeConvRef.current;
+      const inActive = cur && String(msg.conversation_id) === String(cur.conversation_id);
+      if (inActive) {
+        upsertMessage(msg);
+        if (!isMine && !document.hidden) markThreadRead(cur.conversation_id, [msg]);
+      }
+      if (!isMine && fromRealtime) {
+        notifyEvent(msg.sender_name || "New Quacky Message", summarizeMessageText(msg.message_text), "msg");
+      }
+      loadConversations();
+    },
+    [loadConversations, markThreadRead, notifyEvent, upsertMessage]
+  );
+
+  const handleIncomingCall = useCallback(
+    (rawCall) => {
+      if (!rawCall?.id || !userRef.current) return;
+      const callerId = rawCall.caller_id || rawCall.callerId;
+      const calleeId = rawCall.callee_id || rawCall.calleeId;
+      const callType = String(rawCall.call_type || rawCall.callType || "audio").toLowerCase();
+      const convMatch = convsRef.current.find((c) => String(c.other_user_id) === String(callerId));
+      const callerName =
+        rawCall.caller_name || rawCall.callerName || convMatch?.other_user_name || "Quacky Friend";
+      const callerAvatar =
+        rawCall.caller_avatar || rawCall.callerAvatar || convMatch?.other_user_avatar || "";
+
+      if (activeCallRef.current && String(activeCallRef.current.id) === String(rawCall.id)) return;
+      if (incomingCallRef.current && String(incomingCallRef.current.id) === String(rawCall.id)) return;
+      if (activeCallRef.current) {
+        apiFetch("/api/call/respond", {
+          method: "POST",
+          body: JSON.stringify({ callId: rawCall.id, action: "busy" }),
+        }).catch(() => {});
+        return;
+      }
+
+      const normalized = {
+        ...rawCall,
+        caller_id: callerId,
+        callee_id: calleeId,
+        call_type: callType,
+        caller_name: callerName,
+        caller_avatar: callerAvatar,
+      };
+      setIncomingCall(normalized);
+      notifyEvent("Incoming Call", `${callerName} (${callType === "video" ? "Video" : "Voice"})`, "call");
+      apiFetch("/api/call/ringing", {
+        method: "POST",
+        body: JSON.stringify({ callId: rawCall.id }),
+      }).catch(() => {});
+    },
+    [notifyEvent]
+  );
+
+  const handleCallSignalUpdate = useCallback(
+    (call) => {
+      const cur = activeCallRef.current;
+      if (!call || !cur || String(call.id) !== String(cur.id)) return;
+      setActiveCall((prev) => (prev ? { ...prev, ...call } : prev));
+      if (call.status === "accepted" || call.status === "connected" || call.status === "active") {
+        setCallMeta((prev) => ({ ...prev, statusLabel: "Connected", connected: true }));
+      } else if (["ended", "rejected", "missed", "busy"].includes(call.status)) {
+        showToast(`Call ${call.status}`);
+        cleanupCall();
+      }
+    },
+    [cleanupCall, showToast]
+  );
+
+  // Realtime WebSocket (/ws/notify) + 3s polling fallback
   useEffect(() => {
     if (!user?.id) return;
     loadConversations(user.id);
 
-    // WebSocket real-time updates with automatic polling fallback
-    let closedByUser = false;
+    let closed = false;
     let reconnectTimer = null;
-    let pollTimer = null;
 
     const connectWs = () => {
+      if (closed) return;
       try {
         const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-        const ws = new WebSocket(`${proto}//${window.location.host}/ws/notify`);
+        const ws = new WebSocket(`${proto}//${window.location.host}/ws/notify?userId=${encodeURIComponent(user.id)}`);
         wsRef.current = ws;
         ws.onopen = () => setConnected(true);
+        ws.onerror = () => setConnected(false);
         ws.onclose = () => {
           setConnected(false);
-          if (!closedByUser) {
-            reconnectTimer = setTimeout(connectWs, 4000);
-          }
+          wsRef.current = null;
+          if (!closed) reconnectTimer = setTimeout(connectWs, 4000);
         };
-        ws.onerror = () => setConnected(false);
-        ws.onmessage = (evt) => {
+        ws.onmessage = (ev) => {
           try {
-            const payload = JSON.parse(evt.data);
-            if (payload.type === "message" || payload.event === "message") {
-              loadConversations(user.id);
-              const cur = activeConvRef.current;
-              const curId = cur?.conversation_id || cur?.id;
-              if (cur && payload.data?.conversation_id === curId) {
-                loadMessages(cur, user.id);
+            const pkt = JSON.parse(ev.data);
+            if (pkt.type === "message" && pkt.message) {
+              handleIncomingMessage(pkt.message, true);
+            } else if (pkt.type === "chat_status") {
+              upsertMessage(pkt);
+            } else if (
+              pkt.type === "typing" &&
+              activeConvRef.current &&
+              String(pkt.conversationId) === String(activeConvRef.current.conversation_id)
+            ) {
+              setPeerStatus({ isTyping: true, isOnline: true });
+              if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+              typingTimerRef.current = setTimeout(() => setPeerStatus({ isOnline: true }), 2600);
+            } else if (
+              pkt.type === "call_incoming" ||
+              pkt.type === "incoming_call" ||
+              pkt.type === "call_signal"
+            ) {
+              const c = pkt.call || pkt;
+              if (c && (c.status === "calling" || c.status === "ringing")) {
+                handleIncomingCall(c);
+              } else if (c && activeCallRef.current && String(c.id || c.callId) === String(activeCallRef.current.id)) {
+                handleCallSignalUpdate({ ...c, id: c.id || c.callId });
               }
-            } else if (payload.type === "typing") {
-              const cur = activeConvRef.current;
-              const curId = cur?.conversation_id || cur?.id;
-              if (curId && payload.conversationId === curId) {
-                setPeerTyping(true);
-                if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
-                typingTimerRef.current = setTimeout(() => setPeerTyping(false), 3000);
+            } else if (pkt.type === "call_ended") {
+              const cid = pkt.callId || pkt.call?.id;
+              if (incomingCallRef.current && String(cid) === String(incomingCallRef.current.id)) {
+                cleanupCall();
+              } else if (activeCallRef.current && String(cid) === String(activeCallRef.current.id)) {
+                handleCallSignalUpdate({ id: cid, status: pkt.status || pkt.reason || "ended" });
+              }
+            } else if (pkt.type === "web_session_revoked") {
+              if (!pkt.sessionId || (sessionRef.current && String(pkt.sessionId) === String(sessionRef.current.id))) {
+                handleSessionEnded("Logged out from phone Linked Devices.");
               }
             }
           } catch {
@@ -132,118 +353,384 @@ export default function App() {
     };
 
     connectWs();
-    pollTimer = setInterval(() => {
-      loadConversations(user.id);
-      if (activeConvRef.current) {
-        loadMessages(activeConvRef.current, user.id);
+
+    const pollTimer = setInterval(async () => {
+      if (!userRef.current) return;
+      const cur = activeConvRef.current;
+      const convParam = cur ? `&conversationId=${encodeURIComponent(cur.conversation_id)}` : "";
+      const sinceParam = lastPollIsoRef.current ? `&since=${encodeURIComponent(lastPollIsoRef.current)}` : "";
+      const { res, data } = await apiFetch(
+        `/api/chat/poll?userId=${encodeURIComponent(userRef.current.id)}${convParam}${sinceParam}`
+      );
+      if (!res.ok) return;
+      lastPollIsoRef.current = data.timestamp || new Date().toISOString();
+
+      for (const m of Array.isArray(data.incoming) ? data.incoming : []) {
+        handleIncomingMessage(m, true);
       }
-    }, 8000);
+      for (const st of Array.isArray(data.status_updates) ? data.status_updates : []) {
+        upsertMessage(st);
+      }
+      if (data.peer_status) setPeerStatus(data.peer_status);
+      if (data.conversation_mode && cur) {
+        const m = data.conversation_mode;
+        const enabled = Boolean(m.isSecretMode !== undefined ? m.isSecretMode : m.is_secret_mode);
+        const sessId = m.secretSessionId || m.secret_session_id || null;
+        setActiveConv((prev) =>
+          prev ? { ...prev, is_secret_mode: enabled, secret_session_id: sessId } : prev
+        );
+      }
+      if (data.incoming_call && (data.incoming_call.status === "calling" || data.incoming_call.status === "ringing")) {
+        handleIncomingCall(data.incoming_call);
+      }
+    }, 3000);
 
     return () => {
-      closedByUser = true;
+      closed = true;
       if (reconnectTimer) clearTimeout(reconnectTimer);
-      if (pollTimer) clearInterval(pollTimer);
       if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+      clearInterval(pollTimer);
       if (wsRef.current) wsRef.current.close();
     };
-  }, [user?.id, loadConversations, loadMessages]);
+  }, [
+    user?.id,
+    loadConversations,
+    handleIncomingMessage,
+    handleIncomingCall,
+    handleCallSignalUpdate,
+    handleSessionEnded,
+    cleanupCall,
+    upsertMessage,
+  ]);
 
-  const handleSelectConv = (conv) => {
-    setActiveConv(conv);
-    setPeerTyping(false);
-    loadMessages(conv, user?.id);
-  };
+  // Active call status polling fallback
+  useEffect(() => {
+    if (!activeCall?.id) return;
+    const cid = activeCall.id;
+    const id = setInterval(async () => {
+      const { res, data } = await apiFetch(`/api/call/status?callId=${encodeURIComponent(cid)}`);
+      if (res.ok && data?.status) {
+        handleCallSignalUpdate({ id: cid, status: data.status });
+      }
+    }, 1800);
+    return () => clearInterval(id);
+  }, [activeCall?.id, handleCallSignalUpdate]);
 
-  const handleSend = async (messageText) => {
-    if (!activeConv || !user) return;
-    const convId = activeConv.conversation_id || activeConv.id;
-    const receiverId = activeConv.peer_id || activeConv.other_user_id;
-    const tempId = `temp-${Date.now()}`;
+  const handleSend = useCallback(
+    async (rawText) => {
+      const cur = activeConvRef.current;
+      const u = userRef.current;
+      if (!cur || !u || !rawText.trim()) return;
+      let finalBody = rawText.trim();
+      if (replyTo) {
+        const cleanSender = String(replyTo.senderName || "Reply").replace(/[|\]]/g, " ").trim();
+        const cleanSnippet = String(replyTo.snippet || "").replace(/[|\]]/g, " ").trim().slice(0, 80);
+        const mediaPart = replyTo.mediaUrl ? "|" + String(replyTo.mediaUrl).replace(/\]/g, ")") : "";
+        finalBody = `[reply:${cleanSender}|${cleanSnippet}${mediaPart}]\n${finalBody}`;
+      }
+      const tempId = `temp-${Date.now()}`;
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: tempId,
+          conversation_id: cur.conversation_id,
+          sender_id: u.id,
+          receiver_id: cur.other_user_id,
+          message_text: finalBody,
+          status: "pending",
+          created_at: new Date().toISOString(),
+        },
+      ]);
+      setReplyTo(null);
 
-    // Optimistic UI: show immediately with pending clock tick
-    const optimistic = {
-      id: tempId,
-      conversation_id: convId,
-      sender_id: user.id,
-      receiver_id: receiverId,
-      message_text: messageText,
-      status: "pending",
-      created_at: new Date().toISOString(),
-    };
-    setMessages((prev) => [...prev, optimistic]);
+      const { res, data } = await apiFetch("/api/chat/messages/send", {
+        method: "POST",
+        body: JSON.stringify({
+          sender_id: u.id,
+          receiver_id: cur.other_user_id,
+          message_text: finalBody,
+          mode: cur.is_secret_mode ? "secret" : "normal",
+          secret_session_id: cur.secret_session_id || null,
+        }),
+      });
+      if (res.ok && data?.message) {
+        setMessages((prev) => prev.map((m) => (m.id === tempId ? data.message : m)));
+        loadConversations();
+      } else {
+        setMessages((prev) => prev.filter((m) => m.id !== tempId));
+        showToast(data?.error || "Could not send message");
+      }
+    },
+    [replyTo, loadConversations, showToast]
+  );
 
-    const { res, data } = await apiFetch("/api/chat/messages/send", {
+  const handleTyping = useCallback(() => {
+    const cur = activeConvRef.current;
+    const u = userRef.current;
+    if (!cur || !u) return;
+    const now = Date.now();
+    if (now - lastTypingSentRef.current < 1500) return;
+    lastTypingSentRef.current = now;
+    apiFetch("/api/chat/typing", {
       method: "POST",
-      body: JSON.stringify({
-        sender_id: user.id,
-        receiver_id: receiverId,
-        conversation_id: convId,
-        message_text: messageText,
-      }),
-    });
-
-    if (res.ok && data?.success && data.message) {
-      setMessages((prev) => prev.map((m) => (m.id === tempId ? data.message : m)));
-      loadConversations(user.id);
-    } else {
-      setMessages((prev) => prev.filter((m) => m.id !== tempId));
-    }
-  };
+      body: JSON.stringify({ userId: u.id, conversationId: cur.conversation_id }),
+    }).catch(() => {});
+  }, []);
 
   const handleUploadFile = async (file) => {
-    if (!activeConv || !user) return;
-    const convId = activeConv.conversation_id || activeConv.id;
-    const receiverId = activeConv.peer_id || activeConv.other_user_id;
+    const cur = activeConvRef.current;
+    const u = userRef.current;
+    if (!cur || !u) return;
     const fd = new FormData();
     fd.append("file", file);
-    const up = await apiFetch("/api/chat/upload", { method: "POST", body: fd });
-    if (!up.res.ok || !up.data?.url) return;
-    const mediaType = file.type.startsWith("image/") ? "image" : "file";
+    showToast("Uploading attachment…");
+    const { res, data } = await apiFetch("/api/chat/upload", { method: "POST", body: fd });
+    if (!res.ok || !data?.url) {
+      showToast(data?.error || "Upload failed");
+      return;
+    }
     const sendRes = await apiFetch("/api/chat/messages/send", {
       method: "POST",
       body: JSON.stringify({
-        sender_id: user.id,
-        receiver_id: receiverId,
-        conversation_id: convId,
+        sender_id: u.id,
+        receiver_id: cur.other_user_id,
         message_text: "",
-        media_url: up.data.url,
-        media_type: mediaType,
-        file_name: file.name,
-        file_size: file.size,
+        media_url: data.url,
+        media_type: data.mediaType,
+        file_name: data.fileName,
+        file_size: data.fileSize,
       }),
     });
     if (sendRes.res.ok && sendRes.data?.message) {
-      setMessages((prev) => [...prev, sendRes.data.message]);
-      loadConversations(user.id);
+      upsertMessage(sendRes.data.message);
+      loadConversations();
     }
   };
 
   const handleReact = async (msgId, reaction) => {
     const { res, data } = await apiFetch(`/api/chat/messages/${encodeURIComponent(msgId)}/react`, {
       method: "POST",
-      body: JSON.stringify({ reaction }),
+      body: JSON.stringify({ userId: user.id, reaction }),
     });
-    if (res.ok && data?.success) {
-      setMessages((prev) => prev.map((m) => (m.id === msgId ? { ...m, reaction } : m)));
+    if (res.ok && data?.message) upsertMessage(data.message);
+  };
+
+  const handleDeleteMessage = async (msgId, type) => {
+    const { res } = await apiFetch(`/api/chat/messages/${encodeURIComponent(msgId)}/delete`, {
+      method: "POST",
+      body: JSON.stringify({ userId: user.id, type }),
+    });
+    if (res.ok) {
+      if (type === "for_everyone") {
+        upsertMessage({
+          id: msgId,
+          is_deleted_for_everyone: true,
+          message_text: "🚫 This message was deleted",
+          media_url: null,
+        });
+      } else {
+        setMessages((prev) => prev.filter((x) => String(x.id) !== String(msgId)));
+      }
+      loadConversations();
     }
   };
 
-  const handleDeleteMessage = async (msgId) => {
-    const { res } = await apiFetch(`/api/chat/messages/${encodeURIComponent(msgId)}/delete`, {
+  const handleToggleSecretMode = async () => {
+    if (!user || !activeConv) return;
+    const nextSecret = !activeConv.is_secret_mode;
+    const { res, data } = await apiFetch(
+      `/api/chat/conversation/${encodeURIComponent(activeConv.conversation_id)}/mode`,
+      {
+        method: "POST",
+        body: JSON.stringify({ userId: user.id, isSecretMode: nextSecret }),
+      }
+    );
+    if (res.ok && (data.isSecretMode !== undefined || data.conversation)) {
+      const modeObj = data.conversation || data;
+      const enabled = Boolean(modeObj.isSecretMode !== undefined ? modeObj.isSecretMode : modeObj.is_secret_mode);
+      const sessId = modeObj.secretSessionId || modeObj.secret_session_id || null;
+      const nextConv = { ...activeConv, is_secret_mode: enabled, secret_session_id: sessId };
+      showToast(enabled ? "Secret mode enabled" : "Secret mode disabled");
+      openConversation(nextConv);
+    }
+  };
+
+  const handleClearChat = async () => {
+    if (!user || !activeConv) return;
+    const { res } = await apiFetch(
+      `/api/chat/conversations/${encodeURIComponent(activeConv.conversation_id)}/clear`,
+      {
+        method: "POST",
+        body: JSON.stringify({ userId: user.id }),
+      }
+    );
+    if (res.ok) {
+      setMessages([]);
+      showToast("Chat cleared");
+    }
+  };
+
+  const handleDeleteConversation = async () => {
+    if (!user || !activeConv) return;
+    const { res } = await apiFetch("/api/chat/conversations/delete", {
       method: "POST",
+      body: JSON.stringify({ userId: user.id, conversationIds: [activeConv.conversation_id] }),
     });
     if (res.ok) {
-      setMessages((prev) => prev.filter((m) => m.id !== msgId));
-      loadConversations(user.id);
+      setActiveConv(null);
+      setMessages([]);
+      loadConversations();
+      showToast("Conversation deleted");
+    }
+  };
+
+  const initiateCall = async (callType) => {
+    if (!user || !activeConv?.other_user_id) return;
+    const { res, data } = await apiFetch("/api/call/initiate", {
+      method: "POST",
+      body: JSON.stringify({ calleeId: activeConv.other_user_id, callType }),
+    });
+    if (!res.ok || !data?.call) {
+      showToast(data?.error || "Unable to start call");
+      return;
+    }
+    setActiveCall(data.call);
+    setCallMeta({
+      peerName: activeConv.other_user_name || activeConv.other_user_phone || "Quacky User",
+      peerAvatar: activeConv.other_user_avatar || "",
+      statusLabel: callType === "video" ? "Video Calling…" : "Ringing…",
+      connected: false,
+    });
+  };
+
+  const acceptIncomingCall = async () => {
+    if (!incomingCall || !user) return;
+    const call = incomingCall;
+    setIncomingCall(null);
+    const { res, data } = await apiFetch("/api/call/respond", {
+      method: "POST",
+      body: JSON.stringify({ callId: call.id, action: "accept" }),
+    });
+    if (!res.ok) {
+      showToast(data?.error || "Could not answer call");
+      return;
+    }
+    setActiveCall(data?.call || { ...call, status: "accepted" });
+    setCallMeta({
+      peerName: call.caller_name || "Quacky Friend",
+      peerAvatar: call.caller_avatar || "",
+      statusLabel: "Connected",
+      connected: true,
+    });
+  };
+
+  const declineIncomingCall = async () => {
+    if (!incomingCall) return;
+    const cid = incomingCall.id;
+    setIncomingCall(null);
+    await apiFetch("/api/call/respond", {
+      method: "POST",
+      body: JSON.stringify({ callId: cid, action: "reject" }),
+    }).catch(() => {});
+  };
+
+  const hangupActiveCall = async () => {
+    const cid = activeCall?.id;
+    cleanupCall();
+    if (cid) {
+      await apiFetch("/api/call/end", {
+        method: "POST",
+        body: JSON.stringify({ callId: cid, reason: "ended" }),
+      }).catch(() => {});
+    }
+  };
+
+  const startTicTacToe = async () => {
+    if (!user || !activeConv?.other_user_id) return;
+    const gameId = window.crypto?.randomUUID ? crypto.randomUUID() : `ttt-${Date.now()}`;
+    const { res, data } = await apiFetch("/api/chat/game/create", {
+      method: "POST",
+      body: JSON.stringify({
+        gameId,
+        conversationId: activeConv.conversation_id,
+        hostId: user.id,
+        guestId: activeConv.other_user_id,
+        hostName: user.name || "Host",
+        guestName: activeConv.other_user_name || "Friend",
+        gameType: "tictactoe",
+      }),
+    });
+    if (!res.ok || !data?.game) {
+      showToast(data?.error || "Failed to start Tic Tac Toe");
+      return;
+    }
+    setActiveGame(data.game);
+    const inviteText = `[game:tictactoe|${data.game.id}|${user.id}|${(user.name || "Friend").replace(/[|\]]/g, " ")}]`;
+    await handleSend(inviteText);
+  };
+
+  const openTicTacToe = async (gameId) => {
+    if (!user || !gameId) return;
+    let { res, data } = await apiFetch(`/api/chat/game/${encodeURIComponent(gameId)}/join`, {
+      method: "POST",
+      body: JSON.stringify({ userId: user.id }),
+    });
+    if (!res.ok && res.status === 409 && data?.game) {
+      setActiveGame(data.game);
+      return;
+    }
+    if (!res.ok || !data?.game) {
+      const g = await apiFetch(`/api/chat/game/${encodeURIComponent(gameId)}`);
+      if (!g.res.ok || !g.data?.game) {
+        showToast(data?.error || "Unable to open game");
+        return;
+      }
+      data = g.data;
+    }
+    setActiveGame(data.game);
+  };
+
+  const makeGameMove = async (gameId, cellIndex) => {
+    if (!user) return;
+    const { res, data } = await apiFetch(`/api/chat/game/${encodeURIComponent(gameId)}/move`, {
+      method: "POST",
+      body: JSON.stringify({ userId: user.id, cellIndex }),
+    });
+    if (data?.game) setActiveGame(data.game);
+    else if (!res.ok) showToast(data?.error || "Invalid move");
+  };
+
+  const rematchGame = async () => {
+    if (!activeGame || !user) return;
+    const { data } = await apiFetch(`/api/chat/game/${encodeURIComponent(activeGame.id)}/rematch`, {
+      method: "POST",
+      body: JSON.stringify({ userId: user.id }),
+    });
+    if (data?.game) setActiveGame(data.game);
+  };
+
+  const endGame = async () => {
+    if (!activeGame || !user) return;
+    const gid = activeGame.id;
+    await apiFetch(`/api/chat/game/${encodeURIComponent(gid)}/end`, {
+      method: "POST",
+      body: JSON.stringify({ userId: user.id }),
+    });
+    setActiveGame(null);
+    showToast("Game ended");
+  };
+
+  const handleEnableAlerts = async () => {
+    if ("Notification" in window) {
+      const perm = await Notification.requestPermission();
+      setShowAlertsBtn(perm === "default");
+      showToast(perm === "granted" ? "Desktop notifications enabled" : "Notifications blocked in browser");
     }
   };
 
   const handleLogout = async () => {
     await apiFetch("/api/chat/web/logout", { method: "POST" }).catch(() => {});
-    setUser(null);
-    setConversations([]);
-    setActiveConv(null);
-    setMessages([]);
+    handleSessionEnded("Logged out of Quacky Web.");
   };
 
   if (booting) {
@@ -255,10 +742,23 @@ export default function App() {
   }
 
   if (!user) {
-    return <QrLogin onAuthenticated={(u) => setUser(u)} />;
+    return (
+      <>
+        <QrLogin
+          onAuthenticated={(u, s) => {
+            setUser(u);
+            setSession(s || null);
+          }}
+          onToast={showToast}
+        />
+        {toast && (
+          <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 rounded-full bg-slate-800 border border-slate-700 px-4 py-2 text-xs text-white shadow-xl">
+            {toast}
+          </div>
+        )}
+      </>
+    );
   }
-
-  const activeConvId = activeConv?.conversation_id || activeConv?.id;
 
   return (
     <div className="h-screen w-screen overflow-hidden flex bg-slate-950 text-slate-100">
@@ -266,9 +766,13 @@ export default function App() {
         <Sidebar
           user={user}
           conversations={conversations}
-          activeConvId={activeConvId}
-          onSelect={handleSelectConv}
+          activeConvId={activeConv?.conversation_id}
+          onSelect={openConversation}
+          onNewChat={() => setShowNewChat(true)}
+          onOpenDevices={() => setShowDevices(true)}
           onOpenProfile={() => setShowProfile(true)}
+          onEnableAlerts={handleEnableAlerts}
+          showAlertsBtn={showAlertsBtn}
           onLogout={handleLogout}
           connected={connected}
           loading={loadingConvs}
@@ -281,12 +785,22 @@ export default function App() {
           conversation={activeConv}
           messages={messages}
           loading={loadingMsgs}
+          peerStatus={peerStatus}
+          replyTo={replyTo}
+          onSetReply={setReplyTo}
           onBack={() => setActiveConv(null)}
           onSend={handleSend}
+          onTyping={handleTyping}
           onUploadFile={handleUploadFile}
           onReact={handleReact}
           onDeleteMessage={handleDeleteMessage}
-          peerTyping={peerTyping}
+          onAudioCall={() => initiateCall("audio")}
+          onVideoCall={() => initiateCall("video")}
+          onStartTicTacToe={startTicTacToe}
+          onOpenTicTacToe={openTicTacToe}
+          onToggleSecretMode={handleToggleSecretMode}
+          onClearChat={handleClearChat}
+          onDeleteConversation={handleDeleteConversation}
         />
       ) : (
         <main className="hidden md:flex flex-1 flex-col items-center justify-center bg-slate-950/90 text-center p-8">
@@ -295,7 +809,7 @@ export default function App() {
           </div>
           <h2 className="text-xl font-semibold text-white">Quacky Web Chat</h2>
           <p className="mt-2 max-w-sm text-sm text-slate-400">
-            Select a conversation to start messaging with live read ticks, reactions, attachments, and optimistic UI.
+            Select a conversation to message, make voice/video calls, or play live Tic-Tac-Toe.
           </p>
           <div className="mt-6 inline-flex items-center gap-1.5 text-xs text-slate-500">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-500/80" />
@@ -309,7 +823,56 @@ export default function App() {
           user={user}
           onClose={() => setShowProfile(false)}
           onSaved={(updated) => setUser(updated)}
+          onToast={showToast}
         />
+      )}
+      {showNewChat && (
+        <NewChatModal
+          onClose={() => setShowNewChat(false)}
+          onStarted={(conv) => {
+            loadConversations();
+            openConversation(conv);
+          }}
+          onToast={showToast}
+        />
+      )}
+      {showDevices && (
+        <LinkedDevicesModal
+          onClose={() => setShowDevices(false)}
+          onSessionRevoked={handleSessionEnded}
+        />
+      )}
+      <TicTacToeModal
+        game={activeGame}
+        user={user}
+        onMove={makeGameMove}
+        onRematch={rematchGame}
+        onEnd={endGame}
+        onClose={() => setActiveGame(null)}
+        onGameUpdate={setActiveGame}
+      />
+      <IncomingCallModal
+        call={incomingCall}
+        onAccept={acceptIncomingCall}
+        onDecline={declineIncomingCall}
+      />
+      <ActiveCallOverlay
+        call={activeCall}
+        user={user}
+        peerName={callMeta.peerName}
+        peerAvatar={callMeta.peerAvatar}
+        statusLabel={callMeta.statusLabel}
+        connected={callMeta.connected}
+        onHangup={hangupActiveCall}
+        onRemoteHangup={(reason) => {
+          showToast(`Call ${reason}`);
+          cleanupCall();
+        }}
+      />
+      {toast && (
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] rounded-full bg-slate-800 border border-slate-700 px-4 py-2 text-xs text-white shadow-xl">
+          {toast}
+        </div>
       )}
     </div>
   );

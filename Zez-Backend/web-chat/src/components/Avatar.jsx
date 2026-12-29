@@ -1,5 +1,5 @@
-import React from "react";
-import { getInitials } from "../lib/api.js";
+import React, { useState } from "react";
+import { getInitials, isSafeMediaUrl } from "../lib/api.js";
 
 const PALETTE = [
   "bg-emerald-600/90",
@@ -17,20 +17,25 @@ function colorFor(name = "") {
 }
 
 export default function Avatar({ name, src, size = "md", online = false }) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const safeSrc = !imgFailed ? isSafeMediaUrl(src) : null;
   const dims =
-    size === "lg"
-      ? "w-14 h-14 text-lg"
-      : size === "sm"
-        ? "w-9 h-9 text-xs"
-        : "w-11 h-11 text-sm";
+    size === "xl"
+      ? "w-24 h-24 text-2xl"
+      : size === "lg"
+        ? "w-16 h-16 text-lg"
+        : size === "sm"
+          ? "w-9 h-9 text-xs"
+          : "w-11 h-11 text-sm";
 
   return (
     <div className={`relative shrink-0 ${dims}`}>
-      {src ? (
+      {safeSrc ? (
         <img
-          src={src}
+          src={safeSrc}
           alt={name || "Avatar"}
           loading="lazy"
+          onError={() => setImgFailed(true)}
           className="w-full h-full rounded-full object-cover ring-1 ring-white/10"
         />
       ) : (

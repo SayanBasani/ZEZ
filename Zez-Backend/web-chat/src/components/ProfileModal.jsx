@@ -1,27 +1,52 @@
-import React, { useState } from "react";
-import { X } from "lucide-react";
+import React, { useRef, useState } from "react";
+import { Camera, X } from "lucide-react";
 import Avatar from "./Avatar.jsx";
 import { apiFetch } from "../lib/api.js";
 
-export default function ProfileModal({ user, onClose, onSaved }) {
+export default function ProfileModal({ user, onClose, onSaved, onToast }) {
   const [name, setName] = useState(user?.name || "");
-  const [status, setStatus] = useState(user?.status || "");
+  const [avatarUrl, setAvatarUrl] = useState(user?.avatar_url || null);
+  const [uploadStatus, setUploadStatus] = useState("JPG, PNG or WebP up to 5 MB");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const fileRef = useRef(null);
+
+  const handleAvatarPick = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const fd = new FormData();
+    fd.append("avatar", file);
+    setUploadStatus("Uploading avatar…");
+    const { res, data } = await apiFetch("/api/chat/upload-avatar", { method: "POST", body: fd });
+    if (!res.ok || !data?.url) {
+      setUploadStatus(data?.error || "Upload failed");
+      return;
+    }
+    setAvatarUrl(data.url);
+    setUploadStatus("Ready — click Save Profile");
+  };
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (!name.trim()) return;
     setSaving(true);
     setError("");
     try {
       const { res, data } = await apiFetch("/api/chat/profile", {
         method: "POST",
-        body: JSON.stringify({ name: name.trim(), status: status.trim() }),
+        body: JSON.stringify({
+          id: user.id,
+          phone_number: user.phone_number,
+          name: name.trim(),
+          avatar_url: avatarUrl,
+        }),
       });
-      if (!res.ok || !data?.success) {
+      if (!res.ok || !data?.user) {
         throw new Error(data?.error || `HTTP ${res.status}`);
       }
-      onSaved(data.user || { ...user, name: name.trim(), status: status.trim() });
+      onSaved({ ...user, ...data.user });
+      onToast?.("Profile updated");
       onClose();
     } catch (err) {
       setError(err.message || "Failed to update profile.");
@@ -46,10 +71,27 @@ export default function ProfileModal({ user, onClose, onSaved }) {
 
         <form onSubmit={handleSave} className="p-5 space-y-4">
           <div className="flex items-center gap-4">
-            <Avatar name={name || user?.name} src={user?.avatar_url} size="lg" />
+            <div className="relative">
+              <Avatar name={name || user?.name} src={avatarUrl} size="lg" />
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                title="Change photo"
+                className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center shadow cursor-pointer"
+              >
+                <Camera className="w-3.5 h-3.5" />
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleAvatarPick}
+              />
+            </div>
             <div className="text-xs text-slate-400">
               <div className="text-sm font-medium text-white">{user?.phone_number || ""}</div>
-              <div>Synced with your Quacky Android app</div>
+              <div className="mt-0.5">{uploadStatus}</div>
             </div>
           </div>
 
@@ -60,18 +102,6 @@ export default function ProfileModal({ user, onClose, onSaved }) {
               value={name}
               onChange={(e) => setName(e.target.value)}
               maxLength={60}
-              className="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-emerald-500/70 focus:outline-none px-3.5 py-2.5 text-sm text-white"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1.5">About</label>
-            <input
-              type="text"
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-              maxLength={140}
-              placeholder="Available"
               className="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-emerald-500/70 focus:outline-none px-3.5 py-2.5 text-sm text-white"
             />
           </div>
@@ -91,7 +121,7 @@ export default function ProfileModal({ user, onClose, onSaved }) {
               disabled={saving || !name.trim()}
               className="px-4 py-2 rounded-xl text-sm font-medium bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white cursor-pointer"
             >
-              {saving ? "Saving…" : "Save"}
+              {saving ? "Saving…" : "Save Profile"}
             </button>
           </div>
         </form>

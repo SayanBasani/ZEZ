@@ -3,10 +3,10 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
-  base: "/chat-next/",
+  base: "/chat/",
   plugins: [react(), tailwindcss()],
   build: {
-    outDir: "../src/public/chat-next",
+    outDir: "../src/public/chat",
     emptyOutDir: true,
     assetsDir: "assets",
   },
