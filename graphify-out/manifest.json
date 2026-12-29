@@ -12,9 +12,9 @@
     "semantic_hash": "b5318fa003631b97782bdab1080191fd"
   },
   "Zez-Backend/src/db.js": {
-    "mtime": 1797783769.122043,
-    "seen": 1797784348.4658642,
-    "ast_hash": "1974dd8a059d6cd391658e0e33792b20",
+    "mtime": 1798210996.3105576,
+    "seen": 1798211277.7833824,
+    "ast_hash": "e0bb3072dca048ab8bdea5cf14ec7bf1",
     "semantic_hash": ""
   },
   "Zez-Backend/src/middleware/adminAuth.js": {
@@ -30,9 +30,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/admin.js": {
-    "mtime": 1796552205.9764936,
-    "seen": 1796552444.531118,
-    "ast_hash": "bdbdcccd31044386056df9f8c3dc1ca9",
+    "mtime": 1798184685.1003394,
+    "seen": 1798185188.4381454,
+    "ast_hash": "72e9ff1e75cdc8ddf6dee7b0b2b890f7",
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/appRelease.js": {
@@ -54,20 +54,20 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/chat.js": {
-    "mtime": 1797795235.6332035,
-    "seen": 1797795515.3636434,
+    "mtime": 1798210996.313067,
+    "seen": 1798211277.7834084,
     "ast_hash": "bb769fff459a5a34bc1f8fcbe8bb15cb",
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/devices.js": {
-    "mtime": 1796577088.626616,
-    "seen": 1796577283.400777,
-    "ast_hash": "94d8b31a617b7f7df99d0443d12398f4",
+    "mtime": 1798210996.3140724,
+    "seen": 1798211277.78341,
+    "ast_hash": "126b89623f0f138c0fbf2a3f18d77f89",
     "semantic_hash": ""
   },
   "Zez-Backend/src/server.js": {
-    "mtime": 1797783835.61377,
-    "seen": 1797784348.465901,
+    "mtime": 1798516723.7155514,
+    "seen": 1798516928.7386189,
     "ast_hash": "a1d738aec34b5c3a0557499efa1bed84",
     "semantic_hash": ""
   },
@@ -114,9 +114,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/public/admin/index.html": {
-    "mtime": 1796567808.0901768,
-    "seen": 1796568315.0425432,
-    "ast_hash": "1013b8e4c51147ccbdf400b0c31657dd",
+    "mtime": 1798203273.1703198,
+    "seen": 1798203796.587553,
+    "ast_hash": "1fc7b88a08872a001829e01db452732f",
     "semantic_hash": ""
   },
   "Zez-Backend/src/types/index.d.ts": {
@@ -276,8 +276,8 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/routes/callSignaling.js": {
-    "mtime": 1797785174.8918946,
-    "seen": 1797786496.1903253,
+    "mtime": 1798210996.3115628,
+    "seen": 1798211277.7834046,
     "ast_hash": "3ea98a9a7ff14d624458f46ab2330a7d",
     "semantic_hash": ""
   },
@@ -414,9 +414,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/build.gradle": {
-    "mtime": 1797787016.7600517,
-    "seen": 1797787287.8617938,
-    "ast_hash": "34522d16e6b8505a730fa69966f43121",
+    "mtime": 1798211023.080902,
+    "seen": 1798211277.7829137,
+    "ast_hash": "1f6ad26fe889b99c3a7b5ed281c2a6ca",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/AlarmFiringActivity.java": {
@@ -816,9 +816,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/service/QuackyBackgroundService.java": {
-    "mtime": 1797795704.2139049,
-    "seen": 1797796032.4530976,
-    "ast_hash": "bd4da81776386204c9aee40c04a19f40",
+    "mtime": 1798211022.299217,
+    "seen": 1798211277.7831287,
+    "ast_hash": "070c508410cd5eb34c89680ae197b6d0",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/theme/ThemeManager.java": {
@@ -840,9 +840,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/ApiClient.java": {
-    "mtime": 1796187472.5181599,
-    "seen": 1796188348.0908506,
-    "ast_hash": "2e9d0d924fe9a421aa3b523b8409af4b",
+    "mtime": 1798210996.3084254,
+    "seen": 1798211277.783137,
+    "ast_hash": "a1d5ebbe485dcd389f49914e3e8c275e",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/AppCallDetector.java": {
@@ -852,9 +852,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/AppUpdateHelper.java": {
-    "mtime": 1796219163.9322386,
-    "seen": 1796219295.5138388,
-    "ast_hash": "8483d178f492458c410cca8d5b53e929",
+    "mtime": 1798173403.169334,
+    "seen": 1798173987.3652642,
+    "ast_hash": "837e4f757d1ad59e414af5af470e6de8",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/CallLogHelper.java": {
@@ -870,9 +870,9 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/ChatApiClient.java": {
-    "mtime": 1797794700.2572582,
-    "seen": 1797795515.3633814,
-    "ast_hash": "f2af013c527cf9a6c74a5fb4e614d5c7",
+    "mtime": 1798173539.0792232,
+    "seen": 1798173987.3652766,
+    "ast_hash": "95334f26a5efa7faba9f60628f971682",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/ChatLocalDbHelper.java": {
@@ -1002,8 +1002,8 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/build.gradle": {
-    "mtime": 1795668973.37,
-    "seen": 1795684416.700388,
+    "mtime": 1798210996.3095539,
+    "seen": 1798211277.7832732,
     "ast_hash": "f1b2cc24836b5bbb246fdd12e81f75ad",
     "semantic_hash": ""
   },
@@ -1026,9 +1026,9 @@
     "semantic_hash": ""
   },
   "Zez/app/build.gradle": {
-    "mtime": 1797787016.3812633,
-    "seen": 1797787287.8623848,
-    "ast_hash": "f5d4d22ae8cb204527a3cf62413e0065",
+    "mtime": 1798206163.2593184,
+    "seen": 1798206544.844755,
+    "ast_hash": "af49a68bacb848f7eaed08c4479fee8c",
     "semantic_hash": ""
   },
   "Zez/build.gradle": {
@@ -1194,9 +1194,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/MainActivity.java": {
-    "mtime": 1797793963.0749812,
-    "seen": 1797794269.212355,
-    "ast_hash": "1757bffd954195b8b50e081d62b6f496",
+    "mtime": 1798203129.6243865,
+    "seen": 1798203796.5874095,
+    "ast_hash": "c951b768c35678a1ee221e5258e16c31",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/ZezManagerApplication.java": {
@@ -1242,9 +1242,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/service/CallSyncWorker.java": {
-    "mtime": 1797579607.7490022,
-    "seen": 1797580118.7068477,
-    "ast_hash": "bb2945c488c58277db8fecaf8fc4c55d",
+    "mtime": 1798203129.291667,
+    "seen": 1798203796.5874963,
+    "ast_hash": "07ef9707fedcb89fcfd2c41edd643c84",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/service/NotificationCaptureService.java": {
@@ -1254,9 +1254,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/util/ApiClient.java": {
-    "mtime": 1796228382.668828,
-    "seen": 1796228631.1721668,
-    "ast_hash": "f7518d6591f53e7447ed080d0e76b7c9",
+    "mtime": 1798184731.7467692,
+    "seen": 1798185188.4398923,
+    "ast_hash": "8c5d6c14d21d9ec10cd4bd1c1c64ddd6",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/util/AppCallDetector.java": {
@@ -1560,9 +1560,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/controller/SettingsViewController.java": {
-    "mtime": 1797777991.211389,
-    "seen": 1797778219.5892653,
-    "ast_hash": "9f174f9da107f0e1f2f3d74300629241",
+    "mtime": 1798206280.2346237,
+    "seen": 1798206544.844785,
+    "ast_hash": "56f49cb0befec14f24c419a7df977893",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/theme/ThemeManager.java": {
@@ -1608,9 +1608,9 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/worker.js": {
-    "mtime": 1796566520.425231,
-    "seen": 1796566886.5644662,
-    "ast_hash": "3fc826340adb471fbc6143b86fed7b1d",
+    "mtime": 1798173327.1690793,
+    "seen": 1798173987.3656237,
+    "ast_hash": "4a3783864e39b2799b9f18112b6d81d7",
     "semantic_hash": ""
   },
   "Zez-Backend/worker-configuration.d.ts": {
@@ -1620,15 +1620,15 @@
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/util/BackendFailoverManager.java": {
-    "mtime": 1797587231.681458,
-    "seen": 1797747746.9704404,
-    "ast_hash": "7732dc4682591479c6dfbe99da0e7c41",
+    "mtime": 1798206002.1873336,
+    "seen": 1798206544.8442917,
+    "ast_hash": "e187db85327908cfb9fccfb9f6d47fca",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/util/BackendFailoverManager.java": {
-    "mtime": 1797587232.1272144,
-    "seen": 1797747746.9707983,
-    "ast_hash": "0337ba06beb650c932e618dac292682a",
+    "mtime": 1798206001.9026134,
+    "seen": 1798206544.8449345,
+    "ast_hash": "837aa6e1ef5a408483df62fb81243784",
     "semantic_hash": ""
   },
   "Zez-Backend/scripts/check_releases.js": {
@@ -1644,9 +1644,9 @@
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/location/LocationDbHelper.java": {
-    "mtime": 1796200056.1306608,
-    "seen": 1796201081.8254294,
-    "ast_hash": "64227448b872b295e4febc2a0b141d00",
+    "mtime": 1798181065.1484833,
+    "seen": 1798181567.5183191,
+    "ast_hash": "bd06027f207b727dc4235bb0ae5124b2",
     "semantic_hash": ""
   },
   "Zez/app/src/main/java/com/zez/manager/location/LocationModule.java": {
@@ -2027,204 +2027,6 @@
     "ast_hash": "ff4244e7b7d309269f19261f8e3e2222",
     "semantic_hash": ""
   },
-  "QuackyAndroid/phase-ui-2g-evidence/01_player_a_game_lobby.png": {
-    "mtime": 1796668354.8515925,
-    "seen": 1796670983.9543087,
-    "ast_hash": "0e82378a61a4cd7b3e99d68f70437ceb",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2g-evidence/02_player_b_game_lobby.png": {
-    "mtime": 1796668355.241695,
-    "seen": 1796670983.9543107,
-    "ast_hash": "4d4e559f95b549dfe78bc90a9baedafc",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2g-evidence/03_initial_board_player_a.png": {
-    "mtime": 1796668392.2088735,
-    "seen": 1796670983.954312,
-    "ast_hash": "606d11b0c1a55ddc5784eeafd6be4cef",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2g-evidence/extra_snakes_and_ladders.png": {
-    "mtime": 1796666636.9952328,
-    "seen": 1796667033.688422,
-    "ast_hash": "cee952c27a9fe90ec871db98209c5cdb",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2g-evidence/04_initial_board_player_b.png": {
-    "mtime": 1796668420.895676,
-    "seen": 1796670983.954314,
-    "ast_hash": "f368ae4dadcde222e64f63acc8965f80",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2g-evidence/05_player_a_move.png": {
-    "mtime": 1796668426.2034154,
-    "seen": 1796670983.9543157,
-    "ast_hash": "777eabfec5fd1c40a2df8bfc383795f7",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2g-evidence/06_player_b_synced_board.png": {
-    "mtime": 1796668426.90896,
-    "seen": 1796670983.9543176,
-    "ast_hash": "fefd2d01ed6f36ecf00c9299b53109a5",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2g-evidence/07_triangle_claim.png": {
-    "mtime": 1796668580.6722293,
-    "seen": 1796670983.954319,
-    "ast_hash": "be5ccbab5020ffe41a21197ad87bb74b",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2g-evidence/09_midgame_board.png": {
-    "mtime": 1796668474.337622,
-    "seen": 1796670983.9543207,
-    "ast_hash": "8c9c2fe5fe21a548bab60dfd95a3e521",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2g-evidence/10_victory_overlay.png": {
-    "mtime": 1796668651.5324354,
-    "seen": 1796670983.954322,
-    "ast_hash": "edd527ef04854cbbc2f18bc905725209",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2g-evidence/current_01_initial_board.png": {
-    "mtime": 1796670928.2892227,
-    "seen": 1796670983.9543235,
-    "ast_hash": "12aaa385a7b383f897c71847a3402b7d",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2g-evidence/extra_mobile_claimed.png": {
-    "mtime": 1796668551.3541057,
-    "seen": 1796670983.954325,
-    "ast_hash": "9472f30373765ff260c6df3b380ab7f3",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2g-evidence/extra_mobile_synced_claim.png": {
-    "mtime": 1796668514.6262033,
-    "seen": 1796670983.9543266,
-    "ast_hash": "b1b79880952e2d576985a548629187c9",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2g-evidence/extra_snakes_live_emu.png": {
-    "mtime": 1796668735.0035899,
-    "seen": 1796670983.9543304,
-    "ast_hash": "edc52c435b149d42c6f0b5859a15a391",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2g-evidence/extra_snakes_live_mob.png": {
-    "mtime": 1796668758.6369824,
-    "seen": 1796670983.954332,
-    "ast_hash": "b087aad7a0b26dcb327a69131fb50c3c",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2g-evidence/extra_valid_targets_highlighted.png": {
-    "mtime": 1796668422.6984086,
-    "seen": 1796670983.9543338,
-    "ast_hash": "8bca64a1f0a7e04d4fa1bbc12d188c83",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2g-evidence/reference-frames/ref_00_initial.png": {
-    "mtime": 1796670411.3568869,
-    "seen": 1796670983.954335,
-    "ast_hash": "1fc822fd7648fd8dec2b122413648057",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2g-evidence/reference-frames/ref_03_valid_targets.png": {
-    "mtime": 1796670411.5314066,
-    "seen": 1796670983.954337,
-    "ast_hash": "6cd46ab351b7965eb6ff1fe75471fb8c",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2g-evidence/reference-frames/ref_04_claim_single.png": {
-    "mtime": 1796670411.704809,
-    "seen": 1796670983.9543383,
-    "ast_hash": "0f253c300b5ebf0d0b6df69c19e6ac9d",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2g-evidence/reference-frames/ref_12_duo.png": {
-    "mtime": 1796670411.8844247,
-    "seen": 1796670983.9543395,
-    "ast_hash": "0d848025e9d6e6c5430dd12d2a32593f",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2g-evidence/reference-frames/ref_29_trio.png": {
-    "mtime": 1796670412.0502894,
-    "seen": 1796670983.9543412,
-    "ast_hash": "586925e634176674ecc545814f80bfd0",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2g-evidence/reference-frames/ref_48_midgame.png": {
-    "mtime": 1796670412.2206376,
-    "seen": 1796670983.9543424,
-    "ast_hash": "2179c660ca90cb45235d853497f60ca1",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2g-evidence/reference-frames/ref_56_near_win.png": {
-    "mtime": 1796670412.3968868,
-    "seen": 1796670983.9543438,
-    "ast_hash": "42614e2724323bc790ade6788f91fb5a",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2g-evidence/reference-frames/ref_57_triango.png": {
-    "mtime": 1796670412.57726,
-    "seen": 1796670983.9543452,
-    "ast_hash": "f6c56959be0ff3d444a75034590127a4",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2g-evidence/reference-frames/ref_58_winner.png": {
-    "mtime": 1796670412.756214,
-    "seen": 1796670983.954347,
-    "ast_hash": "3db771f876510c94c89db0f8159cf65c",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2g-evidence/reference-frames/ref_58_winner_real.png": {
-    "mtime": 1796670446.842613,
-    "seen": 1796670983.9543483,
-    "ast_hash": "bb736c2d8fbf186a8e7b7773685e1650",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2h-evidence/01_chat_to_game_picker.png": {
-    "mtime": 1796671406.526152,
-    "seen": 1796671657.9274166,
-    "ast_hash": "c3d6d025945fbe2164b16b3f99b2b89d",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2h-evidence/02_board_size_picker.png": {
-    "mtime": 1796671408.0037389,
-    "seen": 1796671657.9274192,
-    "ast_hash": "e389bc1853e3346f72b29ac62c1317c9",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2h-evidence/03_lobby_waiting_61pegs.png": {
-    "mtime": 1796671411.4720416,
-    "seen": 1796671657.9274209,
-    "ast_hash": "335f4a0117ccfcb92cd058e8707db55e",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2h-evidence/04_sound_muted.png": {
-    "mtime": 1796671445.2088656,
-    "seen": 1796671657.9274228,
-    "ast_hash": "68e9d40966ad1a5b380c57aeded20ce2",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2h-evidence/05_how_to_play_dialog.png": {
-    "mtime": 1796671447.1335,
-    "seen": 1796671657.9274242,
-    "ast_hash": "1561d39d2c817db06019cfb6c9341476",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2h-evidence/06_return_to_chat.png": {
-    "mtime": 1796671450.292931,
-    "seen": 1796671657.9274259,
-    "ast_hash": "f357fcbdbc2b1eabcb17c14d9f45b8f5",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2h-evidence/07_lobby_waiting_37pegs.png": {
-    "mtime": 1796671615.079388,
-    "seen": 1796671657.9274273,
-    "ast_hash": "1731c96df738f3a1161f390cc237a28c",
-    "semantic_hash": ""
-  },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/trianglechain/TriangleChainBotEngine.java": {
     "mtime": 1796700831.6287377,
     "seen": 1796701394.228513,
@@ -2249,54 +2051,6 @@
     "ast_hash": "d9fe8c65f8fc74df37e69f7eee1a845c",
     "semantic_hash": ""
   },
-  "QuackyAndroid/phase-ui-2j-evidence/01_offline_opponent_choice.png": {
-    "mtime": 1796701067.3994668,
-    "seen": 1796701394.229279,
-    "ast_hash": "f9e7ed7cc3489686cf28b7613fd11947",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2j-evidence/02_difficulty_selection.png": {
-    "mtime": 1796701103.137073,
-    "seen": 1796701394.2292807,
-    "ast_hash": "3ae9fb2c9a65875883ef43dc5cdef1d5",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2j-evidence/03_easy_bot_match.png": {
-    "mtime": 1796701134.2139566,
-    "seen": 1796701394.2292824,
-    "ast_hash": "8046562aa058d054aee23a99ad8511ad",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2j-evidence/04_medium_bot_match.png": {
-    "mtime": 1796701221.4344258,
-    "seen": 1796701394.2292838,
-    "ast_hash": "77ee48cda9b145783523bb2a9a71390a",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2j-evidence/05_high_bot_match.png": {
-    "mtime": 1796701234.166552,
-    "seen": 1796701394.2292855,
-    "ast_hash": "d7c19c6861ee5414b3ec63ea69d382a4",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2j-evidence/06_human_and_bot_turn.png": {
-    "mtime": 1796701164.078809,
-    "seen": 1796701394.229287,
-    "ast_hash": "43f35b8535e3b67fafe0b0d6350aaaad",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2j-evidence/07_score_update_and_claim.png": {
-    "mtime": 1796701302.8824856,
-    "seen": 1796701394.2292883,
-    "ast_hash": "946d29f933cbeebee344d1fa0551fd66",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2j-evidence/10_exit_back_to_chat.png": {
-    "mtime": 1796701168.6696916,
-    "seen": 1796701394.22929,
-    "ast_hash": "d381a6cb5f7f3a2a054a7dca799d8767",
-    "semantic_hash": ""
-  },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/GameSetupActivity.java": {
     "mtime": 1797796669.6339664,
     "seen": 1797796988.7602348,
@@ -2315,424 +2069,10 @@
     "ast_hash": "ad0e6c68703820229e89b5d5724e2efe",
     "semantic_hash": ""
   },
-  "QuackyAndroid/phase-ui-2k-evidence/01_game_lobby.png": {
-    "mtime": 1796702463.7011073,
-    "seen": 1796702719.982604,
-    "ast_hash": "02284064538436d1fa7c2d57e1450dee",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-evidence/02_tc_mode_select.png": {
-    "mtime": 1796702512.351014,
-    "seen": 1796702719.9826062,
-    "ast_hash": "4d21b823dfcac489d28685ed876ec3b7",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-evidence/03_tc_board_select.png": {
-    "mtime": 1796702539.735036,
-    "seen": 1796702719.982608,
-    "ast_hash": "038e25cb9df17db64e4459ead83f2151",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-evidence/04_tc_difficulty_select.png": {
-    "mtime": 1796702564.5531294,
-    "seen": 1796702719.9826105,
-    "ast_hash": "2ce8c6f00638b9e4b6d803a33f2259ed",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-evidence/05_tc_bot_61_match.png": {
-    "mtime": 1796702569.163377,
-    "seen": 1796702719.9826124,
-    "ast_hash": "6db4bc3b19d1bf45af23b827a4681e9f",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-evidence/06_tc_bot_37_match.png": {
-    "mtime": 1796702599.3322523,
-    "seen": 1796702719.9826143,
-    "ast_hash": "394a218a8d001874153bffd419775850",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-evidence/07_tc_multiplayer_board_flow.png": {
-    "mtime": 1796702538.0458286,
-    "seen": 1796702719.9826157,
-    "ast_hash": "47a568367d6795f02f0aa419e2461183",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-evidence/08_tictactoe_setup.png": {
-    "mtime": 1796702509.1439633,
-    "seen": 1796702719.9826176,
-    "ast_hash": "2543022163857e2ed35fd42524a3bdd1",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-evidence/09_snake_setup.png": {
-    "mtime": 1796702510.7232242,
-    "seen": 1796702719.9826193,
-    "ast_hash": "31792fc52dbc0ad519fb3e72a0a74820",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-evidence/10_back_and_cancel.png": {
-    "mtime": 1796702605.1243882,
-    "seen": 1796702719.9826214,
-    "ast_hash": "69a3285faadd6ebd7ad71d0ed0d2f3b8",
-    "semantic_hash": ""
-  },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/trianglechain/TriangleChainComboView.java": {
     "mtime": 1796722624.129395,
     "seen": 1796723123.5905547,
     "ast_hash": "cf6b9ddc38f6ae27864159bb803ee2dd",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/emu_00_launch.png": {
-    "mtime": 1796703094.8346958,
-    "seen": 1796723123.5913687,
-    "ast_hash": "aa51755a0f38c94c66512916d2160e33",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/emu_01_chat.png": {
-    "mtime": 1796703710.0833032,
-    "seen": 1796723123.5913708,
-    "ast_hash": "53a09bc83fa2d8446875f70a696c8e54",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/emu_02_sayan_chat.png": {
-    "mtime": 1796703851.1708753,
-    "seen": 1796723123.5913725,
-    "ast_hash": "68f37e9ff6dc45f55eeaf918f977924b",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/emu_03_tc_active.png": {
-    "mtime": 1796704059.3675616,
-    "seen": 1796723123.5913744,
-    "ast_hash": "47f16937ffa1c69e3561088156a6e1c1",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/mp_01_phys_tc_mode_online.png": {
-    "mtime": 1796703886.6843026,
-    "seen": 1796723123.591376,
-    "ast_hash": "0296f5ae67c90249447cd1ed6a67daf4",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/mp_02_phys_challenge_sent.png": {
-    "mtime": 1796703917.4102254,
-    "seen": 1796723123.5913777,
-    "ast_hash": "f517b5637950982a453b5fccfe2ed63d",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/mp_03_emu_challenge_received.png": {
-    "mtime": 1796703921.9635158,
-    "seen": 1796723123.5913792,
-    "ast_hash": "e5e334c736e3a44a34a504bee0013897",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/mp_04_phys_match_started.png": {
-    "mtime": 1796703995.7520757,
-    "seen": 1796723123.5913808,
-    "ast_hash": "7c05c442f560b7a6be0c3e1b7b6f5f8b",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/mp_05_emu_match_started.png": {
-    "mtime": 1796703991.211988,
-    "seen": 1796723123.5913823,
-    "ast_hash": "db9705eee769d511c1fe7ca86a42a915",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/mp_06_phys_move1.png": {
-    "mtime": 1796704088.0721636,
-    "seen": 1796723123.5913835,
-    "ast_hash": "3e43e5e23c741095efc36482396fe739",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/mp_07_emu_move1_sync.png": {
-    "mtime": 1796704088.9462504,
-    "seen": 1796723123.5913851,
-    "ast_hash": "cc9de70c24e369d85ef224f94010d302",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/phys_00_launch.png": {
-    "mtime": 1796703093.6304476,
-    "seen": 1796723123.5913863,
-    "ast_hash": "9ec6eef2116d219116316869aab13738",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/phys_01_chat.png": {
-    "mtime": 1796703110.5984788,
-    "seen": 1796723123.591388,
-    "ast_hash": "f8039a6228a819b823aa331d5e506023",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/phys_02_attach.png": {
-    "mtime": 1796703408.2809982,
-    "seen": 1796723123.5913892,
-    "ast_hash": "731d129a44d368cd96fd6f189c6f9853",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/phys_03_game_lobby.png": {
-    "mtime": 1796703471.860175,
-    "seen": 1796723123.5913906,
-    "ast_hash": "8f267561cc42dc2c55065868012288a8",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/phys_04_tc_mode.png": {
-    "mtime": 1796703509.9390981,
-    "seen": 1796723123.5913923,
-    "ast_hash": "55268725e69abff4117e06da01cfcba4",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/phys_05_tc_board.png": {
-    "mtime": 1796703557.1731236,
-    "seen": 1796723123.5913937,
-    "ast_hash": "8f4cfe9bc125e8e37dcc4428fe0f3958",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/phys_06_tc_difficulty.png": {
-    "mtime": 1796703708.4935327,
-    "seen": 1796723123.5913954,
-    "ast_hash": "5292284c9b975c82fee8e215aa05ea38",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/phys_07_tc_bot_37_match.png": {
-    "mtime": 1796703754.665543,
-    "seen": 1796723123.5913966,
-    "ast_hash": "5cbd3d9491152733f8384e54b6c55cd6",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/phys_08_chats_list.png": {
-    "mtime": 1796703809.1643956,
-    "seen": 1796723123.5913982,
-    "ast_hash": "0241963b9598d52c01c99ea9405afa9e",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/phys_09_devb_chat.png": {
-    "mtime": 1796703854.9650555,
-    "seen": 1796723123.5913994,
-    "ast_hash": "ba096171454505dfa28512c963175c9e",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/phys_10_tc_active.png": {
-    "mtime": 1796704058.6674802,
-    "seen": 1796723123.5914009,
-    "ast_hash": "663c83dfd6ba25c70333f53d4f77f331",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/phys_check.png": {
-    "mtime": 1796703666.805773,
-    "seen": 1796723123.5914023,
-    "ast_hash": "018ed06793e72abbff42a8e0742591ac",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_emu_01_home.png": {
-    "mtime": 1796720940.3435953,
-    "seen": 1796723123.5914037,
-    "ast_hash": "9c1734b8fa7d191c4a09d847792a5ff5",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_emu_02_chat.png": {
-    "mtime": 1796720961.3958192,
-    "seen": 1796723123.5914054,
-    "ast_hash": "0d837139da3d799877d5f3538979718a",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_emu_03_game_lobby.png": {
-    "mtime": 1796721373.8467681,
-    "seen": 1796723123.5914066,
-    "ast_hash": "a6c981f2a998e5125f0fb0ddbf204b5e",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_emu_04_cancel_returned.png": {
-    "mtime": 1796721386.8243434,
-    "seen": 1796723123.591408,
-    "ast_hash": "41c43f5a71a1e7c8731be06e78109e6e",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_mp_01_check.png": {
-    "mtime": 1796721098.4771926,
-    "seen": 1796723123.5914094,
-    "ast_hash": "84a719c5de432bbe61f63638f2f5e43c",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_mp_02_challenge_sent.png": {
-    "mtime": 1796721122.0171373,
-    "seen": 1796723123.5914106,
-    "ast_hash": "813b0754145259a3a48c6fada8c6841a",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_mp_03_emu_challenge_received.png": {
-    "mtime": 1796721122.4035826,
-    "seen": 1796723123.5914123,
-    "ast_hash": "fe4b5b55c942b7b40f10be9c6f314d28",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_mp_04_phys_started.png": {
-    "mtime": 1796721166.38823,
-    "seen": 1796723123.5914137,
-    "ast_hash": "650093c60dbc5ba57e158f80d5489ff8",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_mp_05_emu_started.png": {
-    "mtime": 1796721166.8005931,
-    "seen": 1796723123.5914154,
-    "ast_hash": "e09afab0a965086e47f1b4bef918f4c9",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_mp_06_phys_select_peg.png": {
-    "mtime": 1796721187.9584632,
-    "seen": 1796723123.5914168,
-    "ast_hash": "3dc3c80993ec229253b1e053bf39316a",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_mp_07_phys_move1.png": {
-    "mtime": 1796721209.2466743,
-    "seen": 1796723123.5914183,
-    "ast_hash": "8780701657ebdd1aac38f398c32d1147",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_mp_08_emu_move1_sync.png": {
-    "mtime": 1796721209.703852,
-    "seen": 1796723123.59142,
-    "ast_hash": "70eff96314e513f4d94e503909deab67",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_mp_09_emu_select_peg.png": {
-    "mtime": 1796721241.0349553,
-    "seen": 1796723123.5914214,
-    "ast_hash": "e77d1348c4181cca4d589e20686e5adc",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_mp_10_emu_move2.png": {
-    "mtime": 1796721262.1552489,
-    "seen": 1796723123.591423,
-    "ast_hash": "5f94c34b395264b82cf33f924537f257",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_mp_11_phys_move2_sync.png": {
-    "mtime": 1796721262.6372151,
-    "seen": 1796723123.5914245,
-    "ast_hash": "9ed2551720d0473e55f2e5f8d79207fa",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_mp_12_emu_resign_dialog.png": {
-    "mtime": 1796721284.1031659,
-    "seen": 1796723123.591426,
-    "ast_hash": "c2e087bf957aeb6961d10dc31399ccb2",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_mp_13_phys_win.png": {
-    "mtime": 1796721305.9775765,
-    "seen": 1796723123.5914273,
-    "ast_hash": "a933ae20e0faa689224bcb6391bbba5a",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_mp_14_emu_chat_returned.png": {
-    "mtime": 1796721306.5112393,
-    "seen": 1796723123.5914288,
-    "ast_hash": "bd4b7ba9d3a748debd1e422baa8ae1e6",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_mp_15_phys_chat_returned.png": {
-    "mtime": 1796721329.3666975,
-    "seen": 1796723123.5914304,
-    "ast_hash": "280b556d6855dfd50f9edb5f5f0a01ed",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_mp_16_ttt_phys_sent.png": {
-    "mtime": 1796721347.4109995,
-    "seen": 1796723123.591432,
-    "ast_hash": "2c2f0c8591fa8cd3f6e0a8db39948210",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_mp_17_ttt_emu_received.png": {
-    "mtime": 1796721347.8898754,
-    "seen": 1796723123.5914335,
-    "ast_hash": "0674363d31a277624bfabce45d94e88f",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_phys_01_home.png": {
-    "mtime": 1796720940.026417,
-    "seen": 1796723123.591435,
-    "ast_hash": "8b59ec187b086e7d7900ea1e5fd79716",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_phys_02_chat.png": {
-    "mtime": 1796720961.0706604,
-    "seen": 1796723123.5914366,
-    "ast_hash": "48e39a194dbe63c3c6453dbf612d9554",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_phys_03_attach.png": {
-    "mtime": 1796720989.9023666,
-    "seen": 1796723123.591438,
-    "ast_hash": "581abb1b36970607f7414abbd05d6ddc",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_phys_04_game_lobby.png": {
-    "mtime": 1796721004.5192974,
-    "seen": 1796723123.5914397,
-    "ast_hash": "2b2f190bc7892a279b7a20300b5da60b",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_phys_05_ttt_mode.png": {
-    "mtime": 1796721021.0404131,
-    "seen": 1796723123.5914412,
-    "ast_hash": "b6f3ed8b496a191d4605094e582610ce",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_phys_06_snake_mode.png": {
-    "mtime": 1796721023.8208725,
-    "seen": 1796723123.5914426,
-    "ast_hash": "6ca537f2cb387c95b17f6d9018b2def6",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_phys_07_tc_mode.png": {
-    "mtime": 1796721026.608086,
-    "seen": 1796723123.591444,
-    "ast_hash": "568208f1cd75f521b77168f62efc9549",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_phys_08_tc_board.png": {
-    "mtime": 1796721045.4112923,
-    "seen": 1796723123.5914454,
-    "ast_hash": "2b0a2d27912e28abf139e426fcbeca12",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_phys_09_tc_difficulty_restored.png": {
-    "mtime": 1796721063.797261,
-    "seen": 1796723123.5914469,
-    "ast_hash": "9d4b639e2a201dd761a0716e95d8aa41",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2k-regression-evidence/reg_phys_10_tc_bot_match.png": {
-    "mtime": 1796721081.9061868,
-    "seen": 1796723123.5914483,
-    "ast_hash": "7ef4cd027636f72394e84b57a2484aba",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2l-evidence/01_normal_board.png": {
-    "mtime": 1796722513.0846455,
-    "seen": 1796723123.5914497,
-    "ast_hash": "1e6bd6f37abb1ec8984358f7960ac99d",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2l-evidence/02_duo_combo.png": {
-    "mtime": 1796722688.4420948,
-    "seen": 1796723123.5914512,
-    "ast_hash": "83b25f03e631c7d74b3a78bbeffce453",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2l-evidence/05_winner_overlay.png": {
-    "mtime": 1796722983.8023982,
-    "seen": 1796723123.5914526,
-    "ast_hash": "6fa30ec1c00c7cd2b361263e10492c01",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2l-evidence/07_replay_fresh_board.png": {
-    "mtime": 1796723032.628055,
-    "seen": 1796723123.5914543,
-    "ast_hash": "7a74e145953dcbea3a969d8f8a0651e3",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2l-evidence/08_home_returned.png": {
-    "mtime": 1796723079.2795286,
-    "seen": 1796723123.5914557,
-    "ast_hash": "df5eb4b4b33289895918bc19abbf797a",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/trianglechain/TriangleChainTokenFlightView.java": {
@@ -2747,88 +2087,10 @@
     "ast_hash": "f8584e25f497849024be274bd8792452",
     "semantic_hash": ""
   },
-  "QuackyAndroid/phase-ui-2n-evidence/01_normal_61_board.png": {
-    "mtime": 1796724722.886631,
-    "seen": 1796725051.9473758,
-    "ast_hash": "ff73cfb7cdb120f2bf129137fcdaaf76",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2n-evidence/02_normal_37_board.png": {
-    "mtime": 1796724778.853496,
-    "seen": 1796725051.9473774,
-    "ast_hash": "dc70fa607b1382e82522e613326a662c",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2n-evidence/03_p1_duo_mid_flight.png": {
-    "mtime": 1796724913.1730428,
-    "seen": 1796725051.9473789,
-    "ast_hash": "3f7e911a34786a7627382d4db8329eae",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2n-evidence/04_p1_duo_arc_approach.png": {
-    "mtime": 1796724913.190311,
-    "seen": 1796725051.9473805,
-    "ast_hash": "5734601729faee7bd30f3999d1cb3934",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2n-evidence/05_p1_duo_landed_and_bot_waiting.png": {
-    "mtime": 1796724913.2078023,
-    "seen": 1796725051.9473815,
-    "ast_hash": "f68d98cd6bc446bdb69cce8b0a68a2c0",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2n-evidence/06_p2_apex_depletion_and_bot_move.png": {
-    "mtime": 1796724913.2995005,
-    "seen": 1796725051.9473827,
-    "ast_hash": "3c044a83596de78f6a3a898cc970a292",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2n-evidence/07_exit_clean.png": {
-    "mtime": 1796725005.344602,
-    "seen": 1796725051.9473839,
-    "ast_hash": "f0322894c45a0b5d5c24410406e12592",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2n-evidence/duo_flight.mp4": {
-    "mtime": 1796724888.2892742,
-    "seen": 1796725051.9474041,
-    "ast_hash": "fffa8edf01bf53bc77e8ad4c9e1d72c2",
-    "semantic_hash": ""
-  },
   "QuackyAndroid/app/src/test/java/com/zez/app/games/trianglechain/TriangleChainAudioManagerTest.java": {
     "mtime": 1796725614.2282913,
     "seen": 1796725918.1729338,
     "ast_hash": "b71d3eb1bbf80d7edb37c82c3ec89475",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2o-evidence/01_p1_tray_glow_and_initial.png": {
-    "mtime": 1796725719.2071762,
-    "seen": 1796725918.1734679,
-    "ast_hash": "7fae9478ec63054dc35d13226dfee95f",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2o-evidence/02_audio_settings_dialog.png": {
-    "mtime": 1796725719.3169765,
-    "seen": 1796725918.173469,
-    "ast_hash": "c62e8cf3e048fb85b4bc85123f36d7a3",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2o-evidence/03_music_enabled_dialog.png": {
-    "mtime": 1796725802.236257,
-    "seen": 1796725918.1734705,
-    "ast_hash": "f369c9e32fa2901cab927ed9f5456953",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2o-evidence/04_p2_tray_glow_bot_thinking.png": {
-    "mtime": 1796725802.3351028,
-    "seen": 1796725918.1734717,
-    "ast_hash": "154c85b3992e364e5e184bafb539c5a3",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2o-evidence/05_exit_audio_stopped.png": {
-    "mtime": 1796725862.612991,
-    "seen": 1796725918.173473,
-    "ast_hash": "0f6e2843bdb894e149231ad592607409",
     "semantic_hash": ""
   },
   "QuackyAndroid/app/src/main/res/raw/tc_bgm_marimba_loop.wav": {
@@ -2909,54 +2171,6 @@
     "ast_hash": "9f925a208c165003e90a27e625bbad17",
     "semantic_hash": ""
   },
-  "QuackyAndroid/phase-ui-2p-evidence/01_setup_ttt_mode.png": {
-    "mtime": 1796727211.9877455,
-    "seen": 1796727327.8289754,
-    "ast_hash": "df5469d55219f614055776b8daff6f24",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2p-evidence/02_setup_ttt_difficulty.png": {
-    "mtime": 1796727214.0079658,
-    "seen": 1796727327.828977,
-    "ast_hash": "3cb30931c71e6f8922f9b1e8fb678cb8",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2p-evidence/03_ttt_easy_match.png": {
-    "mtime": 1796727182.9078572,
-    "seen": 1796727327.828979,
-    "ast_hash": "c58d9ce6b9b51c8320cd9a4a9a2fe84c",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2p-evidence/03_ttt_hard_match.png": {
-    "mtime": 1796727217.1541286,
-    "seen": 1796727327.8289804,
-    "ast_hash": "e70c3a9dec25b15202e13e1e5cbc908b",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2p-evidence/04_ttt_bot_thinking.png": {
-    "mtime": 1796727226.387685,
-    "seen": 1796727327.8289824,
-    "ast_hash": "2cd17d52435126edf5409629d7ac59a1",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2p-evidence/06_ttt_replay_fresh.png": {
-    "mtime": 1796727235.6041727,
-    "seen": 1796727327.8289855,
-    "ast_hash": "041bbd9836627ab7b3444a60893266f8",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2p-evidence/07_ttt_draw.png": {
-    "mtime": 1796727257.0532107,
-    "seen": 1796727327.828987,
-    "ast_hash": "8d747cca4d1e0f0739afb869c58a5349",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2p-evidence/08_ttt_exit_chat.png": {
-    "mtime": 1796727259.8258,
-    "seen": 1796727327.8289883,
-    "ast_hash": "8e9ba8a73306e1587ccf30be0b1034b0",
-    "semantic_hash": ""
-  },
   "QuackyAndroid/app/src/main/java/com/zez/app/games/snakesladders/SnakesLaddersLocalEngine.java": {
     "mtime": 1796728329.7710378,
     "seen": 1796728777.3883555,
@@ -2967,66 +2181,6 @@
     "mtime": 1796728378.4661353,
     "seen": 1796728777.388619,
     "ast_hash": "28c83d8f561d4731315f909e9df81727",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2p-evidence/05_ttt_win_line.png": {
-    "mtime": 1796727647.2058837,
-    "seen": 1796728777.3897486,
-    "ast_hash": "af7d2739a6df7b7bff86f1fafa59726a",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2q-evidence/02_setup_sl_mode.png": {
-    "mtime": 1796728539.7517614,
-    "seen": 1796728777.3897595,
-    "ast_hash": "771521a99835cf6edde7081a2e3a0f3d",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2q-evidence/03_setup_sl_difficulty.png": {
-    "mtime": 1796728542.0057602,
-    "seen": 1796728777.3897617,
-    "ast_hash": "d8cddc1c190be99fd4117fa8d4e818d5",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2q-evidence/04_sl_bot_match_start.png": {
-    "mtime": 1796728587.082528,
-    "seen": 1796728777.3897643,
-    "ast_hash": "00e7060fd1df39b22e5937219904b92e",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2q-evidence/05_sl_human_rolling.png": {
-    "mtime": 1796728604.560505,
-    "seen": 1796728777.3897667,
-    "ast_hash": "f1cf7840be170f40edad557b2bba47d4",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2q-evidence/06_sl_bot_thinking.png": {
-    "mtime": 1796728607.7204428,
-    "seen": 1796728777.3897693,
-    "ast_hash": "d6d8815d1c0b7ed4a5d01e78a53b91d5",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2q-evidence/07_sl_midgame_board.png": {
-    "mtime": 1796728648.6341376,
-    "seen": 1796728777.3897715,
-    "ast_hash": "53d9cb86f3cb1c503b1e81f575cc9159",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2q-evidence/08_sl_result_overlay.png": {
-    "mtime": 1796728709.892991,
-    "seen": 1796728777.3897734,
-    "ast_hash": "8b1c3cf952b078dfe0d7a7d5785d79ff",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2q-evidence/09_sl_replay_fresh.png": {
-    "mtime": 1796728729.0269442,
-    "seen": 1796728777.3897753,
-    "ast_hash": "bcd078cbe480ca56e4ba9747cb0ed8e9",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/phase-ui-2q-evidence/10_sl_exit_chat.png": {
-    "mtime": 1796728815.600757,
-    "seen": 1797165540.6141677,
-    "ast_hash": "d64f51aa8e4493a3cc5e85becd99662d",
     "semantic_hash": ""
   },
   "Zez-Backend/src/config/corsConfig.js": {
@@ -3041,82 +2195,10 @@
     "ast_hash": "bae73ff8740c4259ca6a140dfc8e77b3",
     "semantic_hash": ""
   },
-  "QuackyAndroid/final-regression-evidence/02_tc_bot_active.png": {
-    "mtime": 1796737962.3949373,
-    "seen": 1797165540.6138513,
-    "ast_hash": "5311adc32fa247822b137f2124e3233a",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/final-release-evidence/01_phys_v78_lobby.png": {
-    "mtime": 1796739164.6293797,
-    "seen": 1797165540.6138532,
-    "ast_hash": "daca99931c8965318251149fac496ac4",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/final-release-evidence/02_phys_v78_ttt_bot.png": {
-    "mtime": 1796739201.5265133,
-    "seen": 1797165540.613855,
-    "ast_hash": "47a03b789dac72543aa4e533cac93b67",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/final-release-evidence/03_phys_v78_sl_bot.png": {
-    "mtime": 1796739231.1402068,
-    "seen": 1797165540.613857,
-    "ast_hash": "e9749ebd3d9d14b743781c5a544f06af",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/final-release-evidence/04_mp_ttt_phys.png": {
-    "mtime": 1796739375.3074644,
-    "seen": 1797165540.6138587,
-    "ast_hash": "0278997a54cabb8e7bb23815c0658062",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/final-release-evidence/05_mp_ttt_emu.png": {
-    "mtime": 1796739376.6369748,
-    "seen": 1797165540.6138606,
-    "ast_hash": "b6d8aef7031e2d0061a9c06b5d8c14e7",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/final-release-evidence/06_mp_ttt_ended_emu.png": {
-    "mtime": 1796739510.257118,
-    "seen": 1797165540.613862,
-    "ast_hash": "6751e36d90fa324b2f046147d1d9a34c",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/physical-device-validation-evidence/01_phys_game_lobby.png": {
-    "mtime": 1796738616.7478201,
-    "seen": 1797165540.6141698,
-    "ast_hash": "13d6e4d3d8d3692635d64c2c143a527c",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/physical-device-validation-evidence/02_phys_tc_37_bot_start.png": {
-    "mtime": 1796738666.4636805,
-    "seen": 1797165540.614172,
-    "ast_hash": "f2927ac13afe781e6e07a83cdd237574",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/physical-device-validation-evidence/03_phys_tc_37_played.png": {
-    "mtime": 1796738761.6208444,
-    "seen": 1797165540.614174,
-    "ast_hash": "712865553743e7fa22112269866d24ff",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/physical-device-validation-evidence/04_phys_ttt_setup_installed_apk.png": {
-    "mtime": 1796738800.9869208,
-    "seen": 1797165540.614176,
-    "ast_hash": "bde95bdf6b5a376f8f1d4bef202cffbf",
-    "semantic_hash": ""
-  },
-  "QuackyAndroid/physical-device-validation-evidence/05_phys_sl_setup_installed_apk.png": {
-    "mtime": 1796738803.395811,
-    "seen": 1797165540.6141777,
-    "ast_hash": "8eb59dca98ad95ff535291649475cdb9",
-    "semantic_hash": ""
-  },
   "Zez/app/src/main/java/com/zez/manager/util/CallLogDbHelper.java": {
-    "mtime": 1797579606.73694,
-    "seen": 1797580118.7068684,
-    "ast_hash": "225abd042f679aeec59524246b2b2043",
+    "mtime": 1798173569.6777499,
+    "seen": 1798173987.3658364,
+    "ast_hash": "7b8ff1d02781fe0a0eae0c507f2129e7",
     "semantic_hash": ""
   },
   "Zez/app/src/test/java/com/zez/manager/CallLogDbHelperTest.java": {
@@ -3252,15 +2334,15 @@
     "semantic_hash": ""
   },
   "Zez-Backend/src/public/chat/index.html": {
-    "mtime": 1797786173.367908,
-    "seen": 1797786496.1905067,
-    "ast_hash": "08912640988b3d5ea4340b5634aa5c76",
+    "mtime": 1798516768.3692663,
+    "seen": 1798516928.73883,
+    "ast_hash": "cf7434901af5024cf946e934da4d77b3",
     "semantic_hash": ""
   },
   "Zez-Backend/src/public/home/index.html": {
-    "mtime": 1797780455.2715292,
-    "seen": 1797780489.9889376,
-    "ast_hash": "48de90fe2204a9425aa2c5f3fbcce48a",
+    "mtime": 1798211243.1169631,
+    "seen": 1798211277.7837005,
+    "ast_hash": "ab1df7c1ee4231b80d6fce764098831b",
     "semantic_hash": ""
   },
   "Zez-Backend/src/public/home/images/quacky-logo.png": {
@@ -3335,10 +2417,154 @@
     "ast_hash": "121873e858dfe12f66dd286a19c98dbb",
     "semantic_hash": ""
   },
+  "Zez/app/src/main/java/com/zez/manager/util/LocalCryptoHelper.java": {
+    "mtime": 1798173504.1835215,
+    "seen": 1798173987.3658457,
+    "ast_hash": "47fda510f2823f0467d4e9fae2666f6e",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/receiver/SmsReceiver.java": {
+    "mtime": 1798184685.9854672,
+    "seen": 1798185188.4398334,
+    "ast_hash": "b9e91d364a887f584294045fca531ec4",
+    "semantic_hash": ""
+  },
+  "Zez/app/src/main/java/com/zez/manager/util/SmsDbHelper.java": {
+    "mtime": 1798203128.7045841,
+    "seen": 1798203796.5875177,
+    "ast_hash": "64db898e2443c63511efce52d662abbd",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/src/public/chat/assets/index-TN2l3Wmw.js": {
+    "mtime": 1798516768.3692663,
+    "seen": 1798516928.7385972,
+    "ast_hash": "e5813d1d5c28febc9e6dcfe3ae0356bc",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/web-chat/package.json": {
+    "mtime": 1798211544.7346637,
+    "seen": 1798516928.7386591,
+    "ast_hash": "2da28ec5dd8328e685a674d7c9030161",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/web-chat/public/callEngine.js": {
+    "mtime": 1797785214.3587518,
+    "seen": 1798516928.7386603,
+    "ast_hash": "da3f6f9b0f656d04a23c0fea722c2028",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/web-chat/public/qr.js": {
+    "mtime": 1797783867.2805831,
+    "seen": 1798516928.738662,
+    "ast_hash": "62979e9b77e55ce3f5b7aa0afe7dcdff",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/web-chat/src/App.jsx": {
+    "mtime": 1798516634.5573192,
+    "seen": 1798516928.7386632,
+    "ast_hash": "3c5f0bb6ae93f23953fdc4caa17c017b",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/web-chat/src/components/Avatar.jsx": {
+    "mtime": 1798516555.6913054,
+    "seen": 1798516928.7386642,
+    "ast_hash": "b609663f149c955d2dad77b44ec21c5f",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/web-chat/src/components/CallOverlay.jsx": {
+    "mtime": 1798516723.3356245,
+    "seen": 1798516928.7386656,
+    "ast_hash": "b416330f0d06c23abc44f558f5e0898d",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/web-chat/src/components/ChatThread.jsx": {
+    "mtime": 1798516634.1567545,
+    "seen": 1798516928.7386668,
+    "ast_hash": "9430735db907a615637c6566058fa0a1",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/web-chat/src/components/LinkedDevicesModal.jsx": {
+    "mtime": 1798516557.7155194,
+    "seen": 1798516928.7386677,
+    "ast_hash": "265ccc7a11f81f0b067c4026fc0c7ccc",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/web-chat/src/components/NewChatModal.jsx": {
+    "mtime": 1798516557.3175259,
+    "seen": 1798516928.7386692,
+    "ast_hash": "77d78ffeebc1a9f163de3b5fe679745d",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/web-chat/src/components/ProfileModal.jsx": {
+    "mtime": 1798516558.1169624,
+    "seen": 1798516928.7386703,
+    "ast_hash": "1e442bb8d4a30acf7c21adcd08897baf",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/web-chat/src/components/QrLogin.jsx": {
+    "mtime": 1798516556.115139,
+    "seen": 1798516928.7386715,
+    "ast_hash": "61a1e65be53a71255392b2d317a8ae8a",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/web-chat/src/components/Sidebar.jsx": {
+    "mtime": 1798516633.8050332,
+    "seen": 1798516928.7386727,
+    "ast_hash": "78c849df8ba263b2df5d6ad7574c257f",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/web-chat/src/components/TicTacToeModal.jsx": {
+    "mtime": 1798516556.917363,
+    "seen": 1798516928.7386742,
+    "ast_hash": "c83a7ee5f4a9742ff4e6b07e014370b8",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/web-chat/src/components/TickIcon.jsx": {
+    "mtime": 1798211622.3184469,
+    "seen": 1798516928.738675,
+    "ast_hash": "dd9a01489ffacae14c32492c72c66442",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/web-chat/src/lib/api.js": {
+    "mtime": 1798516504.3081684,
+    "seen": 1798516928.7386765,
+    "ast_hash": "6071e352a13ca71b367d2890a501a803",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/web-chat/src/main.jsx": {
+    "mtime": 1798211566.4359953,
+    "seen": 1798516928.7386775,
+    "ast_hash": "f491eb9d2ca83bfe148b840e3f29dd96",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/web-chat/vite.config.js": {
+    "mtime": 1798516503.4949374,
+    "seen": 1798516928.7386785,
+    "ast_hash": "e838379d9f8f1d752d7e002f1692618b",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/web-chat/index.html": {
+    "mtime": 1798516503.9151912,
+    "seen": 1798516928.738833,
+    "ast_hash": "022dc4cedc9420380168fe4b94e32d6e",
+    "semantic_hash": ""
+  },
+  "roadmap.md": {
+    "mtime": 1798516820.6862867,
+    "seen": 1798516928.738836,
+    "ast_hash": "6db545675f009b26b908b38429af255d",
+    "semantic_hash": ""
+  },
   "Zez-Backend/package-lock.json": {
     "mtime": 1796065876.511482,
     "seen": 1796188348.091891,
     "ast_hash": "4ec508dffa482c36d4e624928bc98071",
+    "semantic_hash": ""
+  },
+  "Zez-Backend/web-chat/package-lock.json": {
+    "mtime": 1798211627.8505776,
+    "seen": 1798516928.7388968,
+    "ast_hash": "5837133e167b60aaf33db58ba4ac9e72",
     "semantic_hash": ""
   }
 }
