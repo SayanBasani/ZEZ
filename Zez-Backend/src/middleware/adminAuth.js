@@ -93,19 +93,101 @@ function verifyAdminToken(token) {
   }
 }
 
+const ADMIN_COOKIE_NAME = "zez_admin_sid";
+const ADMIN_COOKIE_MAX_AGE = 7 * 24 * 60 * 60; // 7 days
+
+function parseCookies(cookieHeader) {
+  const out = {};
+  if (!cookieHeader || typeof cookieHeader !== "string") return out;
+  for (const part of cookieHeader.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx <= 0) continue;
+    const k = part.slice(0, idx).trim();
+    const v = part.slice(idx + 1).trim();
+    try {
+      out[k] = decodeURIComponent(v);
+    } catch {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+function isSecureRequest(req) {
+  const proto = String(req.headers?.["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase();
+  return Boolean(req.secure || proto === "https");
+}
+
+function setAdminCookie(req, res, token) {
+  const parts = [
+    `${ADMIN_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    "Path=/",
+    `Max-Age=${ADMIN_COOKIE_MAX_AGE}`,
+    "HttpOnly",
+    "SameSite=Strict",
+  ];
+  if (isSecureRequest(req)) {
+    parts.push("Secure");
+  }
+  res.append("Set-Cookie", parts.join("; "));
+}
+
+function clearAdminCookie(req, res) {
+  const parts = [
+    `${ADMIN_COOKIE_NAME}=`,
+    "Path=/",
+    "Max-Age=0",
+    "HttpOnly",
+    "SameSite=Strict",
+  ];
+  if (isSecureRequest(req)) {
+    parts.push("Secure");
+  }
+  res.append("Set-Cookie", parts.join("; "));
+}
+
+function isSameOriginCookieRequest(req) {
+  const method = String(req.method || "GET").toUpperCase();
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") return true;
+  const origin = req.get("origin");
+  if (!origin) return true;
+  try {
+    const originHost = new URL(origin).host.toLowerCase();
+    const reqHost = String(req.get("x-forwarded-host") || req.get("host") || "").split(",")[0].trim().toLowerCase();
+    return Boolean(reqHost && originHost === reqHost);
+  } catch {
+    return false;
+  }
+}
+
 function adminAuth(req, res, next) {
   const authHeader = req.get("authorization") || "";
   let token = null;
+  let viaCookie = false;
 
   const match = authHeader.match(/^Bearer\s+(\S+)$/i);
   if (match) {
     token = match[1];
+  } else {
+    const cookies = parseCookies(req.headers?.cookie || "");
+    if (cookies[ADMIN_COOKIE_NAME]) {
+      token = cookies[ADMIN_COOKIE_NAME];
+      viaCookie = true;
+    }
   }
 
   if (!token) {
     return res.status(401).json({
       success: false,
       error: "Admin authentication required. Missing token.",
+    });
+  }
+
+  if (viaCookie && !isSameOriginCookieRequest(req)) {
+    return res.status(403).json({
+      success: false,
+      code: "CSRF_BLOCKED",
+      error: "Cross-origin cookie mutation rejected.",
     });
   }
 
@@ -118,11 +200,15 @@ function adminAuth(req, res, next) {
   }
 
   req.admin = payload;
+  req.adminAuthSource = viaCookie ? "cookie" : "bearer";
   next();
 }
 
 module.exports = {
+  ADMIN_COOKIE_NAME,
   createAdminToken,
   verifyAdminToken,
+  setAdminCookie,
+  clearAdminCookie,
   adminAuth,
 };

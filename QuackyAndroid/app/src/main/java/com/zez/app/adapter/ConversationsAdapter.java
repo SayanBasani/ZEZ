@@ -35,8 +35,10 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
     }
 
     private static final String PAYLOAD_SELECTION = "selection_payload";
+    private static final String PAYLOAD_TYPING = "typing_payload";
 
     private final Set<String> selectedConversationIds = new HashSet<>();
+    private final Set<String> typingConversationIds = new HashSet<>();
     private boolean isSelectionMode = false;
     private final OnConversationClickListener listener;
     private OnAvatarClickListener avatarClickListener;
@@ -155,6 +157,30 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
         }
     }
 
+    public void setConversationTyping(String conversationId, boolean isTyping) {
+        if (conversationId == null) return;
+        boolean changed = isTyping
+                ? typingConversationIds.add(conversationId)
+                : typingConversationIds.remove(conversationId);
+        if (!changed) return;
+        List<ChatConversation> current = differ.getCurrentList();
+        for (int i = 0; i < current.size(); i++) {
+            ChatConversation c = current.get(i);
+            if (c != null && conversationId.equals(c.getConversationId())) {
+                notifyItemChanged(i, PAYLOAD_TYPING);
+                return;
+            }
+        }
+    }
+
+    public ChatConversation getConversationAt(int position) {
+        List<ChatConversation> current = differ.getCurrentList();
+        if (position >= 0 && position < current.size()) {
+            return current.get(position);
+        }
+        return null;
+    }
+
     @Override
     public long getItemId(int position) {
         List<ChatConversation> current = differ.getCurrentList();
@@ -226,13 +252,19 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position, @NonNull List<Object> payloads) {
+        holder.itemView.setTranslationX(0f);
         ChatConversation item = differ.getCurrentList().get(position);
         boolean isSelected = item.getConversationId() != null && selectedConversationIds.contains(item.getConversationId());
         if (!payloads.isEmpty() && payloads.contains(PAYLOAD_SELECTION)) {
             holder.bindSelection(isSelected);
             return;
         }
-        holder.bind(item, isSelected, this, listener, isoFormat, timeFormat, dateFormat);
+        boolean isTyping = item.getConversationId() != null && typingConversationIds.contains(item.getConversationId());
+        if (!payloads.isEmpty() && payloads.contains(PAYLOAD_TYPING)) {
+            holder.bindTypingAndPresence(item, isTyping);
+            return;
+        }
+        holder.bind(item, isSelected, isTyping, this, listener, isoFormat, timeFormat, dateFormat);
     }
 
     @Override
@@ -246,6 +278,7 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
         ImageView ivAvatar;
         TextView tvInitials;
         ImageView ivCheckBadge;
+        View viewOnlineDot;
         TextView tvName;
         TextView tvTime;
         ImageView ivTick;
@@ -262,6 +295,7 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
             ivAvatar = itemView.findViewById(R.id.iv_conv_avatar);
             tvInitials = itemView.findViewById(R.id.tv_conv_avatar_initials);
             ivCheckBadge = itemView.findViewById(R.id.iv_conv_check_badge);
+            viewOnlineDot = itemView.findViewById(R.id.view_conv_online_dot);
             tvName = itemView.findViewById(R.id.tv_conv_name);
             tvTime = itemView.findViewById(R.id.tv_conv_time);
             ivTick = itemView.findViewById(R.id.iv_conv_tick);
@@ -290,7 +324,36 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
             }
         }
 
-        void bind(ChatConversation item, boolean isSelected, ConversationsAdapter adapter, OnConversationClickListener listener, SimpleDateFormat isoFmt, SimpleDateFormat timeFmt, SimpleDateFormat dateFmt) {
+        void bindTypingAndPresence(ChatConversation item, boolean isTyping) {
+            if (viewOnlineDot != null) {
+                boolean showDot = isTyping || (item != null && item.isOnline());
+                viewOnlineDot.setVisibility(showDot ? View.VISIBLE : View.GONE);
+            }
+            if (isTyping && tvLastMessage != null) {
+                tvLastMessage.setText("typing...");
+                tvLastMessage.setTextColor(Color.parseColor("#22C55E"));
+                tvLastMessage.setTypeface(null, android.graphics.Typeface.BOLD_ITALIC);
+                if (ivTick != null) ivTick.setVisibility(View.GONE);
+            } else if (item != null && tvLastMessage != null) {
+                tvLastMessage.setTypeface(null, android.graphics.Typeface.NORMAL);
+                String rawLastMsg = item.getLastMessageText();
+                String lastMsg = "No messages yet";
+                if (rawLastMsg != null && !rawLastMsg.trim().isEmpty()) {
+                    com.zez.app.model.ChatMessage previewMsg = new com.zez.app.model.ChatMessage();
+                    previewMsg.setMessageText(rawLastMsg);
+                    lastMsg = previewMsg.getDisplaySnippet();
+                }
+                tvLastMessage.setText(lastMsg);
+                boolean markedUnread = com.zez.app.util.ChatPreferencesHelper.isConversationMarkedUnread(
+                        itemView.getContext(), item.getConversationId());
+                int textRes = (item.getUnreadCount() > 0 || markedUnread)
+                        ? R.color.theme_text_primary
+                        : R.color.theme_text_secondary;
+                tvLastMessage.setTextColor(itemView.getContext().getResources().getColor(textRes));
+            }
+        }
+
+        void bind(ChatConversation item, boolean isSelected, boolean isTyping, ConversationsAdapter adapter, OnConversationClickListener listener, SimpleDateFormat isoFmt, SimpleDateFormat timeFmt, SimpleDateFormat dateFmt) {
             String myUserId = com.zez.app.util.ChatPreferencesHelper.getUserId(itemView.getContext());
             String displayName;
             if (item.getOtherUserId() != null && item.getOtherUserId().equals(myUserId)) {
@@ -449,6 +512,7 @@ public class ConversationsAdapter extends RecyclerView.Adapter<ConversationsAdap
             if (ivPin != null) {
                 ivPin.setVisibility(isPinned ? View.VISIBLE : View.GONE);
             }
+            bindTypingAndPresence(item, isTyping);
 
             View avatarClickTarget = layoutAvatar != null ? layoutAvatar : ivAvatar;
             if (avatarClickTarget != null) {

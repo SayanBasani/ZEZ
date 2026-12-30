@@ -5,8 +5,17 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:gravity="start"
+    android:clipChildren="false"
+    android:clipToPadding="false"
     android:paddingHorizontal="16dp"
     android:paddingVertical="3dp">
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:clipChildren="false"
+        android:clipToPadding="false">
 
     <LinearLayout
         android:id="@+id/layout_msg_incoming_bubble"
@@ -108,8 +117,80 @@
                     android:src="@drawable/ic_play_circle"
                     app:tint="@android:color/white"
                     android:visibility="gone" />
+
+                <!-- Corner timestamp pill for media-only messages -->
+                <TextView
+                    android:id="@+id/tv_msg_incoming_media_time"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="bottom|end"
+                    android:layout_margin="6dp"
+                    android:background="@drawable/bg_media_time_pill"
+                    android:text="10:30 AM"
+                    android:textSize="10sp"
+                    android:textColor="@android:color/white"
+                    android:visibility="gone" />
             </androidx.cardview.widget.CardView>
         </FrameLayout>
+
+        <!-- Voice Note Waveform Player -->
+        <LinearLayout
+            android:id="@+id/layout_msg_incoming_audio"
+            android:layout_width="228dp"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingVertical="4dp"
+            android:layout_marginBottom="2dp"
+            android:visibility="gone">
+
+            <ImageButton
+                android:id="@+id/btn_msg_incoming_audio_play"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="@drawable/bg_circle_glass"
+                android:backgroundTint="#22C55E"
+                android:src="@drawable/ic_play_arrow"
+                app:tint="@android:color/white"
+                android:contentDescription="Play voice note" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:layout_marginStart="8dp"
+                android:layout_marginEnd="6dp">
+
+                <com.zez.app.view.VoiceWaveformView
+                    android:id="@+id/wave_msg_incoming_audio"
+                    android:layout_width="match_parent"
+                    android:layout_height="28dp" />
+
+                <TextView
+                    android:id="@+id/tv_msg_incoming_audio_duration"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0:00"
+                    android:textSize="10.5sp"
+                    android:textColor="?attr/colorThemeTextMuted" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tv_msg_incoming_audio_speed"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_pill_badge"
+                android:backgroundTint="#22888888"
+                android:paddingHorizontal="6dp"
+                android:paddingVertical="3dp"
+                android:text="1x"
+                android:textSize="10.5sp"
+                android:textStyle="bold"
+                android:textColor="?attr/colorThemeTextPrimary"
+                android:clickable="true"
+                android:focusable="true" />
+        </LinearLayout>
 
         <!-- Document / File Container -->
         <LinearLayout
@@ -260,12 +341,13 @@
             android:textColor="?attr/colorThemeTextPrimary" />
 
         <LinearLayout
+            android:id="@+id/layout_msg_incoming_meta"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="end"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:layout_marginTop="2dp">
+            android:layout_marginTop="1dp">
 
             <ImageView
                 android:id="@+id/iv_msg_incoming_starred"
@@ -283,26 +365,31 @@
                 android:textSize="10.5sp"
                 android:textColor="?attr/colorThemeTextMuted" />
         </LinearLayout>
+    </LinearLayout>
 
-        <!-- Reaction Badge (Incoming: bottom-left) -->
-        <LinearLayout
-            android:id="@+id/layout_msg_incoming_reaction"
+    <!-- Border-Overlapping Multi-Emoji Reaction Pill (Incoming: bottom-start) -->
+    <LinearLayout
+        android:id="@+id/layout_msg_incoming_reaction"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="start"
+        android:layout_marginStart="10dp"
+        android:layout_marginTop="-11dp"
+        android:layout_marginBottom="2dp"
+        android:background="@drawable/bg_reaction_badge"
+        android:elevation="4dp"
+        android:gravity="center"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tv_msg_incoming_reaction"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="start"
-            android:layout_marginTop="2dp"
-            android:background="@drawable/bg_reaction_badge"
-            android:elevation="2dp"
-            android:gravity="center"
-            android:visibility="gone">
+            android:textSize="12.5sp"
+            android:textColor="?attr/colorThemeTextPrimary"
+            android:text="❤️" />
+    </LinearLayout>
 
-            <TextView
-                android:id="@+id/tv_msg_incoming_reaction"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textSize="13sp"
-                android:text="❤️" />
-        </LinearLayout>
     </LinearLayout>
 
 </LinearLayout>

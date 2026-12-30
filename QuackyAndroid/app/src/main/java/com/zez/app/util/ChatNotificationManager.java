@@ -60,9 +60,20 @@ public class ChatNotificationManager {
         void onChatStatusEvent(com.google.gson.JsonObject payload);
     }
 
+    public interface InboxTypingListener {
+        void onTypingEvent(String conversationId, String senderId, boolean isTyping);
+    }
+
+    public interface CallSignalListener {
+        void onCallSignal(com.google.gson.JsonObject signal);
+        default void onCallStatusUpdate(String callId, String status) {}
+    }
+
     private OnChatsUpdateListener chatsUpdateListener;
     private volatile LiveMessageListener liveMessageListener;
     private volatile LiveChatEventListener liveChatEventListener;
+    private volatile InboxTypingListener inboxTypingListener;
+    private volatile CallSignalListener callSignalListener;
 
     private ChatNotificationManager() {}
 
@@ -173,10 +184,13 @@ public class ChatNotificationManager {
                         String sId = obj.has("sender_id") && !obj.get("sender_id").isJsonNull() ? obj.get("sender_id").getAsString() : null;
                         boolean typing = obj.has("is_typing") && !obj.get("is_typing").isJsonNull() && obj.get("is_typing").getAsBoolean();
                         LiveChatEventListener cel = liveChatEventListener;
-                        if (cel != null && convId != null) {
+                        InboxTypingListener itl = inboxTypingListener;
+                        if (convId != null && (cel != null || itl != null)) {
                             mainHandler.post(() -> {
                                 LiveChatEventListener active = liveChatEventListener;
                                 if (active != null) active.onTypingEvent(convId, sId, typing);
+                                InboxTypingListener inboxActive = inboxTypingListener;
+                                if (inboxActive != null) inboxActive.onTypingEvent(convId, sId, typing);
                             });
                         }
                     } else if ("chat_status".equals(type)) {
@@ -194,6 +208,22 @@ public class ChatNotificationManager {
                             activeBgCallId = info.id;
                             acknowledgeCallRinging(appContext, info.id, ChatPreferencesHelper.getUserId(appContext));
                             ChatNotificationHelper.showIncomingCallNotification(appContext, info);
+                        }
+                    } else if ("call_signal".equals(type)) {
+                        CallSignalListener csl = callSignalListener;
+                        if (csl != null) {
+                            csl.onCallSignal(obj);
+                        }
+                    } else if ("call_status".equals(type)) {
+                        String cid = obj.has("callId") && !obj.get("callId").isJsonNull()
+                                ? obj.get("callId").getAsString()
+                                : null;
+                        String st = obj.has("status") && !obj.get("status").isJsonNull()
+                                ? obj.get("status").getAsString()
+                                : null;
+                        CallSignalListener csl = callSignalListener;
+                        if (csl != null && cid != null && st != null) {
+                            csl.onCallStatusUpdate(cid, st);
                         }
                     } else if ("call_ended".equals(type)) {
                         String endedCallId = obj.has("callId") && !obj.get("callId").isJsonNull()
@@ -515,6 +545,14 @@ public class ChatNotificationManager {
 
     public void setLiveChatEventListener(LiveChatEventListener listener) {
         this.liveChatEventListener = listener;
+    }
+
+    public void setInboxTypingListener(InboxTypingListener listener) {
+        this.inboxTypingListener = listener;
+    }
+
+    public void setCallSignalListener(CallSignalListener listener) {
+        this.callSignalListener = listener;
     }
 
     public void pollOnce(Context context) {

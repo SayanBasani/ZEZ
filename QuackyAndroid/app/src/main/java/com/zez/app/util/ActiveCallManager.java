@@ -57,6 +57,8 @@ public class ActiveCallManager {
     private final OkHttpClient httpClient = ChatApiClient.getOkHttpClient();
     private volatile CallMediaEngine mediaEngine;
     private volatile CallMediaEngine.MediaListener activeMediaListener;
+    private volatile WebRtcCallEngine webRtcEngine;
+    private volatile WebRtcCallEngine.WebRtcListener activeWebRtcListener;
 
     public static synchronized ActiveCallManager getInstance() {
         if (instance == null) {
@@ -129,57 +131,156 @@ public class ActiveCallManager {
     public synchronized boolean isMuted() { return isMuted; }
 
     public void startMedia(Context context, CallMediaEngine.MediaListener listener) {
-        final CallMediaEngine toStart;
+        startMedia(context, null, null, listener, null);
+    }
+
+    public void startMedia(Context context,
+                           org.webrtc.SurfaceViewRenderer localRenderer,
+                           org.webrtc.SurfaceViewRenderer remoteRenderer,
+                           CallMediaEngine.MediaListener legacyListener,
+                           WebRtcCallEngine.WebRtcListener webRtcListener) {
+        final WebRtcCallEngine rtcToStart;
+        final CallMediaEngine legacyToStart;
         synchronized (this) {
-            this.activeMediaListener = listener;
+            this.activeMediaListener = legacyListener;
+            this.activeWebRtcListener = webRtcListener;
             if (!isCallActive || callId == null || context == null) return;
-            if (mediaEngine != null) return;
+            if (webRtcEngine != null || mediaEngine != null) return;
             String userId = ChatPreferencesHelper.getUserId(context);
             if (userId == null) return;
 
-            toStart = new CallMediaEngine(context, callId, userId, peerId, new CallMediaEngine.MediaListener() {
+            final Context appCtx = context.getApplicationContext();
+            boolean isVideo = "video".equalsIgnoreCase(callType);
+
+            rtcToStart = new WebRtcCallEngine(appCtx, callId, userId, peerId, isCaller, isVideo, new WebRtcCallEngine.WebRtcListener() {
                 @Override
-                public void onRemoteVideoFrame(byte[] jpegBytes) {
-                    CallMediaEngine.MediaListener l = activeMediaListener;
-                    if (l != null) l.onRemoteVideoFrame(jpegBytes);
+                public void onWebRtcConnected(String summary) {
+                    WebRtcCallEngine.WebRtcListener wl = activeWebRtcListener;
+                    if (wl != null) wl.onWebRtcConnected(summary);
+                }
+
+                @Override
+                public void onRemoteVideoTrackReceived() {
+                    WebRtcCallEngine.WebRtcListener wl = activeWebRtcListener;
+                    if (wl != null) wl.onRemoteVideoTrackReceived();
                 }
 
                 @Override
                 public void onRemoteHangup(String reason) {
                     endCall();
-                    CallMediaEngine.MediaListener l = activeMediaListener;
-                    if (l != null) l.onRemoteHangup(reason);
-                }
-
-                @Override
-                public void onNetworkQualityChanged(int tier, int rttMs) {
-                    CallMediaEngine.MediaListener l = activeMediaListener;
-                    if (l != null) l.onNetworkQualityChanged(tier, rttMs);
+                    WebRtcCallEngine.WebRtcListener wl = activeWebRtcListener;
+                    if (wl != null) wl.onRemoteHangup(reason);
                 }
 
                 @Override
                 public void onRemoteMediaState(boolean remoteMuted, boolean remoteCameraOn) {
-                    CallMediaEngine.MediaListener l = activeMediaListener;
-                    if (l != null) l.onRemoteMediaState(remoteMuted, remoteCameraOn);
+                    WebRtcCallEngine.WebRtcListener wl = activeWebRtcListener;
+                    if (wl != null) wl.onRemoteMediaState(remoteMuted, remoteCameraOn);
                     mainHandler.post(() -> {
                         for (CallStateListener cs : new ArrayList<>(listeners)) {
                             cs.onRemoteMediaStateChanged(remoteMuted, remoteCameraOn);
                         }
                     });
                 }
+
+                @Override
+                public void onStatsUpdated(String badgeText, int rttMs) {
+                    WebRtcCallEngine.WebRtcListener wl = activeWebRtcListener;
+                    if (wl != null) wl.onStatsUpdated(badgeText, rttMs);
+                }
+
+                @Override
+                public void onFallbackToLegacyRequired(String reason) {
+                    final CallMediaEngine fallbackEngine;
+                    synchronized (ActiveCallManager.this) {
+                        if (!isCallActive || mediaEngine != null) return;
+                        if (webRtcEngine != null) {
+                            webRtcEngine.stop();
+                            webRtcEngine = null;
+                        }
+                        fallbackEngine = createLegacyMediaEngine(appCtx, userId);
+                        fallbackEngine.setMuted(isMuted);
+                        mediaEngine = fallbackEngine;
+                    }
+                    fallbackEngine.start();
+                    WebRtcCallEngine.WebRtcListener wl = activeWebRtcListener;
+                    if (wl != null) wl.onFallbackToLegacyRequired(reason);
+                }
             });
-            toStart.setMuted(isMuted);
-            mediaEngine = toStart;
+            rtcToStart.attachRenderers(localRenderer, remoteRenderer);
+            rtcToStart.setMuted(isMuted);
+            webRtcEngine = rtcToStart;
+            legacyToStart = null;
         }
-        // Start audio/WebSocket outside monitor lock so UI & camera threads never stall
-        toStart.start();
+        // Start WebRTC peer connection outside monitor lock so UI threads never block
+        rtcToStart.start();
+    }
+
+    private CallMediaEngine createLegacyMediaEngine(Context appCtx, String userId) {
+        return new CallMediaEngine(appCtx, callId, userId, peerId, new CallMediaEngine.MediaListener() {
+            @Override
+            public void onRemoteVideoFrame(byte[] jpegBytes) {
+                CallMediaEngine.MediaListener l = activeMediaListener;
+                if (l != null) l.onRemoteVideoFrame(jpegBytes);
+            }
+
+            @Override
+            public void onRemoteHangup(String reason) {
+                endCall();
+                CallMediaEngine.MediaListener l = activeMediaListener;
+                if (l != null) l.onRemoteHangup(reason);
+            }
+
+            @Override
+            public void onNetworkQualityChanged(int tier, int rttMs) {
+                CallMediaEngine.MediaListener l = activeMediaListener;
+                if (l != null) l.onNetworkQualityChanged(tier, rttMs);
+            }
+
+            @Override
+            public void onRemoteMediaState(boolean remoteMuted, boolean remoteCameraOn) {
+                CallMediaEngine.MediaListener l = activeMediaListener;
+                if (l != null) l.onRemoteMediaState(remoteMuted, remoteCameraOn);
+                mainHandler.post(() -> {
+                    for (CallStateListener cs : new ArrayList<>(listeners)) {
+                        cs.onRemoteMediaStateChanged(remoteMuted, remoteCameraOn);
+                    }
+                });
+            }
+        });
+    }
+
+    public void setMediaListeners(CallMediaEngine.MediaListener legacyListener, WebRtcCallEngine.WebRtcListener webRtcListener) {
+        this.activeMediaListener = legacyListener;
+        this.activeWebRtcListener = webRtcListener;
     }
 
     public void setMediaListener(CallMediaEngine.MediaListener listener) {
         this.activeMediaListener = listener;
     }
 
+    public boolean isWebRtcActive() {
+        return webRtcEngine != null;
+    }
+
+    public void switchWebRtcCamera(WebRtcCallEngine.CameraFlipCallback cb) {
+        WebRtcCallEngine rtc = webRtcEngine;
+        if (rtc != null) rtc.switchCamera(cb);
+    }
+
+    public void setWebRtcCameraEnabled(boolean enabled) {
+        WebRtcCallEngine rtc = webRtcEngine;
+        if (rtc != null) rtc.setCameraEnabled(enabled);
+    }
+
+    public void setRemoteScalingFit(boolean fitCenter) {
+        WebRtcCallEngine rtc = webRtcEngine;
+        if (rtc != null) rtc.setRemoteScalingFit(fitCenter);
+    }
+
     public void enableAudioIfPermitted() {
+        WebRtcCallEngine rtc = webRtcEngine;
+        if (rtc != null) rtc.enableAudioIfPermitted();
         CallMediaEngine engine = mediaEngine;
         if (engine != null) {
             engine.enableAudioIfPermitted();
@@ -202,6 +303,10 @@ public class ActiveCallManager {
     }
 
     public void sendMediaState(boolean mutedState, boolean cameraOnState) {
+        WebRtcCallEngine rtc = webRtcEngine;
+        if (rtc != null) {
+            rtc.sendMediaStateSignal();
+        }
         CallMediaEngine engine = mediaEngine;
         if (engine != null) {
             engine.sendControlState(mutedState, cameraOnState);
@@ -222,6 +327,9 @@ public class ActiveCallManager {
 
     public synchronized void setMuted(Context context, boolean muteState) {
         isMuted = muteState;
+        if (webRtcEngine != null) {
+            webRtcEngine.setMuted(isMuted);
+        }
         if (mediaEngine != null) {
             mediaEngine.setMuted(isMuted);
         }
@@ -269,6 +377,11 @@ public class ActiveCallManager {
         this.isCallActive = false;
         this.isMinimized = false;
         this.activeMediaListener = null;
+        this.activeWebRtcListener = null;
+        if (webRtcEngine != null) {
+            webRtcEngine.stop();
+            webRtcEngine = null;
+        }
         if (mediaEngine != null) {
             mediaEngine.stop();
             mediaEngine = null;

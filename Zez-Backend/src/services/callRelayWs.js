@@ -490,6 +490,12 @@ function handleNotifySocket(urlObj, client, authenticatedUserId, options = {}) {
   const onCallEvent = (call) => {
     client.sendText(JSON.stringify({ type: "call_incoming", call }));
   };
+  const onCallStatusEvent = (payload) => {
+    client.sendText(JSON.stringify({ type: "call_status", ...payload }));
+  };
+  const onCallSignalEvent = (payload) => {
+    client.sendText(JSON.stringify({ type: "call_signal", ...payload }));
+  };
   const onCallEndedEvent = (payload) => {
     client.sendText(JSON.stringify({ type: "call_ended", ...payload }));
   };
@@ -504,6 +510,8 @@ function handleNotifySocket(urlObj, client, authenticatedUserId, options = {}) {
   realtimeEvents.on(`status:${userId}`, onStatusEvent);
   realtimeEvents.on(`typing:${userId}`, onTypingEvent);
   realtimeEvents.on(`call_incoming:${userId}`, onCallEvent);
+  realtimeEvents.on(`call_status:${userId}`, onCallStatusEvent);
+  realtimeEvents.on(`call_signal:${userId}`, onCallSignalEvent);
   realtimeEvents.on(`call_ended:${userId}`, onCallEndedEvent);
   realtimeEvents.on(`web_session_revoked:${userId}`, onWebSessionRevoked);
   realtimeEvents.on("routing_sync:all", onRoutingSync);
@@ -557,6 +565,8 @@ function handleNotifySocket(urlObj, client, authenticatedUserId, options = {}) {
     realtimeEvents.removeListener(`status:${userId}`, onStatusEvent);
     realtimeEvents.removeListener(`typing:${userId}`, onTypingEvent);
     realtimeEvents.removeListener(`call_incoming:${userId}`, onCallEvent);
+    realtimeEvents.removeListener(`call_status:${userId}`, onCallStatusEvent);
+    realtimeEvents.removeListener(`call_signal:${userId}`, onCallSignalEvent);
     realtimeEvents.removeListener(`call_ended:${userId}`, onCallEndedEvent);
     realtimeEvents.removeListener(`web_session_revoked:${userId}`, onWebSessionRevoked);
     realtimeEvents.removeListener("routing_sync:all", onRoutingSync);

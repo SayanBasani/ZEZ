@@ -54,9 +54,17 @@ export default function App() {
   const [activeGame, setActiveGame] = useState(null);
   const [incomingCall, setIncomingCall] = useState(null);
   const [activeCall, setActiveCall] = useState(null);
-  const [callMeta, setCallMeta] = useState({ peerName: "", peerAvatar: "", statusLabel: "", connected: false });
+  const [callMeta, setCallMeta] = useState({
+    peerName: "",
+    peerAvatar: "",
+    statusLabel: "",
+    connected: false,
+    isCaller: false,
+    iceServers: [],
+  });
 
   const wsRef = useRef(null);
+  const callSignalSinkRef = useRef(null);
   const activeConvRef = useRef(null);
   const userRef = useRef(null);
   const sessionRef = useRef(null);
@@ -130,7 +138,7 @@ export default function App() {
   const cleanupCall = useCallback(() => {
     setIncomingCall(null);
     setActiveCall(null);
-    setCallMeta({ peerName: "", peerAvatar: "", statusLabel: "", connected: false });
+    setCallMeta({ peerName: "", peerAvatar: "", statusLabel: "", connected: false, isCaller: false, iceServers: [] });
   }, []);
 
   const handleSessionEnded = useCallback(
@@ -445,10 +453,18 @@ export default function App() {
                   setPeerStatus((prev) => ({ ...(prev || {}), isTyping: false, isOnline: true }));
                 }, 2600);
               }
+            } else if (pkt.type === "call_signal") {
+              if (activeCallRef.current && String(pkt.callId) === String(activeCallRef.current.id)) {
+                callSignalSinkRef.current?.(pkt);
+              }
+            } else if (pkt.type === "call_status") {
+              const cid = pkt.callId || pkt.id;
+              if (activeCallRef.current && String(cid) === String(activeCallRef.current.id)) {
+                handleCallSignalUpdate({ id: cid, status: pkt.status });
+              }
             } else if (
               pkt.type === "call_incoming" ||
-              pkt.type === "incoming_call" ||
-              pkt.type === "call_signal"
+              pkt.type === "incoming_call"
             ) {
               const c = pkt.call || pkt;
               if (c && (c.status === "calling" || c.status === "ringing")) {
@@ -784,6 +800,8 @@ export default function App() {
       peerAvatar: activeConv.other_user_avatar || "",
       statusLabel: callType === "video" ? "Video Calling…" : "Ringing…",
       connected: false,
+      isCaller: true,
+      iceServers: Array.isArray(data.iceServers) ? data.iceServers : [],
     });
   };
 
@@ -805,6 +823,8 @@ export default function App() {
       peerAvatar: call.caller_avatar || "",
       statusLabel: "Connected",
       connected: true,
+      isCaller: false,
+      iceServers: Array.isArray(data?.iceServers) ? data.iceServers : [],
     });
   };
 
@@ -1067,6 +1087,9 @@ export default function App() {
         peerAvatar={callMeta.peerAvatar}
         statusLabel={callMeta.statusLabel}
         connected={callMeta.connected}
+        isCaller={callMeta.isCaller}
+        iceServers={callMeta.iceServers}
+        signalSinkRef={callSignalSinkRef}
         onHangup={hangupActiveCall}
         onRemoteHangup={(reason) => {
           showToast(`Call ${reason}`);

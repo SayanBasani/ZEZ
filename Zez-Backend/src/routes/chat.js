@@ -964,6 +964,7 @@ router.get("/messages", requireChatUserAuth, async (req, res) => {
         m.secret_session_id,
         m.status,
         CASE WHEN m.is_deleted_for_everyone THEN NULL ELSE m.reaction END AS reaction,
+        m.reply_to_id,
         m.is_deleted_for_everyone,
         m.created_at
       FROM public.chat_messages m
@@ -1047,6 +1048,10 @@ router.post(["/messages/send", "/messages"], requireChatUserAuth, async (req, re
     const file_size = req.body.file_size ?? req.body.fileSize;
     const mode = req.body.mode || "normal";
     const secret_session_id = req.body.secret_session_id || req.body.secretSessionId;
+    const rawReplyToId = req.body.reply_to_id ?? req.body.replyToId;
+    const reply_to_id = rawReplyToId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(rawReplyToId).trim())
+      ? String(rawReplyToId).trim()
+      : null;
 
     if (!sender_id || !receiver_id) {
       return res.status(400).json({ error: "sender_id and receiver_id are required." });
@@ -1082,11 +1087,11 @@ router.post(["/messages/send", "/messages"], requireChatUserAuth, async (req, re
     const msgQuery = `
       INSERT INTO public.chat_messages (
         conversation_id, sender_id, receiver_id, message_text,
-        media_url, media_type, file_name, file_size, mode, secret_session_id, status
+        media_url, media_type, file_name, file_size, mode, secret_session_id, status, reply_to_id
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
       RETURNING id, conversation_id, sender_id, receiver_id, message_text,
-                media_url, media_type, file_name, file_size, mode, secret_session_id, status, created_at;
+                media_url, media_type, file_name, file_size, mode, secret_session_id, status, reply_to_id, created_at;
     `;
 
     const msgRes = await pool.query(msgQuery, [
@@ -1100,7 +1105,8 @@ router.post(["/messages/send", "/messages"], requireChatUserAuth, async (req, re
       file_size ? parseInt(file_size, 10) : null,
       finalMode,
       sessionUuid,
-      initialStatus
+      initialStatus,
+      reply_to_id
     ]);
 
     const sentMessage = msgRes.rows[0];
@@ -1169,7 +1175,7 @@ router.get("/live-updates", requireChatUserAuth, async (req, res) => {
       const query = sinceDate
         ? `SELECT m.id, m.conversation_id, m.sender_id, m.receiver_id, m.message_text,
                   m.media_url, m.media_type, m.file_name, m.file_size, m.mode, m.secret_session_id,
-                  m.status, m.created_at, u.name AS sender_name, u.phone_number AS sender_phone
+                  m.status, m.reply_to_id, m.created_at, u.name AS sender_name, u.phone_number AS sender_phone
            FROM public.chat_messages m
            JOIN public.chat_users u ON m.sender_id = u.id
            WHERE m.receiver_id = $1 AND m.sender_id != $1
@@ -1178,7 +1184,7 @@ router.get("/live-updates", requireChatUserAuth, async (req, res) => {
            LIMIT 20`
         : `SELECT m.id, m.conversation_id, m.sender_id, m.receiver_id, m.message_text,
                   m.media_url, m.media_type, m.file_name, m.file_size, m.mode, m.secret_session_id,
-                  m.status, m.created_at, u.name AS sender_name, u.phone_number AS sender_phone
+                  m.status, m.reply_to_id, m.created_at, u.name AS sender_name, u.phone_number AS sender_phone
            FROM public.chat_messages m
            JOIN public.chat_users u ON m.sender_id = u.id
            WHERE m.receiver_id = $1 AND m.sender_id != $1 AND m.status = 'sent'
@@ -1435,6 +1441,7 @@ router.get("/poll", requireChatUserAuth, async (req, res) => {
               CASE WHEN is_deleted_for_everyone THEN NULL ELSE media_url END AS media_url,
               media_type, file_name, file_size, mode, secret_session_id, status,
               CASE WHEN is_deleted_for_everyone THEN NULL ELSE reaction END AS reaction,
+              reply_to_id,
               is_deleted_for_everyone,
               created_at
        FROM public.chat_messages
@@ -1640,7 +1647,7 @@ router.post("/messages/:id/react", requireChatUserAuth, async (req, res) => {
     const messageId = req.params.id;
     const authUserId = req.authenticatedChatUserId;
     const { reaction } = req.body || {};
-    const cleanReaction = reaction ? String(reaction).trim().slice(0, 16) : null;
+    const cleanReaction = reaction ? String(reaction).trim().slice(0, 128) : null;
 
     const result = await pool.query(
       `UPDATE public.chat_messages 

@@ -844,6 +844,10 @@ public class MainActivity extends AppCompatActivity {
         if (swipeCalls != null) {
             swipeCalls.setOnRefreshListener(this::loadCallsData);
         }
+        View fabNewCall = slot.findViewById(R.id.fab_new_call);
+        if (fabNewCall != null) {
+            fabNewCall.setOnClickListener(v -> showNewCallPickerDialog());
+        }
         if (viewCallsContainer != null) {
             viewCallsContainer.setVisibility(View.VISIBLE);
             viewCallsContainer.setBackgroundColor(com.zez.app.theme.ThemeManager.resolveThemeColor(this, R.attr.colorThemeBackground));
@@ -1111,8 +1115,11 @@ public class MainActivity extends AppCompatActivity {
         conversationsAdapter.setOnAvatarClickListener(this::showContactProfileDialog);
         if (recyclerChats != null) {
             recyclerChats.setLayoutManager(new LinearLayoutManager(this));
-            recyclerChats.setItemAnimator(null);
+            androidx.recyclerview.widget.DefaultItemAnimator anim = new androidx.recyclerview.widget.DefaultItemAnimator();
+            anim.setSupportsChangeAnimations(false);
+            recyclerChats.setItemAnimator(anim);
             recyclerChats.setAdapter(conversationsAdapter);
+            attachChatInboxSwipeActions(recyclerChats);
         }
 
         layoutAppBar = findViewById(R.id.app_bar);
@@ -1506,6 +1513,7 @@ public class MainActivity extends AppCompatActivity {
         if (ChatPreferencesHelper.isChatRegistered(this)) {
             ChatNotificationManager.getInstance().start(this);
             ChatNotificationManager.getInstance().setChatsUpdateListener(this::onBackgroundChatsUpdate);
+            ChatNotificationManager.getInstance().setInboxTypingListener(inboxTypingListener);
             if (currentTab == R.id.nav_chats) {
                 loadChatsData();
             } else if (currentTab == R.id.nav_calls) {
@@ -1566,6 +1574,8 @@ public class MainActivity extends AppCompatActivity {
     protected void onPause() {
         super.onPause();
         stopChatListPolling();
+        ChatNotificationManager.getInstance().setInboxTypingListener(null);
+        inboxTypingHandler.removeCallbacksAndMessages(null);
         if (mainMusicPlayerListener != null) {
             com.zez.app.music.player.MusicPlayerManager.getInstance().unregisterListener(mainMusicPlayerListener);
         }
@@ -1673,6 +1683,194 @@ public class MainActivity extends AppCompatActivity {
             });
         }
         miniPlayerBound = true;
+    }
+
+    private final android.os.Handler inboxTypingHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final java.util.Map<String, Runnable> inboxTypingClearers = new java.util.HashMap<>();
+    private final ChatNotificationManager.InboxTypingListener inboxTypingListener = (convId, senderId, isTyping) -> {
+        if (conversationsAdapter == null || convId == null) return;
+        String myId = ChatPreferencesHelper.getUserId(MainActivity.this);
+        if (myId != null && myId.equals(senderId)) return;
+        conversationsAdapter.setConversationTyping(convId, isTyping);
+        Runnable old = inboxTypingClearers.remove(convId);
+        if (old != null) inboxTypingHandler.removeCallbacks(old);
+        if (isTyping) {
+            Runnable clearTask = () -> {
+                if (conversationsAdapter != null) conversationsAdapter.setConversationTyping(convId, false);
+                inboxTypingClearers.remove(convId);
+            };
+            inboxTypingClearers.put(convId, clearTask);
+            inboxTypingHandler.postDelayed(clearTask, 4000L);
+        }
+    };
+
+    private void attachChatInboxSwipeActions(RecyclerView rv) {
+        final androidx.recyclerview.widget.ItemTouchHelper[] helperRef = new androidx.recyclerview.widget.ItemTouchHelper[1];
+        androidx.recyclerview.widget.ItemTouchHelper.SimpleCallback swipeCb =
+                new androidx.recyclerview.widget.ItemTouchHelper.SimpleCallback(
+                        0,
+                        androidx.recyclerview.widget.ItemTouchHelper.LEFT | androidx.recyclerview.widget.ItemTouchHelper.RIGHT) {
+                    private final android.graphics.Paint bgPaint = new android.graphics.Paint();
+
+                    @Override
+                    public boolean onMove(@NonNull RecyclerView r, @NonNull RecyclerView.ViewHolder vh, @NonNull RecyclerView.ViewHolder t) {
+                        return false;
+                    }
+
+                    @Override
+                    public int getSwipeDirs(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder) {
+                        if (conversationsAdapter == null || conversationsAdapter.isSelectionMode()) return 0;
+                        return super.getSwipeDirs(recyclerView, viewHolder);
+                    }
+
+                    @Override
+                    public void onChildDraw(@NonNull android.graphics.Canvas c, @NonNull RecyclerView recyclerView,
+                                            @NonNull RecyclerView.ViewHolder viewHolder, float dX, float dY,
+                                            int actionState, boolean isCurrentlyActive) {
+                        View itemView = viewHolder.itemView;
+                        if (Math.abs(dX) > 4f) {
+                            float density = itemView.getResources().getDisplayMetrics().density;
+                            int pad = Math.round(20f * density);
+                            if (dX < 0) {
+                                // Swipe Left: Archive / Unarchive (Amber)
+                                bgPaint.setColor(0xFFD97706);
+                                c.drawRect(itemView.getRight() + dX, itemView.getTop(), itemView.getRight(), itemView.getBottom(), bgPaint);
+                                android.graphics.drawable.Drawable icon = androidx.core.content.ContextCompat.getDrawable(MainActivity.this, R.drawable.ic_archive);
+                                if (icon != null) {
+                                    icon = icon.mutate();
+                                    icon.setTint(android.graphics.Color.WHITE);
+                                    int sz = Math.round(24f * density);
+                                    int top = itemView.getTop() + (itemView.getHeight() - sz) / 2;
+                                    int right = itemView.getRight() - pad;
+                                    icon.setBounds(right - sz, top, right, top + sz);
+                                    icon.draw(c);
+                                }
+                            } else {
+                                // Swipe Right: Pin / Unpin (Sky Blue)
+                                bgPaint.setColor(0xFF0284C7);
+                                c.drawRect(itemView.getLeft(), itemView.getTop(), itemView.getLeft() + dX, itemView.getBottom(), bgPaint);
+                                android.graphics.drawable.Drawable icon = androidx.core.content.ContextCompat.getDrawable(MainActivity.this, R.drawable.ic_pin);
+                                if (icon != null) {
+                                    icon = icon.mutate();
+                                    icon.setTint(android.graphics.Color.WHITE);
+                                    int sz = Math.round(24f * density);
+                                    int top = itemView.getTop() + (itemView.getHeight() - sz) / 2;
+                                    int left = itemView.getLeft() + pad;
+                                    icon.setBounds(left, top, left + sz, top + sz);
+                                    icon.draw(c);
+                                }
+                            }
+                        }
+                        super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive);
+                    }
+
+                    @Override
+                    public void clearView(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder) {
+                        super.clearView(recyclerView, viewHolder);
+                        viewHolder.itemView.setTranslationX(0f);
+                    }
+
+                    @Override
+                    public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
+                        int pos = viewHolder.getBindingAdapterPosition();
+                        ChatConversation conv = conversationsAdapter != null ? conversationsAdapter.getConversationAt(pos) : null;
+                        if (conv == null || conv.getConversationId() == null) {
+                            if (conversationsAdapter != null) conversationsAdapter.notifyItemChanged(pos);
+                            return;
+                        }
+                        viewHolder.itemView.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                        final String convId = conv.getConversationId();
+                        if (direction == androidx.recyclerview.widget.ItemTouchHelper.LEFT) {
+                            final boolean wasArchived = ChatPreferencesHelper.isConversationArchived(MainActivity.this, convId);
+                            ChatPreferencesHelper.setConversationArchived(MainActivity.this, convId, !wasArchived);
+                            rv.post(() -> {
+                                if (helperRef[0] != null) {
+                                    helperRef[0].attachToRecyclerView(null);
+                                    helperRef[0].attachToRecyclerView(rv);
+                                }
+                                viewHolder.itemView.setTranslationX(0f);
+                                applyChatsFilterAndRender();
+                            });
+                            String label = !wasArchived ? "Chat archived" : "Chat unarchived";
+                            com.google.android.material.snackbar.Snackbar.make(rv, label, com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
+                                    .setAction("Undo", v -> {
+                                        ChatPreferencesHelper.setConversationArchived(MainActivity.this, convId, wasArchived);
+                                        applyChatsFilterAndRender();
+                                    })
+                                    .show();
+                        } else {
+                            final boolean wasPinned = ChatPreferencesHelper.isConversationPinned(MainActivity.this, convId);
+                            ChatPreferencesHelper.setConversationPinned(MainActivity.this, convId, !wasPinned);
+                            rv.post(() -> {
+                                if (helperRef[0] != null) {
+                                    helperRef[0].attachToRecyclerView(null);
+                                    helperRef[0].attachToRecyclerView(rv);
+                                }
+                                viewHolder.itemView.setTranslationX(0f);
+                                if (conversationsAdapter != null) conversationsAdapter.notifyItemChanged(pos);
+                                applyChatsFilterAndRender();
+                            });
+                            final boolean isMuted = ChatPreferencesHelper.isConversationMuted(MainActivity.this, convId);
+                            String label = !wasPinned ? "Chat pinned" : "Chat unpinned";
+                            com.google.android.material.snackbar.Snackbar.make(rv, label, com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
+                                    .setAction(isMuted ? "Unmute" : "Mute", v -> {
+                                        ChatPreferencesHelper.muteConversation(MainActivity.this, convId, isMuted ? 0L : 8L * 60L * 60L * 1000L);
+                                        if (conversationsAdapter != null) conversationsAdapter.notifyItemChanged(pos);
+                                        applyChatsFilterAndRender();
+                                        Toast.makeText(MainActivity.this, isMuted ? "Chat unmuted" : "Chat muted for 8 hours", Toast.LENGTH_SHORT).show();
+                                    })
+                                    .show();
+                        }
+                    }
+                };
+        helperRef[0] = new androidx.recyclerview.widget.ItemTouchHelper(swipeCb);
+        helperRef[0].attachToRecyclerView(rv);
+    }
+
+    private void showNewCallPickerDialog() {
+        String myId = ChatPreferencesHelper.getUserId(this);
+        if (myId == null || myId.isEmpty()) {
+            Toast.makeText(this, "Please register your chat profile first", Toast.LENGTH_SHORT).show();
+            showChatRegistrationDialog();
+            return;
+        }
+        java.util.LinkedHashMap<String, String[]> peers = new java.util.LinkedHashMap<>();
+        for (ChatConversation c : allLoadedConversations) {
+            if (c == null || c.getOtherUserId() == null || c.getOtherUserId().equals(myId)) continue;
+            String name = com.zez.app.util.PhoneHelper.resolveContactName(this, c.getOtherUserPhone(), c.getOtherUserName());
+            peers.put(c.getOtherUserId(), new String[]{c.getOtherUserId(), name, c.getOtherUserPhone(), c.getOtherUserAvatar()});
+        }
+        for (com.zez.app.model.AppCallItem item : allAppCallsList) {
+            if (item == null || item.getPeerId() == null || item.getPeerId().equals(myId)) continue;
+            if (!peers.containsKey(item.getPeerId())) {
+                peers.put(item.getPeerId(), new String[]{item.getPeerId(), item.getPeerName(), item.getPeerPhone(), item.getPeerAvatar()});
+            }
+        }
+        if (peers.isEmpty()) {
+            startActivity(new Intent(this, ContactsActivity.class));
+            return;
+        }
+        java.util.List<String[]> list = new ArrayList<>(peers.values());
+        String[] labels = new String[list.size()];
+        for (int i = 0; i < list.size(); i++) {
+            String[] p = list.get(i);
+            labels[i] = p[1] + (p[2] != null && !p[2].isEmpty() ? "  ·  " + p[2] : "");
+        }
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle("Start a call")
+                .setItems(labels, (d, which) -> {
+                    String[] p = list.get(which);
+                    new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                            .setTitle(p[1])
+                            .setItems(new String[]{"Voice call", "Video call"}, (d2, callChoice) -> {
+                                startDirectCall(p[0], p[1], p[2], p[3], callChoice == 1 ? "video" : "audio");
+                            })
+                            .setNegativeButton("Cancel", null)
+                            .show();
+                })
+                .setNeutralButton("Contacts", (d, w) -> startActivity(new Intent(this, ContactsActivity.class)))
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private void onNewChatClicked() {

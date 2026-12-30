@@ -10,8 +10,8 @@ android {
         applicationId "com.zez.app"
         minSdk 26
         targetSdk 34
-        versionCode 86
-        versionName "1.0.85"
+        versionCode 87
+        versionName "1.0.86"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -128,6 +128,9 @@ dependencies {
 
     // Pure Java QR code decoding for Linked Devices web pairing
     implementation 'com.google.zxing:core:3.5.3'
+
+    // Native Chromium WebRTC (Opus AEC3 + hardware VP8/H.264 adaptive video)
+    implementation 'io.getstream:stream-webrtc-android:1.3.10'
 
     testImplementation 'junit:junit:4.13.2'
 }

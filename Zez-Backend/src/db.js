@@ -402,11 +402,18 @@ async function initializeDatabase() {
 
     ALTER TABLE public.chat_messages ADD COLUMN IF NOT EXISTS mode VARCHAR(16) DEFAULT 'normal';
     ALTER TABLE public.chat_messages ADD COLUMN IF NOT EXISTS secret_session_id UUID;
-    ALTER TABLE public.chat_messages ADD COLUMN IF NOT EXISTS reaction VARCHAR(32);
+    ALTER TABLE public.chat_messages ADD COLUMN IF NOT EXISTS reaction VARCHAR(128);
+    ALTER TABLE public.chat_messages ADD COLUMN IF NOT EXISTS reply_to_id UUID REFERENCES public.chat_messages(id) ON DELETE SET NULL;
     ALTER TABLE public.chat_messages ADD COLUMN IF NOT EXISTS is_deleted_for_everyone BOOLEAN DEFAULT FALSE;
     ALTER TABLE public.chat_messages ADD COLUMN IF NOT EXISTS deleted_for_users JSONB DEFAULT '[]'::jsonb;
     ALTER TABLE public.chat_messages ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+    DO $$
+    BEGIN
+      ALTER TABLE public.chat_messages ALTER COLUMN reaction TYPE VARCHAR(128);
+    EXCEPTION WHEN OTHERS THEN NULL;
+    END $$;
     CREATE INDEX IF NOT EXISTS idx_chat_messages_mode ON public.chat_messages(conversation_id, mode);
+    CREATE INDEX IF NOT EXISTS idx_chat_messages_reply_to ON public.chat_messages(reply_to_id);
     CREATE INDEX IF NOT EXISTS idx_chat_messages_live_recv ON public.chat_messages(receiver_id, status, created_at ASC);
     CREATE INDEX IF NOT EXISTS idx_chat_messages_recv_updated ON public.chat_messages(receiver_id, updated_at DESC);
     CREATE INDEX IF NOT EXISTS idx_chat_conversations_user1 ON public.chat_conversations(user1_id, last_message_time DESC NULLS LAST);

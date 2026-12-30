@@ -106,9 +106,53 @@ public class ChatActivity extends AppCompatActivity {
     private RecyclerView recyclerView;
     private EditText etInput;
     private ImageButton btnAttach;
+    private ImageButton btnEmoji;
+    private ImageButton btnGif;
+    private ImageButton btnCamera;
+    private View layoutComposerPill;
+    private View layoutVoiceRecordingBar;
+    private View viewRecordingDot;
+    private TextView tvRecordingTimer;
+    private com.zez.app.view.VoiceWaveformView waveRecordingLive;
+    private TextView tvRecordingCancelHint;
+    private View layoutEmojiTray;
+    private android.widget.GridView gridEmojiPicker;
+    private TextView tabEmojiSmileys, tabEmojiGestures, tabEmojiHearts, tabEmojiObjects;
+    private ImageButton btnEmojiClose;
     private FrameLayout btnSendContainer;
     private ImageView btnSend;
     private ProgressBar pbSending;
+
+    // Hold-to-record voice note state
+    private android.media.MediaRecorder voiceRecorder;
+    private File voiceOutputFile;
+    private boolean isRecordingVoice = false;
+    private boolean voiceRecordCanceled = false;
+    private long voiceRecordStartMs = 0L;
+    private float voiceTouchStartX = 0f;
+    private final Handler voiceHandler = new Handler(Looper.getMainLooper());
+    private final Runnable voiceTicker = new Runnable() {
+        @Override
+        public void run() {
+            if (!isRecordingVoice || voiceRecorder == null) return;
+            long elapsedMs = System.currentTimeMillis() - voiceRecordStartMs;
+            int sec = (int) (elapsedMs / 1000L);
+            if (tvRecordingTimer != null) {
+                tvRecordingTimer.setText(String.format(Locale.getDefault(), "%d:%02d", sec / 60, sec % 60));
+            }
+            if (viewRecordingDot != null) {
+                viewRecordingDot.setAlpha((elapsedMs / 400L) % 2 == 0 ? 1.0f : 0.35f);
+            }
+            if (waveRecordingLive != null) {
+                try {
+                    int amp = voiceRecorder.getMaxAmplitude();
+                    float norm = Math.min(1f, (float) Math.sqrt(Math.max(0, amp) / 32767.0));
+                    waveRecordingLive.pushLiveAmplitude(norm);
+                } catch (Exception ignored) {}
+            }
+            voiceHandler.postDelayed(this, 100L);
+        }
+    };
 
     private LinearLayout btnModeToggle;
     private ImageView ivModeIcon;
@@ -186,6 +230,7 @@ public class ChatActivity extends AppCompatActivity {
         String mediaType;
         String fileName;
         Long fileSize;
+        String replyToId;
     }
     private final List<PendingMessage> pendingMessagesQueue = new ArrayList<>();
     private boolean isDrainingQueue = false;
@@ -226,8 +271,10 @@ public class ChatActivity extends AppCompatActivity {
     }
 
     private ActivityResultLauncher<String> pickImageLauncher;
+    private ActivityResultLauncher<String> pickGifLauncher;
     private ActivityResultLauncher<String> pickVideoLauncher;
     private ActivityResultLauncher<String> pickFileLauncher;
+    private ActivityResultLauncher<String> recordAudioPermissionLauncher;
     private ActivityResultLauncher<Void> takePhotoLauncher;
     private ActivityResultLauncher<Intent> quickCameraLauncher;
     private ActivityResultLauncher<String[]> mediaPermissionsLauncher;
@@ -283,6 +330,18 @@ public class ChatActivity extends AppCompatActivity {
                 for (Uri uri : uris) {
                     if (uri != null) handleMediaSelection(uri, "image");
                 }
+            }
+        });
+
+        pickGifLauncher = registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
+            if (uri != null) handleMediaSelection(uri, "image", "GIF");
+        });
+
+        recordAudioPermissionLauncher = registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+            if (granted) {
+                Toast.makeText(this, "Mic ready — hold the mic button to record a voice note", Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, "Microphone permission is required for voice notes", Toast.LENGTH_SHORT).show();
             }
         });
 
@@ -401,6 +460,22 @@ public class ChatActivity extends AppCompatActivity {
         recyclerView = findViewById(R.id.recycler_chat_messages);
         etInput = findViewById(R.id.et_chat_message_input);
         btnAttach = findViewById(R.id.btn_chat_attach);
+        btnEmoji = findViewById(R.id.btn_chat_emoji);
+        btnGif = findViewById(R.id.btn_chat_gif);
+        btnCamera = findViewById(R.id.btn_chat_camera);
+        layoutComposerPill = findViewById(R.id.layout_composer_pill);
+        layoutVoiceRecordingBar = findViewById(R.id.layout_voice_recording_bar);
+        viewRecordingDot = findViewById(R.id.view_recording_dot);
+        tvRecordingTimer = findViewById(R.id.tv_recording_timer);
+        waveRecordingLive = findViewById(R.id.wave_recording_live);
+        tvRecordingCancelHint = findViewById(R.id.tv_recording_cancel_hint);
+        layoutEmojiTray = findViewById(R.id.layout_emoji_tray);
+        gridEmojiPicker = findViewById(R.id.grid_emoji_picker);
+        tabEmojiSmileys = findViewById(R.id.tab_emoji_smileys);
+        tabEmojiGestures = findViewById(R.id.tab_emoji_gestures);
+        tabEmojiHearts = findViewById(R.id.tab_emoji_hearts);
+        tabEmojiObjects = findViewById(R.id.tab_emoji_objects);
+        btnEmojiClose = findViewById(R.id.btn_emoji_backspace);
         btnSendContainer = findViewById(R.id.btn_chat_send_container);
         btnSend = findViewById(R.id.btn_chat_send);
         pbSending = findViewById(R.id.pb_chat_sending);
@@ -507,8 +582,7 @@ public class ChatActivity extends AppCompatActivity {
         int accentColor = com.zez.app.util.PreferencesHelper.getAccentColorInt(this);
         if (btnSendContainer != null) {
             androidx.core.view.ViewCompat.setBackgroundTintList(btnSendContainer, android.content.res.ColorStateList.valueOf(accentColor));
-            boolean hasTextNow = etInput != null && etInput.getText() != null && !etInput.getText().toString().trim().isEmpty();
-            btnSendContainer.setAlpha(hasTextNow ? 1.0f : 0.45f);
+            updateSendOrMicButton();
         }
 
         if (recyclerView != null) {
@@ -517,8 +591,15 @@ public class ChatActivity extends AppCompatActivity {
         }
 
         btnBack.setOnClickListener(v -> finish());
-        btnSendContainer.setOnClickListener(v -> sendMessage());
+        setupSendAndVoiceMicButton();
+        setupEmojiTray();
+
         if (etInput != null) {
+            etInput.setOnClickListener(v -> {
+                if (layoutEmojiTray != null && layoutEmojiTray.getVisibility() == View.VISIBLE) {
+                    layoutEmojiTray.setVisibility(View.GONE);
+                }
+            });
             etInput.addTextChangedListener(new android.text.TextWatcher() {
                 @Override
                 public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -538,15 +619,26 @@ public class ChatActivity extends AppCompatActivity {
 
                 @Override
                 public void afterTextChanged(android.text.Editable s) {
-                    if (btnSendContainer != null) {
-                        boolean hasText = s != null && !s.toString().trim().isEmpty();
-                        btnSendContainer.setAlpha(hasText ? 1.0f : 0.45f);
-                    }
+                    updateSendOrMicButton();
                 }
             });
         }
         if (btnAttach != null) {
             btnAttach.setOnClickListener(v -> showAttachmentDialog());
+        }
+        if (btnEmoji != null) {
+            btnEmoji.setOnClickListener(v -> toggleEmojiTray());
+        }
+        if (btnGif != null) {
+            btnGif.setOnClickListener(v -> {
+                if (pickGifLauncher != null) pickGifLauncher.launch("image/gif");
+            });
+        }
+        if (btnCamera != null) {
+            btnCamera.setOnClickListener(v -> {
+                Intent intent = new Intent(this, QuickCameraActivity.class);
+                quickCameraLauncher.launch(intent);
+            });
         }
 
         if (btnAudiocall != null) {
@@ -1292,7 +1384,23 @@ public class ChatActivity extends AppCompatActivity {
     private void jumpToQuotedMessage(ChatMessage msg) {
         if (msg == null || adapter == null) return;
         String targetId = null;
-        if (msg.getQuotedText() != null && !msg.getQuotedText().trim().isEmpty()) {
+        // 1. Exact FK jump via reply_to_id when available
+        if (msg.getReplyToId() != null && !msg.getReplyToId().trim().isEmpty()) {
+            String exactId = msg.getReplyToId().trim();
+            for (int i = adapter.getItemCount() - 1; i >= 0; i--) {
+                ChatMessage cand = adapter.getMessageAt(i);
+                if (cand != null && exactId.equals(cand.getId())) {
+                    if (cand.isDeletedForEveryone()) {
+                        Toast.makeText(this, "Original message was deleted", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    targetId = exactId;
+                    break;
+                }
+            }
+        }
+        // 2. Legacy snippet fallback for older messages without reply_to_id
+        if (targetId == null && msg.getQuotedText() != null && !msg.getQuotedText().trim().isEmpty()) {
             String snippet = msg.getQuotedText().trim();
             for (int i = adapter.getItemCount() - 1; i >= 0; i--) {
                 ChatMessage cand = adapter.getMessageAt(i);
@@ -1784,7 +1892,7 @@ public class ChatActivity extends AppCompatActivity {
 
     private void handleReaction(ChatMessage message, String emoji) {
         if (message == null || message.getId() == null) return;
-        final String newReaction = (emoji != null && emoji.equals(message.getReaction())) ? null : emoji;
+        final String newReaction = ChatMessage.toggleReactionEmoji(message.getReaction(), emoji);
         message.setReaction(newReaction);
         if (chatDb != null) chatDb.updateMessageReaction(message.getId(), newReaction);
         adapter.updateMessageReaction(message.getId(), newReaction);
@@ -2266,7 +2374,9 @@ public class ChatActivity extends AppCompatActivity {
         String text = etInput.getText() != null ? etInput.getText().toString().trim() : "";
         if (text.isEmpty()) return;
 
+        String replyToId = null;
         if (replyingToMessage != null) {
+            replyToId = replyingToMessage.getId();
             boolean isSelf = currentUserId != null && currentUserId.equals(replyingToMessage.getSenderId());
             String senderName = isSelf ? "You" : (otherUserName != null ? otherUserName : "Contact");
             String snippet = replyingToMessage.getDisplaySnippet();
@@ -2300,6 +2410,7 @@ public class ChatActivity extends AppCompatActivity {
         );
         optimisticMsg.setMode(activeMode);
         optimisticMsg.setSecretSessionId(sessionUuid);
+        optimisticMsg.setReplyToId(replyToId);
 
         if (isSecretMode) {
             ephemeralSecretMessages.add(optimisticMsg);
@@ -2314,6 +2425,7 @@ public class ChatActivity extends AppCompatActivity {
         task.text = text;
         task.activeMode = activeMode;
         task.sessionUuid = sessionUuid;
+        task.replyToId = replyToId;
         pendingMessagesQueue.add(task);
 
         drainPendingQueue();
@@ -2361,7 +2473,7 @@ public class ChatActivity extends AppCompatActivity {
         final PendingMessage task = pendingMessagesQueue.get(0);
         isDrainingQueue = true;
 
-        ChatApiClient.sendMessage(this, currentUserId, otherUserId, task.text, task.mediaUrl, task.mediaType, task.fileName, task.fileSize, task.activeMode, task.sessionUuid, new ChatApiClient.ChatCallback<ChatMessage>() {
+        ChatApiClient.sendMessage(this, currentUserId, otherUserId, task.text, task.mediaUrl, task.mediaType, task.fileName, task.fileSize, task.activeMode, task.sessionUuid, task.replyToId, new ChatApiClient.ChatCallback<ChatMessage>() {
             @Override
             public void onSuccess(ChatMessage sentMessage) {
                 isDrainingQueue = false;
@@ -3562,9 +3674,13 @@ public class ChatActivity extends AppCompatActivity {
         int accentColor = com.zez.app.util.PreferencesHelper.getAccentColorInt(this);
         if (btnSendContainer != null) {
             androidx.core.view.ViewCompat.setBackgroundTintList(btnSendContainer, android.content.res.ColorStateList.valueOf(accentColor));
-            boolean hasTextNow = etInput != null && etInput.getText() != null && !etInput.getText().toString().trim().isEmpty();
-            btnSendContainer.setAlpha(hasTextNow ? 1.0f : 0.45f);
+            updateSendOrMicButton();
         }
+        com.zez.app.util.VoiceNotePlayer.getInstance().setListener((activeId, playing, posMs, durMs) -> {
+            if (!isFinishing() && !isDestroyed() && adapter != null && activeId != null) {
+                adapter.updateAudioProgress(activeId);
+            }
+        });
 
         activeConversationId = conversationId;
         if (conversationId != null) {
@@ -3593,6 +3709,11 @@ public class ChatActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         super.onPause();
+        if (isRecordingVoice) {
+            stopVoiceRecording(true);
+        }
+        com.zez.app.util.VoiceNotePlayer.getInstance().stopAndRelease();
+        com.zez.app.util.VoiceNotePlayer.getInstance().setListener(null);
         showTypingBubble(false);
         activeConversationId = null;
         isPollingActive = false;
@@ -3617,6 +3738,10 @@ public class ChatActivity extends AppCompatActivity {
 
     @Override
     public void onBackPressed() {
+        if (layoutEmojiTray != null && layoutEmojiTray.getVisibility() == View.VISIBLE) {
+            layoutEmojiTray.setVisibility(View.GONE);
+            return;
+        }
         if (isSearchMode) {
             closeChatSearch();
             return;
@@ -3873,8 +3998,227 @@ public class ChatActivity extends AppCompatActivity {
         }
     };
 
+    private void updateSendOrMicButton() {
+        boolean hasText = etInput != null && etInput.getText() != null && !etInput.getText().toString().trim().isEmpty();
+        if (btnSend != null) {
+            btnSend.setImageResource(hasText ? R.drawable.ic_send : R.drawable.ic_mic);
+        }
+        if (btnSendContainer != null) {
+            btnSendContainer.setAlpha(1.0f);
+        }
+    }
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private void setupSendAndVoiceMicButton() {
+        if (btnSendContainer == null) return;
+        btnSendContainer.setOnTouchListener((v, event) -> {
+            boolean hasText = etInput != null && etInput.getText() != null && !etInput.getText().toString().trim().isEmpty();
+            if (hasText && !isRecordingVoice) {
+                if (event.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
+                    sendMessage();
+                }
+                return true;
+            }
+            int action = event.getActionMasked();
+            if (action == android.view.MotionEvent.ACTION_DOWN) {
+                if (androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO)
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    if (recordAudioPermissionLauncher != null) {
+                        recordAudioPermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO);
+                    }
+                    return true;
+                }
+                voiceTouchStartX = event.getRawX();
+                voiceRecordCanceled = false;
+                startVoiceRecording();
+                return true;
+            } else if (action == android.view.MotionEvent.ACTION_MOVE && isRecordingVoice) {
+                float dx = voiceTouchStartX - event.getRawX();
+                float cancelThresholdPx = 88f * getResources().getDisplayMetrics().density;
+                if (dx > cancelThresholdPx) {
+                    voiceRecordCanceled = true;
+                    if (tvRecordingCancelHint != null) {
+                        tvRecordingCancelHint.setText("Release to cancel");
+                        tvRecordingCancelHint.setTextColor(android.graphics.Color.parseColor("#EF4444"));
+                    }
+                } else {
+                    voiceRecordCanceled = false;
+                    if (tvRecordingCancelHint != null) {
+                        tvRecordingCancelHint.setText("◀ Slide to cancel");
+                        tvRecordingCancelHint.setTextColor(com.zez.app.theme.ThemeManager.resolveThemeColor(this, R.attr.colorThemeTextMuted));
+                    }
+                }
+                return true;
+            } else if ((action == android.view.MotionEvent.ACTION_UP || action == android.view.MotionEvent.ACTION_CANCEL) && isRecordingVoice) {
+                stopVoiceRecording(voiceRecordCanceled || action == android.view.MotionEvent.ACTION_CANCEL);
+                return true;
+            }
+            return true;
+        });
+    }
+
+    private void startVoiceRecording() {
+        try {
+            File dir = QuackyStorageHelper.getMediaAudioDir(this, true);
+            if (!dir.exists()) dir.mkdirs();
+            voiceOutputFile = new File(dir, "voice_" + System.currentTimeMillis() + ".m4a");
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                voiceRecorder = new android.media.MediaRecorder(this);
+            } else {
+                voiceRecorder = new android.media.MediaRecorder();
+            }
+            voiceRecorder.setAudioSource(android.media.MediaRecorder.AudioSource.MIC);
+            voiceRecorder.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4);
+            voiceRecorder.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC);
+            voiceRecorder.setAudioSamplingRate(44100);
+            voiceRecorder.setAudioEncodingBitRate(64000);
+            voiceRecorder.setOutputFile(voiceOutputFile.getAbsolutePath());
+            voiceRecorder.prepare();
+            voiceRecorder.start();
+
+            isRecordingVoice = true;
+            voiceRecordStartMs = System.currentTimeMillis();
+            if (layoutComposerPill != null) layoutComposerPill.setVisibility(View.INVISIBLE);
+            if (layoutVoiceRecordingBar != null) layoutVoiceRecordingBar.setVisibility(View.VISIBLE);
+            if (tvRecordingTimer != null) tvRecordingTimer.setText("0:00");
+            if (tvRecordingCancelHint != null) {
+                tvRecordingCancelHint.setText("◀ Slide to cancel");
+                tvRecordingCancelHint.setTextColor(com.zez.app.theme.ThemeManager.resolveThemeColor(this, R.attr.colorThemeTextMuted));
+            }
+            if (waveRecordingLive != null) {
+                waveRecordingLive.setSeekEnabled(false);
+                waveRecordingLive.setColors(android.graphics.Color.parseColor("#EF4444"), android.graphics.Color.parseColor("#55EF4444"));
+                waveRecordingLive.resetLiveAmplitudes();
+            }
+            if (btnSendContainer != null) btnSendContainer.animate().scaleX(1.18f).scaleY(1.18f).setDuration(120).start();
+            voiceHandler.removeCallbacks(voiceTicker);
+            voiceHandler.post(voiceTicker);
+        } catch (Exception e) {
+            stopVoiceRecording(true);
+            Toast.makeText(this, "Could not start recording: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void stopVoiceRecording(boolean cancel) {
+        voiceHandler.removeCallbacks(voiceTicker);
+        long elapsedMs = System.currentTimeMillis() - voiceRecordStartMs;
+        isRecordingVoice = false;
+
+        if (layoutComposerPill != null) layoutComposerPill.setVisibility(View.VISIBLE);
+        if (layoutVoiceRecordingBar != null) layoutVoiceRecordingBar.setVisibility(View.GONE);
+        if (btnSendContainer != null) btnSendContainer.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
+
+        android.media.MediaRecorder rec = voiceRecorder;
+        voiceRecorder = null;
+        boolean stoppedOk = false;
+        if (rec != null) {
+            try {
+                rec.stop();
+                stoppedOk = true;
+            } catch (Exception ignored) {}
+            try {
+                rec.release();
+            } catch (Exception ignored) {}
+        }
+
+        File outFile = voiceOutputFile;
+        voiceOutputFile = null;
+
+        if (cancel || !stoppedOk || outFile == null || !outFile.exists() || elapsedMs < 600L) {
+            if (outFile != null && outFile.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                outFile.delete();
+            }
+            if (!cancel && elapsedMs < 600L) {
+                Toast.makeText(this, "Hold mic button to record a voice note", Toast.LENGTH_SHORT).show();
+            }
+            return;
+        }
+
+        Uri voiceUri = Uri.fromFile(outFile);
+        handleMediaSelection(voiceUri, "audio", "🎤 Voice message");
+    }
+
+    private void toggleEmojiTray() {
+        if (layoutEmojiTray == null) return;
+        boolean show = layoutEmojiTray.getVisibility() != View.VISIBLE;
+        if (show) {
+            android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (imm != null && etInput != null) {
+                imm.hideSoftInputFromWindow(etInput.getWindowToken(), 0);
+            }
+            layoutEmojiTray.setVisibility(View.VISIBLE);
+        } else {
+            layoutEmojiTray.setVisibility(View.GONE);
+        }
+    }
+
+    private void setupEmojiTray() {
+        if (gridEmojiPicker == null || layoutEmojiTray == null) return;
+        final String[] smileys = {"😀","😂","😍","🥰","😎","😉","🤔","😅","😭","😤","😱","🥳","😴","🤗","😇","🤩","😬","🙄","😌","😋","😜"};
+        final String[] gestures = {"👍","👎","👏","🙏","🤝","✌️","🤞","👌","🤙","💪","🫶","🙌","👋","🫡","☝️","🤌","🫰","🤟","👊","✋","🫂"};
+        final String[] hearts = {"❤️","🧡","💛","💚","💙","💜","🖤","🤍","💖","💗","💘","💝","💕","💞","❣️","❤️‍🔥","💔","✨","⭐","🌟","🔥"};
+        final String[] objects = {"🎉","🎊","🎁","🎵","🎧","📷","🎥","📞","📍","☕","🍕","🍔","⚽","🎮","🎲","🚗","✈️","🏠","💡","🚀","✅"};
+
+        final java.util.function.Consumer<String[]> bindCategory = (emojis) -> {
+            android.widget.ArrayAdapter<String> emojiAdapter = new android.widget.ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, emojis) {
+                @NonNull
+                @Override
+                public View getView(int position, View convertView, @NonNull ViewGroup parent) {
+                    TextView tv = (convertView instanceof TextView) ? (TextView) convertView : new TextView(getContext());
+                    tv.setText(getItem(position));
+                    tv.setTextSize(22f);
+                    tv.setGravity(Gravity.CENTER);
+                    tv.setPadding(4, 12, 4, 12);
+                    return tv;
+                }
+            };
+            gridEmojiPicker.setAdapter(emojiAdapter);
+            gridEmojiPicker.setOnItemClickListener((parent, view, position, id) -> {
+                if (etInput == null) return;
+                String em = emojis[position];
+                int start = Math.max(0, etInput.getSelectionStart());
+                int end = Math.max(0, etInput.getSelectionEnd());
+                etInput.getText().replace(Math.min(start, end), Math.max(start, end), em, 0, em.length());
+            });
+        };
+
+        final int activeColor = com.zez.app.theme.ThemeManager.resolveThemeColor(this, R.attr.colorThemePrimary);
+        final int idleColor = com.zez.app.theme.ThemeManager.resolveThemeColor(this, R.attr.colorThemeTextSecondary);
+        final Runnable resetTabs = () -> {
+            if (tabEmojiSmileys != null) tabEmojiSmileys.setTextColor(idleColor);
+            if (tabEmojiGestures != null) tabEmojiGestures.setTextColor(idleColor);
+            if (tabEmojiHearts != null) tabEmojiHearts.setTextColor(idleColor);
+            if (tabEmojiObjects != null) tabEmojiObjects.setTextColor(idleColor);
+        };
+
+        if (tabEmojiSmileys != null) {
+            tabEmojiSmileys.setOnClickListener(v -> { resetTabs.run(); tabEmojiSmileys.setTextColor(activeColor); bindCategory.accept(smileys); });
+        }
+        if (tabEmojiGestures != null) {
+            tabEmojiGestures.setOnClickListener(v -> { resetTabs.run(); tabEmojiGestures.setTextColor(activeColor); bindCategory.accept(gestures); });
+        }
+        if (tabEmojiHearts != null) {
+            tabEmojiHearts.setOnClickListener(v -> { resetTabs.run(); tabEmojiHearts.setTextColor(activeColor); bindCategory.accept(hearts); });
+        }
+        if (tabEmojiObjects != null) {
+            tabEmojiObjects.setOnClickListener(v -> { resetTabs.run(); tabEmojiObjects.setTextColor(activeColor); bindCategory.accept(objects); });
+        }
+        if (btnEmojiClose != null) {
+            btnEmojiClose.setOnClickListener(v -> layoutEmojiTray.setVisibility(View.GONE));
+        }
+
+        bindCategory.accept(smileys);
+    }
+
     @Override
     protected void onDestroy() {
+        if (isRecordingVoice) {
+            stopVoiceRecording(true);
+        }
+        voiceHandler.removeCallbacksAndMessages(null);
+        com.zez.app.util.VoiceNotePlayer.getInstance().stopAndRelease();
+        com.zez.app.util.VoiceNotePlayer.getInstance().setListener(null);
         if (recyclerView != null) {
             recyclerView.removeOnLayoutChangeListener(keyboardLayoutChangeListener);
         }

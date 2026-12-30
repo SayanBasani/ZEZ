@@ -18,7 +18,7 @@ import java.util.List;
 public class ChatLocalDbHelper extends SQLiteOpenHelper {
     private static final String TAG = "ChatLocalDbHelper";
     private static final String DATABASE_NAME = "zez_chat_local.db";
-    private static final int DATABASE_VERSION = 5;
+    private static final int DATABASE_VERSION = 6;
 
     private static final String TABLE_MESSAGES = "local_chat_messages";
     private static final String COL_ID = "id";
@@ -35,6 +35,7 @@ public class ChatLocalDbHelper extends SQLiteOpenHelper {
     private static final String COL_SESSION_ID = "secret_session_id";
     private static final String COL_STATUS = "status";
     private static final String COL_REACTION = "reaction";
+    private static final String COL_REPLY_TO_ID = "reply_to_id";
     private static final String COL_DELETED_EVERYONE = "is_deleted_for_everyone";
     private static final String COL_IS_STARRED = "is_starred";
     private static final String COL_CREATED_AT = "created_at";
@@ -98,6 +99,7 @@ public class ChatLocalDbHelper extends SQLiteOpenHelper {
                 + COL_SESSION_ID + " TEXT, "
                 + COL_STATUS + " TEXT, "
                 + COL_REACTION + " TEXT, "
+                + COL_REPLY_TO_ID + " TEXT, "
                 + COL_DELETED_EVERYONE + " INTEGER DEFAULT 0, "
                 + COL_IS_STARRED + " INTEGER DEFAULT 0, "
                 + COL_CREATED_AT + " TEXT"
@@ -164,6 +166,11 @@ public class ChatLocalDbHelper extends SQLiteOpenHelper {
             } catch (Exception ignored) {}
             try {
                 db.execSQL("ALTER TABLE " + TABLE_CONV + " ADD COLUMN " + COL_C_LAST_STATUS + " TEXT;");
+            } catch (Exception ignored) {}
+        }
+        if (oldVersion < 6) {
+            try {
+                db.execSQL("ALTER TABLE " + TABLE_MESSAGES + " ADD COLUMN " + COL_REPLY_TO_ID + " TEXT;");
             } catch (Exception ignored) {}
         }
     }
@@ -522,6 +529,7 @@ public class ChatLocalDbHelper extends SQLiteOpenHelper {
         cv.put(COL_SESSION_ID, msg.getSecretSessionId());
         cv.put(COL_STATUS, msg.getStatus());
         cv.put(COL_REACTION, msg.getReaction());
+        if (msg.getReplyToId() != null) cv.put(COL_REPLY_TO_ID, msg.getReplyToId());
         cv.put(COL_DELETED_EVERYONE, msg.isDeletedForEveryone() ? 1 : 0);
         cv.put(COL_IS_STARRED, msg.isStarred() ? 1 : 0);
         cv.put(COL_CREATED_AT, msg.getCreatedAt());
@@ -640,6 +648,10 @@ public class ChatLocalDbHelper extends SQLiteOpenHelper {
         msg.setSecretSessionId(cursor.getString(cursor.getColumnIndexOrThrow(COL_SESSION_ID)));
         msg.setStatus(cursor.getString(cursor.getColumnIndexOrThrow(COL_STATUS)));
         msg.setReaction(cursor.getString(cursor.getColumnIndexOrThrow(COL_REACTION)));
+        int replyIdx = cursor.getColumnIndex(COL_REPLY_TO_ID);
+        if (replyIdx != -1 && !cursor.isNull(replyIdx)) {
+            msg.setReplyToId(cursor.getString(replyIdx));
+        }
         msg.setDeletedForEveryone(cursor.getInt(cursor.getColumnIndexOrThrow(COL_DELETED_EVERYONE)) == 1);
         int starredIdx = cursor.getColumnIndex(COL_IS_STARRED);
         if (starredIdx != -1 && !cursor.isNull(starredIdx)) {

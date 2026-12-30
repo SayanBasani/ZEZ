@@ -111,11 +111,13 @@ function createInMemoryRoutesPoolMock(initialRows) {
 }
 
 test("Phase 31: Admin Backend Routes CRUD, HTTPS validation, last-active guard, probe, and Admin UI integrity", async () => {
-  const adminHtml = fs.readFileSync(path.join(__dirname, "..", "src", "public", "admin", "index.html"), "utf8");
+  const adminDir = path.join(__dirname, "..", "src", "public", "admin");
+  const adminHtml = fs.readFileSync(path.join(adminDir, "index.html"), "utf8");
+  const adminJs = fs.readFileSync(path.join(adminDir, "admin.js"), "utf8");
   assert.equal(adminHtml.includes("id=\"backendRoutesCard\""), true);
   assert.equal(adminHtml.includes("id=\"addBackendRouteForm\""), true);
   assert.equal(adminHtml.includes("id=\"backendRoutesTableBody\""), true);
-  assert.equal(adminHtml.includes("data-route-action="), true);
+  assert.equal(adminJs.includes("data-route-action="), true);
 
   const origQuery = pool.query.bind(pool);
   const origRunTx = pool.runTransaction.bind(pool);

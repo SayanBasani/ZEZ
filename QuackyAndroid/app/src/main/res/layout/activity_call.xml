@@ -7,7 +7,23 @@
     android:background="@drawable/bg_call_surface_gradient"
     android:keepScreenOn="true">
 
-    <!-- Remote Video Fullscreen Frame -->
+    <!-- Blurred Peer Avatar Backdrop (Voice calls & video camera-off) -->
+    <ImageView
+        android:id="@+id/iv_call_backdrop"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+        android:alpha="0.55"
+        android:visibility="gone" />
+
+    <View
+        android:id="@+id/view_call_backdrop_scrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#880B141A"
+        android:visibility="gone" />
+
+    <!-- Remote Video Fullscreen Frame (Legacy JPEG Fallback + Native WebRTC Surface) -->
     <ImageView
         android:id="@+id/iv_call_remote_video"
         android:layout_width="match_parent"
@@ -15,8 +31,15 @@
         android:scaleType="centerCrop"
         android:visibility="gone" />
 
+    <org.webrtc.SurfaceViewRenderer
+        android:id="@+id/surface_call_remote_video"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
     <!-- Top Floating Bar: Minimize Button & Call Mode Pill -->
     <FrameLayout
+        android:id="@+id/layout_call_top_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:paddingHorizontal="16dp"
@@ -193,6 +216,12 @@
 
         <TextureView
             android:id="@+id/texture_call_local_camera"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
+        <org.webrtc.SurfaceViewRenderer
+            android:id="@+id/surface_call_local_camera"
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
 

@@ -327,20 +327,17 @@ test("Static HTML & built Web Chat bundle integrity checks", () => {
   assert.equal(homeHtml.includes('href="/api/app/download/latest"'), false);
   assert.equal(homeHtml.includes('href="/downloads/app-release-latest.apk"'), true);
 
-  const adminHtml = fs.readFileSync(path.join(__dirname, "..", "src", "public", "admin", "index.html"), "utf8");
-  const fullCsvListeners = adminHtml.match(/getElementById\('btnExportFullCallsCsv'\)/g) || [];
+  const adminDir = path.join(__dirname, "..", "src", "public", "admin");
+  const adminHtml = fs.readFileSync(path.join(adminDir, "index.html"), "utf8");
+  const adminJs = fs.readFileSync(path.join(adminDir, "admin.js"), "utf8");
+  const fullCsvListeners = adminJs.match(/getElementById\('btnExportFullCallsCsv'\)/g) || [];
   assert.equal(fullCsvListeners.length, 1, "Expected single btnExportFullCallsCsv listener");
-  assert.equal(adminHtml.includes("body: JSON.stringify({ objectKey, expiresInSeconds: 3600 })"), true);
-  assert.equal(adminHtml.includes("body: JSON.stringify({ objectKey })"), true);
+  assert.equal(adminJs.includes("body: JSON.stringify({ objectKey, expiresInSeconds: 3600 })"), true);
+  assert.equal(adminJs.includes("body: JSON.stringify({ objectKey })"), true);
 
-  // Verify every inline <script> block in admin/index.html parses without syntax errors
-  const scriptMatches = [...adminHtml.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
-  assert.ok(scriptMatches.length > 0);
-  for (const m of scriptMatches) {
-    if (m[1].trim()) {
-      new vm.Script(m[1]);
-    }
-  }
+  // Verify modular admin.js parses without syntax errors (and index.html links it cleanly)
+  assert.equal(adminHtml.includes('src="/admin/admin.js"'), true);
+  new vm.Script(adminJs);
 
   const chatIndex = path.join(__dirname, "..", "src", "public", "chat", "index.html");
   assert.equal(fs.existsSync(chatIndex), true, "Built /chat/index.html should exist");

@@ -975,10 +975,14 @@ public class ChatApiClient {
     }
 
     public static void sendMessage(Context context, String senderId, String receiverId, String text, String mediaUrl, String mediaType, String fileName, Long fileSize, String mode, String secretSessionId, ChatCallback<ChatMessage> callback) {
-        sendMessageInternal(context, senderId, receiverId, text, mediaUrl, mediaType, fileName, fileSize, mode, secretSessionId, true, callback);
+        sendMessageInternal(context, senderId, receiverId, text, mediaUrl, mediaType, fileName, fileSize, mode, secretSessionId, null, true, callback);
     }
 
-    private static void sendMessageInternal(Context context, String senderId, String receiverId, String text, String mediaUrl, String mediaType, String fileName, Long fileSize, String mode, String secretSessionId, boolean allowRetry, ChatCallback<ChatMessage> callback) {
+    public static void sendMessage(Context context, String senderId, String receiverId, String text, String mediaUrl, String mediaType, String fileName, Long fileSize, String mode, String secretSessionId, String replyToId, ChatCallback<ChatMessage> callback) {
+        sendMessageInternal(context, senderId, receiverId, text, mediaUrl, mediaType, fileName, fileSize, mode, secretSessionId, replyToId, true, callback);
+    }
+
+    private static void sendMessageInternal(Context context, String senderId, String receiverId, String text, String mediaUrl, String mediaType, String fileName, Long fileSize, String mode, String secretSessionId, String replyToId, boolean allowRetry, ChatCallback<ChatMessage> callback) {
         String url = getBaseUrl(context) + "/api/chat/messages/send";
         JsonObject body = new JsonObject();
         body.addProperty("sender_id", senderId);
@@ -990,6 +994,7 @@ public class ChatApiClient {
         if (fileSize != null) body.addProperty("file_size", fileSize);
         if (mode != null) body.addProperty("mode", mode);
         if (secretSessionId != null) body.addProperty("secret_session_id", secretSessionId);
+        if (replyToId != null && !replyToId.trim().isEmpty()) body.addProperty("reply_to_id", replyToId.trim());
 
         Request.Builder reqBuilder = new Request.Builder()
                 .url(url)
@@ -1012,7 +1017,7 @@ public class ChatApiClient {
                     if (!resp.isSuccessful() || resp.body() == null) {
                         if (allowRetry && (resp.code() == 401 || resp.code() == 404)) {
                             if (ApiClient.registerDeviceSync(context)) {
-                                sendMessageInternal(context, senderId, receiverId, text, mediaUrl, mediaType, fileName, fileSize, mode, secretSessionId, false, callback);
+                                sendMessageInternal(context, senderId, receiverId, text, mediaUrl, mediaType, fileName, fileSize, mode, secretSessionId, replyToId, false, callback);
                                 return;
                             }
                         }

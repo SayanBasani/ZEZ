@@ -37,6 +37,7 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
 
     private static final String PAYLOAD_SELECTION = "selection_payload";
     private static final String PAYLOAD_GROUPING = "grouping_payload";
+    private static final String PAYLOAD_AUDIO = "audio_payload";
     private static final long GROUPING_TIME_GAP_MS = 3L * 60L * 1000L;
 
     public static class ChatRowItem {
@@ -269,6 +270,13 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
             }
         }
         return matches;
+    }
+
+    public void updateAudioProgress(String messageId) {
+        int idx = findRowIndexByMessageId(messageId);
+        if (idx >= 0) {
+            notifyItemChanged(idx, PAYLOAD_AUDIO);
+        }
     }
 
     public void updateMessageReaction(String messageId, String reaction) {
@@ -665,6 +673,15 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
                     return;
                 }
             }
+            if (payloads.contains(PAYLOAD_AUDIO)) {
+                if (holder instanceof OutgoingViewHolder) {
+                    ((OutgoingViewHolder) holder).bindAudioProgressOnly(item.message);
+                    return;
+                } else if (holder instanceof IncomingViewHolder) {
+                    ((IncomingViewHolder) holder).bindAudioProgressOnly(item.message);
+                    return;
+                }
+            }
             if (payloads.contains(PAYLOAD_SELECTION)) {
                 bindSelectionAndClicks(holder, item);
                 return;
@@ -786,6 +803,15 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
         TextView tvGameCta;
         View layoutBubble;
         ImageView ivStarred;
+        View layoutMeta;
+        View layoutMediaMeta;
+        TextView tvMediaTime;
+        ImageView ivMediaTick;
+        View layoutAudio;
+        android.widget.ImageButton btnAudioPlay;
+        com.zez.app.view.VoiceWaveformView waveAudio;
+        TextView tvAudioDuration;
+        TextView tvAudioSpeed;
 
         OutgoingViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -794,6 +820,15 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
             tvTime = itemView.findViewById(R.id.tv_msg_outgoing_time);
             ivTick = itemView.findViewById(R.id.iv_msg_status_tick);
             ivStarred = itemView.findViewById(R.id.iv_msg_outgoing_starred);
+            layoutMeta = itemView.findViewById(R.id.layout_msg_outgoing_meta);
+            layoutMediaMeta = itemView.findViewById(R.id.layout_msg_outgoing_media_meta);
+            tvMediaTime = itemView.findViewById(R.id.tv_msg_outgoing_media_time);
+            ivMediaTick = itemView.findViewById(R.id.iv_msg_outgoing_media_tick);
+            layoutAudio = itemView.findViewById(R.id.layout_msg_outgoing_audio);
+            btnAudioPlay = itemView.findViewById(R.id.btn_msg_outgoing_audio_play);
+            waveAudio = itemView.findViewById(R.id.wave_msg_outgoing_audio);
+            tvAudioDuration = itemView.findViewById(R.id.tv_msg_outgoing_audio_duration);
+            tvAudioSpeed = itemView.findViewById(R.id.tv_msg_outgoing_audio_speed);
             layoutMedia = itemView.findViewById(R.id.layout_msg_outgoing_media);
             ivImage = itemView.findViewById(R.id.iv_msg_outgoing_image);
             ivPlay = itemView.findViewById(R.id.iv_msg_outgoing_play);
@@ -820,34 +855,40 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
             if (ivTick == null || msg == null) return;
             if (msg.isDeletedForEveryone()) {
                 ivTick.setVisibility(View.GONE);
+                if (ivMediaTick != null) ivMediaTick.setVisibility(View.GONE);
                 return;
             }
-            ivTick.setVisibility(View.VISIBLE);
-            String status = msg.getStatus();
-            if (ChatMessage.STATUS_READ.equalsIgnoreCase(status)) {
-                ivTick.setImageResource(R.drawable.ic_check_double);
-                ivTick.setColorFilter(Color.parseColor("#34B7F1"));
-            } else if (ChatMessage.STATUS_DELIVERED.equalsIgnoreCase(status)) {
-                ivTick.setImageResource(R.drawable.ic_check_double);
-                ivTick.setColorFilter(Color.parseColor("#94A3B8"));
-            } else if (ChatMessage.STATUS_PENDING.equalsIgnoreCase(status)) {
-                ivTick.setImageResource(R.drawable.ic_clock);
-                ivTick.setColorFilter(Color.parseColor("#94A3B8"));
-            } else if (ChatMessage.STATUS_FAILED.equalsIgnoreCase(status)) {
-                ivTick.setImageResource(R.drawable.ic_refresh);
-                ivTick.setColorFilter(Color.parseColor("#EF4444"));
-            } else {
-                ivTick.setImageResource(R.drawable.ic_check_single);
-                ivTick.setColorFilter(Color.parseColor("#94A3B8"));
+            applyTick(ivTick, msg.getStatus(), true);
+            if (ivMediaTick != null) {
+                applyTick(ivMediaTick, msg.getStatus(), true);
+            }
+        }
+
+        void bindAudioProgressOnly(ChatMessage msg) {
+            if (msg == null || layoutAudio == null || layoutAudio.getVisibility() != View.VISIBLE) return;
+            com.zez.app.util.VoiceNotePlayer vp = com.zez.app.util.VoiceNotePlayer.getInstance();
+            boolean active = vp.isPlayingMessage(msg.getId());
+            if (btnAudioPlay != null) {
+                btnAudioPlay.setImageResource(active ? R.drawable.ic_pause : R.drawable.ic_play_arrow);
+            }
+            if (waveAudio != null) {
+                waveAudio.setProgress(vp.getProgressFor(msg.getId()));
+            }
+            if (tvAudioDuration != null) {
+                int ms = vp.getDisplayDurationMsFor(msg.getId());
+                tvAudioDuration.setText(ms > 0 ? com.zez.app.util.VoiceNotePlayer.formatMs(ms) : "Voice note");
+            }
+            if (tvAudioSpeed != null) {
+                tvAudioSpeed.setText(com.zez.app.util.VoiceNotePlayer.formatSpeedLabel(vp.getCurrentSpeed()));
             }
         }
 
         void bindReactionOnly(ChatMessage msg) {
             if (layoutReaction == null || tvReaction == null || msg == null) return;
-            String react = msg.getReaction();
-            if (react != null && !react.trim().isEmpty() && !msg.isDeletedForEveryone()) {
+            String formatted = ChatMessage.formatReactionPill(msg.getReaction());
+            if (!formatted.isEmpty() && !msg.isDeletedForEveryone()) {
                 layoutReaction.setVisibility(View.VISIBLE);
-                tvReaction.setText(react.trim());
+                tvReaction.setText(formatted);
             } else {
                 layoutReaction.setVisibility(View.GONE);
             }
@@ -877,10 +918,13 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
                 tvText.setTypeface(null, android.graphics.Typeface.ITALIC);
                 tvText.setTextColor(androidx.core.graphics.ColorUtils.setAlphaComponent(onOutgoingColor, 185));
                 if (layoutMedia != null) layoutMedia.setVisibility(View.GONE);
+                if (layoutAudio != null) layoutAudio.setVisibility(View.GONE);
                 if (layoutFile != null) layoutFile.setVisibility(View.GONE);
                 if (layoutQuote != null) layoutQuote.setVisibility(View.GONE);
                 if (layoutReaction != null) layoutReaction.setVisibility(View.GONE);
                 if (layoutGameCard != null) layoutGameCard.setVisibility(View.GONE);
+                if (layoutMeta != null) layoutMeta.setVisibility(View.VISIBLE);
+                if (layoutMediaMeta != null) layoutMediaMeta.setVisibility(View.GONE);
                 if (ivTick != null) ivTick.setVisibility(View.GONE);
                 if (ivStarred != null) ivStarred.setVisibility(View.GONE);
                 tvTime.setText(formatTime(msg.getCreatedAt(), isoFmt, timeFmt));
@@ -937,7 +981,15 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
                 }
             }
 
-            bindMedia(itemView.getContext(), msg, layoutMedia, ivImage, ivPlay, layoutFile, tvFileName, tvFileSize);
+            boolean isOutAudio = msg.isAudioMessage() && ((msg.getMediaUrl() != null && !msg.getMediaUrl().isEmpty()) || (msg.getLocalUri() != null && !msg.getLocalUri().isEmpty()));
+            if (isOutAudio) {
+                if (layoutMedia != null) layoutMedia.setVisibility(View.GONE);
+                if (layoutFile != null) layoutFile.setVisibility(View.GONE);
+                bindAudioBubble(itemView.getContext(), msg, layoutAudio, btnAudioPlay, waveAudio, tvAudioDuration, tvAudioSpeed, true, onOutgoingColor);
+            } else {
+                if (layoutAudio != null) layoutAudio.setVisibility(View.GONE);
+                bindMedia(itemView.getContext(), msg, layoutMedia, ivImage, ivPlay, layoutFile, tvFileName, tvFileSize);
+            }
 
             // WhatsApp-style media upload progress & retry overlays
             if (ChatMessage.STATUS_PENDING.equalsIgnoreCase(msg.getStatus())) {
@@ -1011,10 +1063,11 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
                     }
                 } else {
                     String text = msg.getCleanMessageText();
-                    if (text != null && !text.isEmpty() && !text.equals("📷 Photo") && !text.equals("🎥 Video") && !text.equals("🎵 Audio") && !text.startsWith("📄 ") && !text.equals("📎 Attachment")) {
+                    boolean isAutoCap = isAutoCaption(text);
+                    if (text != null && !text.isEmpty() && !isAutoCap) {
                         tvText.setVisibility(View.VISIBLE);
                         setTextWithLinks(tvText, text);
-                    } else if (msg.getMediaUrl() == null || msg.getMediaUrl().isEmpty()) {
+                    } else if ((msg.getMediaUrl() == null || msg.getMediaUrl().isEmpty()) && (msg.getLocalUri() == null || msg.getLocalUri().isEmpty())) {
                         tvText.setVisibility(View.VISIBLE);
                         setTextWithLinks(tvText, text != null ? text : "");
                     } else {
@@ -1023,7 +1076,19 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
                 }
             }
 
-            tvTime.setText(formatTime(msg.getCreatedAt(), isoFmt, timeFmt));
+            String formattedTime = formatTime(msg.getCreatedAt(), isoFmt, timeFmt);
+            tvTime.setText(formattedTime);
+            boolean mediaOnlyCorner = layoutMedia != null && layoutMedia.getVisibility() == View.VISIBLE
+                    && tvText.getVisibility() != View.VISIBLE
+                    && (layoutGameCard == null || layoutGameCard.getVisibility() != View.VISIBLE);
+            if (mediaOnlyCorner && layoutMediaMeta != null && tvMediaTime != null) {
+                layoutMediaMeta.setVisibility(View.VISIBLE);
+                tvMediaTime.setText(formattedTime);
+                if (layoutMeta != null) layoutMeta.setVisibility(View.GONE);
+            } else {
+                if (layoutMediaMeta != null) layoutMediaMeta.setVisibility(View.GONE);
+                if (layoutMeta != null) layoutMeta.setVisibility(View.VISIBLE);
+            }
             if (ivStarred != null) {
                 ivStarred.setVisibility(msg.isStarred() ? View.VISIBLE : View.GONE);
             }
@@ -1054,6 +1119,13 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
         TextView tvGameDecline;
         TextView tvGameCta;
         ImageView ivStarred;
+        View layoutMeta;
+        TextView tvMediaTime;
+        View layoutAudio;
+        android.widget.ImageButton btnAudioPlay;
+        com.zez.app.view.VoiceWaveformView waveAudio;
+        TextView tvAudioDuration;
+        TextView tvAudioSpeed;
 
         IncomingViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -1061,6 +1133,13 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
             tvText = itemView.findViewById(R.id.tv_msg_incoming_text);
             tvTime = itemView.findViewById(R.id.tv_msg_incoming_time);
             ivStarred = itemView.findViewById(R.id.iv_msg_incoming_starred);
+            layoutMeta = itemView.findViewById(R.id.layout_msg_incoming_meta);
+            tvMediaTime = itemView.findViewById(R.id.tv_msg_incoming_media_time);
+            layoutAudio = itemView.findViewById(R.id.layout_msg_incoming_audio);
+            btnAudioPlay = itemView.findViewById(R.id.btn_msg_incoming_audio_play);
+            waveAudio = itemView.findViewById(R.id.wave_msg_incoming_audio);
+            tvAudioDuration = itemView.findViewById(R.id.tv_msg_incoming_audio_duration);
+            tvAudioSpeed = itemView.findViewById(R.id.tv_msg_incoming_audio_speed);
             layoutMedia = itemView.findViewById(R.id.layout_msg_incoming_media);
             ivImage = itemView.findViewById(R.id.iv_msg_incoming_image);
             ivPlay = itemView.findViewById(R.id.iv_msg_incoming_play);
@@ -1080,12 +1159,31 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
             tvGameCta = itemView.findViewById(R.id.tv_msg_incoming_game_cta);
         }
 
+        void bindAudioProgressOnly(ChatMessage msg) {
+            if (msg == null || layoutAudio == null || layoutAudio.getVisibility() != View.VISIBLE) return;
+            com.zez.app.util.VoiceNotePlayer vp = com.zez.app.util.VoiceNotePlayer.getInstance();
+            boolean active = vp.isPlayingMessage(msg.getId());
+            if (btnAudioPlay != null) {
+                btnAudioPlay.setImageResource(active ? R.drawable.ic_pause : R.drawable.ic_play_arrow);
+            }
+            if (waveAudio != null) {
+                waveAudio.setProgress(vp.getProgressFor(msg.getId()));
+            }
+            if (tvAudioDuration != null) {
+                int ms = vp.getDisplayDurationMsFor(msg.getId());
+                tvAudioDuration.setText(ms > 0 ? com.zez.app.util.VoiceNotePlayer.formatMs(ms) : "Voice note");
+            }
+            if (tvAudioSpeed != null) {
+                tvAudioSpeed.setText(com.zez.app.util.VoiceNotePlayer.formatSpeedLabel(vp.getCurrentSpeed()));
+            }
+        }
+
         void bindReactionOnly(ChatMessage msg) {
             if (layoutReaction == null || tvReaction == null || msg == null) return;
-            String react = msg.getReaction();
-            if (react != null && !react.trim().isEmpty() && !msg.isDeletedForEveryone()) {
+            String formatted = ChatMessage.formatReactionPill(msg.getReaction());
+            if (!formatted.isEmpty() && !msg.isDeletedForEveryone()) {
                 layoutReaction.setVisibility(View.VISIBLE);
-                tvReaction.setText(react.trim());
+                tvReaction.setText(formatted);
             } else {
                 layoutReaction.setVisibility(View.GONE);
             }
@@ -1129,10 +1227,13 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
                 tvText.setTypeface(null, android.graphics.Typeface.ITALIC);
                 tvText.setTextColor(bubbleIsDark ? Color.parseColor("#94A3B8") : Color.parseColor("#475569"));
                 if (layoutMedia != null) layoutMedia.setVisibility(View.GONE);
+                if (layoutAudio != null) layoutAudio.setVisibility(View.GONE);
                 if (layoutFile != null) layoutFile.setVisibility(View.GONE);
                 if (layoutQuote != null) layoutQuote.setVisibility(View.GONE);
                 if (layoutReaction != null) layoutReaction.setVisibility(View.GONE);
                 if (layoutGameCard != null) layoutGameCard.setVisibility(View.GONE);
+                if (layoutMeta != null) layoutMeta.setVisibility(View.VISIBLE);
+                if (tvMediaTime != null) tvMediaTime.setVisibility(View.GONE);
                 if (ivStarred != null) ivStarred.setVisibility(View.GONE);
                 tvTime.setText(formatTime(msg.getCreatedAt(), isoFmt, timeFmt));
                 return;
@@ -1209,7 +1310,15 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
                 }
             }
 
-            bindMedia(itemView.getContext(), msg, layoutMedia, ivImage, ivPlay, layoutFile, tvFileName, tvFileSize);
+            boolean isInAudio = msg.isAudioMessage() && ((msg.getMediaUrl() != null && !msg.getMediaUrl().isEmpty()) || (msg.getLocalUri() != null && !msg.getLocalUri().isEmpty()));
+            if (isInAudio) {
+                if (layoutMedia != null) layoutMedia.setVisibility(View.GONE);
+                if (layoutFile != null) layoutFile.setVisibility(View.GONE);
+                bindAudioBubble(itemView.getContext(), msg, layoutAudio, btnAudioPlay, waveAudio, tvAudioDuration, tvAudioSpeed, false, incomingTextColor);
+            } else {
+                if (layoutAudio != null) layoutAudio.setVisibility(View.GONE);
+                bindMedia(itemView.getContext(), msg, layoutMedia, ivImage, ivPlay, layoutFile, tvFileName, tvFileSize);
+            }
 
             tvText.setOnClickListener(null);
             if (msg.isGameInvite() && layoutGameCard != null) {
@@ -1319,10 +1428,11 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
                     }
                 } else {
                     String text = msg.getCleanMessageText();
-                    if (text != null && !text.isEmpty() && !text.equals("📷 Photo") && !text.equals("🎥 Video") && !text.equals("🎵 Audio") && !text.startsWith("📄 ") && !text.equals("📎 Attachment")) {
+                    boolean isAutoCap = isAutoCaption(text);
+                    if (text != null && !text.isEmpty() && !isAutoCap) {
                         tvText.setVisibility(View.VISIBLE);
                         setTextWithLinks(tvText, text);
-                    } else if (msg.getMediaUrl() == null || msg.getMediaUrl().isEmpty()) {
+                    } else if ((msg.getMediaUrl() == null || msg.getMediaUrl().isEmpty()) && (msg.getLocalUri() == null || msg.getLocalUri().isEmpty())) {
                         tvText.setVisibility(View.VISIBLE);
                         setTextWithLinks(tvText, text != null ? text : "");
                     } else {
@@ -1331,11 +1441,101 @@ public class ChatMessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
                 }
             }
 
-            tvTime.setText(formatTime(msg.getCreatedAt(), isoFmt, timeFmt));
+            String formattedTime = formatTime(msg.getCreatedAt(), isoFmt, timeFmt);
+            tvTime.setText(formattedTime);
+            boolean mediaOnlyCorner = layoutMedia != null && layoutMedia.getVisibility() == View.VISIBLE
+                    && tvText.getVisibility() != View.VISIBLE
+                    && (layoutGameCard == null || layoutGameCard.getVisibility() != View.VISIBLE);
+            if (mediaOnlyCorner && tvMediaTime != null) {
+                tvMediaTime.setVisibility(View.VISIBLE);
+                tvMediaTime.setText(formattedTime);
+                if (layoutMeta != null) layoutMeta.setVisibility(View.GONE);
+            } else {
+                if (tvMediaTime != null) tvMediaTime.setVisibility(View.GONE);
+                if (layoutMeta != null) layoutMeta.setVisibility(View.VISIBLE);
+            }
             if (ivStarred != null) {
                 ivStarred.setVisibility(msg.isStarred() ? View.VISIBLE : View.GONE);
             }
             bindReactionOnly(msg);
+        }
+    }
+
+    private static boolean isAutoCaption(String text) {
+        if (text == null) return true;
+        String t = text.trim();
+        return t.isEmpty()
+                || t.equals("📷 Photo")
+                || t.equals("🎥 Video")
+                || t.equals("🎵 Audio")
+                || t.equals("🎤 Voice message")
+                || t.equals("[Voice message]")
+                || t.equals("Voice note")
+                || t.equals("GIF")
+                || t.startsWith("📄 ")
+                || t.equals("📎 Attachment");
+    }
+
+    private static void applyTick(ImageView iv, String status, boolean isOutgoingOnMedia) {
+        if (iv == null) return;
+        iv.setVisibility(View.VISIBLE);
+        if (ChatMessage.STATUS_READ.equalsIgnoreCase(status)) {
+            iv.setImageResource(R.drawable.ic_check_double);
+            iv.setColorFilter(Color.parseColor("#34B7F1"));
+        } else if (ChatMessage.STATUS_DELIVERED.equalsIgnoreCase(status)) {
+            iv.setImageResource(R.drawable.ic_check_double);
+            iv.setColorFilter(isOutgoingOnMedia ? Color.parseColor("#E2E8F0") : Color.parseColor("#94A3B8"));
+        } else if (ChatMessage.STATUS_PENDING.equalsIgnoreCase(status)) {
+            iv.setImageResource(R.drawable.ic_clock);
+            iv.setColorFilter(isOutgoingOnMedia ? Color.parseColor("#E2E8F0") : Color.parseColor("#94A3B8"));
+        } else if (ChatMessage.STATUS_FAILED.equalsIgnoreCase(status)) {
+            iv.setImageResource(R.drawable.ic_refresh);
+            iv.setColorFilter(Color.parseColor("#EF4444"));
+        } else {
+            iv.setImageResource(R.drawable.ic_check_single);
+            iv.setColorFilter(isOutgoingOnMedia ? Color.parseColor("#E2E8F0") : Color.parseColor("#94A3B8"));
+        }
+    }
+
+    private static void bindAudioBubble(Context context, ChatMessage msg,
+                                        View layoutAudio,
+                                        android.widget.ImageButton btnPlay,
+                                        com.zez.app.view.VoiceWaveformView wave,
+                                        TextView tvDuration,
+                                        TextView tvSpeed,
+                                        boolean isOutgoing,
+                                        int fgColor) {
+        if (layoutAudio == null || msg == null) return;
+        layoutAudio.setVisibility(View.VISIBLE);
+        String source = (msg.getLocalUri() != null && !msg.getLocalUri().trim().isEmpty())
+                ? msg.getLocalUri().trim()
+                : ChatApiClient.getAbsoluteMediaUrl(context, msg.getMediaUrl());
+
+        com.zez.app.util.VoiceNotePlayer vp = com.zez.app.util.VoiceNotePlayer.getInstance();
+        boolean isPlaying = vp.isPlayingMessage(msg.getId());
+        if (btnPlay != null) {
+            btnPlay.setImageResource(isPlaying ? R.drawable.ic_pause : R.drawable.ic_play_arrow);
+            btnPlay.setOnClickListener(v -> vp.toggle(msg.getId(), source));
+        }
+        if (wave != null) {
+            wave.setSeed(msg.getId() != null ? msg.getId() : source);
+            int played = isOutgoing ? fgColor : Color.parseColor("#22C55E");
+            int unplayed = androidx.core.graphics.ColorUtils.setAlphaComponent(isOutgoing ? fgColor : Color.parseColor("#64748B"), 95);
+            wave.setColors(played, unplayed);
+            wave.setProgress(vp.getProgressFor(msg.getId()));
+            wave.setOnSeekListener(frac -> vp.seekTo(msg.getId(), frac));
+        }
+        if (tvDuration != null) {
+            int ms = vp.getDisplayDurationMsFor(msg.getId());
+            tvDuration.setText(ms > 0 ? com.zez.app.util.VoiceNotePlayer.formatMs(ms) : "Voice note");
+            tvDuration.setTextColor(androidx.core.graphics.ColorUtils.setAlphaComponent(fgColor, 200));
+        }
+        if (tvSpeed != null) {
+            tvSpeed.setText(com.zez.app.util.VoiceNotePlayer.formatSpeedLabel(vp.getCurrentSpeed()));
+            tvSpeed.setOnClickListener(v -> {
+                float next = vp.cycleSpeed();
+                tvSpeed.setText(com.zez.app.util.VoiceNotePlayer.formatSpeedLabel(next));
+            });
         }
     }
 

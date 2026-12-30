@@ -61,6 +61,9 @@ public class ChatMessage implements Serializable {
     @SerializedName("reaction")
     private String reaction;
 
+    @SerializedName("reply_to_id")
+    private String replyToId;
+
     @SerializedName("is_deleted_for_everyone")
     private Boolean isDeletedForEveryone;
 
@@ -141,6 +144,75 @@ public class ChatMessage implements Serializable {
 
     public String getReaction() { return reaction; }
     public void setReaction(String reaction) { this.reaction = reaction; }
+
+    public String getReplyToId() { return replyToId; }
+    public void setReplyToId(String replyToId) { this.replyToId = replyToId; }
+
+    /**
+     * Parses single or multi-emoji reaction strings (e.g. "❤️" or "👍,❤️" or "👍:2,❤️:1")
+     * into ordered display tokens without dropping legacy single-emoji records.
+     */
+    public static java.util.List<String> parseReactionEmojis(String raw) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (raw == null || raw.trim().isEmpty()) return out;
+        String[] parts = raw.split("[,|]+");
+        for (String part : parts) {
+            String p = part.trim();
+            if (p.isEmpty()) continue;
+            int colon = p.indexOf(':');
+            String emoji = (colon > 0 ? p.substring(0, colon) : p).trim();
+            if (!emoji.isEmpty() && !out.contains(emoji)) {
+                out.add(emoji);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Toggles an emoji inside a multi-emoji reaction string (max 4 distinct emojis).
+     */
+    public static String toggleReactionEmoji(String existing, String emoji) {
+        if (emoji == null || emoji.trim().isEmpty()) return null;
+        String target = emoji.trim();
+        java.util.List<String> list = parseReactionEmojis(existing);
+        if (list.contains(target)) {
+            list.remove(target);
+        } else {
+            if (list.size() >= 4) {
+                list.remove(0);
+            }
+            list.add(target);
+        }
+        if (list.isEmpty()) return null;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < list.size(); i++) {
+            if (i > 0) sb.append(",");
+            sb.append(list.get(i));
+        }
+        return sb.toString();
+    }
+
+    public static String formatReactionPill(String raw) {
+        java.util.List<String> emojis = parseReactionEmojis(raw);
+        if (emojis.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < emojis.size(); i++) {
+            if (i > 0) sb.append(" ");
+            sb.append(emojis.get(i));
+        }
+        if (emojis.size() > 1) {
+            sb.append(" ").append(emojis.size());
+        }
+        return sb.toString();
+    }
+
+    public boolean isAudioMessage() {
+        if ("audio".equalsIgnoreCase(mediaType)) return true;
+        String ref = ((mediaUrl != null ? mediaUrl : "") + " " + (localUri != null ? localUri : "") + " " + (fileName != null ? fileName : "")).toLowerCase(java.util.Locale.ROOT);
+        return ref.contains(".m4a") || ref.contains(".mp3") || ref.contains(".wav")
+                || ref.contains(".ogg") || ref.contains(".aac") || ref.contains(".opus")
+                || ref.contains(".flac") || (ref.contains("voice_") && ref.contains("audio"));
+    }
 
     public boolean isDeletedForEveryone() { return Boolean.TRUE.equals(isDeletedForEveryone); }
     public void setDeletedForEveryone(Boolean deletedForEveryone) { this.isDeletedForEveryone = deletedForEveryone; }

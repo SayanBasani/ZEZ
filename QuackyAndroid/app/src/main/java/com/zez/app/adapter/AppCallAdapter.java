@@ -40,9 +40,53 @@ public class AppCallAdapter extends RecyclerView.Adapter<AppCallAdapter.CallView
     private final SimpleDateFormat timeFmt = new SimpleDateFormat("h:mm a", Locale.getDefault());
     private final SimpleDateFormat dateFmt = new SimpleDateFormat("MMM d, h:mm a", Locale.getDefault());
 
-    private static final DiffUtil.ItemCallback<AppCallItem> DIFF_CALLBACK = new DiffUtil.ItemCallback<AppCallItem>() {
+    public static class GroupedCall {
+        public final AppCallItem latest;
+        public final int count;
+
+        public GroupedCall(AppCallItem latest, int count) {
+            this.latest = latest;
+            this.count = Math.max(1, count);
+        }
+    }
+
+    /**
+     * Groups consecutive call log entries sharing the same peer, call type, and direction/missed state.
+     */
+    public static List<GroupedCall> groupConsecutiveCalls(List<AppCallItem> rawItems) {
+        List<GroupedCall> grouped = new ArrayList<>();
+        if (rawItems == null || rawItems.isEmpty()) return grouped;
+        AppCallItem currentLatest = null;
+        String currentKey = null;
+        int currentCount = 0;
+        for (AppCallItem item : rawItems) {
+            if (item == null) continue;
+            String peerKey = (item.getPeerId() != null && !item.getPeerId().isEmpty())
+                    ? item.getPeerId()
+                    : (item.getPeerPhone() != null && !item.getPeerPhone().isEmpty() ? item.getPeerPhone() : item.getPeerName());
+            String bucket = peerKey + "|" + (item.isVideo() ? "v" : "a") + "|" + (item.isMissed() ? "m" : (item.isOutgoing() ? "o" : "i"));
+            if (currentLatest != null && bucket.equals(currentKey)) {
+                currentCount++;
+            } else {
+                if (currentLatest != null) {
+                    grouped.add(new GroupedCall(currentLatest, currentCount));
+                }
+                currentLatest = item;
+                currentKey = bucket;
+                currentCount = 1;
+            }
+        }
+        if (currentLatest != null) {
+            grouped.add(new GroupedCall(currentLatest, currentCount));
+        }
+        return grouped;
+    }
+
+    private static final DiffUtil.ItemCallback<GroupedCall> DIFF_CALLBACK = new DiffUtil.ItemCallback<GroupedCall>() {
         @Override
-        public boolean areItemsTheSame(@NonNull AppCallItem o, @NonNull AppCallItem n) {
+        public boolean areItemsTheSame(@NonNull GroupedCall og, @NonNull GroupedCall ng) {
+            AppCallItem o = og.latest;
+            AppCallItem n = ng.latest;
             if (o.getId() != null && n.getId() != null) {
                 return o.getId().equals(n.getId());
             }
@@ -51,8 +95,11 @@ public class AppCallAdapter extends RecyclerView.Adapter<AppCallAdapter.CallView
         }
 
         @Override
-        public boolean areContentsTheSame(@NonNull AppCallItem o, @NonNull AppCallItem n) {
-            return java.util.Objects.equals(o.getPeerName(), n.getPeerName())
+        public boolean areContentsTheSame(@NonNull GroupedCall og, @NonNull GroupedCall ng) {
+            AppCallItem o = og.latest;
+            AppCallItem n = ng.latest;
+            return og.count == ng.count
+                    && java.util.Objects.equals(o.getPeerName(), n.getPeerName())
                     && java.util.Objects.equals(o.getPeerAvatar(), n.getPeerAvatar())
                     && java.util.Objects.equals(o.getStatus(), n.getStatus())
                     && java.util.Objects.equals(o.getCallType(), n.getCallType())
@@ -62,7 +109,7 @@ public class AppCallAdapter extends RecyclerView.Adapter<AppCallAdapter.CallView
         }
     };
 
-    private final AsyncListDiffer<AppCallItem> differ = new AsyncListDiffer<>(this, DIFF_CALLBACK);
+    private final AsyncListDiffer<GroupedCall> differ = new AsyncListDiffer<>(this, DIFF_CALLBACK);
 
     public AppCallAdapter(Context context, OnCallActionListener listener) {
         this.context = context;
@@ -73,9 +120,10 @@ public class AppCallAdapter extends RecyclerView.Adapter<AppCallAdapter.CallView
 
     @Override
     public long getItemId(int position) {
-        List<AppCallItem> current = differ.getCurrentList();
+        List<GroupedCall> current = differ.getCurrentList();
         if (position >= 0 && position < current.size()) {
-            AppCallItem item = current.get(position);
+            GroupedCall gc = current.get(position);
+            AppCallItem item = gc != null ? gc.latest : null;
             if (item != null) {
                 String key = item.getId() != null ? item.getId()
                         : (String.valueOf(item.getPeerId()) + "_" + String.valueOf(item.getStartedAt()));
@@ -86,7 +134,7 @@ public class AppCallAdapter extends RecyclerView.Adapter<AppCallAdapter.CallView
     }
 
     public void setCalls(List<AppCallItem> newItems) {
-        differ.submitList(newItems != null ? new ArrayList<>(newItems) : new ArrayList<>());
+        differ.submitList(groupConsecutiveCalls(newItems));
     }
 
     @NonNull
@@ -98,10 +146,15 @@ public class AppCallAdapter extends RecyclerView.Adapter<AppCallAdapter.CallView
 
     @Override
     public void onBindViewHolder(@NonNull CallViewHolder holder, int position) {
-        AppCallItem item = differ.getCurrentList().get(position);
+        GroupedCall grouped = differ.getCurrentList().get(position);
+        AppCallItem item = grouped != null ? grouped.latest : null;
         if (item == null) return;
 
-        holder.tvName.setText(item.getPeerName());
+        String nameLabel = item.getPeerName();
+        if (grouped.count > 1) {
+            nameLabel = nameLabel + " (" + grouped.count + ")";
+        }
+        holder.tvName.setText(nameLabel);
 
         // Call details: "Voice call · 2 min" or "Missed video call"
         String typeLabel = item.isVideo() ? "Video call" : "Voice call";

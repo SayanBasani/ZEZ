@@ -502,47 +502,124 @@
         android:paddingBottom="10dp"
         android:background="@android:color/transparent">
 
-        <LinearLayout
+        <FrameLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:minHeight="48dp"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:background="@drawable/bg_composer_pill"
-            android:elevation="2dp"
-            android:paddingStart="16dp"
-            android:paddingEnd="4dp"
-            android:paddingVertical="3dp"
             android:layout_marginEnd="8dp">
 
-            <EditText
-                android:id="@+id/et_chat_message_input"
-                android:layout_width="0dp"
+            <LinearLayout
+                android:id="@+id/layout_composer_pill"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:background="@null"
-                android:hint="Message"
-                android:textColorHint="?attr/colorThemeTextMuted"
-                android:textColor="?attr/colorThemeTextPrimary"
-                android:textSize="15.5sp"
-                android:minHeight="42dp"
-                android:maxLines="5"
-                android:scrollbars="vertical"
-                android:paddingVertical="8dp"
-                android:inputType="textMultiLine|textCapSentences" />
+                android:minHeight="48dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:background="@drawable/bg_composer_pill"
+                android:elevation="2dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:paddingVertical="3dp">
 
-            <ImageButton
-                android:id="@+id/btn_chat_attach"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:src="@drawable/ic_attach_file"
-                app:tint="?attr/colorThemeIconTint"
-                android:contentDescription="Attach file" />
-        </LinearLayout>
+                <ImageButton
+                    android:id="@+id/btn_chat_emoji"
+                    android:layout_width="38dp"
+                    android:layout_height="42dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:src="@drawable/ic_emoji"
+                    app:tint="?attr/colorThemeIconTint"
+                    android:contentDescription="Emoji" />
 
-        <!-- Circular Send Button -->
+                <EditText
+                    android:id="@+id/et_chat_message_input"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:background="@null"
+                    android:hint="Message"
+                    android:textColorHint="?attr/colorThemeTextMuted"
+                    android:textColor="?attr/colorThemeTextPrimary"
+                    android:textSize="15.5sp"
+                    android:minHeight="42dp"
+                    android:maxLines="5"
+                    android:scrollbars="vertical"
+                    android:paddingVertical="8dp"
+                    android:inputType="textMultiLine|textCapSentences" />
+
+                <ImageButton
+                    android:id="@+id/btn_chat_gif"
+                    android:layout_width="36dp"
+                    android:layout_height="42dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:src="@drawable/ic_gif"
+                    app:tint="?attr/colorThemeIconTint"
+                    android:contentDescription="Send GIF" />
+
+                <ImageButton
+                    android:id="@+id/btn_chat_attach"
+                    android:layout_width="36dp"
+                    android:layout_height="42dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:src="@drawable/ic_attach_file"
+                    app:tint="?attr/colorThemeIconTint"
+                    android:contentDescription="Attach file" />
+
+                <ImageButton
+                    android:id="@+id/btn_chat_camera"
+                    android:layout_width="36dp"
+                    android:layout_height="42dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:src="@drawable/ic_camera"
+                    app:tint="?attr/colorThemeIconTint"
+                    android:contentDescription="Camera" />
+            </LinearLayout>
+
+            <!-- Hold-to-Record Live Voice Overlay -->
+            <LinearLayout
+                android:id="@+id/layout_voice_recording_bar"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:background="@drawable/bg_composer_pill"
+                android:elevation="3dp"
+                android:paddingHorizontal="14dp"
+                android:visibility="gone">
+
+                <View
+                    android:id="@+id/view_recording_dot"
+                    android:layout_width="10dp"
+                    android:layout_height="10dp"
+                    android:background="@drawable/bg_recording_dot" />
+
+                <TextView
+                    android:id="@+id/tv_recording_timer"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:text="0:00"
+                    android:textSize="14sp"
+                    android:fontFamily="sans-serif-medium"
+                    android:textColor="?attr/colorThemeTextPrimary" />
+
+                <com.zez.app.view.VoiceWaveformView
+                    android:id="@+id/wave_recording_live"
+                    android:layout_width="0dp"
+                    android:layout_height="26dp"
+                    android:layout_weight="1"
+                    android:layout_marginHorizontal="10dp" />
+
+                <TextView
+                    android:id="@+id/tv_recording_cancel_hint"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="◀ Slide to cancel"
+                    android:textSize="11.5sp"
+                    android:textColor="?attr/colorThemeTextMuted" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <!-- Circular Send / Hold-to-Record Mic Button -->
         <FrameLayout
             android:id="@+id/btn_chat_send_container"
             android:layout_width="48dp"
@@ -557,9 +634,9 @@
                 android:layout_width="22dp"
                 android:layout_height="22dp"
                 android:layout_gravity="center"
-                android:src="@drawable/ic_send"
+                android:src="@drawable/ic_mic"
                 app:tint="@android:color/white"
-                android:contentDescription="Send" />
+                android:contentDescription="Record voice note or send message" />
 
             <ProgressBar
                 android:id="@+id/pb_chat_sending"
@@ -570,6 +647,87 @@
                 android:visibility="gone" />
         </FrameLayout>
 
+    </LinearLayout>
+
+    <!-- Collapsible Categorized In-App Emoji Tray -->
+    <LinearLayout
+        android:id="@+id/layout_emoji_tray"
+        android:layout_width="match_parent"
+        android:layout_height="220dp"
+        android:orientation="vertical"
+        android:background="?attr/colorThemeSurface"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/layout_emoji_tabs"
+            android:layout_width="match_parent"
+            android:layout_height="38dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="8dp"
+            android:background="?attr/colorThemeSurfaceVariant">
+
+            <TextView
+                android:id="@+id/tab_emoji_smileys"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="Smileys"
+                android:textSize="12sp"
+                android:fontFamily="sans-serif-medium"
+                android:textColor="?attr/colorThemePrimary" />
+
+            <TextView
+                android:id="@+id/tab_emoji_gestures"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="Gestures"
+                android:textSize="12sp"
+                android:textColor="?attr/colorThemeTextSecondary" />
+
+            <TextView
+                android:id="@+id/tab_emoji_hearts"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="Hearts"
+                android:textSize="12sp"
+                android:textColor="?attr/colorThemeTextSecondary" />
+
+            <TextView
+                android:id="@+id/tab_emoji_objects"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="Objects"
+                android:textSize="12sp"
+                android:textColor="?attr/colorThemeTextSecondary" />
+
+            <ImageButton
+                android:id="@+id/btn_emoji_backspace"
+                android:layout_width="40dp"
+                android:layout_height="match_parent"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_close"
+                app:tint="?attr/colorThemeIconTint"
+                android:contentDescription="Close emoji tray" />
+        </LinearLayout>
+
+        <GridView
+            android:id="@+id/grid_emoji_picker"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:numColumns="7"
+            android:gravity="center"
+            android:padding="6dp"
+            android:verticalSpacing="4dp"
+            android:horizontalSpacing="4dp" />
     </LinearLayout>
 
 </LinearLayout>

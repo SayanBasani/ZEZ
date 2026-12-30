@@ -4,6 +4,7 @@ const { deviceAuth } = require("../middleware/deviceAuth");
 const { webSessionAuth } = require("../middleware/webSessionAuth");
 const { notifyCallEnded } = require("../services/callRelayWs");
 const { dispatchRealtimeEvent } = require("../services/routingService");
+const { getIceConfig, getStaticIceServers } = require("../services/iceConfigService");
 
 const router = express.Router();
 
@@ -186,7 +187,24 @@ router.post("/initiate", async (req, res, next) => {
 
     res.status(201).json({
       success: true,
-      call: callPayload
+      call: callPayload,
+      iceServers: getStaticIceServers()
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GET /api/call/ice-config
+ * Returns configured STUN/TURN ICE servers for peer-to-peer WebRTC media.
+ */
+router.get("/ice-config", async (_req, res, next) => {
+  try {
+    const cfg = await getIceConfig();
+    res.json({
+      success: true,
+      ...cfg
     });
   } catch (err) {
     next(err);
@@ -410,13 +428,20 @@ router.post("/respond", async (req, res, next) => {
       dispatchRealtimeEvent(`call_ended:${call.caller_id}`, { callId: call.id, status: newStatus }, req);
       dispatchRealtimeEvent(`call_ended:${call.callee_id}`, { callId: call.id, status: newStatus }, req);
       await logCallToChat(call, newStatus, 0, req);
+    } else {
+      dispatchRealtimeEvent(
+        `call_status:${call.caller_id}`,
+        { callId: call.id, status: call.status, connectedAt: call.connected_at, isWebRtcCapable: true },
+        req
+      );
     }
 
     res.json({
       success: true,
       callId: call.id,
       status: call.status,
-      connectedAt: call.connected_at
+      connectedAt: call.connected_at,
+      iceServers: isConnected ? getStaticIceServers() : undefined
     });
   } catch (err) {
     next(err);
@@ -425,7 +450,7 @@ router.post("/respond", async (req, res, next) => {
 
 /**
  * POST /api/call/signal
- * Send WebRTC signaling payload (offer, answer, ice-candidate, media-state)
+ * Send WebRTC signaling payload (webrtc_ready, offer, answer, ice-candidate, ice-batch, media-state)
  */
 router.post("/signal", async (req, res, next) => {
   try {
@@ -434,8 +459,16 @@ router.post("/signal", async (req, res, next) => {
     if (!callId || !targetId || !signalType) {
       return res.status(400).json({ success: false, error: "callId, targetId, signalType required." });
     }
+    const cleanSignalType = String(signalType).trim();
+    if (!cleanSignalType || cleanSignalType.length > 32) {
+      return res.status(400).json({ success: false, error: "Invalid signalType." });
+    }
     if (claimedSenderId && String(claimedSenderId) !== senderId) {
       return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Authenticated user identity mismatch." });
+    }
+    const payloadJson = JSON.stringify(payload || {});
+    if (payloadJson.length > 65536) {
+      return res.status(413).json({ success: false, error: "Signal payload too large." });
     }
     const check = await verifyCallParticipant(callId, senderId);
     if (!check.found) {
@@ -449,13 +482,28 @@ router.post("/signal", async (req, res, next) => {
       return res.status(403).json({ success: false, code: "FORBIDDEN", error: "Invalid signal target for this call." });
     }
 
-    await pool.query(
+    const insertRes = await pool.query(
       `INSERT INTO public.call_signals (call_id, sender_id, target_id, signal_type, payload)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [callId, senderId, targetId, signalType, JSON.stringify(payload || {})]
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id, created_at`,
+      [callId, senderId, targetId, cleanSignalType, payloadJson]
+    );
+    const row = insertRes.rows && insertRes.rows[0];
+    dispatchRealtimeEvent(
+      `call_signal:${targetId}`,
+      {
+        id: row ? row.id : undefined,
+        callId: String(callId),
+        senderId: String(senderId),
+        targetId: String(targetId),
+        signalType: cleanSignalType,
+        payload: payload || {},
+        createdAt: row ? row.created_at : new Date().toISOString()
+      },
+      req
     );
 
-    res.json({ success: true });
+    res.json({ success: true, id: row ? row.id : undefined });
   } catch (err) {
     next(err);
   }
@@ -481,7 +529,7 @@ router.get("/signals", async (req, res, next) => {
     }
 
     const signalsRes = await pool.query(
-      `SELECT id, signal_type, payload, created_at 
+      `SELECT id, sender_id, signal_type, payload, created_at 
        FROM public.call_signals 
        WHERE call_id = $1 AND target_id = $2 AND is_read = FALSE 
        ORDER BY id ASC`,
@@ -497,6 +545,7 @@ router.get("/signals", async (req, res, next) => {
       success: true,
       signals: signalsRes.rows.map(r => ({
         id: r.id,
+        senderId: r.sender_id,
         signalType: r.signal_type,
         payload: r.payload,
         createdAt: r.created_at

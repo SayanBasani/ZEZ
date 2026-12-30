@@ -75,6 +75,20 @@ public class ChatConversation implements Serializable {
     public String getOtherUserLastSeen() { return otherUserLastSeen; }
     public void setOtherUserLastSeen(String otherUserLastSeen) { this.otherUserLastSeen = otherUserLastSeen; }
 
+    public boolean isOnline() {
+        if (otherUserLastSeen == null || otherUserLastSeen.trim().isEmpty()) return false;
+        try {
+            String clean = otherUserLastSeen.replace("Z", "").split("\\.")[0];
+            java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US);
+            sdf.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+            java.util.Date d = sdf.parse(clean);
+            if (d == null) return false;
+            return (System.currentTimeMillis() - d.getTime()) <= 90_000L;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
     public String getLastMessageText() { return lastMessageText; }
     public void setLastMessageText(String lastMessageText) { this.lastMessageText = lastMessageText; }
 

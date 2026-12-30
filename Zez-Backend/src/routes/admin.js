@@ -4,7 +4,7 @@ const os = require("node:os");
 const fs = require("node:fs");
 const path = require("node:path");
 const { pool, hashPassword, verifyPassword, isUuid, isPositiveBigInt, getCallLogsIdType } = require("../db");
-const { adminAuth, createAdminToken } = require("../middleware/adminAuth");
+const { adminAuth, createAdminToken, setAdminCookie, clearAdminCookie } = require("../middleware/adminAuth");
 const { adminLoginRateLimiter } = require("../middleware/security");
 const { decryptStoredPayload } = require("../crypto");
 const b2Storage = require("../services/b2StorageService");
@@ -200,6 +200,7 @@ router.post("/login", adminLoginRateLimiter, async (req, res, next) => {
         const row = userRes.rows[0];
         if (verifyPassword(inputPass, row.password_hash)) {
           const token = createAdminToken(row.username);
+          setAdminCookie(req, res, token);
           return res.json({
             success: true,
             token,
@@ -251,6 +252,7 @@ router.post("/login", adminLoginRateLimiter, async (req, res, next) => {
     }
 
     const token = createAdminToken(expectedUsername);
+    setAdminCookie(req, res, token);
 
     return res.json({
       success: true,
@@ -260,6 +262,15 @@ router.post("/login", adminLoginRateLimiter, async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+});
+
+/**
+ * POST /api/admin/logout
+ * Clears the HttpOnly admin session cookie cleanly.
+ */
+router.post("/logout", (req, res) => {
+  clearAdminCookie(req, res);
+  return res.json({ success: true });
 });
 
 // All routes below require valid admin authentication
@@ -1683,6 +1694,7 @@ router.put("/users/me", async (req, res, next) => {
     );
 
     const newToken = createAdminToken(updatedUsername);
+    setAdminCookie(req, res, newToken);
 
     res.json({
       success: true,

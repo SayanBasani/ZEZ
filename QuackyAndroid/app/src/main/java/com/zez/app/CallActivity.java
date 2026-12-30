@@ -55,8 +55,10 @@ import com.google.gson.JsonParser;
 import com.zez.app.util.ActiveCallManager;
 import com.zez.app.util.CallMediaEngine;
 import com.zez.app.util.ChatApiClient;
+import com.zez.app.util.ChatNotificationManager;
 import com.zez.app.util.ChatPreferencesHelper;
 import com.zez.app.util.ContactAvatarHelper;
+import com.zez.app.util.WebRtcCallEngine;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -96,7 +98,13 @@ public class CallActivity extends AppCompatActivity {
     private String peerPhone;
     private String currentUserId;
 
+    private View layoutCallRoot;
+    private View layoutCallTopBar;
+    private View layoutCallControls;
+    private ImageView ivCallBackdrop;
+    private View viewCallBackdropScrim;
     private ImageView ivRemoteVideo;
+    private org.webrtc.SurfaceViewRenderer surfaceRemoteVideo;
     private LinearLayout layoutAudioContent;
     private View layoutAvatarBox;
     private TextView tvCallTypeLabel;
@@ -110,7 +118,9 @@ public class CallActivity extends AppCompatActivity {
 
     private CardView cardLocalPip;
     private TextureView textureLocalCamera;
+    private org.webrtc.SurfaceViewRenderer surfaceLocalCamera;
     private ImageView ivLocalCamOff;
+    private volatile boolean usingLegacyFallback = false;
 
     private ImageButton btnMinimize;
     private ImageButton btnMute;
@@ -121,6 +131,12 @@ public class CallActivity extends AppCompatActivity {
 
     private boolean isMuted = false;
     private boolean isSpeakerOn = true;
+    private int currentAudioRoute = ROUTE_SPEAKER;
+    private static final int ROUTE_EARPIECE = 0;
+    private static final int ROUTE_SPEAKER = 1;
+    private static final int ROUTE_BLUETOOTH = 2;
+    private static final int ROUTE_HEADSET = 3;
+    private boolean isInPipMode = false;
     private boolean isCameraEnabled = true;
     private boolean isFrontCamera = true;
     private boolean isConnected = false;
@@ -197,7 +213,13 @@ public class CallActivity extends AppCompatActivity {
     }
 
     private void initViews() {
+        layoutCallRoot = findViewById(R.id.layout_call_root);
+        layoutCallTopBar = findViewById(R.id.layout_call_top_bar);
+        layoutCallControls = findViewById(R.id.layout_call_controls);
+        ivCallBackdrop = findViewById(R.id.iv_call_backdrop);
+        viewCallBackdropScrim = findViewById(R.id.view_call_backdrop_scrim);
         ivRemoteVideo = findViewById(R.id.iv_call_remote_video);
+        surfaceRemoteVideo = findViewById(R.id.surface_call_remote_video);
         layoutAudioContent = findViewById(R.id.layout_call_audio_content);
         layoutAvatarBox = findViewById(R.id.layout_call_avatar_box);
         tvCallTypeLabel = findViewById(R.id.tv_call_type_label);
@@ -211,6 +233,7 @@ public class CallActivity extends AppCompatActivity {
 
         cardLocalPip = findViewById(R.id.card_call_local_pip);
         textureLocalCamera = findViewById(R.id.texture_call_local_camera);
+        surfaceLocalCamera = findViewById(R.id.surface_call_local_camera);
         ivLocalCamOff = findViewById(R.id.iv_call_local_cam_off);
 
         btnMinimize = findViewById(R.id.btn_call_minimize);
@@ -231,22 +254,30 @@ public class CallActivity extends AppCompatActivity {
         if (ivPeerAvatar != null) {
             ContactAvatarHelper.bindAvatar(this, ivPeerAvatar, tvPeerInitials, peerAvatar, displayPeer);
         }
+        loadBlurredPeerBackdrop();
+        setupDraggableLocalPip();
 
         if (!isVideo) {
             cardLocalPip.setVisibility(View.GONE);
+            if (surfaceLocalCamera != null) surfaceLocalCamera.setVisibility(View.GONE);
             btnFlipCam.setVisibility(View.GONE);
             btnToggleCam.setVisibility(View.GONE);
         } else {
-            cardLocalPip.setVisibility(View.VISIBLE);
+            cardLocalPip.setVisibility(isConnected ? View.VISIBLE : View.GONE);
+            if (surfaceLocalCamera != null) surfaceLocalCamera.setVisibility(View.VISIBLE);
+            if (textureLocalCamera != null) textureLocalCamera.setVisibility(View.GONE);
             btnFlipCam.setVisibility(View.VISIBLE);
             btnToggleCam.setVisibility(View.VISIBLE);
-            if (ivRemoteVideo != null) {
-                ivRemoteVideo.setOnClickListener(v -> {
-                    isRemoteFitCenter = !isRemoteFitCenter;
+            View.OnClickListener remoteFitClick = v -> {
+                isRemoteFitCenter = !isRemoteFitCenter;
+                ActiveCallManager.getInstance().setRemoteScalingFit(isRemoteFitCenter);
+                if (ivRemoteVideo != null) {
                     ivRemoteVideo.setScaleType(isRemoteFitCenter ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP);
-                    Toast.makeText(this, isRemoteFitCenter ? "Fit video to screen" : "Fill screen", Toast.LENGTH_SHORT).show();
-                });
-            }
+                }
+                Toast.makeText(this, isRemoteFitCenter ? "Fit video to screen" : "Fill screen", Toast.LENGTH_SHORT).show();
+            };
+            if (ivRemoteVideo != null) ivRemoteVideo.setOnClickListener(remoteFitClick);
+            if (surfaceRemoteVideo != null) surfaceRemoteVideo.setOnClickListener(remoteFitClick);
         }
 
         if (btnMinimize != null) {
@@ -279,10 +310,10 @@ public class CallActivity extends AppCompatActivity {
         super.onResume();
         isMuted = ActiveCallManager.getInstance().isMuted();
         updateMuteUi();
-        ActiveCallManager.getInstance().setMediaListener(callMediaListener);
+        ActiveCallManager.getInstance().setMediaListeners(callMediaListener, webRtcListener);
         if (audioManager != null) {
             audioManager.setMode(AudioManager.MODE_IN_COMMUNICATION);
-            audioManager.setSpeakerphoneOn(isSpeakerOn);
+            applyAudioRoute(currentAudioRoute);
         }
     }
 
@@ -322,10 +353,154 @@ public class CallActivity extends AppCompatActivity {
     }
 
     private void minimizeCall() {
+        if (tryEnterPictureInPicture()) {
+            return;
+        }
         ActiveCallManager.getInstance().setMinimized(true);
         Intent intent = new Intent(this, MainActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         startActivity(intent);
+    }
+
+    private boolean tryEnterPictureInPicture() {
+        if (isDestroyed || isFinishing() || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false;
+        if (!getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return false;
+        try {
+            android.app.PictureInPictureParams params = new android.app.PictureInPictureParams.Builder()
+                    .setAspectRatio(new android.util.Rational(9, 16))
+                    .build();
+            return enterPictureInPictureMode(params);
+        } catch (Exception e) {
+            Log.w(TAG, "PiP entry unavailable: " + e.getMessage());
+            return false;
+        }
+    }
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (!isDestroyed && !isFinishing() && ActiveCallManager.getInstance().isCallActive()) {
+            tryEnterPictureInPicture();
+        }
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, android.content.res.Configuration newConfig) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        this.isInPipMode = isInPictureInPictureMode;
+        int vis = isInPictureInPictureMode ? View.GONE : View.VISIBLE;
+        if (layoutCallTopBar != null) layoutCallTopBar.setVisibility(vis);
+        if (layoutCallControls != null) layoutCallControls.setVisibility(vis);
+        if (layoutEncryptionBadge != null) layoutEncryptionBadge.setVisibility(vis);
+        if (cardLocalPip != null && "video".equalsIgnoreCase(callType)) {
+            boolean showLocal = !isInPictureInPictureMode && isConnected;
+            cardLocalPip.setVisibility(showLocal ? View.VISIBLE : View.GONE);
+            if (surfaceLocalCamera != null && !usingLegacyFallback) {
+                surfaceLocalCamera.setVisibility(showLocal && isCameraEnabled ? View.VISIBLE : View.GONE);
+            }
+        }
+        if (tvCallStatus != null) {
+            tvCallStatus.setVisibility(isInPictureInPictureMode ? View.GONE : View.VISIBLE);
+        }
+        if (tvPeerName != null) {
+            tvPeerName.setTextSize(isInPictureInPictureMode ? 15f : 28f);
+        }
+    }
+
+    private void loadBlurredPeerBackdrop() {
+        if (ivCallBackdrop == null || peerAvatar == null || peerAvatar.trim().isEmpty()) return;
+        String url = ChatApiClient.getAbsoluteMediaUrl(this, peerAvatar);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            ivCallBackdrop.setRenderEffect(
+                    android.graphics.RenderEffect.createBlurEffect(42f, 42f, android.graphics.Shader.TileMode.CLAMP)
+            );
+            Glide.with(this)
+                    .load(url)
+                    .diskCacheStrategy(DiskCacheStrategy.ALL)
+                    .centerCrop()
+                    .listener(new com.bumptech.glide.request.RequestListener<android.graphics.drawable.Drawable>() {
+                        @Override
+                        public boolean onLoadFailed(@Nullable com.bumptech.glide.load.engine.GlideException e, Object model, com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable> target, boolean isFirstResource) {
+                            return false;
+                        }
+                        @Override
+                        public boolean onResourceReady(android.graphics.drawable.Drawable resource, Object model, com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable> target, com.bumptech.glide.load.DataSource dataSource, boolean isFirstResource) {
+                            ivCallBackdrop.setVisibility(View.VISIBLE);
+                            if (viewCallBackdropScrim != null) viewCallBackdropScrim.setVisibility(View.VISIBLE);
+                            return false;
+                        }
+                    })
+                    .into(ivCallBackdrop);
+        } else {
+            Glide.with(this)
+                    .asBitmap()
+                    .load(url)
+                    .diskCacheStrategy(DiskCacheStrategy.ALL)
+                    .override(64, 64)
+                    .centerCrop()
+                    .into(new com.bumptech.glide.request.target.CustomTarget<Bitmap>() {
+                        @Override
+                        public void onResourceReady(@NonNull Bitmap resource, @Nullable com.bumptech.glide.request.transition.Transition<? super Bitmap> transition) {
+                            if (isDestroyed) return;
+                            ivCallBackdrop.setImageBitmap(resource);
+                            ivCallBackdrop.setVisibility(View.VISIBLE);
+                            if (viewCallBackdropScrim != null) viewCallBackdropScrim.setVisibility(View.VISIBLE);
+                        }
+                        @Override
+                        public void onLoadCleared(@Nullable android.graphics.drawable.Drawable placeholder) {}
+                    });
+        }
+    }
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private void setupDraggableLocalPip() {
+        if (cardLocalPip == null || layoutCallRoot == null) return;
+        final float[] dX = new float[1];
+        final float[] dY = new float[1];
+        cardLocalPip.setOnTouchListener((v, event) -> {
+            if (isInPipMode) return false;
+            float margin = 16f * getResources().getDisplayMetrics().density;
+            float topSafe = 76f * getResources().getDisplayMetrics().density;
+            float bottomSafe = 120f * getResources().getDisplayMetrics().density;
+            int parentW = layoutCallRoot.getWidth();
+            int parentH = layoutCallRoot.getHeight();
+            if (parentW <= 0 || parentH <= 0) return false;
+
+            switch (event.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    dX[0] = v.getX() - event.getRawX();
+                    dY[0] = v.getY() - event.getRawY();
+                    v.animate().scaleX(1.04f).scaleY(1.04f).setDuration(90).start();
+                    return true;
+                case android.view.MotionEvent.ACTION_MOVE: {
+                    float nx = Math.max(margin, Math.min(parentW - v.getWidth() - margin, event.getRawX() + dX[0]));
+                    float ny = Math.max(topSafe, Math.min(parentH - v.getHeight() - bottomSafe, event.getRawY() + dY[0]));
+                    v.setX(nx);
+                    v.setY(ny);
+                    return true;
+                }
+                case android.view.MotionEvent.ACTION_UP:
+                case android.view.MotionEvent.ACTION_CANCEL: {
+                    float targetX = (v.getX() + v.getWidth() * 0.5f < parentW * 0.5f)
+                            ? margin
+                            : (parentW - v.getWidth() - margin);
+                    float targetY = (v.getY() + v.getHeight() * 0.5f < parentH * 0.5f)
+                            ? topSafe
+                            : (parentH - v.getHeight() - bottomSafe);
+                    v.animate()
+                            .x(targetX)
+                            .y(targetY)
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .setDuration(180)
+                            .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                            .start();
+                    return true;
+                }
+                default:
+                    return false;
+            }
+        });
     }
 
     private void setupAudio() {
@@ -333,8 +508,8 @@ public class CallActivity extends AppCompatActivity {
         if (audioManager != null) {
             audioManager.setMode(AudioManager.MODE_IN_COMMUNICATION);
             isSpeakerOn = "video".equalsIgnoreCase(callType);
-            audioManager.setSpeakerphoneOn(isSpeakerOn);
-            updateSpeakerUi();
+            currentAudioRoute = isSpeakerOn ? ROUTE_SPEAKER : ROUTE_EARPIECE;
+            applyAudioRoute(currentAudioRoute);
         }
     }
 
@@ -348,11 +523,15 @@ public class CallActivity extends AppCompatActivity {
     }
 
     private void checkPermissionsAndStart() {
-        boolean hasCamera = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+        boolean isVideo = "video".equalsIgnoreCase(callType);
+        boolean hasCamera = !isVideo || ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
         boolean hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
 
         if (!hasCamera || !hasMic) {
-            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, 101);
+            java.util.List<String> perms = new java.util.ArrayList<>();
+            if (!hasMic) perms.add(Manifest.permission.RECORD_AUDIO);
+            if (isVideo && !hasCamera) perms.add(Manifest.permission.CAMERA);
+            ActivityCompat.requestPermissions(this, perms.toArray(new String[0]), 101);
         } else {
             initCameraAndLifecycle();
         }
@@ -383,9 +562,50 @@ public class CallActivity extends AppCompatActivity {
     }
 
     private void initCameraAndLifecycle() {
-        if ("video".equalsIgnoreCase(callType)) {
-            startVideoBackgroundThread();
-            setupCameraIds();
+        if ("video".equalsIgnoreCase(callType) && usingLegacyFallback) {
+            startLegacyCameraPreview();
+        }
+
+        if (isCaller) {
+            ChatNotificationManager.getInstance().setCallSignalListener(new ChatNotificationManager.CallSignalListener() {
+                @Override
+                public void onCallSignal(com.google.gson.JsonObject signal) {}
+
+                @Override
+                public void onCallStatusUpdate(String statusCallId, String status) {
+                    if (isDestroyed || statusCallId == null || !statusCallId.equals(callId)) return;
+                    mainHandler.post(() -> {
+                        if (isDestroyed || isConnected) return;
+                        if ("ringing".equalsIgnoreCase(status)) {
+                            tvCallStatus.setText("Ringing...");
+                            startRingbackToneIfNeeded();
+                        } else if ("connected".equalsIgnoreCase(status)) {
+                            onCallConnected();
+                        } else if ("rejected".equalsIgnoreCase(status) || "busy".equalsIgnoreCase(status)
+                                || "ended".equalsIgnoreCase(status) || "missed".equalsIgnoreCase(status)) {
+                            stopOutgoingTone();
+                            String msg = "rejected".equalsIgnoreCase(status) ? "Call declined" : ("busy".equalsIgnoreCase(status) ? "User busy" : "Call ended");
+                            tvCallStatus.setText(msg);
+                            Toast.makeText(CallActivity.this, msg, Toast.LENGTH_SHORT).show();
+                            ActiveCallManager.getInstance().endCall();
+                            mainHandler.postDelayed(() -> finish(), 800);
+                        }
+                    });
+                }
+            });
+            startCallerPolling();
+        } else {
+            // Callee accepted from IncomingCallActivity or notification action
+            onCallConnected();
+        }
+    }
+
+    private void startLegacyCameraPreview() {
+        if (!"video".equalsIgnoreCase(callType)) return;
+        startVideoBackgroundThread();
+        setupCameraIds();
+        if (textureLocalCamera != null) {
+            textureLocalCamera.setVisibility(View.VISIBLE);
             if (textureLocalCamera.isAvailable()) {
                 configureTransform(textureLocalCamera.getWidth(), textureLocalCamera.getHeight());
                 openCamera();
@@ -406,13 +626,6 @@ public class CallActivity extends AppCompatActivity {
                     public void onSurfaceTextureUpdated(@NonNull SurfaceTexture surface) {}
                 });
             }
-        }
-
-        if (isCaller) {
-            startCallerPolling();
-        } else {
-            // Callee accepted from IncomingCallActivity
-            onCallConnected();
         }
     }
 
@@ -782,7 +995,82 @@ public class CallActivity extends AppCompatActivity {
                 }
                 if (isVideo && !remoteCameraOn) {
                     if (ivRemoteVideo != null) ivRemoteVideo.setVisibility(View.GONE);
+                    if (surfaceRemoteVideo != null) surfaceRemoteVideo.setVisibility(View.GONE);
                     if (layoutAvatarBox != null) layoutAvatarBox.setVisibility(View.VISIBLE);
+                } else if (isVideo && remoteCameraOn && !usingLegacyFallback && surfaceRemoteVideo != null) {
+                    surfaceRemoteVideo.setVisibility(View.VISIBLE);
+                    if (layoutAvatarBox != null) layoutAvatarBox.setVisibility(View.GONE);
+                }
+            });
+        }
+    };
+
+    private final WebRtcCallEngine.WebRtcListener webRtcListener = new WebRtcCallEngine.WebRtcListener() {
+        @Override
+        public void onWebRtcConnected(String summary) {
+            if (isDestroyed) return;
+            runOnUiThread(() -> {
+                if (isDestroyed) return;
+                if (tvEncryptionNote != null) tvEncryptionNote.setText(summary);
+                if (layoutEncryptionBadge != null) layoutEncryptionBadge.setVisibility(View.VISIBLE);
+                if (tvEncryptionNote != null) tvEncryptionNote.setVisibility(View.VISIBLE);
+                applyAudioRoute(currentAudioRoute);
+            });
+        }
+
+        @Override
+        public void onRemoteVideoTrackReceived() {
+            if (isDestroyed) return;
+            runOnUiThread(() -> {
+                if (isDestroyed) return;
+                if (ivRemoteVideo != null) ivRemoteVideo.setVisibility(View.GONE);
+                if (surfaceRemoteVideo != null) surfaceRemoteVideo.setVisibility(View.VISIBLE);
+                if (layoutAvatarBox != null) layoutAvatarBox.setVisibility(View.GONE);
+                if (layoutEncryptionBadge != null) layoutEncryptionBadge.setVisibility(View.VISIBLE);
+                if (tvEncryptionNote != null) tvEncryptionNote.setVisibility(View.VISIBLE);
+            });
+        }
+
+        @Override
+        public void onRemoteHangup(String reason) {
+            if (isDestroyed) return;
+            runOnUiThread(() -> {
+                if (isDestroyed) return;
+                tvCallStatus.setText("Call ended");
+                Toast.makeText(CallActivity.this, "Call ended", Toast.LENGTH_SHORT).show();
+                endCall(false);
+            });
+        }
+
+        @Override
+        public void onRemoteMediaState(boolean remoteMuted, boolean remoteCameraOn) {
+            callMediaListener.onRemoteMediaState(remoteMuted, remoteCameraOn);
+        }
+
+        @Override
+        public void onStatsUpdated(String badgeText, int rttMs) {
+            if (isDestroyed || tvEncryptionNote == null) return;
+            runOnUiThread(() -> {
+                if (!isDestroyed && tvEncryptionNote != null) {
+                    tvEncryptionNote.setText(badgeText);
+                }
+            });
+        }
+
+        @Override
+        public void onFallbackToLegacyRequired(String reason) {
+            if (isDestroyed) return;
+            runOnUiThread(() -> {
+                if (isDestroyed) return;
+                usingLegacyFallback = true;
+                if (surfaceRemoteVideo != null) surfaceRemoteVideo.setVisibility(View.GONE);
+                if (surfaceLocalCamera != null) surfaceLocalCamera.setVisibility(View.GONE);
+                if (tvEncryptionNote != null) {
+                    tvEncryptionNote.setText(reason != null ? reason : "Compatibility relay mode");
+                }
+                if ("video".equalsIgnoreCase(callType)) {
+                    startLegacyCameraPreview();
+                    startHttpVideoFallbackPoller();
                 }
             });
         }
@@ -857,9 +1145,19 @@ public class CallActivity extends AppCompatActivity {
         tvCallStatus.setText("00:00");
         mainHandler.post(timerRunnable);
 
-        ActiveCallManager.getInstance().startMedia(this, callMediaListener);
+        if ("video".equalsIgnoreCase(callType) && cardLocalPip != null && !isInPipMode) {
+            cardLocalPip.setVisibility(View.VISIBLE);
+            if (surfaceLocalCamera != null && !usingLegacyFallback) {
+                surfaceLocalCamera.setVisibility(View.VISIBLE);
+            }
+        }
+        if (tvEncryptionNote != null) {
+            tvEncryptionNote.setText("Connecting WebRTC...");
+        }
+
+        ActiveCallManager.getInstance().startMedia(this, surfaceLocalCamera, surfaceRemoteVideo, callMediaListener, webRtcListener);
         startEndCallWatcher();
-        if ("video".equalsIgnoreCase(callType)) {
+        if ("video".equalsIgnoreCase(callType) && usingLegacyFallback) {
             startHttpVideoFallbackPoller();
         }
     }
@@ -963,19 +1261,129 @@ public class CallActivity extends AppCompatActivity {
     }
 
     private void toggleSpeaker() {
-        isSpeakerOn = !isSpeakerOn;
+        boolean hasBluetooth = hasOutputDeviceType(android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO, android.media.AudioDeviceInfo.TYPE_BLE_HEADSET);
+        boolean hasHeadset = hasOutputDeviceType(android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET, android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES, android.media.AudioDeviceInfo.TYPE_USB_HEADSET);
+        if (!hasBluetooth && !hasHeadset) {
+            currentAudioRoute = (currentAudioRoute == ROUTE_SPEAKER) ? ROUTE_EARPIECE : ROUTE_SPEAKER;
+            applyAudioRoute(currentAudioRoute);
+            return;
+        }
+        java.util.List<String> labels = new java.util.ArrayList<>();
+        java.util.List<Integer> routes = new java.util.ArrayList<>();
+        labels.add("Speaker" + (currentAudioRoute == ROUTE_SPEAKER ? "  ✓" : ""));
+        routes.add(ROUTE_SPEAKER);
+        labels.add("Earpiece" + (currentAudioRoute == ROUTE_EARPIECE ? "  ✓" : ""));
+        routes.add(ROUTE_EARPIECE);
+        if (hasBluetooth) {
+            labels.add("Bluetooth" + (currentAudioRoute == ROUTE_BLUETOOTH ? "  ✓" : ""));
+            routes.add(ROUTE_BLUETOOTH);
+        }
+        if (hasHeadset) {
+            labels.add("Wired Headset" + (currentAudioRoute == ROUTE_HEADSET ? "  ✓" : ""));
+            routes.add(ROUTE_HEADSET);
+        }
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle("Audio output")
+                .setItems(labels.toArray(new String[0]), (d, which) -> applyAudioRoute(routes.get(which)))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private boolean hasOutputDeviceType(int... types) {
+        if (audioManager == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return false;
+        try {
+            android.media.AudioDeviceInfo[] devs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
+            for (android.media.AudioDeviceInfo dev : devs) {
+                int dt = dev.getType();
+                for (int t : types) {
+                    if (dt == t) return true;
+                }
+            }
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    private void applyAudioRoute(int route) {
+        currentAudioRoute = route;
+        isSpeakerOn = (route == ROUTE_SPEAKER);
         if (audioManager != null) {
-            audioManager.setSpeakerphoneOn(isSpeakerOn);
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    int[] desired = route == ROUTE_BLUETOOTH
+                            ? new int[]{android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO, android.media.AudioDeviceInfo.TYPE_BLE_HEADSET}
+                            : route == ROUTE_HEADSET
+                            ? new int[]{android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET, android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES, android.media.AudioDeviceInfo.TYPE_USB_HEADSET}
+                            : route == ROUTE_SPEAKER
+                            ? new int[]{android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER}
+                            : new int[]{android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE};
+                    boolean matched = false;
+                    for (android.media.AudioDeviceInfo info : audioManager.getAvailableCommunicationDevices()) {
+                        for (int t : desired) {
+                            if (info.getType() == t) {
+                                audioManager.setCommunicationDevice(info);
+                                matched = true;
+                                break;
+                            }
+                        }
+                        if (matched) break;
+                    }
+                    if (!matched && route == ROUTE_SPEAKER) {
+                        audioManager.setSpeakerphoneOn(true);
+                    }
+                } else {
+                    if (route == ROUTE_BLUETOOTH) {
+                        audioManager.setSpeakerphoneOn(false);
+                        audioManager.startBluetoothSco();
+                        audioManager.setBluetoothScoOn(true);
+                    } else {
+                        try {
+                            audioManager.setBluetoothScoOn(false);
+                            audioManager.stopBluetoothSco();
+                        } catch (Exception ignored) {}
+                        audioManager.setSpeakerphoneOn(route == ROUTE_SPEAKER);
+                    }
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "applyAudioRoute failed: " + e.getMessage());
+            }
         }
         updateSpeakerUi();
     }
 
     private void updateSpeakerUi() {
-        btnSpeaker.setImageResource(isSpeakerOn ? R.drawable.ic_volume_up : R.drawable.ic_volume_off);
-        btnSpeaker.getBackground().mutate().setTint(isSpeakerOn ? android.graphics.Color.parseColor("#22C55E") : android.graphics.Color.parseColor("#40202C33"));
+        int iconRes;
+        int tintHex;
+        switch (currentAudioRoute) {
+            case ROUTE_BLUETOOTH:
+                iconRes = R.drawable.ic_bluetooth;
+                tintHex = 0xFF3B82F6;
+                break;
+            case ROUTE_HEADSET:
+                iconRes = R.drawable.ic_headset;
+                tintHex = 0xFF22C55E;
+                break;
+            case ROUTE_SPEAKER:
+                iconRes = R.drawable.ic_volume_up;
+                tintHex = 0xFF22C55E;
+                break;
+            default:
+                iconRes = R.drawable.ic_volume_off;
+                tintHex = 0x40202C33;
+                break;
+        }
+        btnSpeaker.setImageResource(iconRes);
+        btnSpeaker.getBackground().mutate().setTint(tintHex);
     }
 
     private void flipCamera() {
+        if (!usingLegacyFallback && ActiveCallManager.getInstance().isWebRtcActive()) {
+            ActiveCallManager.getInstance().switchWebRtcCamera(isFront -> runOnUiThread(() -> {
+                if (isDestroyed) return;
+                isFrontCamera = isFront;
+                Toast.makeText(CallActivity.this, isFront ? "Front camera" : "Back camera", Toast.LENGTH_SHORT).show();
+            }));
+            return;
+        }
         isFrontCamera = !isFrontCamera;
         if (textureLocalCamera != null && textureLocalCamera.isAvailable()) {
             configureTransform(textureLocalCamera.getWidth(), textureLocalCamera.getHeight());
@@ -986,6 +1394,17 @@ public class CallActivity extends AppCompatActivity {
 
     private void toggleVideo() {
         isCameraEnabled = !isCameraEnabled;
+        if (!usingLegacyFallback && ActiveCallManager.getInstance().isWebRtcActive()) {
+            ActiveCallManager.getInstance().setWebRtcCameraEnabled(isCameraEnabled);
+            cardLocalPip.setVisibility(View.VISIBLE);
+            if (surfaceLocalCamera != null) {
+                surfaceLocalCamera.setVisibility(isCameraEnabled && !isInPipMode ? View.VISIBLE : View.GONE);
+            }
+            ivLocalCamOff.setVisibility(isCameraEnabled ? View.GONE : View.VISIBLE);
+            btnToggleCam.setImageResource(isCameraEnabled ? R.drawable.ic_videocall : R.drawable.ic_videocam_off);
+            btnToggleCam.getBackground().mutate().setTint(android.graphics.Color.parseColor(isCameraEnabled ? "#40202C33" : "#EF4444"));
+            return;
+        }
         if (isCameraEnabled) {
             openCamera();
             cardLocalPip.setVisibility(View.VISIBLE);
@@ -1014,12 +1433,18 @@ public class CallActivity extends AppCompatActivity {
     private void endCall(boolean notifyBackend) {
         if (isDestroyed) return;
         isDestroyed = true;
+        if (!isConnected) {
+            ChatNotificationManager.getInstance().setCallSignalListener(null);
+        }
         ActiveCallManager.getInstance().endCall();
         stopOutgoingTone();
         closeCamera();
         stopVideoBackgroundThread();
 
         if (audioManager != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                try { audioManager.clearCommunicationDevice(); } catch (Exception ignored) {}
+            }
             audioManager.setMode(AudioManager.MODE_NORMAL);
             audioManager.setSpeakerphoneOn(false);
         }
@@ -1053,6 +1478,9 @@ public class CallActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         isDestroyed = true;
+        if (isFinishing() && !isConnected) {
+            ChatNotificationManager.getInstance().setCallSignalListener(null);
+        }
         stopOutgoingTone();
         closeCamera();
         stopVideoBackgroundThread();
@@ -1060,6 +1488,9 @@ public class CallActivity extends AppCompatActivity {
         mainHandler.removeCallbacksAndMessages(null);
         frameHandler.removeCallbacksAndMessages(null);
         if (audioManager != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                try { audioManager.clearCommunicationDevice(); } catch (Exception ignored) {}
+            }
             audioManager.setMode(AudioManager.MODE_NORMAL);
             audioManager.setSpeakerphoneOn(false);
         }

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Mic, MicOff, Phone, PhoneOff, Video, VideoOff } from "lucide-react";
+import { Mic, MicOff, Phone, PhoneOff, ShieldCheck, Video, VideoOff } from "lucide-react";
 import Avatar from "./Avatar.jsx";
 import { formatDuration } from "../lib/api.js";
 
@@ -50,17 +50,24 @@ export function ActiveCallOverlay({
   peerAvatar,
   statusLabel,
   connected,
+  isCaller,
+  iceServers,
+  signalSinkRef,
   onHangup,
   onRemoteHangup,
 }) {
   const [muted, setMuted] = useState(false);
   const [cameraOn, setCameraOn] = useState(true);
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [hasRemoteVideo, setHasRemoteVideo] = useState(false);
   const [remoteFrameUrl, setRemoteFrameUrl] = useState("");
   const [remoteMuted, setRemoteMuted] = useState(false);
   const [remoteCamOn, setRemoteCamOn] = useState(true);
+  const [qualityLabel, setQualityLabel] = useState("");
 
   const localVideoRef = useRef(null);
+  const remoteVideoRef = useRef(null);
+  const remoteAudioRef = useRef(null);
   const sessionRef = useRef(null);
   const lastObjUrlRef = useRef(null);
   const timerRef = useRef(null);
@@ -75,10 +82,22 @@ export function ActiveCallOverlay({
     setMuted(false);
     setCameraOn(isVideo);
     setElapsedSec(0);
+    setHasRemoteVideo(false);
     setRemoteFrameUrl("");
     setRemoteMuted(false);
     setRemoteCamOn(true);
+    setQualityLabel("");
   }, [call?.id, isVideo]);
+
+  useEffect(() => {
+    if (!signalSinkRef) return;
+    signalSinkRef.current = (sig) => {
+      sessionRef.current?.handleIncomingSignal?.(sig);
+    };
+    return () => {
+      if (signalSinkRef) signalSinkRef.current = null;
+    };
+  }, [signalSinkRef, call?.id]);
 
   useEffect(() => {
     if (!call || !user || !connected) return;
@@ -88,18 +107,37 @@ export function ActiveCallOverlay({
     const callerId = call.caller_id || call.callerId;
     const calleeId = call.callee_id || call.calleeId;
     const peerId = String(callerId) === String(user.id) ? calleeId : callerId;
+    const callerRole =
+      isCaller !== undefined ? Boolean(isCaller) : String(callerId) === String(user.id);
 
     const startedAt = Date.now();
     timerRef.current = setInterval(() => {
       setElapsedSec(Math.floor((Date.now() - startedAt) / 1000));
     }, 1000);
 
+    setQualityLabel("Connecting WebRTC…");
+
     const sess = new window.QuackyCallEngine.QuackyWebCallSession({
       callId: call.id,
       userId: user.id,
       peerId,
+      isCaller: callerRole,
       isVideo,
+      initialIceServers: iceServers || [],
       localVideoEl: localVideoRef.current,
+      remoteVideoEl: remoteVideoRef.current,
+      remoteAudioEl: remoteAudioRef.current,
+      onRemoteStream: (stream) => {
+        if (!stream) return;
+        const vTracks = stream.getVideoTracks ? stream.getVideoTracks() : [];
+        if (vTracks.length > 0) {
+          setHasRemoteVideo(true);
+          vTracks.forEach((t) => {
+            t.onunmute = () => setHasRemoteVideo(true);
+            t.onended = () => setHasRemoteVideo(false);
+          });
+        }
+      },
       onRemoteFrame: (srcUrl, isObjUrl) => {
         if (lastObjUrlRef.current && lastObjUrlRef.current !== srcUrl) {
           try {
@@ -110,6 +148,32 @@ export function ActiveCallOverlay({
         }
         lastObjUrlRef.current = isObjUrl ? srcUrl : null;
         setRemoteFrameUrl(srcUrl);
+      },
+      onTransportMode: (mode, note) => {
+        if (mode === "webrtc") {
+          setQualityLabel(isVideo ? "WebRTC · HD Video" : "WebRTC · Opus Audio");
+        } else if (mode === "legacy") {
+          setQualityLabel(note || "Legacy Relay");
+        }
+      },
+      onNetworkStats: (stats) => {
+        if (!stats || stats.mode !== "webrtc") return;
+        const parts = ["WebRTC"];
+        if (isVideo && stats.height) {
+          parts.push(`${stats.height}p`);
+        } else if (stats.codec) {
+          parts.push(stats.codec);
+        }
+        if (isVideo && typeof stats.fps === "number" && stats.fps > 0) {
+          parts.push(`${stats.fps}fps`);
+        }
+        if (stats.candidateType === "relay") {
+          parts.push("TURN");
+        }
+        if (typeof stats.rttMs === "number") {
+          parts.push(`${stats.rttMs}ms`);
+        }
+        setQualityLabel(parts.join(" · "));
       },
       onRemoteMediaState: (rMuted, rCamOn) => {
         setRemoteMuted(Boolean(rMuted));
@@ -142,7 +206,7 @@ export function ActiveCallOverlay({
         lastObjUrlRef.current = null;
       }
     };
-  }, [call?.id, user?.id, connected, isVideo]);
+  }, [call?.id, user?.id, connected, isVideo, isCaller]);
 
   if (!call) return null;
 
@@ -158,29 +222,55 @@ export function ActiveCallOverlay({
     sessionRef.current?.setCameraOn(next);
   };
 
+  const showWebRtcVideo = Boolean(isVideo && hasRemoteVideo && remoteCamOn);
+  const showLegacyVideo = Boolean(!showWebRtcVideo && isVideo && remoteFrameUrl && remoteCamOn);
+
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex flex-col justify-between p-6">
-      <div className="flex items-center justify-between text-xs text-slate-400">
-        <span className="inline-flex items-center gap-2 rounded-full bg-slate-900 border border-slate-800 px-3 py-1">
-          <span className={`w-2 h-2 rounded-full ${connected ? "bg-emerald-400" : "bg-amber-400 animate-pulse"}`} />
-          {statusLabel || (connected ? "Connected" : "Calling…")}
-        </span>
-        <span className="font-mono text-sm text-white">{formatDuration(elapsedSec)}</span>
+      <div className="flex items-center justify-between text-xs text-slate-400 gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="inline-flex items-center gap-2 rounded-full bg-slate-900 border border-slate-800 px-3 py-1">
+            <span className={`w-2 h-2 rounded-full ${connected ? "bg-emerald-400" : "bg-amber-400 animate-pulse"}`} />
+            {statusLabel || (connected ? "Connected" : "Calling…")}
+          </span>
+          {qualityLabel && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900/90 border border-slate-800 px-3 py-1 text-emerald-300">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              {qualityLabel}
+            </span>
+          )}
+        </div>
+        <span className="font-mono text-sm text-white shrink-0">{formatDuration(elapsedSec)}</span>
       </div>
 
       <div className="flex-1 flex flex-col items-center justify-center relative min-h-0 my-4">
-        {isVideo && remoteFrameUrl && remoteCamOn ? (
+        <video
+          ref={remoteVideoRef}
+          autoPlay
+          playsInline
+          className={
+            showWebRtcVideo
+              ? "max-h-full max-w-full rounded-2xl object-contain shadow-2xl border border-slate-800 bg-black"
+              : "w-0 h-0 opacity-0 pointer-events-none absolute"
+          }
+        />
+
+        <audio ref={remoteAudioRef} autoPlay playsInline className="w-0 h-0 opacity-0 pointer-events-none absolute" />
+
+        {showLegacyVideo && (
           <img
             src={remoteFrameUrl}
             alt={peerName || "Remote video"}
             className="max-h-full max-w-full rounded-2xl object-contain shadow-2xl border border-slate-800"
           />
-        ) : (
+        )}
+
+        {!showWebRtcVideo && !showLegacyVideo && (
           <div className="flex flex-col items-center text-center">
             <Avatar name={peerName} src={peerAvatar} size="xl" />
             <h2 className="mt-5 text-2xl font-semibold text-white">{peerName || "Quacky Call"}</h2>
             <p className="mt-1 text-sm text-slate-400">
-              {remoteMuted ? "Muted" : isVideo ? "Video call" : "Voice call"}
+              {remoteMuted ? "Peer muted" : isVideo && !remoteCamOn ? "Peer camera off" : isVideo ? "Video call" : "Voice call"}
             </p>
           </div>
         )}
@@ -191,8 +281,10 @@ export function ActiveCallOverlay({
           muted
           playsInline
           className={`${
-            isVideo && connected ? "block" : "hidden"
-          } w-32 sm:w-40 aspect-[4/3] object-cover rounded-xl border border-slate-700 shadow-xl absolute bottom-2 right-2 bg-slate-900`}
+            isVideo && connected && cameraOn ? "block" : "w-0 h-0 opacity-0 pointer-events-none absolute"
+          } w-32 sm:w-40 aspect-[4/3] object-cover -scale-x-100 rounded-xl border border-slate-700 shadow-xl bottom-2 right-2 bg-slate-900 ${
+            isVideo && connected && cameraOn ? "absolute" : ""
+          }`}
         />
       </div>
 
